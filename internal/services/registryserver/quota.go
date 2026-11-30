@@ -249,7 +249,8 @@ func (s *Service) buildIndex(ctx context.Context, workspaceID uint) (*usageIndex
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, manifestFetchConcurrency)
 	for _, r := range repos {
-		idx.tags[r.Name] = map[string]string{}
+		tags := map[string]string{}
+		idx.tags[r.Name] = tags
 		for _, tag := range r.Tags {
 			wg.Add(1)
 			sem <- struct{}{}
@@ -260,7 +261,7 @@ func (s *Service) buildIndex(ctx context.Context, workspaceID uint) (*usageIndex
 					return
 				}
 				mu.Lock()
-				idx.tags[repo][tag] = digest
+				tags[tag] = digest
 				idx.blobs[digest] = sizes
 				mu.Unlock()
 			}(r.Name, tag)
