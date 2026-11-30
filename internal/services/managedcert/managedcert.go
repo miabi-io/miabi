@@ -89,6 +89,15 @@ func (s *Service) Request(workspaceID, domainID uint, name string, includeWildca
 			return nil, err
 		}
 	}
+	return s.request(workspaceID, domainID, name, includeWildcard, autoRenew)
+}
+
+// RequestPlatform is Request for the platform's own certificates, which no workspace plan may deny.
+func (s *Service) RequestPlatform(workspaceID, domainID uint, name string) (*models.Certificate, error) {
+	return s.request(workspaceID, domainID, name, true, true)
+}
+
+func (s *Service) request(workspaceID, domainID uint, name string, includeWildcard, autoRenew bool) (*models.Certificate, error) {
 	d, err := s.domains.FindInWorkspace(workspaceID, domainID)
 	if err != nil {
 		return nil, ErrDomainNotFound

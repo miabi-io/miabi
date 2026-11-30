@@ -65,6 +65,8 @@ type Service struct {
 
 	dns        ConsoleDNS
 	dnsDomains DomainConnector
+
+	externalState
 }
 
 // SetLocked applies MIABI_BILLING_CONNECTION_LOCKED.

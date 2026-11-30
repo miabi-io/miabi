@@ -61,7 +61,8 @@ const (
 )
 
 var connectionKeys = []string{SettingConsoleURL, SettingConsoleInstanceID, SettingNotifyURL, SettingNotifySecret, SettingPortalMode,
-	SettingPortalSessionEndpoint, SettingPortalSigningSecret, SettingPortalAllowedHosts, SettingAPIKeyID, SettingConnectedAt, SettingConnectedBy}
+	SettingPortalSessionEndpoint, SettingPortalSigningSecret, SettingPortalAllowedHosts, SettingAPIKeyID, SettingConnectedAt, SettingConnectedBy,
+	SettingExternalDomain}
 
 // CodedError is a refusal with a stable code for the API envelope.
 type CodedError struct {

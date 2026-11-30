@@ -46,7 +46,6 @@ const (
 	BillingLevelHard    = "hard"
 )
 
-// See plans/billing-api-v1.md.
 type BillingAccount struct {
 	ID             uint   `json:"id" gorm:"primaryKey"`
 	ExternalID     string `json:"external_id" gorm:"size:200;uniqueIndex;not null"`

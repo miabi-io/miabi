@@ -249,6 +249,31 @@ func (h *BillingHandler) DeleteDNSProvider(c *okapi.Context, req *BillingWorkspa
 	})
 }
 
+// BillingExternalDomainRequest is PUT /platform/external-domain.
+type BillingExternalDomainRequest struct {
+	Body billing.ExternalDomainPush `json:"body"`
+}
+
+// PushExternalDomain sets the default cluster's external domain, managed by the console with a wildcard certificate.
+func (h *BillingHandler) PushExternalDomain(c *okapi.Context, req *BillingExternalDomainRequest) error {
+	return h.write(c, req.Body, func() (any, error) {
+		v, err := h.svc.PushExternalDomain(c.Request().Context(), req.Body)
+		if err == nil {
+			h.record(c, "billing.external_domain.update", "", map[string]any{"domain": v.Domain, "token_rotated": req.Body.DNSAPIToken != ""})
+		}
+		return v, err
+	})
+}
+
+// GetExternalDomain reports the console-managed external domain and its certificate.
+func (h *BillingHandler) GetExternalDomain(c *okapi.Context) error {
+	v, err := h.svc.ExternalDomain()
+	if err != nil {
+		return billingErr(c, err, "failed to read the external domain")
+	}
+	return ok(c, v)
+}
+
 // BillingSuspendRequest is POST /accounts/{external_id}/suspend.
 type BillingSuspendRequest struct {
 	ExternalID string                 `path:"external_id" required:"true"`

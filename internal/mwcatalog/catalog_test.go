@@ -63,7 +63,6 @@ func TestValidate(t *testing.T) {
 		{"redirectScheme valid", "redirectScheme", map[string]any{"scheme": "https", "permanent": true}, false},
 		{"bodyLimit valid", "bodyLimit", map[string]any{"limit": "10MB"}, false},
 		{"access valid", "access", map[string]any{"statusCode": float64(403)}, false},
-		// Phase 1 additions.
 		{"redirect valid", "redirect", map[string]any{"url": "https://example.com", "permanent": true}, false},
 		{"redirect missing url", "redirect", map[string]any{"permanent": true}, true},
 		{"redirect url wrong type", "redirect", map[string]any{"url": 42}, true},
@@ -82,7 +81,6 @@ func TestValidate(t *testing.T) {
 		{"geoBlock bad country code", "geoBlock", map[string]any{"action": "ALLOW", "countries": []any{"USA"}}, true},
 		{"geoBlock bad action", "geoBlock", map[string]any{"action": "MAYBE", "countries": []any{"US"}}, true},
 		{"geoBlock unknown key", "geoBlock", map[string]any{"action": "ALLOW", "countries": []any{"US"}, "bogus": 1}, true},
-		// Phase 2/3: map, list and object field types.
 		{"requestHeaders setHeaders", "requestHeaders", map[string]any{"setHeaders": map[string]any{"X-Forwarded-Proto": "https"}}, false},
 		{"requestHeaders removeHeaders only", "requestHeaders", map[string]any{"removeHeaders": []any{"Authorization"}}, false},
 		{"requestHeaders neither set", "requestHeaders", map[string]any{}, true},
