@@ -1040,6 +1040,15 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 		cfg.AcmeEmail, cfg.ACMEDirectoryURL, renewWithin,
 	)
 	managedCertService.SetQuota(quotaService)
+	billingService.SetExternal(externalDeps(clusterService, workspaceRepo, domainService, domainRepo,
+		repositories.NewCertificateRepository(db), managedCertService))
+	if cronManager != nil {
+		if err := cronManager.RegisterTask("billing_external_domain", 1, "Issue and serve the console-managed external domain's wildcard certificate", "*/5 * * * *", func() error {
+			return billingService.ReconcileExternal(context.Background())
+		}); err != nil {
+			logger.Warn("failed to register external domain task", "error", err)
+		}
+	}
 	if cronManager != nil {
 		if err := cronManager.RegisterTask("cert_renew", 1, "Managed certificate auto-renew", "0 6 * * *", func() error {
 			managedCertService.RenewDue()
