@@ -1105,15 +1105,16 @@
   "authHero": {
     "builtInContainerRegistry": "Integrierte Container-Registry",
     "ciCdPipelinesOwnRunners": "CI/CD-Pipelines auf Ihren eigenen Runnern",
-    "footer": "Quelloffene, selbst gehostete PaaS",
+    "footer": "Quelloffene Plattform für Ihre eigene Cloud",
     "gitopsCanaryRollback": "GitOps, Canary-Deployments & sofortiges Rollback",
-    "lead": "Eine komplette DevOps-Plattform vom Commit bis zur Produktion, auf Ihren eigenen Servern.",
+    "lead": "Apps, Datenbanken und Teams über alle Server, Regionen und Anbieter hinweg, von einer Steuerungsebene aus.",
+    "locationsRegionsProviders": "Standorte über Regionen und Anbieter hinweg",
     "managedDatabasesBackupsVolumes": "Verwaltete Datenbanken, Backups & Volumes",
     "monitoringAnalyticsReleaseHistory": "Monitoring, Analysen & Release-Verlauf",
     "multiTenantWorkspacesRbac": "Team-Arbeitsbereiche & rollenbasierter Zugriff",
     "secretsAutomaticTls": "Secrets & automatisches TLS",
-    "titleLine1": "Self-Hosting,",
-    "titleLine2": "neu gedacht."
+    "titleLine1": "Ihre eigene Cloud,",
+    "titleLine2": "auf Servern Ihrer Wahl."
   },
   "bell": {
     "markAllRead": "Alle als gelesen markieren",

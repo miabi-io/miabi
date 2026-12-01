@@ -1105,15 +1105,16 @@
   "authHero": {
     "builtInContainerRegistry": "內建容器映像檔倉庫",
     "ciCdPipelinesOwnRunners": "在您自己的 Runner 上執行 CI/CD 管線",
-    "footer": "開放原始碼、自行託管的 PaaS",
+    "footer": "打造您自己雲端的開放原始碼平台",
     "gitopsCanaryRollback": "GitOps、金絲雀部署與即時回復",
-    "lead": "完整的 DevOps 平台，從提交到正式環境，全部在您自己的伺服器上。",
+    "lead": "在單一控制平面管理橫跨所有伺服器、區域與供應商的應用程式、資料庫與團隊。",
+    "locationsRegionsProviders": "橫跨區域與供應商的位置",
     "managedDatabasesBackupsVolumes": "受管理的資料庫、備份與磁碟區",
     "monitoringAnalyticsReleaseHistory": "監控、分析與版本歷史記錄",
     "multiTenantWorkspacesRbac": "團隊工作區與角色型存取控制",
     "secretsAutomaticTls": "機密與自動 TLS",
-    "titleLine1": "自行託管，",
-    "titleLine2": "全新想像。"
+    "titleLine1": "您自己的雲端，",
+    "titleLine2": "執行在您選擇的伺服器上。"
   },
   "bell": {
     "markAllRead": "全部標示為已讀",
