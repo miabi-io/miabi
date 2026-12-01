@@ -42,6 +42,7 @@ var (
 	ErrDomainNotFound    = errors.New("domain not found")
 	ErrDomainNotVerified = errors.New("domain ownership is not verified")
 	ErrNoProvider        = errors.New("domain has no connected DNS provider")
+	ErrNamesUnknown      = errors.New("this certificate does not record the names it was requested for; delete it and request it again")
 )
 
 const (
@@ -115,7 +116,7 @@ func (s *Service) request(workspaceID, domainID uint, name string, includeWildca
 	if strings.TrimSpace(name) == "" {
 		name = d.Name
 	}
-	cert, err := s.certs.BeginManaged(workspaceID, name, *d.DNSProviderID, autoRenew)
+	cert, err := s.certs.BeginManaged(workspaceID, name, *d.DNSProviderID, autoRenew, names)
 	if err != nil {
 		return nil, err
 	}
@@ -136,12 +137,67 @@ func (s *Service) RenewDue() {
 			continue // already in flight
 		}
 		logger.Info("managedcert: renewing", "cert", c.ID, "name", c.Name, "not_after", c.NotAfter)
-		if _, err := s.certs.BeginManaged(c.WorkspaceID, c.Name, providerID(c), c.AutoRenew); err != nil {
+		names := namesOf(c)
+		if _, err := s.certs.BeginManaged(c.WorkspaceID, c.Name, providerID(c), c.AutoRenew, names); err != nil {
 			logger.Warn("managedcert: begin renew failed", "cert", c.ID, "error", err)
 			continue
 		}
-		s.issue(c.WorkspaceID, c.ID, c.DNSNames, c.DNSProviderID)
+		s.issue(c.WorkspaceID, c.ID, names, c.DNSProviderID)
 	}
+}
+
+// Reissue retries a failed certificate or renews an active one now, through the domain's current DNS provider.
+func (s *Service) Reissue(workspaceID, certID uint) (*models.Certificate, error) {
+	if s.quota.Enabled() {
+		if err := s.quota.Require(workspaceID, quota.CapDNSProviders); err != nil {
+			return nil, err
+		}
+	}
+	return s.reissue(workspaceID, certID)
+}
+
+// ReissuePlatform is Reissue for the platform's own certificates, which no workspace plan may deny.
+func (s *Service) ReissuePlatform(workspaceID, certID uint) (*models.Certificate, error) {
+	return s.reissue(workspaceID, certID)
+}
+
+func (s *Service) reissue(workspaceID, certID uint) (*models.Certificate, error) {
+	cert, err := s.certs.Get(workspaceID, certID)
+	if err != nil {
+		return nil, err
+	}
+	if cert.Source != models.CertSourceACME {
+		return nil, certificate.ErrNotManaged
+	}
+	names := namesOf(*cert)
+	if len(names) == 0 {
+		return nil, ErrNamesUnknown
+	}
+	d, err := s.zoneDomain(workspaceID, names[0])
+	if err != nil {
+		return nil, err
+	}
+	if !d.Verified {
+		return nil, ErrDomainNotVerified
+	}
+	if d.DNSProviderID == nil {
+		return nil, ErrNoProvider
+	}
+	// A process restart abandons an in-flight issuance, which would otherwise stay "issuing" forever.
+	cert, err = s.certs.BeginReissue(workspaceID, certID, time.Now().Add(-issueTimeout-time.Minute), *d.DNSProviderID, names)
+	if err != nil {
+		return nil, err
+	}
+	go s.issue(workspaceID, cert.ID, names, d.DNSProviderID)
+	return cert, nil
+}
+
+// namesOf prefers what was requested; certificates issued before that was recorded fall back to their SANs.
+func namesOf(c models.Certificate) []string {
+	if len(c.RequestedNames) > 0 {
+		return c.RequestedNames
+	}
+	return c.DNSNames
 }
 
 func (s *Service) issue(workspaceID, certID uint, names []string, providerID *uint) {
@@ -187,22 +243,9 @@ func (s *Service) resolveZoneAndProvider(workspaceID uint, names []string, provi
 	if len(names) == 0 {
 		return "", nil, 0, ErrDomainNotFound
 	}
-	base := strings.ToLower(strings.TrimPrefix(names[0], "*."))
-	doms, err := s.domains.ListByWorkspace(workspaceID)
+	zone, err := s.zoneDomain(workspaceID, names[0])
 	if err != nil {
 		return "", nil, 0, err
-	}
-	var zone *models.Domain
-	for i := range doms {
-		n := strings.ToLower(doms[i].Name)
-		if base == n || strings.HasSuffix(base, "."+n) {
-			if zone == nil || len(n) > len(zone.Name) {
-				zone = &doms[i]
-			}
-		}
-	}
-	if zone == nil {
-		return "", nil, 0, ErrDomainNotFound
 	}
 	pid := providerID
 	if pid == nil {
@@ -216,6 +259,28 @@ func (s *Service) resolveZoneAndProvider(workspaceID uint, names []string, provi
 		return "", nil, 0, err
 	}
 	return zone.Name, prov, s.dnsProviders.PropagationTimeout(workspaceID, *pid), nil
+}
+
+// zoneDomain is the workspace's most specific domain holding name.
+func (s *Service) zoneDomain(workspaceID uint, name string) (*models.Domain, error) {
+	base := strings.ToLower(strings.TrimPrefix(name, "*."))
+	doms, err := s.domains.ListByWorkspace(workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	var zone *models.Domain
+	for i := range doms {
+		n := strings.ToLower(doms[i].Name)
+		if base == n || strings.HasSuffix(base, "."+n) {
+			if zone == nil || len(n) > len(zone.Name) {
+				zone = &doms[i]
+			}
+		}
+	}
+	if zone == nil {
+		return nil, ErrDomainNotFound
+	}
+	return zone, nil
 }
 
 // The account key is encrypted at rest.

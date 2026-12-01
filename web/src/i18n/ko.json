@@ -1233,7 +1233,15 @@
     "replace": "교체",
     "import": "가져오기",
     "starting": "시작 중…",
-    "issueCertificate": "인증서 발급"
+    "issueCertificate": "인증서 발급",
+    "retry": "다시 시도",
+    "renewNow": "지금 갱신",
+    "status": "상태",
+    "active": "활성",
+    "requestedNames": "요청한 이름",
+    "failedHint": "마지막 시도가 실패했습니다. DNS 변경이 모든 리졸버에 반영되기까지 몇 분이 걸릴 수 있습니다. 챌린지 레코드가 보이면 다시 시도하거나 도메인의 DNS 공급자 연결을 확인하세요.",
+    "renewTitle": "이 인증서를 갱신할까요?",
+    "renewConfirm": "도메인의 DNS 공급자를 통해 지금 새 인증서를 요청합니다. 새 인증서가 발급될 때까지 현재 인증서가 계속 사용됩니다. 인증 기관은 같은 이름의 발급 빈도를 제한하므로 필요할 때만 갱신하세요."
   },
   "changePassword": {
     "atLeastCharacters": "{n}자 이상",
@@ -3253,7 +3261,9 @@
       "deleted": "인증서를 삭제했습니다",
       "imported": "인증서를 가져왔습니다",
       "issuanceStarted": "발급을 시작했습니다. 발급이 완료되면 인증서가 표시됩니다",
-      "replaced": "인증서를 교체했습니다"
+      "replaced": "인증서를 교체했습니다",
+      "issued": "인증서가 발급되었습니다",
+      "issueFailed": "인증서 발급에 실패했습니다"
     },
     "common": {
       "aDockerEndpointIsRequired": "이 액세스 모드에는 Docker 엔드포인트가 필요합니다",

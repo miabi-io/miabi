@@ -78,6 +78,30 @@ func (h *CertificateHandler) Issue(c *okapi.Context, req *IssueCertificateReques
 	return created(c, cert)
 }
 
+// Reissue retries a failed managed certificate or renews an active one now; returns the row in `issuing` state.
+func (h *CertificateHandler) Reissue(c *okapi.Context) error {
+	if h.managed == nil {
+		return c.AbortWithError(501, errors.New("managed certificates are not enabled"))
+	}
+	wsID := middlewares.WorkspaceID(c)
+	cert, err := h.managed.Reissue(wsID, h.id(c))
+	if err != nil {
+		switch {
+		case errors.Is(err, managedcert.ErrDomainNotFound):
+			return c.AbortBadRequest("the certificate's domain is no longer in this workspace")
+		case errors.Is(err, managedcert.ErrDomainNotVerified), errors.Is(err, managedcert.ErrNoProvider),
+			errors.Is(err, managedcert.ErrNamesUnknown), errors.Is(err, certificate.ErrNotManaged):
+			return c.AbortBadRequest(err.Error())
+		case errors.Is(err, certificate.ErrIssuing):
+			return c.AbortWithError(409, err)
+		default:
+			return h.mapErr(c, err)
+		}
+	}
+	h.record(c, wsID, "certificate.reissue", cert.ID)
+	return ok(c, cert)
+}
+
 type ImportCertificateRequest struct {
 	Body struct {
 		Name        string `json:"name" required:"true"` // desired unique slug handle

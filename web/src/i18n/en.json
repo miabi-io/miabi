@@ -1233,7 +1233,15 @@
     "replace": "Replace",
     "import": "Import",
     "starting": "Starting…",
-    "issueCertificate": "Issue certificate"
+    "issueCertificate": "Issue certificate",
+    "retry": "Retry",
+    "renewNow": "Renew now",
+    "status": "Status",
+    "active": "active",
+    "requestedNames": "Requested names",
+    "failedHint": "The last attempt failed. DNS changes can take a few minutes to reach every resolver: retry once the challenge record is visible, or check the domain's DNS provider connection.",
+    "renewTitle": "Renew this certificate?",
+    "renewConfirm": "A new certificate is requested now through the domain's DNS provider. The current one keeps serving until it arrives. Certificate authorities limit how often the same names can be issued, so renew only when needed."
   },
   "changePassword": {
     "atLeastCharacters": "At least {n} characters",
@@ -3253,7 +3261,9 @@
       "deleted": "Certificate deleted",
       "imported": "Certificate imported",
       "issuanceStarted": "Issuance started — the certificate will appear once issued",
-      "replaced": "Certificate replaced"
+      "replaced": "Certificate replaced",
+      "issued": "Certificate issued",
+      "issueFailed": "Certificate issuance failed"
     },
     "common": {
       "aDockerEndpointIsRequired": "A Docker endpoint is required for this access mode",

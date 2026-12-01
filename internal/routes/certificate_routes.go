@@ -71,6 +71,14 @@ func (r *Router) certificateRoutes() []okapi.RouteDefinition {
 			Summary:     "Get a certificate (metadata)",
 		},
 		{
+			Method:      http.MethodPost,
+			Path:        base + "/{certID}/reissue",
+			Group:       g,
+			Middlewares: scoped(models.WorkspaceRoleDeveloper),
+			Handler:     r.h.certificate.Reissue,
+			Summary:     "Retry or renew a managed certificate through its domain's DNS provider",
+		},
+		{
 			Method:      http.MethodGet,
 			Path:        base + "/{certID}/usage",
 			Group:       g,

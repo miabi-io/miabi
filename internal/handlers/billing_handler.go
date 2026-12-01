@@ -274,6 +274,16 @@ func (h *BillingHandler) GetExternalDomain(c *okapi.Context) error {
 	return ok(c, v)
 }
 
+// ReissueExternalCertificate retries or renews the external domain's wildcard certificate now.
+func (h *BillingHandler) ReissueExternalCertificate(c *okapi.Context) error {
+	v, err := h.svc.ReissueExternalCertificate(c.Request().Context())
+	if err != nil {
+		return billingErr(c, err, "failed to reissue the external domain's certificate")
+	}
+	h.record(c, "billing.external_domain.certificate_reissue", "", map[string]any{"domain": v.Domain})
+	return ok(c, v)
+}
+
 // BillingSuspendRequest is POST /accounts/{external_id}/suspend.
 type BillingSuspendRequest struct {
 	ExternalID string                 `path:"external_id" required:"true"`

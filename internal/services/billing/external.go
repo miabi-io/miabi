@@ -45,12 +45,15 @@ var (
 	ErrExternalToken         = coded(http.StatusBadRequest, "BILLING_INVALID_REQUEST", "dns_api_token is required for the first push")
 	ErrExternalPinned        = coded(http.StatusConflict, "BILLING_EXTERNAL_DOMAIN_PINNED", "MIABI_EXTERNAL_BASE_DOMAIN sets the external domain on this instance")
 	ErrExternalTaken         = coded(http.StatusConflict, "BILLING_EXTERNAL_DOMAIN_TAKEN", "another cluster already uses this external domain")
+	ErrExternalIssuing       = coded(http.StatusConflict, "BILLING_EXTERNAL_CERTIFICATE_ISSUING", "the certificate is already being issued; check again in a few minutes")
+	ErrExternalUnverified    = coded(http.StatusConflict, "BILLING_EXTERNAL_DOMAIN_UNVERIFIED", "the external domain is not verified yet, so no certificate can be issued")
 )
 
 // The wiring maps the cluster service's refusals to these, so this package does not import it.
 var (
 	ErrClusterExternalPinned = errors.New("external domain pinned")
 	ErrClusterExternalTaken  = errors.New("external domain taken")
+	ErrCertificateIssuing    = errors.New("certificate issuing")
 )
 
 // ExternalDeps is what managing the default cluster's external domain needs.
@@ -76,6 +79,8 @@ type ExternalDomains interface {
 type ExternalCertificates interface {
 	FindByName(workspaceID uint, name string) (*models.Certificate, error)
 	Request(workspaceID, domainID uint, name string) (*models.Certificate, error)
+	// Reissue retries or renews now; it returns ErrCertificateIssuing while an attempt runs.
+	Reissue(workspaceID, certID uint) (*models.Certificate, error)
 }
 
 // SetExternal wires the console-managed external domain.
@@ -276,6 +281,54 @@ func (s *Service) ReconcileExternal(ctx context.Context) error {
 		return nil
 	}
 	return s.external.SetCertificate(cert.ID)
+}
+
+// ReissueExternalCertificate retries or renews the external domain's wildcard certificate now, skipping the retry delay.
+func (s *Service) ReissueExternalCertificate(ctx context.Context) (*ExternalDomainView, error) {
+	if s.external == nil {
+		return nil, ErrExternalUnavailable
+	}
+	domain := s.externalDomain()
+	if domain == "" {
+		return nil, ErrExternalNotConfigured
+	}
+	if !s.externalMu.TryLock() {
+		return nil, ErrExternalIssuing
+	}
+	defer s.externalMu.Unlock()
+	ws, err := s.external.SystemWorkspace()
+	if err != nil {
+		return nil, err
+	}
+	d, err := s.external.Domains.FindByName(ws, domain)
+	if err != nil {
+		return nil, err
+	}
+	if d == nil {
+		return nil, ErrExternalUnverified
+	}
+	if !d.Verified {
+		if d, err = s.external.Domains.Verify(ctx, ws, d.ID); err != nil || !d.Verified {
+			return nil, ErrExternalUnverified
+		}
+	}
+	name := externalCertName(domain)
+	cert, err := s.external.Certificates.FindByName(ws, name)
+	if err != nil {
+		return nil, err
+	}
+	if cert == nil {
+		_, err = s.external.Certificates.Request(ws, d.ID, name)
+	} else {
+		_, err = s.external.Certificates.Reissue(ws, cert.ID)
+	}
+	if errors.Is(err, ErrCertificateIssuing) {
+		return nil, ErrExternalIssuing
+	}
+	if err != nil {
+		return nil, err
+	}
+	return s.externalView(ws, domain)
 }
 
 // externalState guards ReconcileExternal: the push and the cron must not request the same certificate twice.
