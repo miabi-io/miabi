@@ -192,17 +192,13 @@ func TestExternalDomain(t *testing.T) {
 
 	cert.Status, cert.LastError, cert.UpdatedAt = models.CertStatusFailed, "rate limited", time.Now()
 	if s.ReconcileExternal(ctx); f.requests != 1 {
-		t.Fatal("a failed issuance was retried within the hour")
+		t.Fatal("reconcile requested a failed certificate again; retries belong to the managed certificate schedule")
 	}
 	if v, err := s.ReissueExternalCertificate(ctx); err != nil || f.reissues != 1 || v.Certificate == nil || v.Certificate.Status != models.CertStatusIssuing {
 		t.Fatalf("manual retry inside the hour: %+v %v", v, err)
 	}
 	if _, err := s.ReissueExternalCertificate(ctx); !isCode(err, ErrExternalIssuing) {
 		t.Fatalf("a second retry while issuing: %v", err)
-	}
-	cert.Status, cert.UpdatedAt = models.CertStatusFailed, time.Now().Add(-2*externalRetryAfter)
-	if s.ReconcileExternal(ctx); f.requests != 2 {
-		t.Fatal("a failed issuance was not retried after the hour")
 	}
 
 	if _, err := s.PushExternalDomain(ctx, ExternalDomainPush{Domain: "fra2.miabi.app"}); err != nil {

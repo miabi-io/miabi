@@ -22,6 +22,7 @@ package acme
 import (
 	"crypto/ecdsa"
 	"testing"
+	"time"
 
 	"github.com/go-acme/lego/v4/registration"
 )
@@ -68,5 +69,12 @@ func TestRegistrationRoundTrip(t *testing.T) {
 	// Empty string decodes to nil (no account yet).
 	if n, _ := DecodeRegistration(""); n != nil {
 		t.Errorf("empty registration should decode to nil, got %+v", n)
+	}
+}
+
+func TestProviderTimeoutIsThePropagationCeiling(t *testing.T) {
+	p := &dnsProvider{propagation: 7 * time.Minute}
+	if timeout, interval := p.Timeout(); timeout != 7*time.Minute || interval <= 0 {
+		t.Fatalf("timeout %s, interval %s", timeout, interval)
 	}
 }

@@ -8,6 +8,7 @@ import { useNotificationStore } from '@/stores/notification'
 import { certificateApi, type CertificateInput } from '@/api/certificates'
 import type { Certificate } from '@/api/types'
 import { fmtDate, expiryBadge } from '@/utils/certificate'
+import { relativeTime } from '@/utils/time'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import AppModal from '@/components/AppModal.vue'
 
@@ -149,7 +150,7 @@ async function confirmDelete() {
     <div v-if="managed && item.status === 'failed'" class="app-banner app-banner--danger mb-4">
       <span class="mdi mdi-alert-circle-outline app-banner-icon"></span>
       <div class="app-banner-content">
-        <p class="app-banner-text">{{ $t('certificates.failedHint') }}</p>
+        <p class="app-banner-text">{{ $t('certificates.failedHint') }}<template v-if="item.next_retry_at"> {{ $t('certificates.nextRetry', { when: relativeTime(item.next_retry_at) }) }}</template></p>
         <div v-if="item.last_error" class="code-block" style="margin-top: 8px">{{ item.last_error }}</div>
       </div>
     </div>

@@ -256,6 +256,7 @@ func (s *Service) BeginManaged(workspaceID uint, name string, dnsProviderID uint
 		existing.DNSProviderID = &pid
 		existing.AutoRenew = autoRenew
 		existing.RequestedNames = names
+		existing.IssueAttempts, existing.NextRetryAt = 0, nil
 		if err := s.repo.Update(existing); err != nil {
 			return nil, err
 		}
@@ -291,6 +292,7 @@ func (s *Service) CompleteManaged(workspaceID, id uint, certPEM, keyPEM string) 
 	cert.Source = models.CertSourceACME
 	cert.Status = models.CertStatusActive
 	cert.LastError = ""
+	cert.IssueAttempts, cert.NextRetryAt = 0, nil
 	meta.apply(cert)
 	if err := s.repo.Update(cert); err != nil {
 		return nil, err
@@ -299,14 +301,20 @@ func (s *Service) CompleteManaged(workspaceID, id uint, certPEM, keyPEM string) 
 	return cert, nil
 }
 
-// FailManaged marks a managed row failed with the cause (kept for the UI).
-func (s *Service) FailManaged(workspaceID, id uint, cause string) error {
+// FailManaged marks a managed row failed with the cause (kept for the UI) and schedules its next automatic attempt.
+func (s *Service) FailManaged(workspaceID, id uint, cause string, retryIn func(attempts int) time.Duration) error {
 	cert, err := s.repo.FindInWorkspace(workspaceID, id)
 	if err != nil {
 		return ErrNotFound
 	}
 	cert.Status = models.CertStatusFailed
 	cert.LastError = cause
+	cert.IssueAttempts++
+	cert.NextRetryAt = nil
+	if retryIn != nil {
+		at := time.Now().Add(retryIn(cert.IssueAttempts))
+		cert.NextRetryAt = &at
+	}
 	return s.repo.Update(cert)
 }
 
@@ -332,6 +340,11 @@ func (s *Service) BeginReissue(workspaceID, id uint, staleBefore time.Time, dnsP
 		return nil, err
 	}
 	return cert, nil
+}
+
+// ListRetryDue returns failed managed certificates whose automatic retry is due.
+func (s *Service) ListRetryDue(now time.Time) ([]models.Certificate, error) {
+	return s.repo.ListRetryDue(now)
 }
 
 // ListManagedDue returns ACME auto-renew certificates within `within` of expiry.

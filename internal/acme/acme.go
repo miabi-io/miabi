@@ -31,6 +31,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/go-acme/lego/v4/certcrypto"
@@ -118,21 +119,31 @@ func Register(caDirURL, email string, key crypto.PrivateKey) (*registration.Reso
 	return client.Registration.Register(registration.RegisterOptions{TermsOfServiceAgreed: true})
 }
 
-// Obtain issues a certificate via DNS-01; propagationTimeout only caps lego's polling, it never adds a fixed wait.
+// DefaultPropagation is how long the challenge record may take to reach every authoritative nameserver when a provider sets no ceiling.
+const DefaultPropagation = 2 * time.Minute
+
+// ErrNotPropagated means the challenge record never reached every authoritative nameserver, so the CA was not asked to validate.
+var ErrNotPropagated = errors.New("the challenge record did not reach every authoritative nameserver in time")
+
+// Obtain issues a certificate via DNS-01, asking the CA to validate only once every authoritative nameserver serves the record.
 func Obtain(ctx context.Context, caDirURL string, acc *Account, domains []string, solver SolverFuncs, propagationTimeout time.Duration) (certPEM, keyPEM string, err error) {
 	client, err := newClient(caDirURL, acc)
 	if err != nil {
 		return "", "", err
 	}
-	var opts []dns01.ChallengeOption
-	if propagationTimeout > 0 {
-		opts = append(opts, dns01.AddDNSTimeout(propagationTimeout))
+	if propagationTimeout <= 0 {
+		propagationTimeout = DefaultPropagation
 	}
-	if err := client.Challenge.SetDNS01Provider(&dnsProvider{ctx: ctx, solver: solver}, opts...); err != nil {
+	p := &dnsProvider{ctx: ctx, solver: solver, propagation: propagationTimeout}
+	if err := client.Challenge.SetDNS01Provider(p); err != nil {
 		return "", "", fmt.Errorf("acme: set dns-01 provider: %w", err)
 	}
 	res, err := client.Certificate.Obtain(certificate.ObtainRequest{Domains: domains, Bundle: true})
 	if err != nil {
+		// lego reports its propagation wait running out as "time limit exceeded"; nothing reached the CA then.
+		if strings.Contains(err.Error(), "propagation: time limit exceeded") {
+			return "", "", fmt.Errorf("%w (waited %s): %v", ErrNotPropagated, propagationTimeout, err)
+		}
 		return "", "", fmt.Errorf("acme: obtain certificate: %w", err)
 	}
 	return string(res.Certificate), string(res.PrivateKey), nil
@@ -148,11 +159,17 @@ func newClient(caDirURL string, acc *Account) (*lego.Client, error) {
 }
 
 type dnsProvider struct {
-	ctx    context.Context
-	solver SolverFuncs
+	ctx         context.Context
+	solver      SolverFuncs
+	propagation time.Duration
 }
 
-var _ challenge.Provider = (*dnsProvider)(nil)
+var _ challenge.ProviderTimeout = (*dnsProvider)(nil)
+
+// Timeout is the only way lego takes a propagation ceiling; dns01.AddDNSTimeout sets the per-query timeout instead.
+func (p *dnsProvider) Timeout() (timeout, interval time.Duration) {
+	return p.propagation, 5 * time.Second
+}
 
 func (p *dnsProvider) Present(domain, token, keyAuth string) error {
 	fqdn, value := dns01.GetRecord(domain, keyAuth)

@@ -35,9 +35,6 @@ import (
 // SettingExternalDomain is the external domain the console last pushed.
 const SettingExternalDomain = "billing.external_domain"
 
-// externalRetryAfter keeps a failing issuance from hitting the CA's failed-validation limit.
-const externalRetryAfter = time.Hour
-
 var (
 	ErrExternalUnavailable   = coded(http.StatusServiceUnavailable, "BILLING_EXTERNAL_DOMAIN_UNAVAILABLE", "the external domain cannot be managed on this instance")
 	ErrExternalNotConfigured = coded(http.StatusNotFound, "BILLING_EXTERNAL_DOMAIN_NOT_CONFIGURED", "the console has not set an external domain")
@@ -266,8 +263,9 @@ func (s *Service) ReconcileExternal(ctx context.Context) error {
 		return err
 	}
 	now := s.now()
+	// A failed certificate is retried by the managed certificate retry schedule, like any other.
 	switch {
-	case cert == nil, cert.Status == models.CertStatusFailed && now.Sub(cert.UpdatedAt) >= externalRetryAfter:
+	case cert == nil:
 		_, err := s.external.Certificates.Request(ws, d.ID, name)
 		return err
 	case cert.Status != models.CertStatusActive || !now.Before(cert.NotAfter):

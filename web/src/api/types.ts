@@ -2045,6 +2045,8 @@ export interface Certificate {
   source?: 'imported' | 'acme'
   dns_provider_id?: number | null
   requested_names?: string[]
+  issue_attempts?: number
+  next_retry_at?: string | null
   auto_renew?: boolean
   status?: 'active' | 'issuing' | 'failed'
   last_error?: string
