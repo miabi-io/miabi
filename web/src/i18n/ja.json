@@ -1105,15 +1105,16 @@
   "authHero": {
     "builtInContainerRegistry": "組み込みのコンテナーレジストリ",
     "ciCdPipelinesOwnRunners": "独自のランナーで動く CI/CD パイプライン",
-    "footer": "オープンソースのセルフホスト型 PaaS",
+    "footer": "自分のクラウドを構築するオープンソースプラットフォーム",
     "gitopsCanaryRollback": "GitOps、カナリアデプロイ、即時ロールバック",
-    "lead": "コミットから本番環境まで、自分のサーバーで動く完全な DevOps プラットフォーム。",
+    "lead": "すべてのサーバー、リージョン、プロバイダーにまたがるアプリ、データベース、チームを、ひとつのコントロールプレーンで。",
+    "locationsRegionsProviders": "リージョンやプロバイダーをまたぐロケーション",
     "managedDatabasesBackupsVolumes": "マネージドデータベース、バックアップ、ボリューム",
     "monitoringAnalyticsReleaseHistory": "モニタリング、分析、リリース履歴",
     "multiTenantWorkspacesRbac": "チームワークスペースとロールベースのアクセス制御",
     "secretsAutomaticTls": "シークレットと自動 TLS",
-    "titleLine1": "セルフホスティングを、",
-    "titleLine2": "再定義。"
+    "titleLine1": "自分だけのクラウドを、",
+    "titleLine2": "選んだサーバーで。"
   },
   "bell": {
     "markAllRead": "すべて既読にする",

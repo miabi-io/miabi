@@ -18,6 +18,7 @@ defineProps<{ brandName?: string }>()
           <h2 class="auth-hero-title">{{ $t('authHero.titleLine1') }}<br />{{ $t('authHero.titleLine2') }}</h2>
           <p class="auth-hero-lead">{{ $t('authHero.lead') }}</p>
           <ul class="auth-hero-features">
+            <li><span class="mdi mdi-earth"></span>{{ $t('authHero.locationsRegionsProviders') }}</li>
             <li><span class="mdi mdi-source-branch"></span>{{ $t('authHero.ciCdPipelinesOwnRunners') }}</li>
             <li><span class="mdi mdi-package-variant-closed"></span>{{ $t('authHero.builtInContainerRegistry') }}</li>
             <li><span class="mdi mdi-rocket-launch-outline"></span>{{ $t('authHero.gitopsCanaryRollback') }}</li>
