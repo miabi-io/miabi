@@ -283,3 +283,42 @@ func TestBeginReissueClaimsOnce(t *testing.T) {
 		t.Fatalf("requested names not stored: %v", stored.RequestedNames)
 	}
 }
+
+func TestFailManagedSchedulesRetry(t *testing.T) {
+	db, err := gorm.Open(sqlite.Open("file:"+t.Name()+"?mode=memory&cache=shared"), &gorm.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.AutoMigrate(&models.Certificate{}); err != nil {
+		t.Fatal(err)
+	}
+	legacy := &models.Certificate{WorkspaceID: 1, Name: "legacy", Source: models.CertSourceACME, Status: models.CertStatusFailed}
+	fresh := &models.Certificate{WorkspaceID: 1, Name: "fresh", Source: models.CertSourceACME, Status: models.CertStatusIssuing}
+	active := &models.Certificate{WorkspaceID: 1, Name: "active", Source: models.CertSourceACME, Status: models.CertStatusActive}
+	for _, c := range []*models.Certificate{legacy, fresh, active} {
+		if err := db.Create(c).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	s := NewService(repositories.NewCertificateRepository(db))
+	var seen []int
+	delay := func(n int) time.Duration { seen = append(seen, n); return time.Hour }
+	if err := s.FailManaged(1, fresh.ID, "NXDOMAIN", delay); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.FailManaged(1, fresh.ID, "NXDOMAIN", delay); err != nil {
+		t.Fatal(err)
+	}
+	var got models.Certificate
+	db.First(&got, fresh.ID)
+	if got.IssueAttempts != 2 || got.NextRetryAt == nil || time.Until(*got.NextRetryAt) < 59*time.Minute || len(seen) != 2 || seen[1] != 2 {
+		t.Fatalf("schedule: %+v, delays asked for %v", got, seen)
+	}
+	due, _ := s.ListRetryDue(time.Now())
+	if len(due) != 1 || due[0].ID != legacy.ID {
+		t.Fatalf("due now: %+v", due)
+	}
+	if due, _ := s.ListRetryDue(time.Now().Add(2 * time.Hour)); len(due) != 2 {
+		t.Fatalf("due later: %d", len(due))
+	}
+}

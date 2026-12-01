@@ -1075,6 +1075,12 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 		}); err != nil {
 			logger.Warn("failed to register cert renew task", "error", err)
 		}
+		if err := cronManager.RegisterTask("cert_retry", 1, "Retry failed managed certificates on their backoff schedule", "*/5 * * * *", func() error {
+			managedCertService.RetryFailed()
+			return nil
+		}); err != nil {
+			logger.Warn("failed to register cert retry task", "error", err)
+		}
 	}
 	if cronManager != nil {
 		reconcileEvery := cfg.DNSReconcileMinutes

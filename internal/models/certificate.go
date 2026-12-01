@@ -62,6 +62,9 @@ type Certificate struct {
 	AutoRenew      bool     `json:"auto_renew" gorm:"not null;default:false"`
 	Status         string   `json:"status" gorm:"not null;default:active"` // active | issuing | failed
 	LastError      string   `json:"last_error,omitempty"`
+	// IssueAttempts counts consecutive failed issuances; NextRetryAt is when a failed one is tried again by itself.
+	IssueAttempts int        `json:"issue_attempts" gorm:"not null;default:0"`
+	NextRetryAt   *time.Time `json:"next_retry_at,omitempty" gorm:"index"`
 
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`

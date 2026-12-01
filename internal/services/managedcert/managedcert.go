@@ -46,8 +46,12 @@ var (
 )
 
 const (
-	// issueTimeout bounds one issuance (DNS propagation + ACME validation).
-	issueTimeout = 5 * time.Minute
+	// issueOverhead bounds one issuance beyond its DNS propagation wait (ordering, validation, download).
+	issueOverhead = 3 * time.Minute
+	// maxPropagation caps a provider's propagation ceiling so an issuance always ends.
+	maxPropagation = 15 * time.Minute
+	// staleIssuing is longer than any issuance can run, so a row still issuing after it was abandoned by a restart.
+	staleIssuing = maxPropagation + issueOverhead + 2*time.Minute
 	// challengeTTL is the TTL of the _acme-challenge TXT records we write.
 	challengeTTL = 60 * time.Second
 )
@@ -184,7 +188,7 @@ func (s *Service) reissue(workspaceID, certID uint) (*models.Certificate, error)
 		return nil, ErrNoProvider
 	}
 	// A process restart abandons an in-flight issuance, which would otherwise stay "issuing" forever.
-	cert, err = s.certs.BeginReissue(workspaceID, certID, time.Now().Add(-issueTimeout-time.Minute), *d.DNSProviderID, names)
+	cert, err = s.certs.BeginReissue(workspaceID, certID, time.Now().Add(-staleIssuing), *d.DNSProviderID, names)
 	if err != nil {
 		return nil, err
 	}
@@ -200,15 +204,54 @@ func namesOf(c models.Certificate) []string {
 	return c.DNSNames
 }
 
-func (s *Service) issue(workspaceID, certID uint, names []string, providerID *uint) {
-	ctx, cancel := context.WithTimeout(context.Background(), issueTimeout)
-	defer cancel()
+// retrySchedule spaces automatic retries so a failing domain stays well inside the CA's limit of 5 failed validations an hour.
+var retrySchedule = []time.Duration{10 * time.Minute, 30 * time.Minute, 2 * time.Hour, 6 * time.Hour, 24 * time.Hour}
 
+func retryDelay(attempts int) time.Duration {
+	i := min(max(attempts-1, 0), len(retrySchedule)-1)
+	return retrySchedule[i]
+}
+
+// RetryFailed tries failed certificates again once their retry is due; sequential since there are few.
+func (s *Service) RetryFailed() {
+	due, err := s.certs.ListRetryDue(time.Now())
+	if err != nil {
+		logger.Warn("managedcert: list retries failed", "error", err)
+		return
+	}
+	for i := range due {
+		c := due[i]
+		if !retriesItself(c) {
+			continue
+		}
+		logger.Info("managedcert: retrying", "cert", c.ID, "name", c.Name, "attempt", c.IssueAttempts+1)
+		_, err := s.reissue(c.WorkspaceID, c.ID)
+		switch {
+		case err == nil, errors.Is(err, certificate.ErrIssuing):
+		default:
+			// The cause is recorded and the next retry pushed back, so a domain that lost its provider is not retried every run.
+			s.fail(c.WorkspaceID, c.ID, err)
+		}
+	}
+}
+
+// retriesItself is false for a renewal failure of a certificate that is not renewed automatically: that one waits for a person.
+func retriesItself(c models.Certificate) bool {
+	return c.AutoRenew || c.NotAfter.IsZero()
+}
+
+func (s *Service) issue(workspaceID, certID uint, names []string, providerID *uint) {
 	zone, prov, propagation, err := s.resolveZoneAndProvider(workspaceID, names, providerID)
 	if err != nil {
 		s.fail(workspaceID, certID, err)
 		return
 	}
+	if propagation <= 0 {
+		propagation = acme.DefaultPropagation
+	}
+	propagation = min(propagation, maxPropagation)
+	ctx, cancel := context.WithTimeout(context.Background(), propagation+issueOverhead)
+	defer cancel()
 	acct, err := s.account()
 	if err != nil {
 		s.fail(workspaceID, certID, fmt.Errorf("acme account: %w", err))
@@ -236,7 +279,11 @@ func (s *Service) issue(workspaceID, certID uint, names []string, providerID *ui
 
 func (s *Service) fail(workspaceID, certID uint, cause error) {
 	logger.Warn("managedcert: issuance failed", "cert", certID, "error", cause)
-	_ = s.certs.FailManaged(workspaceID, certID, cause.Error())
+	retry := retryDelay
+	if c, err := s.certs.Get(workspaceID, certID); err == nil && !retriesItself(*c) {
+		retry = nil
+	}
+	_ = s.certs.FailManaged(workspaceID, certID, cause.Error(), retry)
 }
 
 func (s *Service) resolveZoneAndProvider(workspaceID uint, names []string, providerID *uint) (string, dns.Provider, time.Duration, error) {

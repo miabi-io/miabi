@@ -40,6 +40,14 @@ func (r *CertificateRepository) Create(cert *models.Certificate) error {
 }
 func (r *CertificateRepository) Update(cert *models.Certificate) error { return r.db.Save(cert).Error }
 
+// ListRetryDue returns failed ACME certificates whose next retry has come; rows from before retries were scheduled count as due.
+func (r *CertificateRepository) ListRetryDue(now time.Time) ([]models.Certificate, error) {
+	var out []models.Certificate
+	err := r.db.Where("source = ? AND status = ? AND (next_retry_at IS NULL OR next_retry_at <= ?)",
+		models.CertSourceACME, models.CertStatusFailed, now).Order("id").Find(&out).Error
+	return out, err
+}
+
 // ClaimReissue marks a managed certificate issuing unless an issuance started after staleBefore is still running.
 func (r *CertificateRepository) ClaimReissue(workspaceID, id uint, staleBefore time.Time) (bool, error) {
 	res := r.db.Model(&models.Certificate{}).

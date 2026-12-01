@@ -1241,7 +1241,8 @@
     "requestedNames": "Nombres solicitados",
     "failedHint": "El último intento falló. Un cambio de DNS puede tardar unos minutos en llegar a todos los resolvers: reintenta cuando el registro del desafío sea visible, o revisa la conexión del proveedor DNS del dominio.",
     "renewTitle": "¿Renovar este certificado?",
-    "renewConfirm": "Se solicita ahora un nuevo certificado a través del proveedor DNS del dominio. El actual se sigue sirviendo hasta que llegue. Las autoridades de certificación limitan con qué frecuencia se emiten los mismos nombres, así que renueva solo cuando haga falta."
+    "renewConfirm": "Se solicita ahora un nuevo certificado a través del proveedor DNS del dominio. El actual se sigue sirviendo hasta que llegue. Las autoridades de certificación limitan con qué frecuencia se emiten los mismos nombres, así que renueva solo cuando haga falta.",
+    "nextRetry": "Miabi lo vuelve a intentar por sí mismo {when}."
   },
   "changePassword": {
     "atLeastCharacters": "Al menos {n} caracteres",

@@ -1241,7 +1241,8 @@
     "requestedNames": "Angeforderte Namen",
     "failedHint": "Der letzte Versuch ist fehlgeschlagen. DNS-Änderungen können einige Minuten brauchen, bis alle Resolver sie sehen: Versuchen Sie es erneut, sobald der Challenge-Eintrag sichtbar ist, oder prüfen Sie die Verbindung zum DNS-Anbieter der Domain.",
     "renewTitle": "Dieses Zertifikat erneuern?",
-    "renewConfirm": "Über den DNS-Anbieter der Domain wird jetzt ein neues Zertifikat angefordert. Das aktuelle wird weiter ausgeliefert, bis es da ist. Zertifizierungsstellen begrenzen, wie oft dieselben Namen ausgestellt werden, also erneuern Sie nur bei Bedarf."
+    "renewConfirm": "Über den DNS-Anbieter der Domain wird jetzt ein neues Zertifikat angefordert. Das aktuelle wird weiter ausgeliefert, bis es da ist. Zertifizierungsstellen begrenzen, wie oft dieselben Namen ausgestellt werden, also erneuern Sie nur bei Bedarf.",
+    "nextRetry": "Miabi versucht es {when} von selbst erneut."
   },
   "changePassword": {
     "atLeastCharacters": "Mindestens {n} Zeichen",

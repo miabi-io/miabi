@@ -1241,7 +1241,8 @@
     "requestedNames": "请求的名称",
     "failedHint": "上次尝试失败。DNS 更改可能需要几分钟才能传播到所有解析器：请在质询记录可见后重试，或检查该域名的 DNS 提供商连接。",
     "renewTitle": "续期此证书？",
-    "renewConfirm": "现在将通过该域名的 DNS 提供商申请新证书。新证书签发前，当前证书会继续使用。证书颁发机构会限制同一名称的签发频率，请仅在需要时续期。"
+    "renewConfirm": "现在将通过该域名的 DNS 提供商申请新证书。新证书签发前，当前证书会继续使用。证书颁发机构会限制同一名称的签发频率，请仅在需要时续期。",
+    "nextRetry": "Miabi 会在 {when} 自动重试。"
   },
   "changePassword": {
     "atLeastCharacters": "至少 {n} 个字符",
