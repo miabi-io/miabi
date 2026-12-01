@@ -26,7 +26,7 @@ type InvitationPreview struct {
 // PendingInvitationByToken returns the invitation for a raw token while it can still be accepted.
 func (s *Service) PendingInvitationByToken(rawToken string) (*models.WorkspaceInvitation, error) {
 	inv, err := s.repo.FindInvitationByHash(hashToken(rawToken))
-	if err != nil || inv.Status != models.InvitationStatusPending || time.Now().After(inv.ExpiresAt) {
+	if err != nil || inv.Status != models.InvitationStatusPending || time.Now().After(inv.ExpiresAt) || s.isSystem(inv.WorkspaceID) {
 		return nil, ErrInvalidInvite
 	}
 	return inv, nil

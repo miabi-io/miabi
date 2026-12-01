@@ -144,7 +144,7 @@ func (h *CustomRoleHandler) AssignMember(c *okapi.Context, req *AssignCustomRole
 		case errors.Is(err, gorm.ErrRecordNotFound):
 			return c.AbortNotFound("member not found")
 		case errors.Is(err, workspace.ErrOutranked), errors.Is(err, workspace.ErrRoleAboveSelf),
-			errors.Is(err, workspace.ErrWorkspaceLimitReached):
+			errors.Is(err, workspace.ErrWorkspaceLimitReached), errors.Is(err, workspace.ErrSystemRoleFloor):
 			return c.AbortForbidden(err.Error(), err)
 		case errors.Is(err, workspace.ErrLastOwner):
 			return c.AbortWithError(409, err)

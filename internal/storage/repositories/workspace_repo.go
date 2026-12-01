@@ -53,6 +53,16 @@ func (r *WorkspaceRepository) Update(ws *models.Workspace) error {
 	return r.db.Save(ws).Error
 }
 
+func (r *WorkspaceRepository) SetOwner(workspaceID, userID uint) error {
+	return r.db.Model(&models.Workspace{}).Where("id = ?", workspaceID).Update("owner_id", userID).Error
+}
+
+func (r *WorkspaceRepository) IsSystem(id uint) (bool, error) {
+	var n int64
+	err := r.db.Model(&models.Workspace{}).Where("id = ? AND system = ?", id, true).Count(&n).Error
+	return n > 0, err
+}
+
 // Order matters: rows holding a foreign key are deleted before the rows they reference.
 func (r *WorkspaceRepository) Delete(id uint) error {
 	return r.db.Transaction(func(tx *gorm.DB) error {

@@ -501,6 +501,18 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 		}
 	}
 	auditLogger := audit.NewLogger(auditRepo, bus)
+	workspaceService.SetAudit(auditLogger)
+	syncSystemMember := func(userID uint) {
+		if err := workspaceService.SyncSystemMember(userID); err != nil {
+			logger.Warn("system workspace: membership sync failed", "user", userID, "error", err)
+		}
+	}
+	// Converges installs that predate the rule and any role change made outside the hooked paths.
+	if err := workspaceService.SyncSystemMembers(); err != nil {
+		logger.Warn("system workspace: membership sync failed", "error", err)
+	}
+	oauthService.SetRoleListener(syncSystemMember)
+	directoryService.SetRoleListener(syncSystemMember)
 	groupSyncer := groupsync.New(workspaceRepo, userRepo, workspaceService.CanOwnAnother, func(userID uint, e groupsync.Event) {
 		var wsID *uint
 		if e.WorkspaceID != 0 {
@@ -509,6 +521,7 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 		auditLogger.Record(audit.Entry{ActorID: &userID, WorkspaceID: wsID, Action: e.Action, TargetType: "user",
 			TargetID: strconv.FormatUint(uint64(userID), 10), Metadata: e.Detail})
 	})
+	groupSyncer.SetRoleListener(syncSystemMember)
 	oauthService.SetGroupSync(func(p *models.OAuthProvider, user *models.User, groups []string) {
 		if !ee.Has(enterprise.FlagSSOGroupMapping) {
 			return
@@ -1043,6 +1056,12 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 	billingService.SetExternal(externalDeps(clusterService, workspaceRepo, domainService, domainRepo,
 		repositories.NewCertificateRepository(db), managedCertService))
 	if cronManager != nil {
+		if err := cronManager.RegisterTask("system_workspace_members", 1, "Keep the system workspace's members equal to the platform admins", "*/10 * * * *",
+			workspaceService.SyncSystemMembers); err != nil {
+			logger.Warn("failed to register system workspace membership task", "error", err)
+		}
+	}
+	if cronManager != nil {
 		if err := cronManager.RegisterTask("billing_external_domain", 1, "Issue and serve the console-managed external domain's wildcard certificate", "*/5 * * * *", func() error {
 			return billingService.ReconcileExternal(context.Background())
 		}); err != nil {
@@ -1439,7 +1458,8 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 		}, poolStats, repositories.NewNetworkAllocationRepository(db)),
 		v1:              app.Group("/api/v1"),
 		authenticate:    middlewares.Authenticate(jwtAuth, apiKeyService, userRepo, appRepo),
-		scope:           middlewares.WorkspaceScope(workspaceRepo, customRoleRepo, restrictionService, appRepo),
+		scope:           middlewares.WorkspaceScope(workspaceRepo, customRoleRepo, restrictionService,
+			&middlewares.SystemUnlock{Users: userRepo, Gate: elevationService}, appRepo),
 		scopeMode:       scopeMode,
 		audit:           auditLogger,
 		systemAdmin:     middlewares.RequireSystemAdmin(userRepo, elevationService),
@@ -1613,6 +1633,11 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 	r.h.workspace.SetMailer(platformMailer)
 	r.h.adminUser.SetMailer(platformMailer)
 	r.h.adminUser.SetUserGuard(billingService.GuardServiceUser)
+	r.h.adminUser.SetRoleListener(func(userID uint) {
+		if err := workspaceService.SyncSystemMember(userID); err != nil {
+			logger.Warn("system workspace: membership sync failed", "user", userID, "error", err)
+		}
+	})
 	r.h.auth.SetLoginTokens(loginTokenService)
 	passkeyRepo := repositories.NewPasskeyRepository(db)
 	r.h.auth.SetPasskeys(newPasskeyService(cfg, redisClient, passkeyRepo), passkeyRepo)

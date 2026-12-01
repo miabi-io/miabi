@@ -31,6 +31,7 @@ import (
 
 var (
 	ErrNotMember          = errors.New("you are not a member of this workspace")
+	ErrSystemDefault      = errors.New("the system workspace cannot be your default workspace")
 	ErrInvalidTheme       = errors.New("theme must be one of: system, light, dark")
 	ErrInvalidAccent      = errors.New("accent must be one of: default, blue, indigo, slate, orange, lime")
 	ErrInvalidLocale      = fmt.Errorf("locale must be one of: %s", strings.Join(models.Locales(), ", "))
@@ -41,6 +42,7 @@ var (
 
 type Members interface {
 	FindMember(workspaceID, userID uint) (*models.WorkspaceMember, error)
+	IsSystem(id uint) (bool, error)
 }
 
 type Users interface {
@@ -196,6 +198,9 @@ func (s *Service) SetDefaultWorkspace(userID uint, workspaceID *uint) error {
 		if _, err := s.members.FindMember(*workspaceID, userID); err != nil {
 			return ErrNotMember
 		}
+		if system, err := s.members.IsSystem(*workspaceID); err != nil || system {
+			return ErrSystemDefault
+		}
 	}
 	return s.users.SetDefaultWorkspace(userID, workspaceID)
 }
@@ -204,6 +209,11 @@ func (s *Service) AdoptFirstWorkspace(userID, workspaceID uint) {
 	user, err := s.users.FindByID(userID)
 	if err != nil || user.DefaultWorkspaceID != nil {
 		return
+	}
+	if s.members != nil {
+		if system, err := s.members.IsSystem(workspaceID); err != nil || system {
+			return
+		}
 	}
 	_ = s.users.SetDefaultWorkspace(userID, &workspaceID)
 }

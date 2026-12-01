@@ -5613,7 +5613,9 @@
     "testing": "Wird getestet…",
     "deletionFailed": "Löschen fehlgeschlagen",
     "deleting": "{name} wird gelöscht",
-    "notFullyDeleted": "Der Arbeitsbereich konnte nicht vollständig gelöscht werden."
+    "notFullyDeleted": "Der Arbeitsbereich konnte nicht vollständig gelöscht werden.",
+    "platformAdminBadge": "Plattform-Admin",
+    "systemMembersNote": "Die Mitglieder des System-Arbeitsbereichs sind die Plattform-Admins. Wer zum Plattform-Admin befördert wird, kommt hier als Admin hinzu; wer zurückgestuft wird, wird entfernt. Das ändern Sie unter Admin → Users."
   },
   "adminUnlock": {
     "title": "Admin-Konsole entsperren",

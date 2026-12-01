@@ -5613,7 +5613,9 @@
     "testing": "Testando…",
     "deletionFailed": "Falha na exclusão",
     "deleting": "Excluindo {name}",
-    "notFullyDeleted": "Não foi possível excluir completamente o espaço de trabalho."
+    "notFullyDeleted": "Não foi possível excluir completamente o espaço de trabalho.",
+    "platformAdminBadge": "Admin da plataforma",
+    "systemMembersNote": "Os membros do espaço de trabalho do sistema são os administradores da plataforma. Promover um usuário a administrador da plataforma o adiciona aqui como admin, e rebaixá-lo o remove. Altere isso em Admin → Users."
   },
   "adminUnlock": {
     "title": "Desbloquear o console de administração",

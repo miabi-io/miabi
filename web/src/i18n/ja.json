@@ -5613,7 +5613,9 @@
     "testing": "テスト中…",
     "deletionFailed": "削除に失敗しました",
     "deleting": "{name} を削除中",
-    "notFullyDeleted": "ワークスペースを完全には削除できませんでした。"
+    "notFullyDeleted": "ワークスペースを完全には削除できませんでした。",
+    "platformAdminBadge": "プラットフォーム管理者",
+    "systemMembersNote": "システムワークスペースのメンバーはプラットフォーム管理者です。ユーザーをプラットフォーム管理者に昇格すると管理者としてここに追加され、降格すると削除されます。Admin → Users で変更してください。"
   },
   "adminUnlock": {
     "title": "管理コンソールのロックを解除",

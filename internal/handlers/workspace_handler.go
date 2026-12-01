@@ -450,7 +450,8 @@ func (h *WorkspaceHandler) mapWorkspaceErr(c *okapi.Context, err error) error {
 		return c.AbortBadRequest("invalid role")
 	case errors.Is(err, workspace.ErrServiceAccountOwner):
 		return c.AbortBadRequest(err.Error())
-	case errors.Is(err, workspace.ErrOutranked), errors.Is(err, workspace.ErrRoleAboveSelf):
+	case errors.Is(err, workspace.ErrOutranked), errors.Is(err, workspace.ErrRoleAboveSelf),
+		errors.Is(err, workspace.ErrSystemMembership), errors.Is(err, workspace.ErrSystemRoleFloor):
 		return c.AbortForbidden(err.Error(), err)
 	default:
 		return c.AbortInternalServerError("workspace operation failed", err)

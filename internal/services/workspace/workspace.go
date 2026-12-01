@@ -92,6 +92,7 @@ type Service struct {
 	// creationMode returns the platform workspace creation mode; see SetCreationPolicy.
 	creationMode func() string
 	consoleURL   func() string
+	audit        AuditRecorder
 }
 
 func NewService(repo *repositories.WorkspaceRepository, users *repositories.UserRepository, nets NetworkEnsurer) *Service {
@@ -512,6 +513,9 @@ func (s *Service) UpdateMemberRole(workspaceID uint, actor models.WorkspaceRole,
 	if !role.Valid() {
 		return ErrInvalidRole
 	}
+	if !role.AtLeast(models.WorkspaceRoleAdmin) && s.isSystem(workspaceID) && s.isHuman(userID) {
+		return ErrSystemRoleFloor
+	}
 	if err := s.guardRank(workspaceID, actor, userID, &role); err != nil {
 		return err
 	}
@@ -532,6 +536,10 @@ func (s *Service) AssignCustomRole(workspaceID uint, actor models.WorkspaceRole,
 	if !baseRole.Valid() {
 		return ErrInvalidRole
 	}
+	// A custom role can withhold permissions, which would put a platform admin below admin.
+	if s.isSystem(workspaceID) && s.isHuman(userID) {
+		return ErrSystemRoleFloor
+	}
 	if err := s.guardRank(workspaceID, actor, userID, &baseRole); err != nil {
 		return err
 	}
@@ -549,6 +557,9 @@ func (s *Service) AssignCustomRole(workspaceID uint, actor models.WorkspaceRole,
 }
 
 func (s *Service) RemoveMember(workspaceID uint, actor models.WorkspaceRole, userID uint) error {
+	if s.isSystem(workspaceID) && s.isHuman(userID) {
+		return ErrSystemMembership
+	}
 	if err := s.guardRank(workspaceID, actor, userID, nil); err != nil {
 		return err
 	}
@@ -583,6 +594,9 @@ func (s *Service) Invite(workspaceID uint, actor models.WorkspaceRole, inviterID
 	}
 	if !actor.Valid() || role.Rank() > actor.Rank() {
 		return "", nil, ErrRoleAboveSelf
+	}
+	if s.isSystem(workspaceID) {
+		return "", nil, ErrSystemMembership
 	}
 	email = strings.ToLower(strings.TrimSpace(email))
 
@@ -683,6 +697,9 @@ func (s *Service) AcceptByID(invitationID, userID uint) (*models.Workspace, erro
 func (s *Service) acceptInvitation(inv *models.WorkspaceInvitation, userID uint) (*models.Workspace, error) {
 	if inv.Status != models.InvitationStatusPending || time.Now().After(inv.ExpiresAt) {
 		return nil, ErrInvalidInvite
+	}
+	if s.isSystem(inv.WorkspaceID) {
+		return nil, ErrSystemMembership
 	}
 	if _, err := s.repo.FindMember(inv.WorkspaceID, userID); err == nil {
 		return nil, ErrAlreadyMember

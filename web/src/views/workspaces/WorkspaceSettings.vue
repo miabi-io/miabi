@@ -33,6 +33,7 @@ const notify = useNotificationStore()
 const auth = useAuthStore()
 
 const roles: WorkspaceRole[] = ['owner', 'admin', 'developer', 'viewer']
+const platformRoles: WorkspaceRole[] = ['owner', 'admin']
 type Tab = 'settings' | 'members' | 'service-accounts' | 'roles' | 'usage' | 'backup' | 'portability' | 'migration' | 'encryption' | 'notifications'
 const allTabs: { id: Tab; label: string; icon: string; admin?: boolean }[] = [
   { id: 'settings', label: 'wsSettings.tab.general', icon: 'mdi-cog-outline' },
@@ -179,6 +180,8 @@ const wsTrait = computed(() =>
 
 // Members + invitations
 const members = ref<Member[]>([])
+// The platform admin role decides these memberships; only service accounts are managed here.
+const platformMember = (m: Member) => isSystemWs.value && m.user.kind !== 'service'
 const invitations = ref<Invitation[]>([])
 const invite = ref<{ email: string; role: WorkspaceRole }>({ email: '', role: 'developer' })
 const inviteToken = ref<string | null>(null)
@@ -705,6 +708,12 @@ watch(activeTab, (t) => loadTab(t))
     <template v-else-if="activeTab === 'members'">
       <div class="card mb-4">
         <div class="card-header"><h2>{{ $t('wsSettings.members') }}</h2></div>
+        <div v-if="isSystemWs" class="card-body" style="padding-bottom: 0">
+          <div class="app-banner app-banner--info">
+            <span class="mdi mdi-shield-account-outline app-banner-icon"></span>
+            <div class="app-banner-content"><p class="app-banner-text">{{ $t('wsSettings.systemMembersNote') }}</p></div>
+          </div>
+        </div>
         <div class="table-wrapper">
           <table>
             <thead><tr><th>{{ $t('wsSettings.member') }}</th><th>{{ $t('wsSettings.role') }}</th><th></th></tr></thead>
@@ -718,7 +727,8 @@ watch(activeTab, (t) => loadTab(t))
                         {{ m.user.name }}
                         <span v-if="m.user.kind === 'service'" class="badge badge-neutral sa-badge" :title="$t('wsSettings.serviceAccountHint')">
                           <span class="mdi mdi-robot-outline"></span>{{ $t('wsSettings.serviceAccount') }}</span>
-                        <span v-if="m.managed_by" class="badge badge-info sa-badge">{{ $t('operator.managedBy', { provider: m.managed_by }) }}</span>
+                        <span v-if="m.managed_by === 'platform-admin'" class="badge badge-info sa-badge">{{ $t('wsSettings.platformAdminBadge') }}</span>
+                        <span v-else-if="m.managed_by" class="badge badge-info sa-badge">{{ $t('operator.managedBy', { provider: m.managed_by }) }}</span>
                       </span>
                       <span class="cell-sub">{{ m.user.kind === 'service' && m.user.username ? '@' + m.user.username : m.user.email }}</span>
                     </span>
@@ -726,15 +736,15 @@ watch(activeTab, (t) => loadTab(t))
                 </td>
                 <td>
                   <select v-if="isAdmin" class="form-select" style="max-width: 170px" :aria-label="$t('wsSettings.memberRole')" :value="m.custom_role_id ? 'custom:' + m.custom_role_id : m.role" @change="changeRole(m.user_id, ($event.target as HTMLSelectElement).value)">
-                    <option v-for="r in (m.user.kind === 'service' ? roles.filter((x) => x !== 'owner') : roles)" :key="r" :value="r">{{ r }}</option>
-                    <optgroup v-if="customRoleList.length" :label="$t('wsSettings.customRoles')">
+                    <option v-for="r in (platformMember(m) ? platformRoles : m.user.kind === 'service' ? roles.filter((x) => x !== 'owner') : roles)" :key="r" :value="r">{{ r }}</option>
+                    <optgroup v-if="customRoleList.length && !platformMember(m)" :label="$t('wsSettings.customRoles')">
                       <option v-for="cr in customRoleList" :key="cr.id" :value="'custom:' + cr.id">{{ cr.name }}</option>
                     </optgroup>
                   </select>
                   <span v-else class="badge badge-neutral">{{ m.custom_role_id ? (customRoleList.find((c) => c.id === m.custom_role_id)?.name ?? m.role) : m.role }}</span>
                 </td>
                 <td class="text-right">
-                  <button v-if="isAdmin && m.role !== 'owner'" class="btn-icon btn-icon-danger" :title="$t('action.remove')" :aria-label="$t('action.remove')" @click="removeMember(m.user_id, m.user.name)">
+                  <button v-if="isAdmin && m.role !== 'owner' && !platformMember(m)" class="btn-icon btn-icon-danger" :title="$t('action.remove')" :aria-label="$t('action.remove')" @click="removeMember(m.user_id, m.user.name)">
                     <span class="mdi mdi-account-remove-outline"></span>
                   </button>
                 </td>
@@ -745,7 +755,7 @@ watch(activeTab, (t) => loadTab(t))
         </div>
       </div>
 
-      <div v-if="isAdmin" class="card">
+      <div v-if="isAdmin && !isSystemWs" class="card">
         <div class="card-header"><h2>{{ $t('wsSettings.inviteAMember') }}</h2></div>
         <div class="card-body">
           <form class="invite-form" @submit.prevent="sendInvite">

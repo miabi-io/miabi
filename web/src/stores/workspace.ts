@@ -70,8 +70,11 @@ export const useWorkspaceStore = defineStore('workspace', () => {
 
   // The list is newest-first, but a user's oldest workspace is almost always their primary one.
   function oldestWorkspaceId(): number | null {
-    if (workspaces.value.length === 0) return null
-    return workspaces.value[workspaces.value.length - 1].id
+    // The system workspace holds platform infrastructure, so it is only the fallback of last resort.
+    const regular = workspaces.value.filter((w) => !w.system)
+    const pool = regular.length ? regular : workspaces.value
+    if (pool.length === 0) return null
+    return pool[pool.length - 1].id
   }
 
   // Separate from setWorkspace: switching is navigation, the default is a deliberate choice.

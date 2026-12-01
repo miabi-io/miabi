@@ -49,7 +49,11 @@ type Service struct {
 	users      *repositories.UserRepository
 	workspaces *repositories.WorkspaceRepository
 	ldap       *repositories.LDAPRepository
+	// roleChanged runs after a sign-in that may have set the platform role; nil skips it.
+	roleChanged func(userID uint)
 }
+
+func (s *Service) SetRoleListener(f func(userID uint)) { s.roleChanged = f }
 
 func NewService(ee enterprise.EE, users *repositories.UserRepository, workspaces *repositories.WorkspaceRepository, ldap *repositories.LDAPRepository) *Service {
 	return &Service{ee: ee, users: users, workspaces: workspaces, ldap: ldap}
@@ -75,6 +79,9 @@ func (s *Service) Login(ctx context.Context, identifier, password string) (*mode
 	// Best-effort: a mapping failure must never block an otherwise-valid login.
 	if err := s.reconcile(user, ident); err != nil {
 		logger.Warn("directory: group reconciliation failed", "user", user.ID, "error", err)
+	}
+	if s.roleChanged != nil {
+		s.roleChanged(user.ID)
 	}
 	return user, nil
 }
@@ -178,6 +185,9 @@ func (s *Service) reconcile(user *models.User, ident enterprise.LDAPIdentity) er
 	}
 
 	for wsID := range managed {
+		if system, err := s.workspaces.IsSystem(wsID); err != nil || system {
+			continue
+		}
 		role, want := desired[wsID]
 		member, merr := s.workspaces.FindMember(wsID, user.ID)
 		switch {

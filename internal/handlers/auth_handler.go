@@ -673,6 +673,9 @@ func (h *AuthHandler) SetDefaultWorkspace(c *okapi.Context, req *SetDefaultWorks
 		if errors.Is(err, usersettings.ErrNotMember) {
 			return c.AbortForbidden(err.Error())
 		}
+		if errors.Is(err, usersettings.ErrSystemDefault) {
+			return c.AbortBadRequest(err.Error())
+		}
 		return c.AbortInternalServerError("failed to set the default workspace", err)
 	}
 	ws, err := h.userSettings.DefaultWorkspace(userID)
