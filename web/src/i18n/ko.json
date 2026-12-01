@@ -5613,7 +5613,9 @@
     "testing": "테스트 중…",
     "deletionFailed": "삭제 실패",
     "deleting": "{name} 삭제 중",
-    "notFullyDeleted": "워크스페이스를 완전히 삭제할 수 없습니다."
+    "notFullyDeleted": "워크스페이스를 완전히 삭제할 수 없습니다.",
+    "platformAdminBadge": "플랫폼 관리자",
+    "systemMembersNote": "시스템 워크스페이스의 멤버는 플랫폼 관리자입니다. 사용자를 플랫폼 관리자로 승격하면 관리자로 여기에 추가되고, 강등하면 제거됩니다. Admin → Users에서 변경하세요."
   },
   "adminUnlock": {
     "title": "관리 콘솔 잠금 해제",

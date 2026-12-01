@@ -107,7 +107,7 @@ func TestAdminWorkspaceLifecycle(t *testing.T) {
 	}
 
 	// The workspace-scoped API a member uses, behind the same gate as production.
-	scope := okapi.UseMiddleware(middlewares.WorkspaceScope(wsRepo, nil, restrictions))
+	scope := okapi.UseMiddleware(middlewares.WorkspaceScope(wsRepo, nil, restrictions, nil))
 	member := okapi.UseMiddleware(asUser(owner.ID))
 	okHandler := func(c *okapi.Context) error { return c.JSON(http.StatusOK, map[string]string{"ok": "1"}) }
 	app.Get("/api/v1/workspaces/{workspace}/apps", okHandler, member, scope)

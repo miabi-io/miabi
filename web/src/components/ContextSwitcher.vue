@@ -30,6 +30,9 @@ const label = computed(() => (isAdminConsole.value ? t('switcher.platform') : ws
 
 // An icon, not a word, so the workspace name survives; the label is on the tooltip and aria-label.
 const traitOf = (w: { system?: boolean; privileged?: boolean }) => workspaceTrait(w, t)
+// The system workspace is reached from its own entry, so it does not crowd the list of everyday workspaces.
+const listed = computed(() => ws.workspaces.filter((w) => !w.system || (!isAdminConsole.value && w.id === ws.currentWorkspaceId)))
+const systemWorkspace = computed(() => ws.workspaces.find((w) => w.system && !listed.value.includes(w)) ?? null)
 const currentTrait = computed(() => (ws.currentWorkspace ? traitOf(ws.currentWorkspace) : null))
 const initial = computed(() => {
   if (isAdminConsole.value) return 'P'
@@ -99,7 +102,7 @@ function leaveAdmin() {
 
     <Transition name="dropdown">
       <div v-if="open" class="ws-switcher-dropdown">
-        <div v-for="w in ws.workspaces" :key="w.id" class="ws-switcher-option"
+        <div v-for="w in listed" :key="w.id" class="ws-switcher-option"
           :class="{ active: !isAdminConsole && ws.currentWorkspaceId === w.id }" @click="switchWorkspace(w.id)">
           <div class="ws-avatar-sm" :class="traitOf(w) ? `ws-avatar-${traitOf(w)!.key}` : ''"
             :title="traitOf(w)?.title">
@@ -114,12 +117,15 @@ function leaveAdmin() {
           <span v-if="w.role" class="ws-role-badge">{{ w.role }}</span>
           <span v-if="auth.user?.default_workspace_id === w.id" class="mdi mdi-pin ws-default-pin"
             :title="t('switcher.defaultWorkspace')"></span>
-          <button v-else class="mdi mdi-pin-outline ws-default-set" :title="t('switcher.makeDefault')"
+          <button v-else-if="!w.system" class="mdi mdi-pin-outline ws-default-set" :title="t('switcher.makeDefault')"
             :aria-label="t('switcher.makeDefault')" @click.stop="makeDefaultWorkspace(w.id)"></button>
         </div>
-        <div v-if="!ws.workspaces.length" class="ws-switcher-empty">{{ t('switcher.empty') }}</div>
+        <div v-if="!listed.length" class="ws-switcher-empty">{{ t('switcher.empty') }}</div>
 
         <div class="ws-switcher-divider"></div>
+        <div v-if="systemWorkspace" class="ws-switcher-action" @click="switchWorkspace(systemWorkspace.id)">
+          <span class="mdi" :class="traitOf(systemWorkspace)?.icon ?? 'mdi-cog-outline'"></span><span>{{ systemWorkspace.display_name || systemWorkspace.name }}</span>
+        </div>
         <div v-if="auth.canCreateWorkspace" class="ws-switcher-action" @click="go('/workspaces?create=1')">
           <span class="mdi mdi-plus"></span><span>{{ t('switcher.create') }}</span>
         </div>

@@ -187,8 +187,8 @@ function toggleRole() {
   confirmAction.value = {
     title: promoting ? 'Promote user?' : 'Demote user?',
     message: promoting
-      ? `Promote ${user.value.name} to admin?`
-      : `Demote ${user.value.name} to user?`,
+      ? `Promote ${user.value.name} to admin? They also join the Miabi System workspace as an admin.`
+      : `Demote ${user.value.name} to user? They also leave the Miabi System workspace.`,
     confirmLabel: promoting ? 'Promote' : 'Demote',
     variant: 'primary',
     run: async () => {

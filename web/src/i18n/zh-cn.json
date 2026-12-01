@@ -5613,7 +5613,9 @@
     "testing": "测试中…",
     "deletionFailed": "删除失败",
     "deleting": "正在删除 {name}",
-    "notFullyDeleted": "工作区未能完全删除。"
+    "notFullyDeleted": "工作区未能完全删除。",
+    "platformAdminBadge": "平台管理员",
+    "systemMembersNote": "系统工作区的成员就是平台管理员。将用户提升为平台管理员会以管理员身份将其加入此处，降级则会将其移除。请在 Admin → Users 中更改。"
   },
   "adminUnlock": {
     "title": "解锁管理控制台",

@@ -100,9 +100,11 @@ type Service struct {
 	membershipGate func(userID uint) error
 	// groupSync applies a provider's group claim after sign-in (Enterprise); nil skips it.
 	groupSync func(p *models.OAuthProvider, user *models.User, groups []string)
-	redis     *redis.Client
-	http      *http.Client
-	jwks      jwksCache
+	// roleChanged runs after an account is created, since the first one becomes the platform admin; nil skips it.
+	roleChanged func(userID uint)
+	redis       *redis.Client
+	http        *http.Client
+	jwks        jwksCache
 }
 
 func NewService(providers *repositories.OAuthProviderRepository, users *repositories.UserRepository, identities *repositories.UserIdentityRepository, redisClient *redis.Client) *Service {
@@ -354,6 +356,7 @@ func (s *Service) Authenticate(ctx context.Context, p *models.OAuthProvider, cod
 	}
 	s.autoJoinWorkspace(p, newUser.ID)
 	s.syncGroups(p, newUser, info)
+	s.notifyRole(newUser.ID)
 	return newUser, nil
 }
 
@@ -465,6 +468,9 @@ func (s *Service) autoJoinWorkspace(p *models.OAuthProvider, userID uint) {
 	if s.workspaces == nil || p.DefaultWorkspaceID == nil {
 		return
 	}
+	if system, err := s.workspaces.IsSystem(*p.DefaultWorkspaceID); err != nil || system {
+		return
+	}
 	role := p.DefaultRole
 	if !role.Valid() {
 		role = models.WorkspaceRoleViewer
@@ -513,7 +519,16 @@ func (s *Service) ProvisionSSOUser(ctx context.Context, email, name, username st
 	if err := s.users.Create(user); err != nil {
 		return nil, err
 	}
+	s.notifyRole(user.ID)
 	return user, nil
+}
+
+func (s *Service) SetRoleListener(f func(userID uint)) { s.roleChanged = f }
+
+func (s *Service) notifyRole(userID uint) {
+	if s.roleChanged != nil {
+		s.roleChanged(userID)
+	}
 }
 
 func (s *Service) exchange(ctx context.Context, p *models.OAuthProvider, code, redirectURI string) (*UserInfo, error) {

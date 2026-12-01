@@ -80,6 +80,15 @@ func (f *fakeWS) ListManagedBy(user uint, manager string) ([]models.WorkspaceMem
 	return out, nil
 }
 
+func (f *fakeWS) IsSystem(id uint) (bool, error) {
+	for _, w := range f.byName {
+		if w.ID == id {
+			return w.System, nil
+		}
+	}
+	return false, nil
+}
+
 type fakeUsers struct{ admins int64 }
 
 func (f *fakeUsers) Update(*models.User) error                    { return nil }
@@ -185,5 +194,21 @@ func TestExplicitRules(t *testing.T) {
 	s.Reconcile(Input{User: u, Manager: "okta", Groups: nil, Rules: rules})
 	if u.Role != models.SystemRoleUser || ws.members[key{1, user}] != nil {
 		t.Fatal("leaving the groups must demote and remove")
+	}
+}
+
+func TestExplicitRuleIgnoresSystemWorkspace(t *testing.T) {
+	s, ws, _ := setup()
+	var changed []uint
+	s.SetRoleListener(func(id uint) { changed = append(changed, id) })
+	system := uint(4)
+	input := in("ops")
+	input.Rules = []Rule{{Group: "ops", SystemAdmin: true, WorkspaceID: &system, Role: models.WorkspaceRoleViewer}}
+	s.Reconcile(input)
+	if ws.members[key{4, user}] != nil {
+		t.Fatal("an explicit rule granted the system workspace")
+	}
+	if input.User.Role != models.SystemRoleAdmin || len(changed) != 1 || changed[0] != user {
+		t.Fatalf("the rule's admin grant must still apply and be reported: role %s, listener %v", input.User.Role, changed)
 	}
 }

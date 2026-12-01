@@ -73,7 +73,12 @@ func (f *fakeSettings) Save(s *models.UserSetting) error {
 	return nil
 }
 
-type fakeMembers struct{ member map[[2]uint]bool }
+type fakeMembers struct {
+	member map[[2]uint]bool
+	system uint
+}
+
+func (f fakeMembers) IsSystem(id uint) (bool, error) { return f.system != 0 && id == f.system, nil }
 
 func (f fakeMembers) FindMember(workspaceID, userID uint) (*models.WorkspaceMember, error) {
 	if f.member[[2]uint{workspaceID, userID}] {
@@ -343,3 +348,16 @@ func TestGetResolvesALegacyLocale(t *testing.T) {
 }
 
 func ptrString(s string) *string { return &s }
+
+func TestSystemWorkspaceIsNeverTheDefault(t *testing.T) {
+	users := &fakeUsers{}
+	s := NewService(users, &fakeSettings{}, fakeMembers{member: map[[2]uint]bool{{3, 1}: true}, system: 3})
+	system := uint(3)
+	if err := s.SetDefaultWorkspace(1, &system); !errors.Is(err, ErrSystemDefault) {
+		t.Fatalf("defaulting to the system workspace = %v, want ErrSystemDefault", err)
+	}
+	s.AdoptFirstWorkspace(1, system)
+	if users.defaultWS[1] != nil {
+		t.Fatal("the system workspace was adopted as the default")
+	}
+}

@@ -1043,6 +1043,12 @@ func (r *restoreRun) jobEnv(env []wsbundle.EnvVar) models.JobEnv {
 
 // Never creates users: a bundle that could mint accounts would grant access by uploading a file.
 func (r *restoreRun) applyMembers() {
+	if system, err := r.svc.Workspaces.IsSystem(r.target); err != nil || system {
+		for _, m := range r.state.Members {
+			r.add("member", m.Email, "skipped", "the system workspace's members are the platform admins")
+		}
+		return
+	}
 	for _, m := range r.state.Members {
 		user, err := r.svc.Users.FindByEmail(m.Email)
 		if err != nil || user == nil {

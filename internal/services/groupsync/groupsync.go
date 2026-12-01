@@ -37,6 +37,7 @@ type Workspaces interface {
 	RemoveMember(workspaceID, userID uint) error
 	CountOwners(workspaceID uint) (int64, error)
 	ListManagedBy(userID uint, manager string) ([]models.WorkspaceMember, error)
+	IsSystem(id uint) (bool, error)
 }
 
 // Users promotes and demotes platform admins (*repositories.UserRepository).
@@ -79,12 +80,16 @@ type Syncer struct {
 	canOwn func(userID uint) error
 	// record receives every change; nil drops them.
 	record func(userID uint, e Event)
+	// roleChanged runs after the platform role changes; nil skips it.
+	roleChanged func(userID uint)
 }
 
 // New builds a Syncer.
 func New(workspaces Workspaces, users Users, canOwn func(userID uint) error, record func(userID uint, e Event)) *Syncer {
 	return &Syncer{workspaces: workspaces, users: users, canOwn: canOwn, record: record}
 }
+
+func (s *Syncer) SetRoleListener(f func(userID uint)) { s.roleChanged = f }
 
 func rank(r models.WorkspaceRole) int {
 	switch r {
@@ -140,6 +145,12 @@ func (s *Syncer) Reconcile(in Input) {
 	for _, r := range in.Rules {
 		if r.SystemAdmin {
 			adminManaged = true
+		}
+		// The platform admin role alone decides who is in the system workspace.
+		if r.WorkspaceID != nil {
+			if system, err := s.workspaces.IsSystem(*r.WorkspaceID); err != nil || system {
+				r.WorkspaceID = nil
+			}
 		}
 		if r.WorkspaceID != nil {
 			governed[*r.WorkspaceID] = true
@@ -272,6 +283,9 @@ func (s *Syncer) reconcileAdmin(u *models.User, want bool) {
 		return
 	}
 	s.emit(u.ID, Event{Action: "sso.group_sync.platform_role", Detail: map[string]any{"role": u.Role}})
+	if s.roleChanged != nil {
+		s.roleChanged(u.ID)
+	}
 }
 
 func (s *Syncer) emit(userID uint, e Event) {

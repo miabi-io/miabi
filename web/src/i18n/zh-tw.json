@@ -5613,7 +5613,9 @@
     "testing": "測試中…",
     "deletionFailed": "刪除失敗",
     "deleting": "正在刪除 {name}",
-    "notFullyDeleted": "無法完全刪除此工作區。"
+    "notFullyDeleted": "無法完全刪除此工作區。",
+    "platformAdminBadge": "平台管理員",
+    "systemMembersNote": "系統工作區的成員就是平台管理員。將使用者升級為平台管理員會以管理員身分將其加入此處，降級則會將其移除。請在 Admin → Users 中變更。"
   },
   "adminUnlock": {
     "title": "解鎖管理主控台",

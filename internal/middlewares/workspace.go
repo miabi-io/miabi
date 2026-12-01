@@ -29,12 +29,19 @@ import (
 	"github.com/google/uuid"
 	"github.com/jkaninda/okapi"
 	"github.com/miabi-io/miabi/internal/models"
+	"github.com/miabi-io/miabi/internal/services/elevation"
 	"github.com/miabi-io/miabi/internal/services/restriction"
 	"github.com/miabi-io/miabi/internal/storage/repositories"
 )
 
+// SystemUnlock puts writes in the system workspace behind the admin console unlock, since every platform admin is a member.
+type SystemUnlock struct {
+	Users *repositories.UserRepository
+	Gate  *elevation.Service
+}
+
 // The param resolves by shape: all-digits is an id, a uuid is a uid, otherwise the handle.
-func WorkspaceScope(repo *repositories.WorkspaceRepository, customRoles *repositories.CustomRoleRepository, gate *restriction.Service, apps ...AppRefResolver) okapi.Middleware {
+func WorkspaceScope(repo *repositories.WorkspaceRepository, customRoles *repositories.CustomRoleRepository, gate *restriction.Service, unlock *SystemUnlock, apps ...AppRefResolver) okapi.Middleware {
 	return func(c *okapi.Context) error {
 		userID := UserID(c)
 		if userID == 0 {
@@ -85,7 +92,19 @@ func WorkspaceScope(repo *repositories.WorkspaceRepository, customRoles *reposit
 			}
 			c.Set(CtxAppID, int(id))
 		}
-		if !safeMethod(c.Request().Method) && !ReadOnlyPost(c.Request().Method, c.Request().URL.Path) && !restrictionExempt(c.Request().Method, c.Request().URL.Path) {
+		write := !safeMethod(c.Request().Method) && !ReadOnlyPost(c.Request().Method, c.Request().URL.Path)
+		if write && unlock != nil && unlock.Gate != nil {
+			if system, err := repo.IsSystem(uint(wsID)); err != nil || system {
+				user, err := unlock.Users.FindByID(userID)
+				if err != nil {
+					return c.AbortForbidden("you are not a member of this workspace")
+				}
+				if err := checkElevation(c, unlock.Gate, user); err != nil {
+					return c.AbortForbidden(err.Error(), err)
+				}
+			}
+		}
+		if write && !restrictionExempt(c.Request().Method, c.Request().URL.Path) {
 			if err := gate.Allowed(uint(wsID), restriction.ActionWrite); err != nil {
 				status := http.StatusForbidden
 				var re *restriction.Error

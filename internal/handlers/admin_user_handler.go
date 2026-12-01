@@ -57,6 +57,16 @@ type AdminUserHandler struct {
 	graceDays  int
 	// guard refuses taking away a user the platform depends on, such as the locked billing service user.
 	guard func(*models.User) error
+	// roleChanged aligns the user's system workspace membership with their platform role; nil skips it.
+	roleChanged func(userID uint)
+}
+
+func (h *AdminUserHandler) SetRoleListener(fn func(userID uint)) { h.roleChanged = fn }
+
+func (h *AdminUserHandler) notifyRole(userID uint) {
+	if h.roleChanged != nil {
+		h.roleChanged(userID)
+	}
 }
 
 // SetUserGuard wires the check run before an account is deactivated, suspended or deleted.
@@ -412,6 +422,7 @@ func (h *AdminUserHandler) Create(c *okapi.Context, req *AdminCreateUserRequest)
 	if err := h.users.Create(user); err != nil {
 		return c.AbortInternalServerError("failed to create user", err)
 	}
+	h.notifyRole(user.ID)
 	h.record(c, "admin.user.create", user.ID, map[string]any{"email": user.Email, "role": string(role), "notified": req.Body.Notify, "organization_id": req.Body.OrganizationID})
 	// Optionally email the new user a welcome (best-effort, async).
 	if req.Body.Notify {
@@ -484,6 +495,7 @@ func (h *AdminUserHandler) Update(c *okapi.Context, req *AdminUpdateUserRequest)
 	if err := h.users.Update(target); err != nil {
 		return c.AbortInternalServerError("failed to update user", err)
 	}
+	h.notifyRole(target.ID)
 	// Best-effort: the account is already deactivated regardless of stop outcomes.
 	if wasActive && !target.Active {
 		h.revokeAll(c, target.ID)
@@ -555,6 +567,7 @@ func (h *AdminUserHandler) ScheduleDeletion(c *okapi.Context, req *AdminSchedule
 	if err := h.users.Update(target); err != nil {
 		return c.AbortInternalServerError("failed to schedule deletion", err)
 	}
+	h.notifyRole(target.ID)
 	h.revokeAll(c, target.ID)
 	h.record(c, "admin.user.deletion_scheduled", target.ID, map[string]any{
 		"email": target.Email, "delete_at": deleteAt.UTC(), "transfers": transferred,
@@ -609,6 +622,7 @@ func (h *AdminUserHandler) CancelDeletion(c *okapi.Context) error {
 	if err := h.users.Update(target); err != nil {
 		return c.AbortInternalServerError("failed to cancel deletion", err)
 	}
+	h.notifyRole(target.ID)
 	h.record(c, "admin.user.deletion_cancelled", target.ID, nil)
 	return ok(c, target)
 }

@@ -5613,7 +5613,9 @@
     "testing": "Test en cours…",
     "deletionFailed": "Échec de la suppression",
     "deleting": "Suppression de {name}",
-    "notFullyDeleted": "L’espace de travail n’a pas pu être entièrement supprimé."
+    "notFullyDeleted": "L’espace de travail n’a pas pu être entièrement supprimé.",
+    "platformAdminBadge": "Admin de la plateforme",
+    "systemMembersNote": "Les membres de l’espace de travail système sont les administrateurs de la plateforme. Promouvoir un utilisateur administrateur de la plateforme l’ajoute ici comme admin, le rétrograder l’en retire. Cela se change dans Admin → Users."
   },
   "adminUnlock": {
     "title": "Déverrouiller la console d’administration",

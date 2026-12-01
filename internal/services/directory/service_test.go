@@ -68,11 +68,18 @@ func newTestDB(t *testing.T) *gorm.DB {
 	}
 	// models.Workspace has a Postgres-only uuid default sqlite rejects, so tests use a fixed workspace id.
 	if err := db.AutoMigrate(&models.User{}, &models.WorkspaceMember{},
-		&models.LDAPConfig{}, &models.LDAPGroupMapping{}); err != nil {
+		&models.LDAPConfig{}, &models.LDAPGroupMapping{}, &workspaceRow{}); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
 	return db
 }
+
+type workspaceRow struct {
+	ID     uint `gorm:"primaryKey"`
+	System bool
+}
+
+func (workspaceRow) TableName() string { return "workspaces" }
 
 func newService(t *testing.T, db *gorm.DB, auth enterprise.LDAPAuthenticator) *Service {
 	return NewService(fakeEE{auth: auth}, repositories.NewUserRepository(db),

@@ -230,7 +230,7 @@ func (r *UserRepository) workspaceForMember(userID, workspaceID uint) (*models.W
 	err := r.db.Model(&models.Workspace{}).
 		Select("workspaces.*, workspace_members.role AS role").
 		Joins("JOIN workspace_members ON workspace_members.workspace_id = workspaces.id").
-		Where("workspace_members.user_id = ? AND workspaces.id = ?", userID, workspaceID).
+		Where("workspace_members.user_id = ? AND workspaces.id = ? AND workspaces.system = ?", userID, workspaceID, false).
 		First(&row).Error
 	if err != nil {
 		return nil, err
@@ -244,7 +244,7 @@ func (r *UserRepository) oldestMembership(userID uint) (*models.WorkspaceWithRol
 	err := r.db.Model(&models.Workspace{}).
 		Select("workspaces.*, workspace_members.role AS role").
 		Joins("JOIN workspace_members ON workspace_members.workspace_id = workspaces.id").
-		Where("workspace_members.user_id = ?", userID).
+		Where("workspace_members.user_id = ? AND workspaces.system = ?", userID, false).
 		Order("workspace_members.created_at ASC, workspaces.id ASC").
 		First(&row).Error
 	if err != nil {

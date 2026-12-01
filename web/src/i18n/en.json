@@ -5613,7 +5613,9 @@
     "testing": "Testing…",
     "deletionFailed": "Deletion failed",
     "deleting": "Deleting {name}",
-    "notFullyDeleted": "The workspace could not be fully deleted."
+    "notFullyDeleted": "The workspace could not be fully deleted.",
+    "platformAdminBadge": "Platform admin",
+    "systemMembersNote": "The members of the system workspace are the platform admins. Promoting a user to platform admin adds them here as an admin, and demoting them removes them. Change it in Admin → Users."
   },
   "adminUnlock": {
     "title": "Unlock the admin console",
