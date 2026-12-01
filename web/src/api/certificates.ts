@@ -21,6 +21,8 @@ export const certificateApi = {
   // issue starts a managed (ACME DNS-01) certificate; returns the issuing row.
   issue: (ws: number, input: IssueCertificateInput) =>
     api.post<ApiResponse<Certificate>>(`${base(ws)}/issue`, input),
+  // reissue retries a failed managed certificate or renews an active one now.
+  reissue: (ws: number, id: number) => api.post<ApiResponse<Certificate>>(`${base(ws)}/${id}/reissue`),
   replace: (ws: number, id: number, input: CertificateInput) =>
     api.put<ApiResponse<Certificate>>(`${base(ws)}/${id}`, input),
   remove: (ws: number, id: number) => api.delete<ApiResponse<{ message: string }>>(`${base(ws)}/${id}`),

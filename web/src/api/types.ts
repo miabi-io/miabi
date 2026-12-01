@@ -2044,6 +2044,7 @@ export interface Certificate {
   // Managed (ACME) fields. source is 'imported' (default) or 'acme'.
   source?: 'imported' | 'acme'
   dns_provider_id?: number | null
+  requested_names?: string[]
   auto_renew?: boolean
   status?: 'active' | 'issuing' | 'failed'
   last_error?: string

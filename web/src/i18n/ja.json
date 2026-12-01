@@ -1233,7 +1233,15 @@
     "replace": "置き換え",
     "import": "インポート",
     "starting": "開始中…",
-    "issueCertificate": "証明書を発行"
+    "issueCertificate": "証明書を発行",
+    "retry": "再試行",
+    "renewNow": "今すぐ更新",
+    "status": "ステータス",
+    "active": "有効",
+    "requestedNames": "要求した名前",
+    "failedHint": "前回の試行は失敗しました。DNS の変更がすべてのリゾルバーに反映されるまで数分かかることがあります。チャレンジレコードが見えるようになってから再試行するか、ドメインの DNS プロバイダー接続を確認してください。",
+    "renewTitle": "この証明書を更新しますか？",
+    "renewConfirm": "ドメインの DNS プロバイダー経由で新しい証明書を今すぐ要求します。届くまでは現在の証明書が使われ続けます。認証局は同じ名前の発行頻度を制限しているため、必要なときだけ更新してください。"
   },
   "changePassword": {
     "atLeastCharacters": "{n} 文字以上",
@@ -3253,7 +3261,9 @@
       "deleted": "証明書を削除しました",
       "imported": "証明書をインポートしました",
       "issuanceStarted": "発行を開始しました。発行されると証明書が表示されます",
-      "replaced": "証明書を置き換えました"
+      "replaced": "証明書を置き換えました",
+      "issued": "証明書を発行しました",
+      "issueFailed": "証明書の発行に失敗しました"
     },
     "common": {
       "aDockerEndpointIsRequired": "このアクセスモードには Docker エンドポイントが必要です",

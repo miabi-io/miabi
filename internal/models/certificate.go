@@ -57,9 +57,11 @@ type Certificate struct {
 	// Managed (ACME) fields; apply only to "acme" certs (Source defaults to "imported").
 	Source        string `json:"source" gorm:"not null;default:imported"` // imported | acme
 	DNSProviderID *uint  `json:"dns_provider_id,omitempty" gorm:"index"`  // provider used to issue
-	AutoRenew     bool   `json:"auto_renew" gorm:"not null;default:false"`
-	Status        string `json:"status" gorm:"not null;default:active"` // active | issuing | failed
-	LastError     string `json:"last_error,omitempty"`
+	// RequestedNames are what issuance asks for, so a failed request can be retried before any certificate exists.
+	RequestedNames []string `json:"requested_names,omitempty" gorm:"serializer:json"`
+	AutoRenew      bool     `json:"auto_renew" gorm:"not null;default:false"`
+	Status         string   `json:"status" gorm:"not null;default:active"` // active | issuing | failed
+	LastError      string   `json:"last_error,omitempty"`
 
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`

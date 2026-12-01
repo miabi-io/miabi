@@ -1233,7 +1233,15 @@
     "replace": "Ersetzen",
     "import": "Importieren",
     "starting": "Wird gestartet…",
-    "issueCertificate": "Zertifikat ausstellen"
+    "issueCertificate": "Zertifikat ausstellen",
+    "retry": "Erneut versuchen",
+    "renewNow": "Jetzt erneuern",
+    "status": "Status",
+    "active": "aktiv",
+    "requestedNames": "Angeforderte Namen",
+    "failedHint": "Der letzte Versuch ist fehlgeschlagen. DNS-Änderungen können einige Minuten brauchen, bis alle Resolver sie sehen: Versuchen Sie es erneut, sobald der Challenge-Eintrag sichtbar ist, oder prüfen Sie die Verbindung zum DNS-Anbieter der Domain.",
+    "renewTitle": "Dieses Zertifikat erneuern?",
+    "renewConfirm": "Über den DNS-Anbieter der Domain wird jetzt ein neues Zertifikat angefordert. Das aktuelle wird weiter ausgeliefert, bis es da ist. Zertifizierungsstellen begrenzen, wie oft dieselben Namen ausgestellt werden, also erneuern Sie nur bei Bedarf."
   },
   "changePassword": {
     "atLeastCharacters": "Mindestens {n} Zeichen",
@@ -3253,7 +3261,9 @@
       "deleted": "Zertifikat gelöscht",
       "imported": "Zertifikat importiert",
       "issuanceStarted": "Ausstellung gestartet – das Zertifikat erscheint, sobald es ausgestellt ist",
-      "replaced": "Zertifikat ersetzt"
+      "replaced": "Zertifikat ersetzt",
+      "issued": "Zertifikat ausgestellt",
+      "issueFailed": "Ausstellung des Zertifikats fehlgeschlagen"
     },
     "common": {
       "aDockerEndpointIsRequired": "Für diesen Zugriffsmodus ist ein Docker-Endpunkt erforderlich",

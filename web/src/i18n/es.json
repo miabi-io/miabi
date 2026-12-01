@@ -1233,7 +1233,15 @@
     "replace": "Sustituir",
     "import": "Importar",
     "starting": "Iniciando…",
-    "issueCertificate": "Emitir certificado"
+    "issueCertificate": "Emitir certificado",
+    "retry": "Reintentar",
+    "renewNow": "Renovar ahora",
+    "status": "Estado",
+    "active": "activo",
+    "requestedNames": "Nombres solicitados",
+    "failedHint": "El último intento falló. Un cambio de DNS puede tardar unos minutos en llegar a todos los resolvers: reintenta cuando el registro del desafío sea visible, o revisa la conexión del proveedor DNS del dominio.",
+    "renewTitle": "¿Renovar este certificado?",
+    "renewConfirm": "Se solicita ahora un nuevo certificado a través del proveedor DNS del dominio. El actual se sigue sirviendo hasta que llegue. Las autoridades de certificación limitan con qué frecuencia se emiten los mismos nombres, así que renueva solo cuando haga falta."
   },
   "changePassword": {
     "atLeastCharacters": "Al menos {n} caracteres",
@@ -3253,7 +3261,9 @@
       "deleted": "Certificado eliminado",
       "imported": "Certificado importado",
       "issuanceStarted": "Emisión iniciada: el certificado aparecerá cuando se emita",
-      "replaced": "Certificado reemplazado"
+      "replaced": "Certificado reemplazado",
+      "issued": "Certificado emitido",
+      "issueFailed": "La emisión del certificado falló"
     },
     "common": {
       "aDockerEndpointIsRequired": "Este modo de acceso requiere un endpoint de Docker",

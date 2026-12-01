@@ -38,6 +38,7 @@ type fakeExternal struct {
 	domains  map[string]*models.Domain
 	certs    map[string]*models.Certificate
 	requests int
+	reissues int
 	nextID   uint
 }
 
@@ -99,6 +100,20 @@ func (c fakeCerts) Request(ws, _ uint, name string) (*models.Certificate, error)
 	}
 	cert.Status, cert.LastError, cert.UpdatedAt = models.CertStatusIssuing, "", time.Now()
 	return cert, nil
+}
+
+func (c fakeCerts) Reissue(_, id uint) (*models.Certificate, error) {
+	for _, cert := range c.f.certs {
+		if cert.ID == id {
+			if cert.Status == models.CertStatusIssuing {
+				return nil, ErrCertificateIssuing
+			}
+			c.f.reissues++
+			cert.Status, cert.LastError = models.CertStatusIssuing, ""
+			return cert, nil
+		}
+	}
+	return nil, errors.New("not found")
 }
 
 func TestExternalDomain(t *testing.T) {
@@ -179,7 +194,13 @@ func TestExternalDomain(t *testing.T) {
 	if s.ReconcileExternal(ctx); f.requests != 1 {
 		t.Fatal("a failed issuance was retried within the hour")
 	}
-	cert.UpdatedAt = time.Now().Add(-2 * externalRetryAfter)
+	if v, err := s.ReissueExternalCertificate(ctx); err != nil || f.reissues != 1 || v.Certificate == nil || v.Certificate.Status != models.CertStatusIssuing {
+		t.Fatalf("manual retry inside the hour: %+v %v", v, err)
+	}
+	if _, err := s.ReissueExternalCertificate(ctx); !isCode(err, ErrExternalIssuing) {
+		t.Fatalf("a second retry while issuing: %v", err)
+	}
+	cert.Status, cert.UpdatedAt = models.CertStatusFailed, time.Now().Add(-2*externalRetryAfter)
 	if s.ReconcileExternal(ctx); f.requests != 2 {
 		t.Fatal("a failed issuance was not retried after the hour")
 	}

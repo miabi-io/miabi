@@ -52,6 +52,8 @@ var (
 	// ErrDomainBanned refuses a certificate under a domain an admin has banned.
 	ErrDomainBanned = errors.New("certificate name is under a banned domain")
 	// ErrServesExternalAccess refuses deleting a certificate a cluster serves its generated URLs from.
+	ErrNotManaged           = errors.New("only a certificate issued through a DNS provider can be reissued")
+	ErrIssuing              = errors.New("this certificate is already being issued; wait for the attempt to finish")
 	ErrServesExternalAccess = errors.New("certificate serves generated app URLs; choose another certificate for the location first")
 )
 
@@ -239,7 +241,7 @@ func (s *Service) Replace(workspaceID, id uint, name, certPEM, keyPEM string) (*
 }
 
 // Refuses to overwrite an imported cert.
-func (s *Service) BeginManaged(workspaceID uint, name string, dnsProviderID uint, autoRenew bool) (*models.Certificate, error) {
+func (s *Service) BeginManaged(workspaceID uint, name string, dnsProviderID uint, autoRenew bool, names []string) (*models.Certificate, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
 		return nil, ErrNameRequired
@@ -253,6 +255,7 @@ func (s *Service) BeginManaged(workspaceID uint, name string, dnsProviderID uint
 		existing.LastError = ""
 		existing.DNSProviderID = &pid
 		existing.AutoRenew = autoRenew
+		existing.RequestedNames = names
 		if err := s.repo.Update(existing); err != nil {
 			return nil, err
 		}
@@ -261,7 +264,7 @@ func (s *Service) BeginManaged(workspaceID uint, name string, dnsProviderID uint
 	cert := &models.Certificate{
 		WorkspaceID: workspaceID, Name: name,
 		Source: models.CertSourceACME, Status: models.CertStatusIssuing,
-		DNSProviderID: &pid, AutoRenew: autoRenew,
+		DNSProviderID: &pid, AutoRenew: autoRenew, RequestedNames: names,
 	}
 	if err := s.repo.Create(cert); err != nil {
 		return nil, err
@@ -305,6 +308,30 @@ func (s *Service) FailManaged(workspaceID, id uint, cause string) error {
 	cert.Status = models.CertStatusFailed
 	cert.LastError = cause
 	return s.repo.Update(cert)
+}
+
+// BeginReissue claims a managed certificate for a new issuance; an attempt older than staleBefore counts as abandoned.
+func (s *Service) BeginReissue(workspaceID, id uint, staleBefore time.Time, dnsProviderID uint, names []string) (*models.Certificate, error) {
+	cert, err := s.repo.FindInWorkspace(workspaceID, id)
+	if err != nil {
+		return nil, ErrNotFound
+	}
+	if cert.Source != models.CertSourceACME {
+		return nil, ErrNotManaged
+	}
+	ok, err := s.repo.ClaimReissue(workspaceID, id, staleBefore)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, ErrIssuing
+	}
+	cert.Status, cert.LastError = models.CertStatusIssuing, ""
+	cert.DNSProviderID, cert.RequestedNames = &dnsProviderID, names
+	if err := s.repo.Update(cert); err != nil {
+		return nil, err
+	}
+	return cert, nil
 }
 
 // ListManagedDue returns ACME auto-renew certificates within `within` of expiry.

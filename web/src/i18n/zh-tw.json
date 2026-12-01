@@ -1233,7 +1233,15 @@
     "replace": "取代",
     "import": "匯入",
     "starting": "正在開始…",
-    "issueCertificate": "簽發憑證"
+    "issueCertificate": "簽發憑證",
+    "retry": "重試",
+    "renewNow": "立即續期",
+    "status": "狀態",
+    "active": "有效",
+    "requestedNames": "請求的名稱",
+    "failedHint": "上次嘗試失敗。DNS 變更可能需要幾分鐘才能傳播到所有解析器：請在驗證記錄可見後重試，或檢查該網域的 DNS 供應商連線。",
+    "renewTitle": "續期此憑證？",
+    "renewConfirm": "現在會透過該網域的 DNS 供應商申請新憑證。新憑證簽發前，目前的憑證會繼續使用。憑證頒發機構會限制相同名稱的簽發頻率，請僅在需要時續期。"
   },
   "changePassword": {
     "atLeastCharacters": "至少 {n} 個字元",
@@ -3253,7 +3261,9 @@
       "deleted": "已刪除憑證",
       "imported": "已匯入憑證",
       "issuanceStarted": "已開始簽發，憑證簽發後即會顯示",
-      "replaced": "已取代憑證"
+      "replaced": "已取代憑證",
+      "issued": "憑證已簽發",
+      "issueFailed": "憑證簽發失敗"
     },
     "common": {
       "aDockerEndpointIsRequired": "此存取模式需要 Docker 端點",

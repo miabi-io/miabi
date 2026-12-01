@@ -26,6 +26,7 @@ import (
 
 	"github.com/miabi-io/miabi/internal/models"
 	"github.com/miabi-io/miabi/internal/services/billing"
+	"github.com/miabi-io/miabi/internal/services/certificate"
 	"github.com/miabi-io/miabi/internal/services/cluster"
 	"github.com/miabi-io/miabi/internal/services/domain"
 	"github.com/miabi-io/miabi/internal/services/managedcert"
@@ -119,4 +120,12 @@ func (c externalCertificates) FindByName(workspaceID uint, name string) (*models
 
 func (c externalCertificates) Request(workspaceID, domainID uint, name string) (*models.Certificate, error) {
 	return c.managed.RequestPlatform(workspaceID, domainID, name)
+}
+
+func (c externalCertificates) Reissue(workspaceID, certID uint) (*models.Certificate, error) {
+	cert, err := c.managed.ReissuePlatform(workspaceID, certID)
+	if errors.Is(err, certificate.ErrIssuing) {
+		return nil, fmt.Errorf("%w: %v", billing.ErrCertificateIssuing, err)
+	}
+	return cert, err
 }

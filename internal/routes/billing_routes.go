@@ -128,6 +128,16 @@ func (r *Router) billingRoutes() []okapi.RouteDefinition {
 			Response:    &dto.Response[billing.ExternalDomainView]{},
 		},
 		{
+			Method:      http.MethodPost,
+			Path:        "/platform/external-domain/certificate",
+			Group:       g,
+			Middlewares: billingKey,
+			Handler:     r.h.billing.ReissueExternalCertificate,
+			Summary:     "Retry or renew the external domain's wildcard certificate now",
+			Description: "Answers 409 BILLING_EXTERNAL_CERTIFICATE_ISSUING while an attempt runs. Poll GET /platform/external-domain for the outcome.",
+			Response:    &dto.Response[billing.ExternalDomainView]{},
+		},
+		{
 			Method:      http.MethodPut,
 			Path:        "/accounts/{external_id}",
 			Group:       g,

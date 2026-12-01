@@ -40,6 +40,15 @@ func (r *CertificateRepository) Create(cert *models.Certificate) error {
 }
 func (r *CertificateRepository) Update(cert *models.Certificate) error { return r.db.Save(cert).Error }
 
+// ClaimReissue marks a managed certificate issuing unless an issuance started after staleBefore is still running.
+func (r *CertificateRepository) ClaimReissue(workspaceID, id uint, staleBefore time.Time) (bool, error) {
+	res := r.db.Model(&models.Certificate{}).
+		Where("id = ? AND workspace_id = ? AND source = ? AND (status <> ? OR updated_at < ?)",
+			id, workspaceID, models.CertSourceACME, models.CertStatusIssuing, staleBefore).
+		Updates(map[string]any{"status": models.CertStatusIssuing, "last_error": ""})
+	return res.RowsAffected == 1, res.Error
+}
+
 func (r *CertificateRepository) FindInWorkspace(workspaceID, id uint) (*models.Certificate, error) {
 	var c models.Certificate
 	if err := r.db.Where("id = ? AND workspace_id = ?", id, workspaceID).First(&c).Error; err != nil {

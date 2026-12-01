@@ -240,3 +240,46 @@ func TestDeleteRefusesACertificateServingGeneratedURLs(t *testing.T) {
 		t.Fatalf("delete once no cluster uses it: %v", err)
 	}
 }
+
+func TestBeginReissueClaimsOnce(t *testing.T) {
+	db, err := gorm.Open(sqlite.Open("file:"+t.Name()+"?mode=memory&cache=shared"), &gorm.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.AutoMigrate(&models.Certificate{}); err != nil {
+		t.Fatal(err)
+	}
+	failed := &models.Certificate{WorkspaceID: 1, Name: "failed", Source: models.CertSourceACME, Status: models.CertStatusFailed, LastError: "NXDOMAIN"}
+	imported := &models.Certificate{WorkspaceID: 1, Name: "imported", Source: models.CertSourceImported, Status: models.CertStatusActive}
+	for _, c := range []*models.Certificate{failed, imported} {
+		if err := db.Create(c).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	s := NewService(repositories.NewCertificateRepository(db))
+	names := []string{"example.com", "*.example.com"}
+	stale := time.Now().Add(-6 * time.Minute)
+
+	got, err := s.BeginReissue(1, failed.ID, stale, 7, names)
+	if err != nil || got.Status != models.CertStatusIssuing || got.LastError != "" || *got.DNSProviderID != 7 {
+		t.Fatalf("first claim: %+v %v", got, err)
+	}
+	if _, err := s.BeginReissue(1, failed.ID, stale, 7, names); !errors.Is(err, ErrIssuing) {
+		t.Fatalf("second claim while issuing: %v", err)
+	}
+	db.Model(&models.Certificate{}).Where("id = ?", failed.ID).UpdateColumn("updated_at", time.Now().Add(-time.Hour))
+	if _, err := s.BeginReissue(1, failed.ID, stale, 7, names); err != nil {
+		t.Fatalf("an abandoned attempt must be reclaimable: %v", err)
+	}
+	if _, err := s.BeginReissue(1, imported.ID, stale, 7, names); !errors.Is(err, ErrNotManaged) {
+		t.Fatalf("imported certificate: %v", err)
+	}
+	if _, err := s.BeginReissue(2, failed.ID, stale, 7, names); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("another workspace: %v", err)
+	}
+	var stored models.Certificate
+	db.First(&stored, failed.ID)
+	if len(stored.RequestedNames) != 2 {
+		t.Fatalf("requested names not stored: %v", stored.RequestedNames)
+	}
+}

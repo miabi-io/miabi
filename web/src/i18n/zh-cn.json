@@ -1233,7 +1233,15 @@
     "replace": "替换",
     "import": "导入",
     "starting": "启动中…",
-    "issueCertificate": "签发证书"
+    "issueCertificate": "签发证书",
+    "retry": "重试",
+    "renewNow": "立即续期",
+    "status": "状态",
+    "active": "有效",
+    "requestedNames": "请求的名称",
+    "failedHint": "上次尝试失败。DNS 更改可能需要几分钟才能传播到所有解析器：请在质询记录可见后重试，或检查该域名的 DNS 提供商连接。",
+    "renewTitle": "续期此证书？",
+    "renewConfirm": "现在将通过该域名的 DNS 提供商申请新证书。新证书签发前，当前证书会继续使用。证书颁发机构会限制同一名称的签发频率，请仅在需要时续期。"
   },
   "changePassword": {
     "atLeastCharacters": "至少 {n} 个字符",
@@ -3253,7 +3261,9 @@
       "deleted": "已删除证书",
       "imported": "已导入证书",
       "issuanceStarted": "已开始签发，签发完成后证书将显示在此处",
-      "replaced": "已替换证书"
+      "replaced": "已替换证书",
+      "issued": "证书已签发",
+      "issueFailed": "证书签发失败"
     },
     "common": {
       "aDockerEndpointIsRequired": "此访问模式需要 Docker 端点",

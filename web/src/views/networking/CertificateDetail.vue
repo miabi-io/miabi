@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
@@ -38,6 +38,50 @@ async function load() {
   }
 }
 watch([certId, currentWorkspaceId], load, { immediate: true })
+
+const managed = computed(() => item.value?.source === 'acme')
+const names = computed(() => (item.value?.dns_names?.length ? item.value.dns_names : item.value?.requested_names) ?? [])
+
+// --- Retry / renew (managed certificates) ---
+const reissuing = ref(false)
+const showRenew = ref(false)
+let poll: ReturnType<typeof setTimeout> | null = null
+function stopPoll() {
+  if (poll) clearTimeout(poll)
+  poll = null
+}
+onBeforeUnmount(stopPoll)
+
+// Issuance runs in the background, so the page follows it until it settles.
+function followIssuance() {
+  stopPoll()
+  poll = setTimeout(async () => {
+    poll = null
+    const wid = currentWorkspaceId.value
+    if (!wid || !item.value) return
+    try {
+      const cur = (await certificateApi.get(wid, item.value.id)).data.data
+      item.value = cur
+      if (cur.status === 'issuing') return followIssuance()
+      if (cur.status === 'failed') notify.error(t('notify.certificates.issueFailed'), cur.last_error)
+      else notify.success(t('notify.certificates.issued'))
+    } catch { followIssuance() }
+  }, 5000)
+}
+watch(() => item.value?.status, (st) => { if (st === 'issuing' && !poll) followIssuance() })
+
+async function reissue() {
+  const wid = currentWorkspaceId.value
+  if (!wid || !item.value) return
+  reissuing.value = true
+  try {
+    item.value = (await certificateApi.reissue(wid, item.value.id)).data.data
+    showRenew.value = false
+    notify.success(t('notify.certificates.issuanceStarted'))
+    followIssuance()
+  } catch (e) { notify.apiError(e) }
+  finally { reissuing.value = false }
+}
 
 // --- Replace (renew) ---
 const showReplace = ref(false)
@@ -92,14 +136,37 @@ async function confirmDelete() {
         <span class="badge badge-dot" :class="expiryBadge(item).cls">{{ expiryBadge(item).text }}</span>
       </div>
       <div v-if="ws.canEdit" class="flex items-center gap-2">
-        <button class="btn btn-secondary" @click="openReplace"><span class="mdi mdi-autorenew"></span>{{ $t('certificates.replaceRenew') }}</button>
+        <template v-if="managed">
+          <button v-if="item.status === 'failed'" class="btn btn-primary" :disabled="reissuing" @click="reissue"><span class="mdi mdi-refresh"></span>{{ $t('certificates.retry') }}</button>
+          <button v-else-if="item.status === 'issuing'" class="btn btn-secondary" disabled><span class="mdi mdi-loading mdi-spin"></span>{{ $t('certificates.issuing') }}</button>
+          <button v-else class="btn btn-secondary" :disabled="reissuing" @click="showRenew = true"><span class="mdi mdi-autorenew"></span>{{ $t('certificates.renewNow') }}</button>
+        </template>
+        <button v-else class="btn btn-secondary" @click="openReplace"><span class="mdi mdi-autorenew"></span>{{ $t('certificates.replaceRenew') }}</button>
         <button class="btn btn-danger" @click="showDelete = true"><span class="mdi mdi-delete-outline"></span>{{ $t('action.delete') }}</button>
+      </div>
+    </div>
+
+    <div v-if="managed && item.status === 'failed'" class="app-banner app-banner--danger mb-4">
+      <span class="mdi mdi-alert-circle-outline app-banner-icon"></span>
+      <div class="app-banner-content">
+        <p class="app-banner-text">{{ $t('certificates.failedHint') }}</p>
+        <div v-if="item.last_error" class="code-block" style="margin-top: 8px">{{ item.last_error }}</div>
       </div>
     </div>
 
     <div class="card mb-4">
       <div class="card-header"><h2>{{ $t('certificates.certificate') }}</h2></div>
       <div class="card-body detail-list">
+        <template v-if="managed">
+          <div class="detail-row"><span class="detail-key">{{ $t('certificates.source') }}</span><span>{{ $t('certificates.acmeHint') }}</span></div>
+          <div class="detail-row">
+            <span class="detail-key">{{ $t('certificates.status') }}</span>
+            <span v-if="item.status === 'issuing'" class="badge badge-warning"><span class="mdi mdi-loading mdi-spin"></span>{{ $t('certificates.issuing') }}</span>
+            <span v-else-if="item.status === 'failed'" class="badge badge-danger">{{ $t('certificates.failed') }}</span>
+            <span v-else class="badge badge-success">{{ $t('certificates.active') }}</span>
+          </div>
+          <div v-if="!item.dns_names?.length" class="detail-row"><span class="detail-key">{{ $t('certificates.requestedNames') }}</span><span class="mono">{{ names.join(', ') || '—' }}</span></div>
+        </template>
         <div class="detail-row"><span class="detail-key">{{ $t('certificates.commonName') }}</span><span class="mono">{{ item.common_name || '—' }}</span></div>
         <div class="detail-row"><span class="detail-key">{{ $t('certificates.domainsSan') }}</span><span class="mono">{{ (item.dns_names || []).join(', ') || '—' }}</span></div>
         <div class="detail-row"><span class="detail-key">{{ $t('certificates.issuer') }}</span><span>{{ item.issuer || '—' }}</span></div>
@@ -156,6 +223,16 @@ async function confirmDelete() {
       </AppModal>
     </Teleport>
 
+    <ConfirmDialog
+      :open="showRenew"
+      :title="$t('certificates.renewTitle')"
+      :message="$t('certificates.renewConfirm')"
+      :confirm-label="$t('certificates.renewNow')"
+      variant="primary"
+      :busy="reissuing"
+      @confirm="reissue"
+      @cancel="showRenew = false"
+    />
     <ConfirmDialog
       :open="showDelete"
       :title="$t('confirm.title.deleteCertificate')"
