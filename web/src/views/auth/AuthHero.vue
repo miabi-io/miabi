@@ -1,5 +1,6 @@
 <script setup lang="ts">
 // Shared by login and sign-up; brandName replaces the wordmark on a white-labelled install.
+import AuthGlobe from '@/components/AuthGlobe.vue'
 import MiabiWordmark from '@/components/MiabiWordmark.vue'
 
 defineProps<{ brandName?: string }>()
@@ -7,6 +8,8 @@ defineProps<{ brandName?: string }>()
 
 <template>
     <aside class="auth-hero">
+      <AuthGlobe />
+      <div class="auth-hero-shade"></div>
       <div class="auth-hero-inner">
         <div class="auth-hero-wordmark">
           <img src="/brand/miabi-mark-white.svg" alt="" class="auth-hero-mark" />
@@ -45,45 +48,17 @@ defineProps<{ brandName?: string }>()
     radial-gradient(90% 70% at 0% 100%, rgba(13, 20, 36, 0.5), transparent 60%),
     linear-gradient(150deg, var(--primary-600) 0%, var(--primary-800) 70%, #2a0f4d 100%);
 }
-.auth-hero::before {
-  content: '';
+/* Keeps the feature list readable where the globe passes behind it; mixed from the accent so every branding accent works. */
+.auth-hero-shade {
   position: absolute;
-  top: -30%;
-  left: -30%;
-  width: 90%;
-  height: 90%;
-  background:
-    radial-gradient(closest-side, rgba(255, 255, 255, 0.14), transparent),
-    radial-gradient(closest-side at 70% 80%, rgba(168, 85, 247, 0.22), transparent);
+  inset: 0;
   pointer-events: none;
-  animation: auth-hero-drift 26s ease-in-out infinite alternate;
-}
-/* faint glyph watermark */
-.auth-hero::after {
-  content: '';
-  position: absolute;
-  right: -8%;
-  bottom: -12%;
-  width: 520px;
-  height: 520px;
-  background: url('/brand/miabi-mark-white.svg') center / contain no-repeat;
-  opacity: 0.06;
-  pointer-events: none;
-  animation: auth-hero-spin 160s linear infinite;
-}
-@keyframes auth-hero-drift {
-  0% { transform: translate(0, 0) scale(1); }
-  50% { transform: translate(45%, 30%) scale(1.15); }
-  100% { transform: translate(20%, 70%) scale(0.95); }
-}
-@keyframes auth-hero-spin {
-  to { transform: rotate(360deg); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .auth-hero::before,
-  .auth-hero::after {
-    animation: none;
-  }
+  background: linear-gradient(
+    to right,
+    color-mix(in srgb, var(--primary-900) 88%, transparent),
+    color-mix(in srgb, var(--primary-900) 55%, transparent) 60%,
+    transparent 92%
+  );
 }
 .auth-hero-inner {
   position: relative;
