@@ -5,9 +5,9 @@ import { useAuthStore } from '@/stores/auth'
 import { useWorkspaceStore } from '@/stores/workspace'
 import { useThemeStore, type ThemeMode } from '@/stores/theme'
 import { ACCENTS as accents } from '@/theme/accents'
-import { LANGUAGES as languages, resolveLanguage } from '@/i18n/languages'
+import { LANGUAGES as languages, resolveLanguage, type LanguageCode } from '@/i18n/languages'
 import { useNotificationStore } from '@/stores/notification'
-import { useLanguageStore } from '@/stores/language'
+import { AUTO, useLanguageStore } from '@/stores/language'
 import { useI18n } from 'vue-i18n'
 import { authApi } from '@/api/auth'
 import { timezoneOptions } from '@/composables/timezones'
@@ -24,7 +24,12 @@ const saving = ref(false)
 const defaultWorkspaceId = ref<number | null>(auth.user?.default_workspace_id ?? null)
 const timezone = ref(auth.user?.preferences?.timezone || 'UTC')
 const timezones = computed(() => timezoneOptions(timezone.value))
-const locale = ref(resolveLanguage(auth.user?.preferences?.locale))
+const savedLocale = (): LanguageCode | typeof AUTO => {
+  const l = auth.user?.preferences?.locale
+  return !l || l === AUTO ? AUTO : resolveLanguage(l)
+}
+const locale = ref(savedLocale())
+const deviceLanguage = computed(() => languages.find((l) => l.code === language.device)?.label ?? '')
 const landingView = ref(auth.user?.preferences?.landing_view || 'dashboard')
 
 const themeModes = computed<{ value: ThemeMode; label: string; icon: string }[]>(() => [
@@ -79,6 +84,7 @@ function setTheme(m: ThemeMode) {
 
 async function saveDisplay() {
   saving.value = true
+  const localeChanged = locale.value !== savedLocale()
   try {
     const prefs = (await authApi.updatePreferences({
       timezone: timezone.value.trim() || 'UTC',
@@ -86,7 +92,8 @@ async function saveDisplay() {
       landing_view: landingView.value,
     })).data.data
     if (auth.user) auth.setUser({ ...auth.user, preferences: prefs })
-    // The save already persisted it; adopt() only switches the catalogue in place.
+    // Saving a different language is a request to see it here, so this browser's own pick gives way.
+    if (localeChanged && language.device) await language.clearDevice()
     await language.adopt(prefs.locale)
     notify.success(t('preferences.saved'))
   } catch (e) {
@@ -199,9 +206,14 @@ async function saveDisplay() {
         <div class="form-group" style="margin-bottom: 0">
           <label class="form-label" for="locale">{{ t('preferences.language.label') }}</label>
           <select id="locale" v-model="locale" class="form-select">
+            <option :value="AUTO">{{ t('preferences.language.auto') }}</option>
             <option v-for="l in languages" :key="l.code" :value="l.code" :lang="l.code">{{ l.label }}</option>
           </select>
           <p class="form-hint">{{ t('preferences.language.hint') }}</p>
+          <p v-if="deviceLanguage" class="form-hint">
+            {{ t('preferences.language.deviceOverride', { language: deviceLanguage }) }}
+            <a href="#" @click.prevent="language.clearDevice()">{{ t('shell.language.useAccount') }}</a>
+          </p>
         </div>
       </div>
       <div class="card-footer">

@@ -4,6 +4,7 @@ import { useElevationStore } from '@/stores/elevation'
 import { useBrandStore } from '@/stores/brand'
 import { useWorkspaceStore } from '@/stores/workspace'
 import { useNotificationStore } from '@/stores/notification'
+import { queryLanguage, useLanguageStore } from '@/stores/language'
 import { t } from '@/i18n'
 import { safeNext } from '@/utils/safeNext'
 import { isChunkLoadError, markUpdated, shouldReloadForChunk } from '@/composables/useUpdateNotice'
@@ -168,6 +169,15 @@ function pendingWorkspace(set?: string | null): string {
 }
 
 router.beforeEach(async (to, from) => {
+  if ('lang' in to.query) {
+    const pick = queryLanguage(to.query.lang)
+    const language = useLanguageStore()
+    if (pick) await language.set(pick)
+    else if (pick === null) await language.clearDevice()
+    // Stripped so a copied URL does not pin the next reader's language.
+    const { lang: _, ...query } = to.query
+    return { path: to.path, query, hash: to.hash, replace: true }
+  }
   const auth = useAuthStore()
   const linked = typeof to.query.workspace === 'string' ? to.query.workspace.trim() : ''
   const wanted = pendingWorkspace(linked || undefined)

@@ -402,8 +402,8 @@ export interface UserPreferences {
   accent_locked?: boolean
   /** Display only — timestamps are stored and served in UTC. */
   timezone: string
-  /** Display language, from the fixed set in i18n/languages.ts. */
-  locale: LanguageCode
+  /** Display language from i18n/languages.ts, or `auto` to follow each browser. */
+  locale: LanguageCode | 'auto'
   /** The console section a session opens on within the default workspace. */
   landing_view: string
 }
@@ -413,7 +413,7 @@ export interface UserPreferencesInput {
   theme?: ThemeMode
   accent?: AccentCode
   timezone?: string
-  locale?: LanguageCode
+  locale?: LanguageCode | 'auto'
   landing_view?: string
 }
 
