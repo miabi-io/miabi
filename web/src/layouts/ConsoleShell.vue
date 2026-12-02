@@ -8,6 +8,7 @@ import { useBrandStore } from '@/stores/brand'
 import { useWorkspaceStore } from '@/stores/workspace'
 import { useAdminInfoStore } from '@/stores/adminInfo'
 import NotificationBell from '@/components/NotificationBell.vue'
+import LanguageMenu from '@/components/LanguageMenu.vue'
 import CommandPalette from '@/components/CommandPalette.vue'
 import ContextSwitcher from '@/components/ContextSwitcher.vue'
 import MiabiWordmark from '@/components/MiabiWordmark.vue'
@@ -250,6 +251,7 @@ onBeforeUnmount(() => {
                     </button>
                   </div>
                 </div>
+                <LanguageMenu />
                 <div class="user-dropdown-divider"></div>
                 <RouterLink to="/account/profile" class="user-dropdown-item" @click.stop="userMenuOpen = false">
                   <span class="mdi mdi-account-outline"></span> {{ t('shell.menu.profile') }}

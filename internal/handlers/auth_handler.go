@@ -629,7 +629,7 @@ type UpdatePreferencesRequest struct {
 		Theme       *string `json:"theme,omitempty"`
 		Timezone    *string `json:"timezone,omitempty" format:"timezone" minLength:"1" example:"Africa/Kinshasa" description:"IANA time zone name"`
 		Accent      *string `json:"accent,omitempty"`
-		Locale      *string `json:"locale,omitempty"`
+		Locale      *string `json:"locale,omitempty" example:"fr" description:"Display language code, or auto to follow each browser"`
 		LandingView *string `json:"landing_view,omitempty"`
 	} `json:"body"`
 }

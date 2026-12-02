@@ -4005,7 +4005,9 @@
     },
     "language": {
       "hint": "Texte der Konsole, Datum, Uhrzeit und Zahlen richten sich nach dieser Sprache. Einige Meldungen des Servers, etwa bestimmte Status und Fehler, können weiterhin auf Englisch erscheinen.",
-      "label": "Sprache"
+      "label": "Sprache",
+      "auto": "Automatisch (Browsersprache)",
+      "deviceOverride": "Dieser Browser verwendet {language}, gewählt über das Sprachmenü."
     },
     "saved": "Einstellungen gespeichert",
     "subtitle": "Einstellungen, die Ihrem Konto folgen – in jedem Browser und auf jedem Rechner.",
@@ -5117,7 +5119,12 @@
       "reload": "Neu laden",
       "dismiss": "Später"
     },
-    "user": "Benutzer"
+    "user": "Benutzer",
+    "language": {
+      "deviceOnly": "Gilt nur für diesen Browser.",
+      "label": "Sprache",
+      "useAccount": "Kontoeinstellung verwenden"
+    }
   },
   "shellTerminal": {
     "compact": "Kompakt",

@@ -18,28 +18,41 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { describe, it, expect } from 'vitest'
-import { languageAdoptAction, browserLanguage } from './language'
+import { effectiveLanguage, browserLanguage, queryLanguage } from './language'
 
-describe('languageAdoptAction', () => {
-  it('pushes an unsynced pick, whatever the account says', () => {
-    expect(languageAdoptAction('fr', 'en', true)).toEqual({ kind: 'push', code: 'fr' })
-    expect(languageAdoptAction('fr', undefined, true)).toEqual({ kind: 'push', code: 'fr' })
+describe('effectiveLanguage', () => {
+  it('lets a device pick beat the account', () => {
+    expect(effectiveLanguage('fr', 'ja', ['de'])).toBe('fr')
   })
 
-  it('takes the account value when this device disagrees', () => {
-    expect(languageAdoptAction('en', 'fr', false)).toEqual({ kind: 'take', code: 'fr' })
+  it('takes an explicit account language over the browser', () => {
+    expect(effectiveLanguage(null, 'ja', ['fr-FR'])).toBe('ja')
   })
 
-  it('does nothing when they already agree', () => {
-    expect(languageAdoptAction('fr', 'fr', false)).toEqual({ kind: 'none' })
+  it('follows the browser when the account is automatic or unknown', () => {
+    expect(effectiveLanguage(null, 'auto', ['fr-FR'])).toBe('fr')
+    expect(effectiveLanguage(null, undefined, ['de-DE'])).toBe('de')
+    expect(effectiveLanguage(null, '', ['es'])).toBe('es')
+  })
+})
+
+describe('queryLanguage', () => {
+  it('pins a shipped language from any tag form', () => {
+    expect(queryLanguage('fr')).toBe('fr')
+    expect(queryLanguage('FR-ca')).toBe('fr')
+    expect(queryLanguage('en')).toBe('en')
+    expect(queryLanguage('zh-TW')).toBe('zh-tw')
   })
 
-  it('pushes a real local pick up to an account that has none', () => {
-    expect(languageAdoptAction('fr', undefined, false)).toEqual({ kind: 'push', code: 'fr' })
+  it('clears the pin for auto or reset', () => {
+    expect(queryLanguage('auto')).toBeNull()
+    expect(queryLanguage('reset')).toBeNull()
   })
 
-  it('does not push the English default as if it were a choice', () => {
-    expect(languageAdoptAction('en', undefined, false)).toEqual({ kind: 'none' })
+  it('ignores a missing or unshipped value rather than pinning English', () => {
+    expect(queryLanguage(undefined)).toBeUndefined()
+    expect(queryLanguage(['fr'])).toBeUndefined()
+    expect(queryLanguage('nl')).toBeUndefined()
   })
 })
 

@@ -4005,7 +4005,9 @@
     },
     "language": {
       "hint": "I testi della console, le date, gli orari e i numeri seguono questa lingua. Alcuni messaggi inviati dal server, come certi stati ed errori, possono ancora comparire in inglese.",
-      "label": "Lingua"
+      "label": "Lingua",
+      "auto": "Automatica (lingua del browser)",
+      "deviceOverride": "Questo browser usa {language}, scelto dal menu delle lingue."
     },
     "saved": "Preferenze salvate",
     "subtitle": "Impostazioni che seguono il tuo account, su ogni browser e macchina.",
@@ -5117,7 +5119,12 @@
       "reload": "Ricarica",
       "dismiss": "Più tardi"
     },
-    "user": "Utente"
+    "user": "Utente",
+    "language": {
+      "deviceOnly": "Vale solo per questo browser.",
+      "label": "Lingua",
+      "useAccount": "Usa l'impostazione dell'account"
+    }
   },
   "shellTerminal": {
     "compact": "Compatta",

@@ -4005,7 +4005,9 @@
     },
     "language": {
       "hint": "主控台文字、日期、時間與數字都會使用此語言。伺服器傳送的部分訊息（例如某些狀態與錯誤）可能仍以英文顯示。",
-      "label": "語言"
+      "label": "語言",
+      "auto": "自動（瀏覽器語言）",
+      "deviceOverride": "此瀏覽器使用 {language}，由語言選單選擇。"
     },
     "saved": "已儲存偏好設定",
     "subtitle": "跟隨您的帳號、適用於每個瀏覽器與機器的設定。",
@@ -5117,7 +5119,12 @@
       "reload": "重新載入",
       "dismiss": "稍後"
     },
-    "user": "使用者"
+    "user": "使用者",
+    "language": {
+      "deviceOnly": "僅對此瀏覽器生效。",
+      "label": "語言",
+      "useAccount": "使用帳戶設定"
+    }
   },
   "shellTerminal": {
     "compact": "精簡",

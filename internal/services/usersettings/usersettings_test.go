@@ -201,7 +201,7 @@ func TestValidThemeAndLandingView(t *testing.T) {
 
 func TestDefaultUserSettingIsUsable(t *testing.T) {
 	d := models.DefaultUserSetting()
-	if !models.ValidTheme(d.Theme) || !models.ValidLocale(d.Locale) || !models.ValidLandingView(d.LandingView) {
+	if !models.ValidTheme(d.Theme) || !models.ValidLocalePreference(d.Locale) || !models.ValidLandingView(d.LandingView) {
 		t.Fatalf("defaults are not self-consistent: %+v", d)
 	}
 	if d.Timezone == "" || d.Locale == "" {
@@ -330,6 +330,37 @@ func TestResolveLocale(t *testing.T) {
 		if got := models.ResolveLocale(in); got != want {
 			t.Errorf("ResolveLocale(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+func TestNewAccountsFollowTheBrowserLanguage(t *testing.T) {
+	s := NewService(&fakeUsers{}, &fakeSettings{}, fakeMembers{})
+	got, err := s.Get(1)
+	if err != nil {
+		t.Fatalf("get: %v", err)
+	}
+	if got.Locale != models.LocaleAuto {
+		t.Errorf("new account locale = %q, want auto", got.Locale)
+	}
+	theme := "dark"
+	saved, err := s.Save(2, Update{Theme: &theme})
+	if err != nil {
+		t.Fatalf("save: %v", err)
+	}
+	if saved.Locale != models.LocaleAuto {
+		t.Errorf("saving another preference wrote locale %q, want auto", saved.Locale)
+	}
+}
+
+func TestAutoLocaleIsKept(t *testing.T) {
+	s := NewService(&fakeUsers{}, &fakeSettings{}, fakeMembers{})
+	auto := models.LocaleAuto
+	got, err := s.Save(1, Update{Locale: &auto})
+	if err != nil {
+		t.Fatalf("save auto: %v", err)
+	}
+	if got.Locale != models.LocaleAuto {
+		t.Errorf("locale = %q, want auto: resolving it would pin English", got.Locale)
 	}
 }
 

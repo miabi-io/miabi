@@ -18,7 +18,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-// Device settings until sign-in, then pushed to the account (stores/theme.ts, stores/language.ts).
+// Theme is pushed to the account at sign-in; language stays on this device (stores/theme.ts, stores/language.ts).
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { LANGUAGES } from '@/i18n/languages'

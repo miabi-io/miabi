@@ -4005,7 +4005,9 @@
     },
     "language": {
       "hint": "控制台文本、日期、时间和数字都将使用此语言。服务器发送的部分消息（如某些状态和错误）可能仍以英文显示。",
-      "label": "语言"
+      "label": "语言",
+      "auto": "自动（浏览器语言）",
+      "deviceOverride": "此浏览器使用 {language}，由语言菜单选择。"
     },
     "saved": "已保存偏好设置",
     "subtitle": "随账号同步到每个浏览器和设备的设置。",
@@ -5117,7 +5119,12 @@
       "reload": "重新加载",
       "dismiss": "稍后"
     },
-    "user": "用户"
+    "user": "用户",
+    "language": {
+      "deviceOnly": "仅对此浏览器生效。",
+      "label": "语言",
+      "useAccount": "使用账户设置"
+    }
   },
   "shellTerminal": {
     "compact": "紧凑",

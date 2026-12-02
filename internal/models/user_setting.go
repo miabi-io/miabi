@@ -100,6 +100,13 @@ func ValidLocale(l string) bool {
 	return slices.Contains(locales, l)
 }
 
+// LocaleAuto is the account value telling each browser to use its own language.
+const LocaleAuto = "auto"
+
+func ValidLocalePreference(l string) bool {
+	return l == LocaleAuto || ValidLocale(l)
+}
+
 // Rows saved while Language was free text hold arbitrary BCP 47 tags, hence the primary-subtag fallback.
 func ResolveLocale(l string) string {
 	l = strings.ToLower(strings.TrimSpace(l))
@@ -130,7 +137,7 @@ type UserSetting struct {
 	// Empty is not the default: an unset accent inherits the operator's brand accent, a chosen one does not.
 	Accent       Accent `json:"accent" gorm:"size:16;not null;default:''"`
 	Timezone     string `json:"timezone" gorm:"size:64;not null;default:UTC"`
-	Locale       string `json:"locale" gorm:"size:10;not null;default:en"`
+	Locale       string `json:"locale" gorm:"size:10;not null;default:auto"`
 	LandingView  string `json:"landing_view" gorm:"size:32;not null;default:dashboard"`
 	AccentLocked bool   `json:"accent_locked" gorm:"-"`
 
@@ -139,7 +146,7 @@ type UserSetting struct {
 }
 
 func DefaultUserSetting() UserSetting {
-	return UserSetting{Theme: ThemeSystem, Timezone: "UTC", Locale: LocaleEnglish, LandingView: "dashboard"}
+	return UserSetting{Theme: ThemeSystem, Timezone: "UTC", Locale: LocaleAuto, LandingView: "dashboard"}
 }
 
 func ValidLandingView(v string) bool {

@@ -34,7 +34,7 @@ var (
 	ErrSystemDefault      = errors.New("the system workspace cannot be your default workspace")
 	ErrInvalidTheme       = errors.New("theme must be one of: system, light, dark")
 	ErrInvalidAccent      = errors.New("accent must be one of: default, blue, indigo, slate, orange, lime")
-	ErrInvalidLocale      = fmt.Errorf("locale must be one of: %s", strings.Join(models.Locales(), ", "))
+	ErrInvalidLocale      = fmt.Errorf("locale must be %s or one of: %s", models.LocaleAuto, strings.Join(models.Locales(), ", "))
 	ErrInvalidLandingView = errors.New("landing view is not a known console section")
 	ErrInvalidTimezone    = errors.New("timezone must be an IANA time zone name, such as Europe/Paris")
 	ErrAccentLocked       = errors.New("the accent is set by your organization")
@@ -99,7 +99,9 @@ func (s *Service) resolve(cur *models.UserSetting) {
 	if cur == nil {
 		return
 	}
-	cur.Locale = models.ResolveLocale(cur.Locale)
+	if cur.Locale != models.LocaleAuto {
+		cur.Locale = models.ResolveLocale(cur.Locale)
+	}
 	brand, enforced := s.brand()
 	// Enforcement replaces the pick on read only, so lifting it gives the pick back.
 	if enforced || cur.Accent == "" {
@@ -140,7 +142,7 @@ func (s *Service) Save(userID uint, in Update) (*models.UserSetting, error) {
 	var locale string
 	if in.Locale != nil {
 		locale = strings.ToLower(strings.TrimSpace(*in.Locale))
-		if locale != "" && !models.ValidLocale(locale) {
+		if locale != "" && !models.ValidLocalePreference(locale) {
 			return nil, ErrInvalidLocale
 		}
 	}
