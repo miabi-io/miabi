@@ -153,12 +153,9 @@ func controlPlaneSpec(m *Manifest, name, image string) docker.RunSpec {
 	if m.DockerGID != "" {
 		spec.GroupAdd = []string{m.DockerGID}
 	}
-	// Written only when enabled: absent already reads as false, and setting a key pins it against the UI.
+	// The host alone enables the registry; written only when enabled because setting it pins the switch against the UI.
 	if m.Registry.Enabled {
-		spec.Env = append(spec.Env,
-			"MIABI_REGISTRY_ENABLED=true",
-			"MIABI_REGISTRY_HOST="+m.Registry.Host,
-		)
+		spec.Env = append(spec.Env, "MIABI_REGISTRY_HOST="+m.Registry.Host)
 	}
 
 	// Miabi encrypts the gateway config that Goma decrypts, so the key must match on both sides.

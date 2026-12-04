@@ -539,7 +539,7 @@ func (s *Service) warnIfDisabledByLock() {
 		return
 	}
 	logger.Error("internal registry is enabled in the console but MIABI_REGISTRY_ENABLED=false pins it off — " +
-		"the environment wins where it is set. Remove the variable to let the console own the switch, or set it to true.")
+		"the environment wins where it is set. Remove the variable (MIABI_REGISTRY_HOST alone enables the registry) or set it to true.")
 }
 
 // volumeMounts is the registry's data-volume mount (filesystem driver only).

@@ -34,7 +34,7 @@ const (
 type RegistrySettings struct {
 	ID uint `json:"id" gorm:"primaryKey"`
 
-	// Read-only (MIABI_REGISTRY_ENABLED); off by default so single-node installs are unchanged.
+	// Read-only: on when MIABI_REGISTRY_HOST is set, unless MIABI_REGISTRY_ENABLED says otherwise.
 	Enabled bool `json:"enabled"`
 	// Read-only: MIABI_REGISTRY_HOST, else derived from the default cluster's external domain.
 	Host string `json:"host,omitempty"`

@@ -43,7 +43,7 @@ func (s *Service) DistributionUnavailableReason() string {
 		return "registry settings could not be read: " + err.Error()
 	}
 	if !st.Enabled {
-		return "the internal registry is disabled (set MIABI_REGISTRY_ENABLED=true)"
+		return "the internal registry is disabled (set MIABI_REGISTRY_HOST)"
 	}
 	// Disallowed storage means the registry never started, so a push would show only a connection error.
 	if reason := s.StorageUnavailableReason(st); reason != "" {

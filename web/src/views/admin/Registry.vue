@@ -450,7 +450,7 @@ onBeforeUnmount(() => { if (poll) clearInterval(poll); clearTimeout(usageRetry);
             <span>Enable the registry (runs the container and seeds its gateway route)</span>
           </label>
           <small class="form-hint">
-            <template v-if="locks.enabled">Pinned by <code>MIABI_REGISTRY_ENABLED</code>.</template>
+            <template v-if="locks.enabled">Pinned by <code>MIABI_REGISTRY_HOST</code> or <code>MIABI_REGISTRY_ENABLED</code>.</template>
             <template v-else>Turning this off tears the container down; images in storage are kept.</template>
           </small>
 
