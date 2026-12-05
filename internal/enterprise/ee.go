@@ -207,7 +207,7 @@ const LimitPlanLimit = "plan_limit"
 
 const LimitAnalyticsRetentionDays = "analytics_retention_days"
 
-const CommunityAnalyticsRetentionDays = 7
+const CommunityAnalyticsRetentionDays = 30
 
 const CommunityPlanLimit = 3
 
