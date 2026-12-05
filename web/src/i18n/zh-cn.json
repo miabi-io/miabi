@@ -284,7 +284,14 @@
     "unknown": "未知",
     "latencySummary": "{per} p95 延迟，共 {n} 个时间段",
     "requestsSummary": "{per}请求数：{n} 个时间段，峰值 {peak}",
-    "statusSummary": "状态码：{list}，共 {total} 次请求"
+    "statusSummary": "状态码：{list}，共 {total} 次请求",
+    "avgResponseSize": "平均响应大小",
+    "avgRequestSize": "平均请求 {bytes}",
+    "errorRate": "错误率",
+    "errorSplit": "4xx {c4} · 5xx {c5}",
+    "trafficOverTime": "流量趋势",
+    "dataTransferred": "传输数据量",
+    "dataSummary": "传输数据量 {per} — {n} 个区间，峰值 {peak}"
   },
   "apiKeys": {
     "accountWide": "账号级（我的所有工作区）",

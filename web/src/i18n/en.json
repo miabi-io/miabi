@@ -284,7 +284,14 @@
     "unknown": "Unknown",
     "latencySummary": "p95 latency {per} over {n} buckets",
     "requestsSummary": "Requests {per} — {n} buckets, peak {peak}",
-    "statusSummary": "Status codes: {list} of {total} requests"
+    "statusSummary": "Status codes: {list} of {total} requests",
+    "avgResponseSize": "Avg response size",
+    "avgRequestSize": "Avg request {bytes}",
+    "errorRate": "Error rate",
+    "errorSplit": "4xx {c4} · 5xx {c5}",
+    "trafficOverTime": "Traffic over time",
+    "dataTransferred": "Data transferred",
+    "dataSummary": "Data transferred {per} — {n} buckets, peak {peak}"
   },
   "apiKeys": {
     "accountWide": "Account-wide (all my workspaces)",
