@@ -3758,7 +3758,15 @@
     "repoTargetTitle": "複製此儲存庫並 push 映像檔，沒有部署目標",
     "repoTargetBranchTitle": "複製此儲存庫（{branch}）並 push 映像檔，沒有部署目標",
     "openRunTitle": "執行 #{number} · 開啟",
-    "editPipeline": "編輯管線"
+    "editPipeline": "編輯管線",
+    "repoFileCopyHint": "檔案只複製一次，並可在此編輯；之後 git 中的變更不會同步到此流水線。",
+    "repoFileFound": "在 {ref} 的 {commit} 找到 {file} — {steps}。",
+    "repoFileInvalid": "找到 {file}，但無效：{error}。請在 git 中修正，或在下方撰寫規格。",
+    "repoFileNone": "此分支上沒有 {file} — 請在下方撰寫規格，或提交一個檔案以在 git 中管理流水線。",
+    "repoFileSteps": "無步驟 | {n} 個步驟 | {n} 個步驟",
+    "repoFileSync": "與儲存庫保持同步",
+    "repoFileSyncHint": "規格在此為唯讀。Miabi 會在每次執行前以及每次推送到該分支時重新讀取檔案。",
+    "repoNoticeRepository": "Miabi 會在每次執行前以及每次推送時重新讀取 {ref} 上的 {path}，因此無法在此編輯此流水線 — 請在 git 中修改檔案並推送。"
   },
   "planDetail": {
     "active": "啟用中",

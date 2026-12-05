@@ -35,6 +35,7 @@ import (
 	"github.com/miabi-io/miabi/internal/models"
 	"github.com/miabi-io/miabi/internal/services/audit"
 	"github.com/miabi-io/miabi/internal/services/eventbus"
+	"github.com/miabi-io/miabi/internal/services/gitrepo"
 	"github.com/miabi-io/miabi/internal/services/pipeline"
 	"github.com/miabi-io/miabi/internal/services/versioning"
 	"github.com/miabi-io/miabi/internal/webhooksig"
@@ -63,8 +64,11 @@ type CreatePipelineRequest struct {
 		// A string is a name and a number is an id: an all-digit name like "123" is a valid handle.
 		GitRepository json.RawMessage `json:"git_repository"`
 		Branch        string          `json:"branch"` // ref a repository-bound run builds
-		Spec          string          `json:"spec" required:"true"`
-		Enabled       bool            `json:"enabled"`
+		// Ignored with from_repository, which reads the spec from the repository's .miabi/ file.
+		Spec    string `json:"spec"`
+		Enabled bool   `json:"enabled"`
+		// FromRepository makes the pipeline mirror the bound repository's file, re-read on each run and push.
+		FromRepository bool `json:"from_repository"`
 		// Omitted gives v1.0.0, then a patch bump per build.
 		Versioning *versioning.Settings `json:"versioning"`
 	} `json:"body"`
@@ -113,11 +117,17 @@ func (h *PipelineHandler) Create(c *okapi.Context, req *CreatePipelineRequest) e
 	if err != nil {
 		return h.mapErr(c, err)
 	}
-	p, err := h.svc.Create(wsID, pipeline.Input{
+	in := pipeline.Input{
 		Name: req.Body.Name, DisplayName: req.Body.DisplayName, ApplicationID: req.Body.ApplicationID,
 		GitRepositoryID: repoID, Branch: req.Body.Branch,
 		Spec: req.Body.Spec, Enabled: &req.Body.Enabled, Versioning: req.Body.Versioning,
-	})
+	}
+	var p *models.PipelineDefinition
+	if req.Body.FromRepository {
+		p, err = h.svc.CreateFromRepository(c.Request().Context(), wsID, in)
+	} else {
+		p, err = h.svc.Create(wsID, in)
+	}
 	if err != nil {
 		return h.mapErr(c, err)
 	}
@@ -253,6 +263,9 @@ func (h *PipelineHandler) Webhook(c *okapi.Context) error {
 		return c.AbortNotFound("pipeline not found")
 	case errors.Is(err, pipeline.ErrDisabled):
 		return c.AbortBadRequest("pipeline is disabled")
+	case errors.Is(err, pipeline.ErrInvalidSpec), errors.Is(err, pipeline.ErrNoPipelineInRepo):
+		// 422, not 5xx: the provider would retry a push whose file stays broken until the next commit.
+		return c.AbortWithError(http.StatusUnprocessableEntity, err)
 	case err != nil:
 		return c.AbortInternalServerError("pipeline webhook failed", err)
 	}
@@ -456,7 +469,12 @@ func (h *PipelineHandler) mapErr(c *okapi.Context, err error) error {
 		// 409: the request is well-formed, but this pipeline's spec lives in git.
 		return c.AbortWithError(409, err)
 	case errors.Is(err, pipeline.ErrNoPipelineInRepo), errors.Is(err, pipeline.ErrNotGitApp),
-		errors.Is(err, pipeline.ErrAdoptionUnavailable):
+		errors.Is(err, pipeline.ErrAdoptionUnavailable), errors.Is(err, pipeline.ErrRepoSourceNeedsRepository),
+		errors.Is(err, pipeline.ErrRepositoryUnreadable):
+		return c.AbortBadRequest(err.Error())
+	case errors.Is(err, pipeline.ErrRepoPipelinesDisabled):
+		return c.AbortForbidden(err.Error())
+	case errors.Is(err, gitrepo.ErrNotFound), errors.Is(err, gitrepo.ErrURLRequired):
 		return c.AbortBadRequest(err.Error())
 	case errors.Is(err, pipeline.ErrInvalidVersioning):
 		if isVersioningInputErr(err) {

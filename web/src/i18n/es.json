@@ -3758,7 +3758,15 @@
     "repoTargetTitle": "Clona este repositorio y sube una imagen: sin destino de despliegue",
     "repoTargetBranchTitle": "Clona este repositorio ({branch}) y sube una imagen: sin destino de despliegue",
     "openRunTitle": "Ejecución n.º {number} · abrir",
-    "editPipeline": "Editar pipeline"
+    "editPipeline": "Editar pipeline",
+    "repoFileCopyHint": "El archivo se copia una sola vez y pasa a ser editable aquí; los cambios posteriores en git no llegarán a este pipeline.",
+    "repoFileFound": "Se encontró {file} en {ref} en {commit} — {steps}.",
+    "repoFileInvalid": "Se encontró {file}, pero no es válido: {error}. Corrígelo en git o escribe la especificación abajo.",
+    "repoFileNone": "No hay {file} en esta rama — escribe la especificación abajo o haz commit de uno para mantener el pipeline en git.",
+    "repoFileSteps": "sin pasos | {n} paso | {n} pasos",
+    "repoFileSync": "Mantener sincronizado con el repositorio",
+    "repoFileSyncHint": "La especificación es de solo lectura aquí. Miabi vuelve a leer el archivo antes de cada ejecución y en cada push a la rama.",
+    "repoNoticeRepository": "Miabi vuelve a leer {path} en {ref} antes de cada ejecución y en cada push, así que este pipeline no se puede editar aquí — cambia el archivo en git y haz push."
   },
   "planDetail": {
     "active": "activo",

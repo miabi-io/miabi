@@ -3758,7 +3758,15 @@
     "repoTargetTitle": "Clone ce dépôt et pousse une image — sans cible de déploiement",
     "repoTargetBranchTitle": "Clone ce dépôt ({branch}) et pousse une image — sans cible de déploiement",
     "openRunTitle": "Exécution n°{number} · ouvrir",
-    "editPipeline": "Modifier le pipeline"
+    "editPipeline": "Modifier le pipeline",
+    "repoFileCopyHint": "Le fichier est copié une seule fois et devient modifiable ici ; les changements ultérieurs dans git n'atteindront pas ce pipeline.",
+    "repoFileFound": "{file} trouvé sur {ref} au commit {commit} — {steps}.",
+    "repoFileInvalid": "{file} trouvé mais invalide : {error}. Corrigez-le dans git, ou écrivez la spec ci-dessous.",
+    "repoFileNone": "Aucun {file} sur cette branche — écrivez la spec ci-dessous, ou committez-en un pour garder le pipeline dans git.",
+    "repoFileSteps": "aucune étape | {n} étape | {n} étapes",
+    "repoFileSync": "Garder synchronisé avec le dépôt",
+    "repoFileSyncHint": "La spec est en lecture seule ici. Miabi relit le fichier avant chaque exécution et à chaque push sur la branche.",
+    "repoNoticeRepository": "Miabi relit {path} sur {ref} avant chaque exécution et à chaque push, ce pipeline ne peut donc pas être modifié ici — modifiez le fichier dans git et poussez."
   },
   "planDetail": {
     "active": "actif",

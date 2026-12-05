@@ -48,6 +48,8 @@ type Found struct {
 	// Ref is the ref that was probed, Commit the concrete SHA it resolved to.
 	Ref    string
 	Commit string
+	// Branch is Ref, or the default branch's name when Ref is blank and the clone resolved one.
+	Branch string
 	// What the "auto" build method keys off, so the caller can explain the no-pipeline fallback.
 	HasDockerfile bool
 	// ExposedPorts lets a create form default the app's ports to what the image listens on.
@@ -86,7 +88,7 @@ func DiscoverFS(fsys fs.FS) (string, []byte, *Spec, error) {
 
 // Discover errors only on infrastructure failures; auth keeps the credential out of the URL and errors.
 func Discover(ctx context.Context, url, ref string, auth transport.AuthMethod) (*Found, error) {
-	dir, commit, cleanup, err := cloneWorktree(ctx, url, ref, auth)
+	dir, commit, branch, cleanup, err := cloneWorktree(ctx, url, ref, auth)
 	if err != nil {
 		return nil, err
 	}
@@ -99,7 +101,7 @@ func Discover(ctx context.Context, url, ref string, auth transport.AuthMethod) (
 	}
 	defer func() { _ = root.Close() }()
 
-	f := &Found{Ref: ref, Commit: commit}
+	f := &Found{Ref: ref, Commit: commit, Branch: branch}
 	fsys := root.FS()
 	if st, err := fs.Stat(fsys, "Dockerfile"); err == nil && !st.IsDir() {
 		f.HasDockerfile = true
@@ -120,10 +122,10 @@ func Discover(ctx context.Context, url, ref string, auth transport.AuthMethod) (
 }
 
 // Depth-1 single-branch is the only fast path on large repos; tags or SHAs fall back to a full clone.
-func cloneWorktree(ctx context.Context, url, ref string, auth transport.AuthMethod) (string, string, func(), error) {
+func cloneWorktree(ctx context.Context, url, ref string, auth transport.AuthMethod) (string, string, string, func(), error) {
 	dir, err := os.MkdirTemp("", probeDirPrefix)
 	if err != nil {
-		return "", "", nil, fmt.Errorf("create probe dir: %w", err)
+		return "", "", "", nil, fmt.Errorf("create probe dir: %w", err)
 	}
 	cleanup := func() { _ = os.RemoveAll(dir) }
 
@@ -136,25 +138,29 @@ func cloneWorktree(ctx context.Context, url, ref string, auth transport.AuthMeth
 		head, err := repo.Head()
 		if err != nil {
 			cleanup()
-			return "", "", nil, fmt.Errorf("resolve HEAD: %w", err)
+			return "", "", "", nil, fmt.Errorf("resolve HEAD: %w", err)
 		}
-		return dir, head.Hash().String(), cleanup, nil
+		branch := ref
+		if branch == "" && head.Name().IsBranch() {
+			branch = head.Name().Short()
+		}
+		return dir, head.Hash().String(), branch, cleanup, nil
 	}
 	cleanup()
 
 	if ref == "" || ctx.Err() != nil {
-		return "", "", nil, fmt.Errorf("git clone: %w", cloneErr)
+		return "", "", "", nil, fmt.Errorf("git clone: %w", cloneErr)
 	}
 
 	dir, err = os.MkdirTemp("", probeDirPrefix)
 	if err != nil {
-		return "", "", nil, fmt.Errorf("create probe dir: %w", err)
+		return "", "", "", nil, fmt.Errorf("create probe dir: %w", err)
 	}
 	cleanup = func() { _ = os.RemoveAll(dir) }
 	commit, err := gitrepo.Checkout(ctx, dir, url, ref, auth, nil)
 	if err != nil {
 		cleanup()
-		return "", "", nil, err
+		return "", "", "", nil, err
 	}
-	return dir, commit, cleanup, nil
+	return dir, commit, ref, cleanup, nil
 }

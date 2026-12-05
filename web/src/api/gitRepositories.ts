@@ -28,6 +28,8 @@ export interface GitInspectStep {
 export interface GitInspectResult {
   ref: string
   commit: string
+  /** The ref, or the default branch's name when no ref was given. */
+  branch?: string
   has_dockerfile: boolean
   /** The Dockerfile's final-stage EXPOSE ports; empty when it has none or only variable ones. */
   exposed_ports?: { port: number; protocol: 'tcp' | 'udp' }[]

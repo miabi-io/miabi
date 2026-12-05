@@ -20,6 +20,7 @@
 package pipeline
 
 import (
+	"context"
 	"encoding/json"
 	"strings"
 
@@ -124,11 +125,18 @@ func (s *Service) TriggerPush(workspaceID, pipelineID uint, signature string, bo
 	if !s.VerifyWebhook(p, signature, body) {
 		return nil, false, ErrUnauthorized
 	}
+	branch, commit, message := parsePush(body)
+	// The pushed file, not the stored copy, decides whether this push fires, and the edit lands even if it doesn't.
+	synced := s.tracksBranch(p, branch)
+	if synced {
+		if _, err := s.SyncFromRepo(context.Background(), p, branch); err != nil {
+			return nil, false, err
+		}
+	}
 	spec, err := ParseSpec([]byte(p.Spec))
 	if err != nil {
 		return nil, false, ErrInvalidSpec
 	}
-	branch, commit, message := parsePush(body)
 	if spec.On.Push == nil || !spec.On.FiresOnBranch(branch) {
 		return nil, false, nil // not an error; this push just doesn't apply
 	}
@@ -140,7 +148,7 @@ func (s *Service) TriggerPush(workspaceID, pipelineID uint, signature string, bo
 		}
 	}
 	run, err = s.Trigger(workspaceID, pipelineID, TriggerInput{
-		Trigger: "push", Branch: branch, Commit: commit, CommitMessage: message,
+		Trigger: "push", Branch: branch, Commit: commit, CommitMessage: message, specSynced: synced,
 	})
 	if err != nil {
 		return nil, false, err

@@ -3758,7 +3758,15 @@
     "repoTargetTitle": "Clona questo repository ed esegue il push di un’immagine, senza destinazione di distribuzione",
     "repoTargetBranchTitle": "Clona questo repository ({branch}) ed esegue il push di un’immagine, senza destinazione di distribuzione",
     "openRunTitle": "Esecuzione n. {number} · apri",
-    "editPipeline": "Modifica pipeline"
+    "editPipeline": "Modifica pipeline",
+    "repoFileCopyHint": "Il file viene copiato una sola volta e diventa modificabile qui; le modifiche successive in git non raggiungeranno questa pipeline.",
+    "repoFileFound": "Trovato {file} su {ref} al commit {commit} — {steps}.",
+    "repoFileInvalid": "Trovato {file} ma non è valido: {error}. Correggilo in git o scrivi la specifica qui sotto.",
+    "repoFileNone": "Nessun {file} su questo branch — scrivi la specifica qui sotto o fai il commit di uno per tenere la pipeline in git.",
+    "repoFileSteps": "nessun passo | {n} passo | {n} passi",
+    "repoFileSync": "Mantieni sincronizzato con il repository",
+    "repoFileSyncHint": "La specifica qui è di sola lettura. Miabi rilegge il file prima di ogni esecuzione e a ogni push sul branch.",
+    "repoNoticeRepository": "Miabi rilegge {path} su {ref} prima di ogni esecuzione e a ogni push, quindi questa pipeline non può essere modificata qui — modifica il file in git e fai push."
   },
   "planDetail": {
     "active": "attivo",

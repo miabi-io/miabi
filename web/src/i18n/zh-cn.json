@@ -3758,7 +3758,15 @@
     "repoTargetTitle": "克隆此仓库并推送镜像——无部署目标",
     "repoTargetBranchTitle": "克隆此仓库（{branch}）并推送镜像——无部署目标",
     "openRunTitle": "运行 #{number} · 打开",
-    "editPipeline": "编辑流水线"
+    "editPipeline": "编辑流水线",
+    "repoFileCopyHint": "文件只复制一次，并可在此编辑；之后 git 中的更改不会同步到此流水线。",
+    "repoFileFound": "在 {ref} 的 {commit} 找到 {file} — {steps}。",
+    "repoFileInvalid": "找到 {file}，但无效：{error}。请在 git 中修复，或在下方编写规范。",
+    "repoFileNone": "此分支上没有 {file} — 请在下方编写规范，或提交一个文件以在 git 中管理流水线。",
+    "repoFileSteps": "无步骤 | {n} 个步骤 | {n} 个步骤",
+    "repoFileSync": "与仓库保持同步",
+    "repoFileSyncHint": "规范在此为只读。Miabi 会在每次运行前以及每次推送到该分支时重新读取文件。",
+    "repoNoticeRepository": "Miabi 会在每次运行前以及每次推送时重新读取 {ref} 上的 {path}，因此无法在此编辑此流水线 — 请在 git 中修改文件并推送。"
   },
   "planDetail": {
     "active": "已启用",
