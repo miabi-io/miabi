@@ -119,7 +119,7 @@ sudo miabi system uninstall
 Install the [CLI](https://github.com/miabi-io/cli/releases) and run the same converge yourself:
 
 ```bash
-sudo miabi setup --domain miabi.example.com --admin-email you@example.com
+sudo miabi system setup --domain miabi.example.com --admin-email you@example.com
 ```
 
 Or use no binary at all. The Miabi image is an installer too, which is the path to take when you **don't have root**:
@@ -131,7 +131,7 @@ docker run --rm -it \
   miabi/miabi:latest install --domain miabi.example.com --admin-email you@example.com
 ```
 
-`install`, `upgrade`, `restart`, `status`, and `uninstall` on the image are the same commands as `miabi setup` / `miabi system …` — [one implementation](./pkg/stack/stackcmd/), two front-ends, so neither can drift from the other. Either way the converge is idempotent: re-run it and only what changed is recreated.
+`install`, `upgrade`, `restart`, `status`, and `uninstall` on the image are the same commands as `miabi system …` — [one implementation](./pkg/stack/stackcmd/), two front-ends, so neither can drift from the other. Either way the converge is idempotent: re-run it and only what changed is recreated.
 
 Prefer to drive Compose yourself? [`examples/compose/`](./examples/compose/) brings up the same stack.
 

@@ -32,7 +32,7 @@ import (
 // Generous for Postgres, which flushes on the way out.
 const restartTimeout = 30
 
-// Restarts rather than recreates, so spec changes need `miabi setup`; stores first, gateway last.
+// Restarts rather than recreates, so spec changes need `miabi system setup`; stores first, gateway last.
 func (s *Service) Restart(ctx context.Context, m *Manifest, only string) error {
 	if err := m.Normalize(); err != nil {
 		return err
@@ -68,7 +68,7 @@ func (s *Service) restartOne(ctx context.Context, m *Manifest, c component) erro
 	cur, err := s.dc.InspectContainer(ctx, c.Name)
 	if err != nil {
 		if errors.Is(err, docker.ErrNotFound) {
-			return fmt.Errorf("it is not running — `miabi setup` creates it")
+			return fmt.Errorf("it is not running — `miabi system setup` creates it")
 		}
 		return err
 	}

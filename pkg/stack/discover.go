@@ -130,7 +130,7 @@ func (s *Service) Teardown(ctx context.Context, withVolumes bool) error {
 	}
 
 	if !withVolumes {
-		s.log("volumes kept (re-run `miabi setup` to restore the stack)")
+		s.log("volumes kept (re-run `miabi system setup` to restore the stack)")
 		return nil
 	}
 	for _, v := range []string{

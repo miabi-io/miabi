@@ -122,7 +122,7 @@ type Registry struct {
 	Host string `yaml:"host,omitempty"`
 }
 
-// Full refs, not bare tags, so `miabi setup` on two hosts a month apart produces the same stack.
+// Full refs, not bare tags, so `miabi system setup` on two hosts a month apart produces the same stack.
 type Images struct {
 	Miabi    string `yaml:"miabi"`
 	Postgres string `yaml:"postgres"`
@@ -287,7 +287,7 @@ func ConvertFile(path string, m *Manifest) (bool, error) {
 
 const documentHeader = `# Miabi — installed stack manifest (` + APIVersion + `).
 #
-# WRITTEN BY MIABI. Hand-edits are respected — re-run 'miabi setup' and the stack
+# WRITTEN BY MIABI. Hand-edits are respected — re-run 'miabi system setup' and the stack
 # converges to whatever this says — but comments you add here are NOT preserved:
 # the file is rewritten from scratch on the next setup/upgrade.
 #
@@ -305,14 +305,14 @@ const documentHeader = `# Miabi — installed stack manifest (` + APIVersion + `
 # itself are REFUSED there rather than merged.
 #
 #   miabi system status   show the running stack against this file
-#   miabi setup           converge the stack to this file (safe to re-run)
+#   miabi system setup    converge the stack to this file (safe to re-run)
 #   miabi system upgrade  roll the stack forward to a newer image
 #
 `
 
 const manifestHeader = `# Miabi — installed stack manifest.
 #
-# WRITTEN BY MIABI. Hand-edits are respected — re-run 'miabi setup' and the stack
+# WRITTEN BY MIABI. Hand-edits are respected — re-run 'miabi system setup' and the stack
 # converges to whatever this says — but comments you add here are NOT preserved: the
 # file is rewritten from scratch on the next setup/upgrade.
 #
@@ -321,7 +321,7 @@ const manifestHeader = `# Miabi — installed stack manifest.
 # cannot decrypt the secrets Miabi has stored, and the database is unrecoverable.
 #
 #   miabi system status   show the running stack against this file
-#   miabi setup           converge the stack to this file (safe to re-run)
+#   miabi system setup    converge the stack to this file (safe to re-run)
 #   miabi system upgrade  roll the stack forward to a newer image
 #
 # Extra settings go under 'env:' — anything Miabi reads that this file does not

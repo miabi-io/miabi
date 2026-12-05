@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs Docker and the miabi CLI, then runs `miabi setup`; not Compose, so Miabi can upgrade its own containers.
+# Installs Docker and the miabi CLI, then runs `miabi system setup`; not Compose, so Miabi can upgrade its own containers.
 
 # Re-exec under bash (dash dies on pipefail); keep this block POSIX-clean and above `set -o pipefail`.
 if [ -z "${BASH_VERSION:-}" ]; then
@@ -148,7 +148,7 @@ esac
 command -v curl >/dev/null 2>&1 || die "curl is required but not installed."
 ok "Host looks good ($(uname -s)/$(uname -m), ${RUN_AS})"
 
-# Checked before Docker is installed so a bad password fails fast; this counts bytes, `miabi setup` characters.
+# Checked before Docker is installed so a bad password fails fast; this counts bytes, `miabi system setup` characters.
 if [ -n "${MIABI_ADMIN_PASSWORD_FILE:-}" ]; then
   [ -r "$MIABI_ADMIN_PASSWORD_FILE" ] || die "MIABI_ADMIN_PASSWORD_FILE: cannot read ${MIABI_ADMIN_PASSWORD_FILE}."
   MIABI_ADMIN_PASSWORD="$(cat "$MIABI_ADMIN_PASSWORD_FILE")"
@@ -333,7 +333,7 @@ fi
 ok "Docker daemon is running"
 # <<< shared: docker-install
 
-# `miabi setup` refuses a rootless daemon too; checking here fails before anything is downloaded.
+# `miabi system setup` refuses a rootless daemon too; checking here fails before anything is downloaded.
 if docker info --format '{{json .SecurityOptions}}' 2>/dev/null | grep -q 'name=rootless'; then
   die "this Docker daemon runs rootless, which Miabi does not support. Use a regular Docker daemon; to install without sudo, add your user to the docker group and pass --non-root."
 fi
@@ -514,13 +514,13 @@ install_stack() {
 
   # --image is explicit because the CLI and stack versions are independent; the versions block decides every image.
   # shellcheck disable=SC2086
-  MIABI_CONFIG_FILE="${STACK_ETC}/miabi.yaml" "${BIN_DIR}/miabi" setup \
+  MIABI_CONFIG_FILE="${STACK_ETC}/miabi.yaml" "${BIN_DIR}/miabi" system setup \
     --domain "$domain" \
     --image "$image" \
     --gateway-image "jkaninda/goma-gateway:${GOMA_IMAGE_TAG}" \
     --runner-image "miabi/runner:${RUNNER_IMAGE_TAG}" \
     ${extra[@]+"${extra[@]}"} \
-    $assume || die "miabi setup failed"
+    $assume || die "miabi system setup failed"
     # ${extra[@]+"..."}: under `set -u` an empty array is "unbound" on bash < 4.4.
 
   printf '\n'
