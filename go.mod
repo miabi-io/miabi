@@ -28,7 +28,7 @@ require (
 	github.com/jkaninda/wstunnel v0.0.2
 	github.com/joho/godotenv v1.5.1
 	github.com/libdns/acmedns v0.5.0
-	github.com/libdns/azure v0.5.0
+	github.com/libdns/azure v0.6.0
 	github.com/libdns/bunny v1.6.1
 	github.com/libdns/cloudflare v0.2.2
 	github.com/libdns/cloudns v1.2.0
