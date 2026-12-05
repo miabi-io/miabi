@@ -53,7 +53,6 @@ Everything stays on your infrastructure: the control plane, the data, and the ru
   cluster + gateway       cluster + gateway         single node + gateway
 ```
 
-> **What Miabi is not.** Miabi does not rent or provision machines. You bring the servers; Miabi is the cloud layer that runs on top of them, on plain Docker.
 
 > **The name.** *Miabi* is Tshiluba (Kasai, DR Congo 🇨🇩) for the **muabi trees**, traditionally associated with blessing and growth. It joins the same family as its siblings [Goma Gateway](https://github.com/jkaninda/goma-gateway) and [Posta](https://github.com/goposta/posta).
 
@@ -207,8 +206,6 @@ Pick a topology; any of them pairs with any audience in [Who it's for](#who-its-
 
 > [!NOTE]
 > **Regions are not high availability.** Each location is an independent cluster: an app runs in one location, and Miabi does not replicate data or fail over between locations; moving one is a deliberate migration. Within a location, several nodes keep stateless apps running through a node failure, and replicated storage does the same for databases and stateful apps.
-
-Most of this works in the Community edition. Enterprise features mainly help you govern many tenants: extra organizations, plan placement, node pools, and branding.
 
 ---
 

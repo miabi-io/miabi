@@ -10,6 +10,8 @@ export interface PipelineInput {
   branch?: string
   spec: string
   enabled: boolean
+  // Create only: mirror the repository's .miabi/ file instead of spec, re-read on every run and push.
+  from_repository?: boolean
   // How the image repository numbers builds, when it has no policy yet. Create only.
   versioning?: VersionSettings
 }

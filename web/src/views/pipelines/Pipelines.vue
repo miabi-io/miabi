@@ -8,7 +8,8 @@ import { useWorkspaceStore } from '@/stores/workspace'
 import { useNotificationStore } from '@/stores/notification'
 import { pipelineApi, type PipelineInput } from '@/api/pipelines'
 import { appApi } from '@/api/apps'
-import { gitRepositoryApi } from '@/api/gitRepositories'
+import { gitRepositoryApi, type GitInspectResult } from '@/api/gitRepositories'
+import { apiErrorMessage } from '@/api/client'
 import { versioningApi, defaultSettings } from '@/api/versioning'
 import VersioningSettingsForm from '@/components/VersioningSettingsForm.vue'
 import VersionPolicyList from '@/components/VersionPolicyList.vue'
@@ -157,6 +158,9 @@ const sharedPolicy = computed(() =>
 const showVersioning = computed(() => !editing.value && sourceKind.value !== 'none')
 
 function openCreate() {
+  resetInspection()
+  specBeforeProbe = null
+  syncWithRepo.value = true
   editing.value = null
   form.value = emptyForm()
   sourceKind.value = 'none'
@@ -175,6 +179,80 @@ function openEdit(p: PipelineDefinition) {
   }
   sourceKind.value = p.application_id ? 'application' : p.git_repository ? 'repository' : 'none'
   showModal.value = true
+}
+
+// A probe is a server-side clone, so a typed branch waits for a pause; a picked repository probes at once.
+const INSPECT_DEBOUNCE_MS = 800
+const inspecting = ref(false)
+const inspected = ref<GitInspectResult | null>(null)
+const inspectError = ref('')
+// Default on: a pipeline that lives in git should stay in step with git unless the user opts out.
+const syncWithRepo = ref(true)
+// The spec the user had before a probe filled it in, restored when the probe no longer applies.
+let specBeforeProbe: string | null = null
+let inspectedKey = ''
+let inspectSeq = 0
+let inspectTimer: ReturnType<typeof setTimeout> | undefined
+
+const canInspect = computed(() => showModal.value && !editing.value && sourceKind.value === 'repository' && !!form.value.git_repository)
+const inspectKey = () => `${form.value.git_repository ?? ''}|${(form.value.branch ?? '').trim()}`
+const repoFileFound = computed(() => canInspect.value && inspected.value?.has_pipeline === true)
+const mirrorsRepoFile = computed(() => repoFileFound.value && syncWithRepo.value)
+
+function resetInspection() {
+  clearTimeout(inspectTimer)
+  inspectSeq++
+  inspecting.value = false
+  inspected.value = null
+  inspectError.value = ''
+  inspectedKey = ''
+  if (specBeforeProbe !== null) {
+    form.value.spec = specBeforeProbe
+    specBeforeProbe = null
+  }
+}
+
+watch(
+  () => [canInspect.value, form.value.git_repository, form.value.branch] as const,
+  (now, before) => {
+    clearTimeout(inspectTimer)
+    if (canInspect.value && inspectKey() === inspectedKey) return
+    resetInspection()
+    if (!canInspect.value) return
+    const pickedRepo = now[1] !== before?.[1]
+    inspectTimer = setTimeout(inspectRepo, pickedRepo ? 0 : INSPECT_DEBOUNCE_MS)
+  },
+)
+
+async function inspectRepo() {
+  clearTimeout(inspectTimer)
+  const wid = currentWorkspaceId.value
+  const repo = repos.value.find((r) => r.name === form.value.git_repository)
+  if (!wid || !repo || !canInspect.value) return
+  const seq = ++inspectSeq
+  const key = inspectKey()
+  inspecting.value = true
+  inspectError.value = ''
+  inspected.value = null
+  try {
+    const result = (
+      await gitRepositoryApi.inspect(wid, { git_repository_id: repo.id, git_ref: (form.value.branch ?? '').trim() || undefined })
+    ).data.data ?? null
+    if (seq !== inspectSeq) return
+    inspected.value = result
+    inspectedKey = key
+    if (result?.has_pipeline && result.spec) {
+      specBeforeProbe ??= form.value.spec
+      form.value.spec = result.spec
+      if (!form.value.name.trim() && result.pipeline_name) form.value.name = result.pipeline_name
+    }
+  } catch (e) {
+    if (seq !== inspectSeq) return
+    inspectError.value = apiErrorMessage(e, t('apps.form.inspectFailed'))
+    inspectedKey = key
+  } finally {
+    if (seq === inspectSeq) inspecting.value = false
+  }
 }
 
 // Clearing the other binding ensures the payload never carries both, which the API refuses.
@@ -213,6 +291,10 @@ async function save() {
     } else {
       const payload: PipelineInput = { ...form.value }
       if (!showVersioning.value || sharedPolicy.value) delete payload.versioning
+      if (mirrorsRepoFile.value) {
+        payload.from_repository = true
+        payload.spec = ''
+      }
       await pipelineApi.create(currentWorkspaceId.value, payload)
       notify.success(t('notify.pipelines.created'))
       loadApps(currentWorkspaceId.value)
@@ -382,10 +464,14 @@ function openLastRun(p: PipelineDefinition) {
               <span class="mdi mdi-source-branch"></span>
               <div>
                 <strong>{{ $t('pipelines.managedByItsRepository') }}</strong>
-                <i18n-t keypath="pipelines.repoNotice" tag="span">
+                <i18n-t v-if="editing?.application_id" keypath="pipelines.repoNotice" tag="span">
                   <template #path><code>{{ editing?.source_path }}</code></template>
                   <template #ref><code>{{ editing?.source_ref || $t('pipelines.defaultBranch') }}</code></template>
                   <template #app>{{ appName(editing?.application_id) || $t('pipelines.itsApplication') }}</template>
+                </i18n-t>
+                <i18n-t v-else keypath="pipelines.repoNoticeRepository" tag="span">
+                  <template #path><code>{{ editing?.source_path }}</code></template>
+                  <template #ref><code>{{ editing?.source_ref || $t('pipelines.defaultBranch') }}</code></template>
                 </i18n-t>
               </div>
             </div>
@@ -426,7 +512,7 @@ function openLastRun(p: PipelineDefinition) {
                 </div>
                 <div class="form-group">
                   <label class="form-label">{{ $t('pipelines.branch') }} <span class="text-muted">{{ $t('pipelines.optional') }}</span></label>
-                  <input v-model="form.branch" class="form-input" placeholder="main" :aria-label="$t('pipelines.branch')" :disabled="editingRepoOwned" />
+                  <input v-model="form.branch" class="form-input" :placeholder="inspected?.branch || 'main'" :aria-label="$t('pipelines.branch')" :disabled="editingRepoOwned" />
                   <p class="form-hint">{{ $t('pipelines.branchHint') }}</p>
                 </div>
               </div>
@@ -434,10 +520,45 @@ function openLastRun(p: PipelineDefinition) {
                 <template #image><code>{{ pipelineImageHint }}</code></template>
                 <template #step><code>uses: deploy</code></template>
               </i18n-t>
+              <template v-if="canInspect">
+                <p v-if="inspecting" class="form-hint">
+                  <span class="mdi mdi-loading mdi-spin"></span> {{ $t('apps.form.inspecting') }}
+                </p>
+                <div v-else-if="inspectError" class="inspect-error">
+                  <p class="form-hint text-danger"><span class="mdi mdi-alert-circle-outline"></span> {{ inspectError }}</p>
+                  <button type="button" class="btn btn-secondary btn-sm" @click="inspectRepo">
+                    <span class="mdi mdi-refresh"></span> {{ $t('apps.form.inspectRetry') }}
+                  </button>
+                </div>
+                <div v-else-if="inspected" class="inspect-result">
+                  <template v-if="inspected.has_pipeline">
+                    <i18n-t keypath="pipelines.repoFileFound" tag="p" class="inspect-found">
+                      <template #file><code>{{ inspected.pipeline_path }}</code></template>
+                      <template #ref><code>{{ inspected.branch || $t('pipelines.defaultBranch') }}</code></template>
+                      <template #commit><code>{{ shortCommit(inspected.commit) }}</code></template>
+                      <template #steps>{{ $t('pipelines.repoFileSteps', inspected.steps?.length ?? 0) }}</template>
+                    </i18n-t>
+                    <label class="inspect-toggle">
+                      <input type="checkbox" v-model="syncWithRepo" />
+                      <span>
+                        <strong>{{ $t('pipelines.repoFileSync') }}</strong>
+                        <span class="form-hint">{{ syncWithRepo ? $t('pipelines.repoFileSyncHint') : $t('pipelines.repoFileCopyHint') }}</span>
+                      </span>
+                    </label>
+                  </template>
+                  <i18n-t v-else-if="inspected.pipeline_error" keypath="pipelines.repoFileInvalid" tag="p" class="form-hint text-danger">
+                    <template #file><code>{{ inspected.pipeline_path }}</code></template>
+                    <template #error>{{ inspected.pipeline_error }}</template>
+                  </i18n-t>
+                  <i18n-t v-else keypath="pipelines.repoFileNone" tag="p" class="form-hint">
+                    <template #file><code>.miabi/pipeline.yaml</code></template>
+                  </i18n-t>
+                </div>
+              </template>
             </template>
             <div class="form-group" style="margin-bottom: 0">
               <label class="form-label">{{ $t('pipelines.pipelineSpec') }} <span class="text-muted">(kind: Pipeline)</span>
-                <span v-if="editingRepoOwned" class="repo-chip">
+                <span v-if="editingRepoOwned || mirrorsRepoFile" class="repo-chip">
                   <span class="mdi mdi-source-branch"></span>{{ $t('pipelines.managedByRepository') }}</span>
               </label>
               <textarea
@@ -447,9 +568,10 @@ function openLastRun(p: PipelineDefinition) {
                 spellcheck="false"
                 required
                 :aria-label="$t('pipelines.pipelineSpec')"
-                :readonly="editingRepoOwned"
+                :readonly="editingRepoOwned || mirrorsRepoFile"
               ></textarea>
-              <p v-if="editingRepoOwned" class="form-hint">
+              <p v-if="mirrorsRepoFile" class="form-hint">{{ $t('pipelines.readOnly') }}</p>
+              <p v-else-if="editingRepoOwned" class="form-hint">
                 {{ $t('pipelines.readOnly') }}
                 <template v-if="editing?.source_commit">{{ $t('pipelines.syncedFromCommit', { commit: shortCommit(editing.source_commit) }) }}</template>
               </p>
@@ -482,7 +604,7 @@ function openLastRun(p: PipelineDefinition) {
             <button type="button" class="btn btn-secondary" @click="showModal = false">
               {{ editingRepoOwned ? $t('shell.close') : $t('action.cancel') }}
             </button>
-            <button type="submit" class="btn btn-primary" :disabled="saving">
+            <button type="submit" class="btn btn-primary" :disabled="saving || inspecting">
               {{ saving ? $t('action.saving') : editingRepoOwned ? $t('pipelines.saveEnabledState') : editing ? $t('action.save') : $t('action.create') }}
             </button>
           </div>
@@ -523,6 +645,14 @@ function openLastRun(p: PipelineDefinition) {
 .text-muted { color: var(--text-muted); font-weight: 400; }
 .mdi-spin { animation: spin 0.8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+.inspect-error { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+.inspect-error .form-hint { margin: 0; }
+.inspect-result { margin-bottom: 14px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-secondary); }
+.inspect-found { margin: 0 0 10px; font-size: 13px; }
+.inspect-toggle { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; cursor: pointer; }
+.inspect-toggle input { margin-top: 3px; flex-shrink: 0; }
+.inspect-toggle .form-hint { display: block; margin: 2px 0 0; }
+.inspect-result > .form-hint { margin: 0; }
 .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .check { display: flex; align-items: center; gap: 8px; font-size: 13px; margin-top: 10px; cursor: pointer; }
 .link { cursor: pointer; }

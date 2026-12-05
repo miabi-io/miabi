@@ -3758,7 +3758,15 @@
     "repoTargetTitle": "이 저장소를 클론하여 이미지를 푸시합니다 — 배포 대상 없음",
     "repoTargetBranchTitle": "이 저장소({branch})를 클론하여 이미지를 푸시합니다 — 배포 대상 없음",
     "openRunTitle": "실행 #{number} · 열기",
-    "editPipeline": "파이프라인 편집"
+    "editPipeline": "파이프라인 편집",
+    "repoFileCopyHint": "파일은 한 번만 복사되어 여기에서 편집할 수 있게 됩니다. 이후 git의 변경 사항은 이 파이프라인에 반영되지 않습니다.",
+    "repoFileFound": "{ref}의 커밋 {commit}에서 {file}을(를) 찾았습니다 — {steps}.",
+    "repoFileInvalid": "{file}을(를) 찾았지만 유효하지 않습니다: {error}. git에서 수정하거나 아래에 명세를 작성하세요.",
+    "repoFileNone": "이 브랜치에 {file}이(가) 없습니다 — 아래에 명세를 작성하거나, 파이프라인을 git에서 관리하려면 파일을 커밋하세요.",
+    "repoFileSteps": "단계 없음 | {n}개 단계 | {n}개 단계",
+    "repoFileSync": "저장소와 동기화 유지",
+    "repoFileSyncHint": "여기서 명세는 읽기 전용입니다. Miabi는 매 실행 전과 브랜치에 푸시할 때마다 파일을 다시 읽습니다.",
+    "repoNoticeRepository": "Miabi는 매 실행 전과 푸시할 때마다 {ref}의 {path}을(를) 다시 읽으므로 여기서는 이 파이프라인을 편집할 수 없습니다 — git에서 파일을 변경하고 푸시하세요."
   },
   "planDetail": {
     "active": "활성",

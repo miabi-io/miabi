@@ -42,6 +42,9 @@ func (s *Service) SetGitRepos(g *gitrepo.Service) { s.gitRepos = g }
 
 func (s *Service) SetApps(a *repositories.ApplicationRepository) { s.apps = a }
 
+// SetRepoPipelinesEnabled wires the operator kill-switch; unset means on.
+func (s *Service) SetRepoPipelinesEnabled(f func() bool) { s.repoPipelinesEnabled = f }
+
 // Named after the app, not metadata.name, so apps built from forks of one repo don't collide.
 func (s *Service) AdoptForApp(ctx context.Context, app *models.Application, userID *uint) (*models.PipelineDefinition, error) {
 	if s.gitRepos == nil {
@@ -50,7 +53,7 @@ func (s *Service) AdoptForApp(ctx context.Context, app *models.Application, user
 	if app.SourceType != models.AppSourceGit {
 		return nil, ErrNotGitApp
 	}
-	found, err := s.discoverForApp(ctx, app, "")
+	found, err := s.discover(ctx, app.WorkspaceID, app.GitRepo, app.GitRepositoryID, app.GitRef)
 	if err != nil {
 		return nil, err
 	}
@@ -134,21 +137,61 @@ func (s *Service) DeleteForApp(workspaceID, appID uint) error {
 	return errors.Join(errs...)
 }
 
+// CreateFromRepository reads the spec server-side so a client cannot store a spec the repository does not carry.
+func (s *Service) CreateFromRepository(ctx context.Context, workspaceID uint, in Input) (*models.PipelineDefinition, error) {
+	if s.gitRepos == nil {
+		return nil, ErrAdoptionUnavailable
+	}
+	if s.repoPipelinesEnabled != nil && !s.repoPipelinesEnabled() {
+		return nil, ErrRepoPipelinesDisabled
+	}
+	if in.GitRepositoryID == nil || in.ApplicationID != nil {
+		return nil, ErrRepoSourceNeedsRepository
+	}
+	if err := s.checkBindingsInWorkspace(workspaceID, nil, in.GitRepositoryID); err != nil {
+		return nil, err
+	}
+	found, err := s.discover(ctx, workspaceID, "", in.GitRepositoryID, in.Branch)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrRepositoryUnreadable, err)
+	}
+	if found.SpecError != "" {
+		return nil, fmt.Errorf("%w: %s", ErrInvalidSpec, found.SpecError)
+	}
+	if !found.HasPipeline() {
+		return nil, fmt.Errorf("%w at %s", ErrNoPipelineInRepo, refLabel(in.Branch))
+	}
+	// Pinning the resolved default branch gives push webhooks a concrete ref to match for re-syncs.
+	if strings.TrimSpace(in.Branch) == "" {
+		in.Branch = found.Branch
+	}
+	if strings.TrimSpace(in.DisplayName) == "" {
+		in.DisplayName = found.Spec.Metadata.Name
+	}
+	in.Spec = found.Raw
+	in.Source = models.PipelineSourceRepo
+	in.SourcePath = found.Path
+	in.SourceRef = strings.TrimSpace(in.Branch)
+	in.SourceCommit = found.Commit
+	return s.Create(workspaceID, in)
+}
+
 // SyncFromRepo tolerates an unreachable repo (last good spec) but fails on a spec that no longer parses.
 func (s *Service) SyncFromRepo(ctx context.Context, p *models.PipelineDefinition, ref string) (bool, error) {
-	if !p.IsRepoOwned() || s.gitRepos == nil || p.ApplicationID == nil || s.apps == nil {
+	if !p.IsRepoOwned() || s.gitRepos == nil {
 		return false, nil
 	}
-	app, err := s.apps.FindInWorkspace(p.WorkspaceID, *p.ApplicationID)
-	if err != nil {
-		logger.Warn("pipeline re-sync skipped: bound app not found",
-			"pipeline", p.Name, "app", *p.ApplicationID, "error", err)
+	src, ok := s.repoSource(p)
+	if !ok {
 		return false, nil
 	}
 	if ref == "" {
 		ref = p.SourceRef
 	}
-	found, err := s.discoverForApp(ctx, app, ref)
+	if ref == "" {
+		ref = src.trackedRef
+	}
+	found, err := s.discover(ctx, p.WorkspaceID, src.url, src.credentialID, ref)
 	if err != nil {
 		logger.Warn("pipeline re-sync could not read the repository; running the last known spec",
 			"pipeline", p.Name, "ref", ref, "error", err)
@@ -172,20 +215,59 @@ func (s *Service) SyncFromRepo(ctx context.Context, p *models.PipelineDefinition
 	}
 	s.applySchedule(p) // an edited `on.schedule` takes effect from this run on
 	// Only the tracked ref's file sets versioning rules; a feature branch must not rewrite main's policy.
-	if spec, err := ParseSpec([]byte(p.Spec)); err == nil && ref == app.GitRef {
+	if spec, err := ParseSpec([]byte(p.Spec)); err == nil && ref == src.trackedRef {
 		s.syncVersioning(p, spec, nil, false)
 	}
 	return changed, nil
 }
 
-// ref overrides the app's tracked ref (a push webhook supplies the pushed commit).
-func (s *Service) discoverForApp(ctx context.Context, app *models.Application, ref string) (*Found, error) {
-	url, auth, err := s.gitRepos.CloneURLAuth(app.WorkspaceID, app.GitRepo, app.GitRepositoryID)
+type repoSource struct {
+	url          string
+	credentialID *uint
+	trackedRef   string
+}
+
+// An app binding reads the app's repo and ref; a repository binding reads the credential's URL at the pipeline's branch.
+func (s *Service) repoSource(p *models.PipelineDefinition) (repoSource, bool) {
+	switch {
+	case p.ApplicationID != nil:
+		if s.apps == nil {
+			return repoSource{}, false
+		}
+		app, err := s.apps.FindInWorkspace(p.WorkspaceID, *p.ApplicationID)
+		if err != nil {
+			logger.Warn("pipeline re-sync skipped: bound app not found",
+				"pipeline", p.Name, "app", *p.ApplicationID, "error", err)
+			return repoSource{}, false
+		}
+		return repoSource{url: app.GitRepo, credentialID: app.GitRepositoryID, trackedRef: app.GitRef}, true
+	case p.GitRepositoryID != nil:
+		return repoSource{credentialID: p.GitRepositoryID, trackedRef: p.Branch}, true
+	default:
+		return repoSource{}, false
+	}
+}
+
+// tracksBranch reports whether a push to branch updates the file the pipeline mirrors.
+func (s *Service) tracksBranch(p *models.PipelineDefinition, branch string) bool {
+	if !p.IsRepoOwned() || branch == "" {
+		return false
+	}
+	src, ok := s.repoSource(p)
+	if !ok {
+		return false
+	}
+	tracked := src.trackedRef
+	if tracked == "" {
+		tracked = p.SourceRef
+	}
+	return tracked == branch
+}
+
+func (s *Service) discover(ctx context.Context, workspaceID uint, rawURL string, credentialID *uint, ref string) (*Found, error) {
+	url, auth, err := s.gitRepos.CloneURLAuth(workspaceID, rawURL, credentialID)
 	if err != nil {
 		return nil, err
-	}
-	if ref == "" {
-		ref = app.GitRef
 	}
 	ctx, cancel := context.WithTimeout(ctx, adoptTimeout)
 	defer cancel()

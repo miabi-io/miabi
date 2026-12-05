@@ -3758,7 +3758,15 @@
     "repoTargetTitle": "このリポジトリをクローンしてイメージを push — デプロイ先なし",
     "repoTargetBranchTitle": "このリポジトリ（{branch}）をクローンしてイメージを push — デプロイ先なし",
     "openRunTitle": "実行 #{number} · 開く",
-    "editPipeline": "パイプラインを編集"
+    "editPipeline": "パイプラインを編集",
+    "repoFileCopyHint": "ファイルは一度だけコピーされ、ここで編集可能になります。以降の git での変更はこのパイプラインに反映されません。",
+    "repoFileFound": "{ref} のコミット {commit} で {file} が見つかりました — {steps}。",
+    "repoFileInvalid": "{file} が見つかりましたが無効です: {error}。git で修正するか、下に仕様を記述してください。",
+    "repoFileNone": "このブランチに {file} はありません — 下に仕様を記述するか、パイプラインを git で管理するためにファイルをコミットしてください。",
+    "repoFileSteps": "ステップなし | {n} ステップ | {n} ステップ",
+    "repoFileSync": "リポジトリと同期する",
+    "repoFileSyncHint": "ここでは仕様は読み取り専用です。Miabi は実行のたびに、またブランチへのプッシュのたびにファイルを再読み込みします。",
+    "repoNoticeRepository": "Miabi は実行のたびに、またプッシュのたびに {ref} の {path} を再読み込みするため、このパイプラインはここでは編集できません — git でファイルを変更してプッシュしてください。"
   },
   "planDetail": {
     "active": "有効",

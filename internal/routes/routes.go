@@ -1234,6 +1234,9 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 	pipelineService.SetRestriction(restrictedDeploy)
 	pipelineService.SetGitRepos(gitRepoService)
 	pipelineService.SetApps(appRepo)
+	pipelineService.SetRepoPipelinesEnabled(func() bool {
+		return settingsProvider.Bool(settings.KeyRepoPipelinesEnabled, true)
+	})
 	// Wired here because the two services are mutually dependent.
 	appService.SetPipelines(pipelineService)
 	// Built-image catalog: provenance written by pipeline builds; list + GC here.

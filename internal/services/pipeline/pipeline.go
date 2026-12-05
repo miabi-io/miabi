@@ -48,6 +48,11 @@ var (
 	ErrNoPipelineInRepo = errors.New("repository carries no pipeline-as-code file")
 	// ErrNotGitApp rejects adoption for an app that has no git source to read.
 	ErrNotGitApp = errors.New("application does not build from a git repository")
+	// ErrRepoSourceNeedsRepository: an application-bound pipeline is adopted with its application instead.
+	ErrRepoSourceNeedsRepository = errors.New("a pipeline read from a repository needs a repository binding")
+	ErrRepoPipelinesDisabled     = errors.New("repository pipelines are disabled on this platform")
+	// ErrRepositoryUnreadable is nearly always bad input: URL, branch or credential.
+	ErrRepositoryUnreadable = errors.New("could not read the repository")
 	// Both supply the checkout, so together there is no answer to what the run clones.
 	ErrSourceConflict = errors.New("bind a pipeline to an application or to a repository, not both")
 	ErrDeployNeedsApp = errors.New("a 'uses: deploy' step needs the pipeline bound to an application")
@@ -77,6 +82,8 @@ type Service struct {
 	// Both nil-safe: without them a pipeline is manual-only.
 	gitRepos *gitrepo.Service
 	apps     *repositories.ApplicationRepository
+	// repoPipelinesEnabled is the operator kill-switch; nil means on.
+	repoPipelinesEnabled func() bool
 	// versions hands each run its image version; nil leaves every build on run-<number> tags.
 	versions *versioning.Service
 }
@@ -398,6 +405,8 @@ type TriggerInput struct {
 	// Manual and API triggers only; pushes and schedules follow the policy.
 	Bump    models.VersionBump
 	Version string
+	// specSynced skips the re-read when the caller already synced at this branch.
+	specSynced bool
 }
 
 // Trigger runs on the internal runner unless labels route it to a remote runner.
@@ -410,7 +419,7 @@ func (s *Service) Trigger(workspaceID, pipelineID uint, in TriggerInput) (*model
 		return nil, ErrDisabled
 	}
 	// Must sync before step rows are projected from the spec below, or the step list would be stale.
-	if p.IsRepoOwned() {
+	if p.IsRepoOwned() && !in.specSynced {
 		if _, err := s.SyncFromRepo(context.Background(), p, in.Branch); err != nil {
 			return nil, err
 		}

@@ -62,8 +62,10 @@ type InspectGitStep struct {
 }
 
 type InspectGitResponse struct {
-	Ref           string `json:"ref"`
-	Commit        string `json:"commit"`
+	Ref    string `json:"ref"`
+	Commit string `json:"commit"`
+	// Branch is the ref, or the default branch's name when the ref was blank.
+	Branch        string `json:"branch,omitempty"`
 	HasDockerfile bool   `json:"has_dockerfile"`
 	// ExposedPorts are the Dockerfile's final-stage EXPOSE ports, for defaulting the app's ports.
 	ExposedPorts []pipeline.ExposedPort `json:"exposed_ports,omitempty"`
@@ -108,6 +110,7 @@ func (h *GitInspectHandler) Inspect(c *okapi.Context, req *InspectGitRequest) er
 	resp := InspectGitResponse{
 		Ref:           found.Ref,
 		Commit:        found.Commit,
+		Branch:        found.Branch,
 		HasDockerfile: found.HasDockerfile,
 		ExposedPorts:  found.ExposedPorts,
 		HasPipeline:   found.HasPipeline(),
