@@ -107,7 +107,7 @@ The script installs Docker if missing, installs the `miabi` CLI, brings up the s
 ```bash
 sudo miabi system status
 sudo miabi system restart
-sudo miabi upgrade
+sudo miabi system upgrade
 sudo miabi system uninstall
 ```
 
@@ -131,7 +131,7 @@ docker run --rm -it \
   miabi/miabi:latest install --domain miabi.example.com --admin-email you@example.com
 ```
 
-`install`, `upgrade`, `restart`, `status`, and `uninstall` on the image are the same commands as `miabi setup` / `miabi upgrade` / `miabi system …` — [one implementation](./pkg/stack/stackcmd/), two front-ends, so neither can drift from the other. Either way the converge is idempotent: re-run it and only what changed is recreated.
+`install`, `upgrade`, `restart`, `status`, and `uninstall` on the image are the same commands as `miabi setup` / `miabi system …` — [one implementation](./pkg/stack/stackcmd/), two front-ends, so neither can drift from the other. Either way the converge is idempotent: re-run it and only what changed is recreated.
 
 Prefer to drive Compose yourself? [`examples/compose/`](./examples/compose/) brings up the same stack.
 

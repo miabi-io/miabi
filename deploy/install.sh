@@ -111,7 +111,7 @@ trap 'on_error $LINENO' ERR
 # ====================== preflight checks ==========================
 log "Running preflight checks"
 
-# Root by default, so the install lands where `miabi upgrade` and the docs expect it.
+# Root by default, so the install lands where `miabi system upgrade` and the docs expect it.
 if [ "$(id -u)" -eq 0 ]; then
   ROOTLESS=0
   RUN_AS="root"
@@ -526,7 +526,7 @@ install_stack() {
   printf '\n'
   ok "Installed. Manage it with:"
   echo "    miabi system status"
-  echo "    miabi upgrade                           # moves Miabi forward, and rolls back if it fails"
+  echo "    miabi system upgrade                    # moves Miabi forward, and rolls back if it fails"
   echo "    miabi system uninstall                  # keeps your data; add --volumes to destroy it"
   printf '\n'
   echo "    Manifest (KEEP A BACKUP — it holds the database password):  ${STACK_ETC}/miabi.yaml"
