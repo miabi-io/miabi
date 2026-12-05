@@ -368,7 +368,7 @@ func (c PlatformBackupConfig) Configured() bool {
 
 // RegistryConfig enablement, hostname and storage have no other source; the admin API accepts none of them.
 type RegistryConfig struct {
-	// EnabledSet distinguishes an explicit false from an absent variable, which leaves the switch to the admin UI.
+	// EnabledSet is true when MIABI_REGISTRY_ENABLED or MIABI_REGISTRY_HOST is set; neither leaves the switch to the admin UI.
 	Enabled    bool
 	EnabledSet bool
 	Host       string
@@ -588,8 +588,8 @@ func New() *Config {
 			RetentionDays: goutils.EnvInt("MIABI_PLATFORM_BACKUP_RETENTION_DAYS", 0),
 		},
 		Registry: RegistryConfig{
-			Enabled:       goutils.EnvBool("MIABI_REGISTRY_ENABLED", false),
-			EnabledSet:    envPresent("MIABI_REGISTRY_ENABLED"),
+			Enabled:       registryEnabled(),
+			EnabledSet:    registryEnabledSet() || registryHostSet(),
 			Host:          goutils.Env("MIABI_REGISTRY_HOST", ""),
 			HTTPSRedirect: goutils.EnvBool("MIABI_REGISTRY_HTTPS_REDIRECT", true),
 			StorageType:   goutils.Env("MIABI_REGISTRY_STORAGE", ""),
@@ -753,6 +753,23 @@ func (c *Config) DeploymentURL() string {
 }
 
 // Distinguishes "operator pinned this" from "admin UI owns it", which a zero value cannot.
+func registryHostSet() bool {
+	return strings.TrimSpace(os.Getenv("MIABI_REGISTRY_HOST")) != ""
+}
+
+// An empty value counts as unset, so a copied `MIABI_REGISTRY_ENABLED=` line cannot silently veto a host.
+func registryEnabledSet() bool {
+	return strings.TrimSpace(os.Getenv("MIABI_REGISTRY_ENABLED")) != ""
+}
+
+// A host implies the registry is wanted; an explicit MIABI_REGISTRY_ENABLED still wins so false stays a kill switch.
+func registryEnabled() bool {
+	if registryEnabledSet() {
+		return goutils.EnvBool("MIABI_REGISTRY_ENABLED", false)
+	}
+	return registryHostSet()
+}
+
 func envPresent(key string) bool {
 	_, ok := os.LookupEnv(key)
 	return ok

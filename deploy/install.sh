@@ -474,11 +474,13 @@ install_stack() {
   [ -n "$admin" ] && extra+=(--admin-email "$admin")
 
   # The registry host anchors every stored image reference, so it is env-only and cannot move at runtime.
-  if prompt_yn MIABI_REGISTRY_ENABLED 'Enable the built-in container registry?'; then
+  # A preset MIABI_REGISTRY_HOST is the opt-in; the CLI validates the hostname.
+  if [ -n "${MIABI_REGISTRY_HOST:-}" ]; then
+    extra+=(--registry-host "$MIABI_REGISTRY_HOST")
+  elif prompt_yn MIABI_REGISTRY_ENABLED 'Enable the built-in container registry?'; then
     local registry_host
     registry_host="$(prompt MIABI_REGISTRY_HOST 'Registry host' "registry.${domain}")"
-    extra+=(--registry --registry-host "$registry_host")
-    # The CLI validates the hostname, so it is not re-checked here.
+    extra+=(--registry-host "$registry_host")
   fi
 
   # A node on a private network may reach the control plane at an address the public URL never resolves to.

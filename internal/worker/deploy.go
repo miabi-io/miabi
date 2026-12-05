@@ -1467,7 +1467,7 @@ func (h *DeployHandler) imagePresent(ctx context.Context, app *models.Applicatio
 	return err == nil && ok
 }
 
-var ErrRegistryRequired = errors.New("git-source deploys require the internal registry (set MIABI_REGISTRY_ENABLED): the runner builds the image and pushes it there for the node to pull")
+var ErrRegistryRequired = errors.New("git-source deploys require the internal registry (set MIABI_REGISTRY_HOST): the runner builds the image and pushes it there for the node to pull")
 
 // This worker lacks runner tunnels, so the deploy is handed off to the control-plane worker rather than failed.
 var errBuildDispatchUnavailable = errors.New("runner build dispatch is not configured on this worker")

@@ -107,7 +107,7 @@ docker compose -f compose.traefik.yaml up -d
 Traefik terminates TLS and routes by Docker labels. Note the trade-offs: app
 routes are exposed via `traefik.*` labels you add per app (App → Settings →
 Container labels), and rolling/canary deploys, the **built-in registry**
-(`MIABI_REGISTRY_ENABLED=false`) and **Workspace Analytics**
+(leave `MIABI_REGISTRY_HOST` empty) and **Workspace Analytics**
 (`MIABI_ANALYTICS_ENABLED=false`) all **require Goma**. Analytics in particular
 is not degraded but absent: the dashboards roll up an event stream only Goma
 publishes, and requests never reach the control plane, so there is nothing else

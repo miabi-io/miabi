@@ -354,12 +354,14 @@ func TestRegistryEnvIsAbsentUnlessEnabled(t *testing.T) {
 		spec := controlPlaneSpec(m, ContainerControlPlane, m.Images.Miabi)
 
 		want := map[string]bool{
-			"MIABI_REGISTRY_ENABLED=true":                    false,
 			"MIABI_REGISTRY_HOST=registry.miabi.example.com": false,
 		}
 		for _, e := range spec.Env {
 			if _, ok := want[e]; ok {
 				want[e] = true
+			}
+			if strings.HasPrefix(e, "MIABI_REGISTRY_ENABLED=") {
+				t.Errorf("unexpected %q: the host alone enables the registry", e)
 			}
 		}
 		for e, found := range want {
