@@ -690,9 +690,9 @@ func Uninstall(ctx context.Context, svc *stack.Service, path string, withVolumes
 func WithInstallHint(err error) error {
 	if errors.Is(err, stack.ErrNotInstalled) {
 		// Non-root users can install under their own account, so only suggest sudo when needed.
-		install := "sudo miabi setup --domain miabi.example.com"
+		install := "sudo miabi system setup --domain miabi.example.com"
 		if os.Geteuid() != 0 {
-			install = "miabi setup --domain miabi.example.com"
+			install = "miabi system setup --domain miabi.example.com"
 		}
 		return fmt.Errorf("%w\n\n"+
 			"  If you installed with Docker Compose, this is expected — that stack is managed\n"+

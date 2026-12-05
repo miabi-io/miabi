@@ -731,7 +731,7 @@ func (s *Service) ensureNetwork(ctx context.Context, m *Manifest) error {
 				}
 				continue
 			case !st.EnableIPv6:
-				s.log("network %s has no IPv6; run `miabi setup --ipv6` to recreate it with IPv6", n.cfg.Name)
+				s.log("network %s has no IPv6; run `miabi system setup --ipv6` to recreate it with IPv6", n.cfg.Name)
 			}
 		}
 		_, err := s.dc.EnsureNetworkSpec(ctx, spec)

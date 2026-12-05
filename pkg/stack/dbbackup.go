@@ -99,12 +99,12 @@ func (s *Service) runPGClient(ctx context.Context, m *Manifest, role, dir string
 	pg, err := s.dc.InspectContainer(ctx, ContainerPostgres)
 	if err != nil {
 		if isNotFound(err) {
-			return fmt.Errorf("%s is not running — start the stack first (miabi setup)", ContainerPostgres)
+			return fmt.Errorf("%s is not running — start the stack first (miabi system setup)", ContainerPostgres)
 		}
 		return err
 	}
 	if !strings.EqualFold(pg.State, "running") && pg.State != "" {
-		return fmt.Errorf("%s is %s — start the stack first (miabi setup)", ContainerPostgres, pg.State)
+		return fmt.Errorf("%s is %s — start the stack first (miabi system setup)", ContainerPostgres, pg.State)
 	}
 	// An install predating the internal network still has Postgres on the proxy network until its next converge.
 	network := m.InternalNetwork.Name
