@@ -256,7 +256,7 @@ function onAppChange(e: Event) {
     </div>
 
     <nav class="a-tabs">
-      <RouterLink v-for="item in tabs" :key="item.to" :to="{ path: item.to, query: route.query }" class="a-tab" active-class="active" exact-active-class="active">
+      <RouterLink v-for="item in tabs" :key="item.to" :to="{ path: item.to, query: route.query }" class="a-tab" exact-active-class="active">
         <span class="mdi" :class="item.icon"></span> {{ $t(item.name) }}
       </RouterLink>
     </nav>

@@ -86,6 +86,17 @@ function isActive(path: string): boolean {
   if (path === '/admin/dashboard' && route.path === ADMIN_HOME) return true
   return route.path === path || route.path.startsWith(path + '/')
 }
+// The longest match wins, so a parent like /analytics stays dark on a sibling's page such as /analytics/http.
+const activePath = computed(() => {
+  let best = ''
+  for (const section of props.sections) {
+    for (const item of section.items) {
+      if (item.workspaceTab || item.path === '/workspaces') continue
+      if (item.path.length > best.length && isActive(item.path)) best = item.path
+    }
+  }
+  return best
+})
 function isItemActive(item: NavItem): boolean {
   if (item.workspaceTab) {
     return (
@@ -94,7 +105,7 @@ function isItemActive(item: NavItem): boolean {
     )
   }
   if (item.path === '/workspaces') return route.path === '/workspaces'
-  return isActive(item.path)
+  return item.path === activePath.value
 }
 
 function navigate(path: string) {
