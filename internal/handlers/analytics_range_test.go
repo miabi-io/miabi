@@ -65,3 +65,15 @@ func TestResolveWindow(t *testing.T) {
 		})
 	}
 }
+
+func TestCommunityWindowAllowsLast30Days(t *testing.T) {
+	now := time.Date(2026, 10, 15, 12, 0, 0, 0, time.UTC)
+	h := &AnalyticsHandler{ee: fakeEE{}}
+	since, _, err := resolveWindow("30d", now, h.maxWindow())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := now.Sub(since); got != 30*24*time.Hour {
+		t.Fatalf("Community 30d window = %s, want the full 30 days", got)
+	}
+}

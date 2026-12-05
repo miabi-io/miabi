@@ -18,7 +18,7 @@ func TestAnalyticsRetentionDays(t *testing.T) {
 		e    Entitlements
 		want int
 	}{
-		{"community defaults to 7", Entitlements{Edition: EditionCommunity}, CommunityAnalyticsRetentionDays},
+		{"community defaults to 30", Entitlements{Edition: EditionCommunity}, CommunityAnalyticsRetentionDays},
 		{"zero edition treated as community", Entitlements{}, CommunityAnalyticsRetentionDays},
 		{"export flag lifts the cap", Entitlements{Edition: EditionCommunity, Flags: map[string]bool{FlagAnalyticsExport: true}}, -1},
 		{"paid edition unlimited by default", Entitlements{Edition: EditionEnterprise}, -1},
