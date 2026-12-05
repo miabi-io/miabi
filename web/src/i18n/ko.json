@@ -284,7 +284,14 @@
     "unknown": "알 수 없음",
     "latencySummary": "{per} p95 지연 시간, 버킷 {n}개",
     "requestsSummary": "{per} 요청: 버킷 {n}개, 최고 {peak}",
-    "statusSummary": "상태 코드: 요청 {total}건 중 {list}"
+    "statusSummary": "상태 코드: 요청 {total}건 중 {list}",
+    "avgResponseSize": "평균 응답 크기",
+    "avgRequestSize": "평균 요청 {bytes}",
+    "errorRate": "오류율",
+    "errorSplit": "4xx {c4} · 5xx {c5}",
+    "trafficOverTime": "시간별 트래픽",
+    "dataTransferred": "전송 데이터",
+    "dataSummary": "전송 데이터 {per} — {n}개 구간, 최대 {peak}"
   },
   "apiKeys": {
     "accountWide": "계정 전체(내 모든 워크스페이스)",

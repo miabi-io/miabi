@@ -3,7 +3,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { AnalyticsSeriesPoint } from '@/api/analytics'
-import { fmtNum, fmtMs, niceAxisMax } from './format'
+import { fmtBytes, fmtNum, fmtMs, niceAxisMax } from './format'
 import { buildTicks, bucketLabel, type Granularity } from './timeaxis'
 
 const props = withDefaults(
@@ -11,9 +11,13 @@ const props = withDefaults(
     series: AnalyticsSeriesPoint[]
     granularity: Granularity
     height?: number
+    metric?: 'requests' | 'bytes'
   }>(),
-  { height: 200 },
+  { height: 200, metric: 'requests' },
 )
+const isBytes = computed(() => props.metric === 'bytes')
+const fmtValue = (n: number) => (isBytes.value ? fmtBytes(n) : fmtNum(n))
+const valueOf = (p: AnalyticsSeriesPoint) => (isBytes.value ? p.bytes_in + p.bytes_out : p.requests)
 
 const plot = ref<HTMLElement | null>(null)
 const width = ref(720)
@@ -30,14 +34,14 @@ onMounted(() => {
 })
 onBeforeUnmount(() => ro?.disconnect())
 
-const peak = computed(() => Math.max(0, ...props.series.map((p) => p.requests)))
+const peak = computed(() => Math.max(0, ...props.series.map(valueOf)))
 const axisMax = computed(() => niceAxisMax(peak.value))
 const times = computed(() => props.series.map((p) => new Date(p.t)))
 const ticks = computed(() => buildTicks(times.value, props.granularity, width.value))
 
 // Three gridlines is enough on a 200px plot; more is chart junk.
 const yTicks = computed(() =>
-  [1, 0.5, 0].map((f) => ({ f, pct: f * 100, label: fmtNum(axisMax.value * f) })),
+  [1, 0.5, 0].map((f) => ({ f, pct: f * 100, label: fmtValue(axisMax.value * f) })),
 )
 
 interface Segment {
@@ -51,14 +55,13 @@ const columns = computed(() =>
     const e5 = Math.max(0, p.errors_5xx)
     const e4 = Math.max(0, p.errors_4xx)
     const ok = Math.max(0, p.requests - e4 - e5)
-    const segs: Segment[] = [
-      { cls: 'b-5xx', h: e5 },
-      { cls: 'b-4xx', h: e4 },
-      { cls: 'b-ok', h: ok },
-    ]
-      .filter((s) => s.h > 0)
-      .map((s) => ({ cls: s.cls, h: (s.h / axisMax.value) * 100 }))
-    return { empty: p.requests === 0, segs, ok, e4, e5 }
+    const bin = Math.max(0, p.bytes_in)
+    const bout = Math.max(0, p.bytes_out)
+    const raw = isBytes.value
+      ? [{ cls: 'b-out', h: bout }, { cls: 'b-in', h: bin }]
+      : [{ cls: 'b-5xx', h: e5 }, { cls: 'b-4xx', h: e4 }, { cls: 'b-ok', h: ok }]
+    const segs: Segment[] = raw.filter((s) => s.h > 0).map((s) => ({ cls: s.cls, h: (s.h / axisMax.value) * 100 }))
+    return { empty: valueOf(p) === 0, segs, ok, e4, e5, bin, bout }
   }),
 )
 
@@ -102,7 +105,9 @@ const tipStyle = computed(() => {
 
 const { t } = useI18n()
 const summary = computed(() =>
-  t('analytics.requestsSummary', { per: t(`analytics.per.${props.granularity}`), n: props.series.length, peak: fmtNum(peak.value) }),
+  t(isBytes.value ? 'analytics.dataSummary' : 'analytics.requestsSummary', {
+    per: t(`analytics.per.${props.granularity}`), n: props.series.length, peak: fmtValue(peak.value),
+  }),
 )
 </script>
 
@@ -151,7 +156,18 @@ const summary = computed(() =>
 
         <div v-if="active" class="rc-tip" :style="tipStyle">
           <div class="rc-tip-time">{{ bucketLabel(active.at, granularity) }}</div>
-          <template v-if="!active.col.empty">
+          <template v-if="!active.col.empty && isBytes">
+            <div class="rc-tip-row">
+              <i class="k k-in"></i><span>{{ $t('analytics.inboundRequestsReceived') }}</span><b>{{ fmtBytes(active.col.bin) }}</b>
+            </div>
+            <div class="rc-tip-row">
+              <i class="k k-out"></i><span>{{ $t('analytics.outboundResponsesSent') }}</span><b>{{ fmtBytes(active.col.bout) }}</b>
+            </div>
+            <div class="rc-tip-foot">
+              {{ $t('analytics.requestsCount', { count: fmtNum(active.point.requests) }) }}
+            </div>
+          </template>
+          <template v-else-if="!active.col.empty">
             <div class="rc-tip-row">
               <i class="k k-ok"></i><span>{{ $t('analytics.success') }}</span><b>{{ fmtNum(active.col.ok) }}</b>
             </div>
@@ -181,7 +197,11 @@ const summary = computed(() =>
       </div>
     </div>
 
-    <div class="a-legend">
+    <div v-if="isBytes" class="a-legend">
+      <span><i class="dot dot-in"></i>{{ $t('analytics.inboundRequestsReceived') }}</span>
+      <span><i class="dot dot-out"></i>{{ $t('analytics.outboundResponsesSent') }}</span>
+    </div>
+    <div v-else class="a-legend">
       <span><i class="dot dot-ok"></i>{{ $t('analytics.success') }}</span>
       <span><i class="dot dot-4xx"></i>{{ $t('analytics.clientErrors4xx') }}</span>
       <span><i class="dot dot-5xx"></i>{{ $t('analytics.serverErrors5xx') }}</span>
@@ -218,6 +238,8 @@ const summary = computed(() =>
 .b-ok { background: var(--chart-2xx); }
 .b-4xx { background: var(--chart-4xx); }
 .b-5xx { background: var(--chart-5xx); }
+.b-in, .k-in, .dot-in { background: var(--success-600); }
+.b-out, .k-out, .dot-out { background: #2563eb; }
 /* A bucket with no traffic keeps a baseline mark, so "zero" never reads as "missing". */
 .rc-zero { height: 2px; background: var(--border-primary); border-radius: 1px; }
 

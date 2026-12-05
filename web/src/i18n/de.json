@@ -284,7 +284,14 @@
     "unknown": "Unbekannt",
     "latencySummary": "p95-Latenz {per} über {n} Intervalle",
     "requestsSummary": "Anfragen {per} – {n} Intervalle, Spitze {peak}",
-    "statusSummary": "Statuscodes: {list} von {total} Anfragen"
+    "statusSummary": "Statuscodes: {list} von {total} Anfragen",
+    "avgResponseSize": "Ø Antwortgröße",
+    "avgRequestSize": "Ø Anfrage {bytes}",
+    "errorRate": "Fehlerrate",
+    "errorSplit": "4xx {c4} · 5xx {c5}",
+    "trafficOverTime": "Traffic im Zeitverlauf",
+    "dataTransferred": "Übertragene Daten",
+    "dataSummary": "Übertragene Daten {per} — {n} Intervalle, Spitze {peak}"
   },
   "apiKeys": {
     "accountWide": "Kontoweit (alle meine Arbeitsbereiche)",

@@ -284,7 +284,14 @@
     "unknown": "Sconosciuto",
     "latencySummary": "Latenza p95 {per} su {n} intervalli",
     "requestsSummary": "Richieste {per}: {n} intervalli, picco {peak}",
-    "statusSummary": "Codici di stato: {list} su {total} richieste"
+    "statusSummary": "Codici di stato: {list} su {total} richieste",
+    "avgResponseSize": "Dimensione media risposta",
+    "avgRequestSize": "Richiesta media {bytes}",
+    "errorRate": "Tasso di errore",
+    "errorSplit": "4xx {c4} · 5xx {c5}",
+    "trafficOverTime": "Traffico nel tempo",
+    "dataTransferred": "Dati trasferiti",
+    "dataSummary": "Dati trasferiti {per} — {n} intervalli, picco {peak}"
   },
   "apiKeys": {
     "accountWide": "Intero account (tutti i miei spazi di lavoro)",

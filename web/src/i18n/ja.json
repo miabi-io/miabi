@@ -284,7 +284,14 @@
     "unknown": "不明",
     "latencySummary": "{per}の p95 レイテンシー（{n} バケット）",
     "requestsSummary": "{per}のリクエスト数: {n} バケット、ピーク {peak}",
-    "statusSummary": "ステータスコード: 全 {total} 件のリクエストのうち {list}"
+    "statusSummary": "ステータスコード: 全 {total} 件のリクエストのうち {list}",
+    "avgResponseSize": "平均レスポンスサイズ",
+    "avgRequestSize": "平均リクエスト {bytes}",
+    "errorRate": "エラー率",
+    "errorSplit": "4xx {c4} · 5xx {c5}",
+    "trafficOverTime": "トラフィックの推移",
+    "dataTransferred": "転送データ量",
+    "dataSummary": "転送データ量 {per} — {n} 区間、ピーク {peak}"
   },
   "apiKeys": {
     "accountWide": "アカウント全体（自分のすべてのワークスペース）",

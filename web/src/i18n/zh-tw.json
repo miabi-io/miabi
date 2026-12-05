@@ -284,7 +284,14 @@
     "unknown": "未知",
     "latencySummary": "{per}的 p95 延遲，共 {n} 個區間",
     "requestsSummary": "{per}請求數：{n} 個區間，峰值 {peak}",
-    "statusSummary": "狀態碼：{total} 個請求中的 {list}"
+    "statusSummary": "狀態碼：{total} 個請求中的 {list}",
+    "avgResponseSize": "平均回應大小",
+    "avgRequestSize": "平均請求 {bytes}",
+    "errorRate": "錯誤率",
+    "errorSplit": "4xx {c4} · 5xx {c5}",
+    "trafficOverTime": "流量趨勢",
+    "dataTransferred": "傳輸資料量",
+    "dataSummary": "傳輸資料量 {per} — {n} 個區間，峰值 {peak}"
   },
   "apiKeys": {
     "accountWide": "帳號全域（我的所有工作區）",
