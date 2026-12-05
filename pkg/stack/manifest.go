@@ -306,7 +306,7 @@ const documentHeader = `# Miabi — installed stack manifest (` + APIVersion + `
 #
 #   miabi system status   show the running stack against this file
 #   miabi setup           converge the stack to this file (safe to re-run)
-#   miabi upgrade         roll the stack forward to a newer image
+#   miabi system upgrade  roll the stack forward to a newer image
 #
 `
 
@@ -322,7 +322,7 @@ const manifestHeader = `# Miabi — installed stack manifest.
 #
 #   miabi system status   show the running stack against this file
 #   miabi setup           converge the stack to this file (safe to re-run)
-#   miabi upgrade         roll the stack forward to a newer image
+#   miabi system upgrade  roll the stack forward to a newer image
 #
 # Extra settings go under 'env:' — anything Miabi reads that this file does not
 # already model (SMTP, OAuth, HTTP_PROXY, …). Two are seeded for you:
