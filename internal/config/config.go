@@ -770,10 +770,10 @@ func registryEnabled() bool {
 	return registryHostSet()
 }
 
-func envPresent(key string) bool {
-	_, ok := os.LookupEnv(key)
-	return ok
-}
+// func envPresent(key string) bool {
+// 	_, ok := os.LookupEnv(key)
+// 	return ok
+// }
 
 // LogLevelFor errors on unknown values; "off" is refused because the library cannot honour it.
 func (c *Config) LogLevelFor() (logger.LogLevel, error) {
