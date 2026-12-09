@@ -91,7 +91,7 @@ func (r *TemplateRepository) DeleteCustom(workspaceID uint, name string) (int64,
 	if err != nil || src == nil {
 		return 0, err
 	}
-	res := r.db.Where("source_id = ? AND name = ?", src.ID, name).Delete(&models.Template{})
+	res := r.db.Unscoped().Where("source_id = ? AND name = ?", src.ID, name).Delete(&models.Template{})
 	return res.RowsAffected, res.Error
 }
 
