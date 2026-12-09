@@ -25,6 +25,7 @@ import (
 	"fmt"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/miabi-io/miabi/internal/models"
@@ -36,8 +37,11 @@ const (
 	FieldExternalURL = "external_url"
 )
 
-// Fields are the deploy-time fields; the internal ones (url, host, port) render when a manifest is applied.
+// Fields are the deploy-time fields; a manifest renders the internal ones at apply instead.
 var Fields = []string{FieldPublicURL, FieldPublicHost, FieldExternalURL}
+
+// InternalFields mirror declarative.AppView, for env set outside a manifest.
+var InternalFields = []string{"host", "alias", "port", "url", "scheme"}
 
 func IsField(field string) bool {
 	for _, f := range Fields {
@@ -46,6 +50,22 @@ func IsField(field string) bool {
 		}
 	}
 	return false
+}
+
+func isKnown(field string) bool {
+	if IsField(field) {
+		return true
+	}
+	for _, f := range InternalFields {
+		if f == field {
+			return true
+		}
+	}
+	return false
+}
+
+func fieldList() string {
+	return strings.Join(append(append([]string(nil), Fields...), InternalFields...), ", ")
 }
 
 // The field is matched loosely so a typo is reported by name instead of passing through as literal text.
@@ -84,19 +104,22 @@ func References(value, app string) bool {
 // ValidateFields rejects unknown fields without requiring the application to exist yet.
 func ValidateFields(value string) error {
 	for _, r := range Refs(value) {
-		if !IsField(r.Field) {
-			return fmt.Errorf("application reference %q has no field %q (use %s)", r.App, r.Field, strings.Join(Fields, ", "))
+		if !isKnown(r.Field) {
+			return fmt.Errorf("application reference %q has no field %q (use %s)", r.App, r.Field, fieldList())
 		}
 	}
 	return nil
 }
 
-// Address is an application's public address; empty strings mean it has none.
+// Address is an application's public and in-network address; empty strings mean it has none.
 type Address struct {
 	URL          string
 	Host         string
 	ExternalURL  string
 	ExternalHost string
+	Name         string
+	Alias        string
+	Port         string
 }
 
 func (a Address) value(field string) string {
@@ -107,13 +130,32 @@ func (a Address) value(field string) string {
 		return a.Host
 	case FieldExternalURL:
 		return a.ExternalURL
+	case "host":
+		return a.Name
+	case "alias":
+		return a.Alias
+	case "port":
+		return a.Port
+	case "scheme":
+		return "http"
+	case "url":
+		if a.Port == "" {
+			return "http://" + a.Name
+		}
+		return "http://" + a.Name + ":" + a.Port
 	}
 	return ""
 }
 
 // AddressOf prefers the oldest root custom route on the app's port, then the generated route on its primary port.
 func AddressOf(app *models.Application, routes []models.Route) Address {
-	var out Address
+	out := Address{Name: app.Name, Alias: app.Alias}
+	if out.Alias == "" {
+		out.Alias = fmt.Sprintf("mb-app-%d", app.ID) // matches node.AppAlias, which this package cannot import
+	}
+	if app.Port > 0 {
+		out.Port = strconv.Itoa(app.Port)
+	}
 	sorted := append([]models.Route(nil), routes...)
 	sort.Slice(sorted, func(i, j int) bool { return sorted[i].ID < sorted[j].ID })
 
@@ -227,8 +269,8 @@ func (r *Resolver) ResolveAll(workspaceID uint, env []string) ([]string, error) 
 			}
 			m := refRe.FindStringSubmatch(match)
 			name, field := strings.ToLower(m[1]), m[2]
-			if !IsField(field) {
-				firstErr = fmt.Errorf("application reference %q has no field %q (use %s)", name, field, strings.Join(Fields, ", "))
+			if !isKnown(field) {
+				firstErr = fmt.Errorf("application reference %q has no field %q (use %s)", name, field, fieldList())
 				return match
 			}
 			addr, ok := cache[name]
@@ -242,9 +284,12 @@ func (r *Resolver) ResolveAll(workspaceID uint, env []string) ([]string, error) 
 			}
 			val := addr.value(field)
 			if val == "" {
-				if field == FieldExternalURL {
+				switch field {
+				case "port":
+					firstErr = fmt.Errorf("application %q has no port", name)
+				case FieldExternalURL:
 					firstErr = fmt.Errorf("application %q has no external-access URL: turn on external access for its port", name)
-				} else {
+				default:
 					firstErr = fmt.Errorf("application %q has no public URL: turn on external access or add a route on its port", name)
 				}
 				return match

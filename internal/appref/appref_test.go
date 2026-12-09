@@ -86,7 +86,7 @@ func TestRefsAndValidate(t *testing.T) {
 	if err := ValidateFields("${{ apps.web.pubic_url }}"); err == nil || !strings.Contains(err.Error(), "pubic_url") {
 		t.Fatalf("want unknown-field error, got %v", err)
 	}
-	if err := ValidateFields("${{ applications.not-created-yet.public_url }} ${{ secrets.x }}"); err != nil {
+	if err := ValidateFields("${{ applications.not-created-yet.public_url }} ${{ apps.t.host }}:7233 ${{ apps.t.alias }} ${{ secrets.x }}"); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if Token("web", FieldPublicURL) != "${{ applications.web.public_url }}" {
@@ -135,10 +135,28 @@ func TestResolveAll(t *testing.T) {
 		{"A=${{ apps.missing.public_url }}", "does not exist"},
 		{"A=${{ apps.bare.public_url }}", "no public URL"},
 		{"A=${{ apps.web.external_url }}", "no external-access URL"},
-		{"A=${{ apps.web.url }}", `no field "url"`},
+		{"A=${{ apps.web.uri }}", `no field "uri"`},
 	} {
 		if _, err := r.ResolveAll(7, []string{tc.env}); err == nil || !strings.Contains(err.Error(), tc.want) {
 			t.Fatalf("%s: got %v, want %q", tc.env, err, tc.want)
+		}
+	}
+
+	web.Alias = "mb-web-x"
+	out, err = r.ResolveAll(7, []string{
+		"H=${{ apps.web.host }}:7233",
+		"A=${{ applications.web.alias }}:7233",
+		"P=${{ apps.web.port }}",
+		"U=${{ apps.web.url }}",
+		"B=${{ apps.bare.alias }}",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want = []string{"H=web:7233", "A=mb-web-x:7233", "P=8080", "U=http://web:8080", "B=mb-app-2"}
+	for i := range want {
+		if out[i] != want[i] {
+			t.Fatalf("internal out[%d] = %q, want %q", i, out[i], want[i])
 		}
 	}
 
