@@ -1689,6 +1689,7 @@ export interface Network {
   driver: string
   internal: boolean
   is_default: boolean
+  subnet?: string
   created_at?: string
 }
 
