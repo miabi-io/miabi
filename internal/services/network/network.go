@@ -226,8 +226,23 @@ func (s *Service) Get(workspaceID, id uint) (*models.Network, error) {
 	return n, nil
 }
 
-func (s *Service) List(workspaceID uint) ([]models.Network, error) {
-	return s.repo.ListByWorkspace(workspaceID)
+// Summary is a network with the pool subnet it is pinned to; Subnet is empty for one created outside the pool.
+type Summary struct {
+	models.Network
+	Subnet string `json:"subnet,omitempty"`
+}
+
+func (s *Service) List(workspaceID uint) ([]Summary, error) {
+	nets, err := s.repo.ListByWorkspace(workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Summary, len(nets))
+	for i := range nets {
+		out[i].Network = nets[i]
+		out[i].Subnet, _, _ = s.alloc.Lookup(nets[i].DockerName)
+	}
+	return out, nil
 }
 
 func (s *Service) Delete(ctx context.Context, workspaceID, id uint) error {

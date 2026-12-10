@@ -95,7 +95,7 @@ async function confirmRemove() {
       </div>
       <div v-else class="table-wrapper">
         <table>
-          <thead><tr><th>{{ $t('networks.network') }}</th><th>{{ $t('db.dockerName') }}</th><th>{{ $t('networks.reach') }}</th><th></th></tr></thead>
+          <thead><tr><th>{{ $t('networks.network') }}</th><th>{{ $t('networks.ipv4Subnet') }}</th><th>{{ $t('db.dockerName') }}</th><th>{{ $t('networks.reach') }}</th><th></th></tr></thead>
           <tbody>
             <tr v-for="n in items" :key="n.id" class="row-clickable" @click="router.push(`/networks/${n.id}`)">
               <td>
@@ -107,6 +107,7 @@ async function confirmRemove() {
                   </span>
                 </div>
               </td>
+              <td class="mono text-sm">{{ n.subnet || '—' }}</td>
               <td class="cell-sub">{{ n.docker_name }}</td>
               <td class="cell-sub" :title="n.driver">{{ n.driver === 'overlay' ? $t('networks.reachLocation') : $t('networks.reachNode') }}</td>
               <td class="text-right">
@@ -157,5 +158,6 @@ async function confirmRemove() {
 </template>
 
 <style scoped>
+.mono { font-family: 'JetBrains Mono', monospace; }
 .subtitle { font-size: 13px; color: var(--text-muted); margin-top: 2px; }
 </style>
