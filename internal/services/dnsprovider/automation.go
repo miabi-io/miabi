@@ -64,7 +64,7 @@ func (s *Service) EnsureVerificationRecord(ctx context.Context, d *models.Domain
 		return err
 	}
 	rec := dns.Record{Type: "TXT", Name: d.ChallengeHost(), Value: d.ChallengeValue(), TTL: managedTTL}
-	if err := s.guardConflict(ctx, prov, d.ID, d.Name, rec); err != nil {
+	if err := s.guardConflict(ctx, prov, nil, d.ID, d.Name, rec); err != nil {
 		return err
 	}
 	if err := prov.SetRecord(ctx, d.Name, rec); err != nil {
@@ -182,6 +182,7 @@ func (s *Service) ReconcileAppAddresses(ctx context.Context, workspaceID, appID 
 		provByID[*d.DNSProviderID] = p
 		return p
 	}
+	zones := zoneCache{}
 
 	// A bare name held by a foreign record would carry www away, so www keeps its own address records then.
 	if target.HasIP() {
@@ -192,7 +193,7 @@ func (s *Service) ReconcileAppAddresses(ctx context.Context, workspaceID, appID 
 			}
 			prov := providerFor(w.domain)
 			bare := strings.TrimSuffix(w.rec.Value, ".")
-			if prov == nil || s.bareNameFree(ctx, prov, w.domain, bare, target) {
+			if prov == nil || s.bareNameFree(ctx, prov, zones, w.domain, bare, target) {
 				continue
 			}
 			delete(desired, key)
@@ -228,6 +229,7 @@ func (s *Service) ReconcileAppAddresses(ctx context.Context, workspaceID, appID 
 			if derr := prov.DeleteRecord(ctx, d.Name, dns.Record{Type: r.Type, Name: r.Name, Value: r.Value}); derr != nil {
 				logger.Warn("dns app-address: delete failed", "host", r.Name, "error", derr)
 			}
+			clear(zones)
 		}
 		_ = s.records.Delete(r.ID)
 	}
@@ -237,11 +239,16 @@ func (s *Service) ReconcileAppAddresses(ctx context.Context, workspaceID, appID 
 		if !ok {
 			continue
 		}
+		// The dns_reconcile sweep re-asserts ledgered records, so an unchanged one costs no provider call here.
+		if r, err := s.records.Find(w.domain.ID, w.rec.Name, w.rec.Type); err == nil && r.Value == w.rec.Value &&
+			r.Purpose == models.DNSRecordPurposeAppAddress && r.AppID != nil && *r.AppID == appID {
+			continue
+		}
 		prov := providerFor(w.domain)
 		if prov == nil {
 			continue
 		}
-		if err := s.guardConflict(ctx, prov, w.domain.ID, w.domain.Name, w.rec); err != nil {
+		if err := s.guardConflict(ctx, prov, zones, w.domain.ID, w.domain.Name, w.rec); err != nil {
 			logger.Warn("dns app-address: conflict, skipping", "host", w.rec.Name, "type", w.rec.Type, "error", err)
 			continue
 		}
@@ -261,9 +268,9 @@ func (s *Service) ReconcileAppAddresses(ctx context.Context, workspaceID, appID 
 }
 
 // bareNameFree reports whether Miabi may point bare at target: no record it did not create stands in the way.
-func (s *Service) bareNameFree(ctx context.Context, prov dns.Provider, d *models.Domain, bare string, target models.PublicAddress) bool {
+func (s *Service) bareNameFree(ctx context.Context, prov dns.Provider, zones zoneCache, d *models.Domain, bare string, target models.PublicAddress) bool {
 	for _, rec := range addressRecords(bare, d.Name, nil, target) {
-		if s.guardConflict(ctx, prov, d.ID, d.Name, rec) != nil {
+		if s.guardConflict(ctx, prov, zones, d.ID, d.Name, rec) != nil {
 			return false
 		}
 	}
@@ -305,12 +312,26 @@ func ledgerKey(domainID uint, name, typ string) string {
 	return fmt.Sprintf("%d|%s|%s", domainID, strings.ToLower(name), strings.ToUpper(typ))
 }
 
+// zoneCache holds each zone's records for one reconcile; a nil cache reads the provider every time.
+type zoneCache map[string][]dns.Record
+
+func (c zoneCache) records(ctx context.Context, prov dns.Provider, zone string) ([]dns.Record, error) {
+	if recs, ok := c[zone]; ok {
+		return recs, nil
+	}
+	recs, err := prov.GetRecords(ctx, zone)
+	if err == nil && c != nil {
+		c[zone] = recs
+	}
+	return recs, err
+}
+
 // Nothing may share a name with a CNAME; a provider read error does not block.
-func (s *Service) guardConflict(ctx context.Context, prov dns.Provider, domainID uint, zone string, want dns.Record) error {
+func (s *Service) guardConflict(ctx context.Context, prov dns.Provider, zones zoneCache, domainID uint, zone string, want dns.Record) error {
 	if _, err := s.records.Find(domainID, want.Name, want.Type); err == nil {
 		return nil // we already own this record
 	}
-	existing, err := prov.GetRecords(ctx, zone)
+	existing, err := zones.records(ctx, prov, zone)
 	if err != nil {
 		return nil // can't verify — proceed (SetRecord is the source of truth)
 	}
