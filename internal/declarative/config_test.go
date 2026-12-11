@@ -199,10 +199,29 @@ func TestMountSourceExclusivity(t *testing.T) {
 		{"relative path", `[{ config: c, path: etc }]`},
 		{"key with directory path", `[{ config: c, key: a.txt, path: /etc/ }]`},
 		{"unknown config", `[{ config: nope, path: /x }]`},
-		{"mount nested inside a volume", `[{ volume: v, path: /data }, { config: c, path: /data/app.conf }]`},
+		{"two mounts at one path", `[{ volume: v, path: /data }, { config: c, path: /data/ }]`},
 	} {
 		if _, err := d.Parse([]byte(base + tc.mounts + "\n")); err == nil {
 			t.Errorf("%s: expected rejection", tc.name)
+		}
+	}
+}
+
+// Docker layers a deeper mount over a shallower one, so a config file (or another
+// volume) inside a volume's path is accepted: the app sees the inner mount there.
+func TestMountNestedInsideVolume(t *testing.T) {
+	base := "apiVersion: miabi.io/v1\nkind: Config\nmetadata: { name: c }\nspec: { data: { a.txt: x } }\n---\napiVersion: miabi.io/v1\nkind: Volume\nmetadata: { name: v }\nspec: {}\n---\napiVersion: miabi.io/v1\nkind: Volume\nmetadata: { name: logs }\nspec: {}\n---\napiVersion: miabi.io/v1\nkind: Application\nmetadata: { name: app }\nspec:\n  image: nginx\n  mounts: "
+
+	for _, tc := range []struct {
+		name   string
+		mounts string
+	}{
+		{"config file inside a volume", `[{ volume: v, path: /app/config }, { config: c, key: a.txt, path: /app/config/a.txt }]`},
+		{"config directory inside a volume", `[{ volume: v, path: /data }, { config: c, path: /data/conf }]`},
+		{"volume inside a volume", `[{ volume: v, path: /data }, { volume: logs, path: /data/logs }]`},
+	} {
+		if _, err := d.Parse([]byte(base + tc.mounts + "\n")); err != nil {
+			t.Errorf("%s: %v", tc.name, err)
 		}
 	}
 }
