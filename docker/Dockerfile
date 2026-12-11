@@ -34,7 +34,7 @@ RUN CGO_ENABLED=0 go build -tags "${GO_TAGS}" \
     -ldflags "-s -w -X github.com/miabi-io/miabi/internal/config.Version=${VERSION} -X github.com/miabi-io/miabi/internal/config.CommitID=${COMMIT} -X github.com/miabi-io/miabi/internal/config.BuildDate=${BUILD_DATE} -X github.com/miabi-io/miabi/internal/enterprise.embeddedKeyring=${LICENSE_KEYRING} -X github.com/miabi-io/miabi/pkg/bundled.gatewayVersion=${GOMA_VERSION}" \
     -o /out/miabi ./cmd/miabi
 
-FROM alpine:3.24
+FROM alpine:3.25
 # Re-declare build args in this stage so they are in scope for the labels below.
 ARG VERSION=dev
 ARG COMMIT=unknown
