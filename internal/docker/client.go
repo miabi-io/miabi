@@ -456,18 +456,33 @@ func (e *engineClient) RunContainer(ctx context.Context, spec RunSpec) (string, 
 	return created.ID, nil
 }
 
-// CopyToContainer does not create parent directories, so the tar carries an entry for each.
 func (e *engineClient) copyFiles(ctx context.Context, id string, files []FileEntry) error {
 	if len(files) == 0 {
 		return nil
 	}
+	exists := func(dir string) bool {
+		_, err := e.cli.ContainerStatPath(ctx, id, client.ContainerStatPathOptions{Path: "/" + dir})
+		return err == nil
+	}
+	buf, err := filesTar(files, exists)
+	if err != nil {
+		return err
+	}
+	if _, err := e.cli.CopyToContainer(ctx, id, client.CopyToContainerOptions{DestinationPath: "/", Content: buf}); err != nil {
+		return fmt.Errorf("copy config files: %w", err)
+	}
+	return nil
+}
+
+// An entry for an existing directory would reset its owner and mode, undoing a volume's chown to the app user.
+func filesTar(files []FileEntry, exists func(dir string) bool) (*bytes.Buffer, error) {
 	var buf bytes.Buffer
 	tw := tar.NewWriter(&buf)
 	seen := map[string]bool{}
 	for _, f := range files {
 		rel := strings.TrimPrefix(f.Path, "/")
 		if rel == "" || strings.HasSuffix(rel, "/") {
-			return fmt.Errorf("config file path %q is not a file", f.Path)
+			return nil, fmt.Errorf("config file path %q is not a file", f.Path)
 		}
 		if dir := path.Dir(rel); dir != "." {
 			var built string
@@ -477,8 +492,11 @@ func (e *engineClient) copyFiles(ctx context.Context, id string, files []FileEnt
 					continue
 				}
 				seen[built] = true
+				if exists(built) {
+					continue
+				}
 				if err := tw.WriteHeader(&tar.Header{Name: built + "/", Mode: 0o755, Typeflag: tar.TypeDir}); err != nil {
-					return fmt.Errorf("tar dir %s: %w", built, err)
+					return nil, fmt.Errorf("tar dir %s: %w", built, err)
 				}
 			}
 		}
@@ -489,19 +507,16 @@ func (e *engineClient) copyFiles(ctx context.Context, id string, files []FileEnt
 			}
 		}
 		if err := tw.WriteHeader(&tar.Header{Name: rel, Mode: mode, Size: int64(len(f.Content))}); err != nil {
-			return fmt.Errorf("tar header for %s: %w", f.Path, err)
+			return nil, fmt.Errorf("tar header for %s: %w", f.Path, err)
 		}
 		if _, err := tw.Write([]byte(f.Content)); err != nil {
-			return fmt.Errorf("tar body for %s: %w", f.Path, err)
+			return nil, fmt.Errorf("tar body for %s: %w", f.Path, err)
 		}
 	}
 	if err := tw.Close(); err != nil {
-		return err
+		return nil, err
 	}
-	if _, err := e.cli.CopyToContainer(ctx, id, client.CopyToContainerOptions{DestinationPath: "/", Content: &buf}); err != nil {
-		return fmt.Errorf("copy config files: %w", err)
-	}
-	return nil
+	return &buf, nil
 }
 
 // Empty or unrecognized falls back to "unless-stopped", the platform's historical default.

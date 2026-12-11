@@ -21,6 +21,7 @@ package declarative
 
 import (
 	"fmt"
+	"path"
 	"regexp"
 	"slices"
 	"strconv"
@@ -567,7 +568,7 @@ func (r *Resource) validateApplication() error {
 			return err
 		}
 	}
-	if err := r.validateMountOverlap(); err != nil {
+	if err := r.validateMountTargets(); err != nil {
 		return err
 	}
 	for _, k := range a.SecretEnv {
@@ -885,23 +886,15 @@ func (r Resource) validateMount(mt MountSpec) error {
 	return nil
 }
 
-// Config mounts are projected per file, so one config path inside another is fine.
-func (r Resource) validateMountOverlap() error {
-	ms := r.Application.Mounts
-	for i := range ms {
-		if ms[i].Volume == "" {
-			continue
+// Nested mounts are fine (the deeper one wins); two at one path fail at deploy as a duplicate mount point.
+func (r Resource) validateMountTargets() error {
+	seen := make(map[string]bool, len(r.Application.Mounts))
+	for _, m := range r.Application.Mounts {
+		p := path.Clean(m.Path)
+		if seen[p] {
+			return fmt.Errorf("application %q: two mounts target %q", r.Metadata.Name, p)
 		}
-		outer := strings.TrimSuffix(ms[i].Path, "/")
-		for j := range ms {
-			if i == j || outer == "" {
-				continue
-			}
-			inner := strings.TrimSuffix(ms[j].Path, "/")
-			if inner != "" && inner != outer && strings.HasPrefix(inner, outer+"/") {
-				return fmt.Errorf("application %q: mount path %q is nested inside volume mount %q, which would shadow it", r.Metadata.Name, ms[j].Path, ms[i].Path)
-			}
-		}
+		seen[p] = true
 	}
 	return nil
 }
