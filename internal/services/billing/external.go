@@ -36,14 +36,15 @@ import (
 const SettingExternalDomain = "billing.external_domain"
 
 var (
-	ErrExternalUnavailable   = coded(http.StatusServiceUnavailable, "BILLING_EXTERNAL_DOMAIN_UNAVAILABLE", "the external domain cannot be managed on this instance")
-	ErrExternalNotConfigured = coded(http.StatusNotFound, "BILLING_EXTERNAL_DOMAIN_NOT_CONFIGURED", "the console has not set an external domain")
-	ErrExternalInvalid       = coded(http.StatusBadRequest, "BILLING_INVALID_REQUEST", "domain must be a lower-case DNS name such as fra1.miabi.app")
-	ErrExternalToken         = coded(http.StatusBadRequest, "BILLING_INVALID_REQUEST", "dns_api_token is required for the first push")
-	ErrExternalPinned        = coded(http.StatusConflict, "BILLING_EXTERNAL_DOMAIN_PINNED", "MIABI_EXTERNAL_BASE_DOMAIN sets the external domain on this instance")
-	ErrExternalTaken         = coded(http.StatusConflict, "BILLING_EXTERNAL_DOMAIN_TAKEN", "another cluster already uses this external domain")
-	ErrExternalIssuing       = coded(http.StatusConflict, "BILLING_EXTERNAL_CERTIFICATE_ISSUING", "the certificate is already being issued; check again in a few minutes")
-	ErrExternalUnverified    = coded(http.StatusConflict, "BILLING_EXTERNAL_DOMAIN_UNVERIFIED", "the external domain is not verified yet, so no certificate can be issued")
+	ErrExternalUnavailable     = coded(http.StatusServiceUnavailable, "BILLING_EXTERNAL_DOMAIN_UNAVAILABLE", "the external domain cannot be managed on this instance")
+	ErrExternalNotConfigured   = coded(http.StatusNotFound, "BILLING_EXTERNAL_DOMAIN_NOT_CONFIGURED", "the console has not set an external domain")
+	ErrExternalInvalid         = coded(http.StatusBadRequest, "BILLING_INVALID_REQUEST", "domain must be a lower-case DNS name such as fra1.miabi.app")
+	ErrExternalToken           = tokenRequired("dns_api_token", dnsprovider.ErrConsoleNoProvider)
+	ErrExternalTokenUnreadable = tokenRequired("dns_api_token", dnsprovider.ErrConsoleTokenUnreadable)
+	ErrExternalPinned          = coded(http.StatusConflict, "BILLING_EXTERNAL_DOMAIN_PINNED", "MIABI_EXTERNAL_BASE_DOMAIN sets the external domain on this instance")
+	ErrExternalTaken           = coded(http.StatusConflict, "BILLING_EXTERNAL_DOMAIN_TAKEN", "another cluster already uses this external domain")
+	ErrExternalIssuing         = coded(http.StatusConflict, "BILLING_EXTERNAL_CERTIFICATE_ISSUING", "the certificate is already being issued; check again in a few minutes")
+	ErrExternalUnverified      = coded(http.StatusConflict, "BILLING_EXTERNAL_DOMAIN_UNVERIFIED", "the external domain is not verified yet, so no certificate can be issued")
 )
 
 // The wiring maps the cluster service's refusals to these, so this package does not import it.
@@ -141,13 +142,8 @@ func (s *Service) PushExternalDomain(ctx context.Context, in ExternalDomainPush)
 	p, err := s.dns.UpsertConsole(ctx, ws, dnsprovider.ConsoleInput{
 		ServerURL: strings.TrimRight(conn.ConsoleURL, "/") + ConsoleDNSAPIPath, APIToken: in.DNSAPIToken, Zones: zones,
 	})
-	switch {
-	case errors.Is(err, dnsprovider.ErrConsoleNameTaken):
-		return nil, ErrDNSNameTaken
-	case errors.Is(err, dnsprovider.ErrInvalidCredentials):
-		return nil, ErrExternalToken
-	case err != nil:
-		return nil, err
+	if err != nil {
+		return nil, consoleDNSError(err, ErrExternalToken, ErrExternalTokenUnreadable)
 	}
 	switch err := s.external.SetDomain(domain); {
 	case errors.Is(err, ErrClusterExternalPinned):

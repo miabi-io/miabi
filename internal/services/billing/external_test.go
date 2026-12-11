@@ -157,7 +157,7 @@ func TestExternalDomain(t *testing.T) {
 			t.Errorf("domain %q: %v", bad, err)
 		}
 	}
-	if _, err := s.PushExternalDomain(ctx, ExternalDomainPush{Domain: "fra1.miabi.app"}); !isCode(err, ErrExternalToken) {
+	if _, err := s.PushExternalDomain(ctx, ExternalDomainPush{Domain: "fra1.miabi.app"}); !errors.Is(err, ErrExternalToken) {
 		t.Fatalf("first push without a token: %v", err)
 	}
 	f.pinned = true

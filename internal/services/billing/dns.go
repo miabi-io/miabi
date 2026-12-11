@@ -44,9 +44,29 @@ var (
 	ErrDNSNotConfigured = coded(http.StatusNotFound, "BILLING_DNS_NOT_CONFIGURED", "no console-managed DNS provider in this workspace")
 	ErrDNSNameTaken     = coded(http.StatusConflict, "DNS_PROVIDER_NAME_TAKEN",
 		"a DNS provider made in Miabi is already named "+dnsprovider.ConsoleProviderName+" in this workspace")
-	ErrDNSToken = coded(http.StatusBadRequest, "BILLING_INVALID_REQUEST", "api_token is required for the workspace's first push")
-	ErrDNSZones = coded(http.StatusBadRequest, "BILLING_INVALID_REQUEST", "zones must be at most 500 lower-case domain names")
+	ErrDNSToken           = tokenRequired("api_token", dnsprovider.ErrConsoleNoProvider)
+	ErrDNSTokenUnreadable = tokenRequired("api_token", dnsprovider.ErrConsoleTokenUnreadable)
+	ErrDNSZones           = coded(http.StatusBadRequest, "BILLING_INVALID_REQUEST", "zones must be at most 500 lower-case domain names")
 )
+
+func tokenRequired(field string, why error) *CodedError {
+	return coded(http.StatusBadRequest, "BILLING_INVALID_REQUEST", field+" is required: "+why.Error())
+}
+
+// consoleDNSError maps an UpsertConsole refusal; noProvider and unreadable name the route's token field.
+func consoleDNSError(err error, noProvider, unreadable *CodedError) error {
+	switch {
+	case errors.Is(err, dnsprovider.ErrConsoleNameTaken):
+		return ErrDNSNameTaken
+	case errors.Is(err, dnsprovider.ErrConsoleNoProvider):
+		return noProvider
+	case errors.Is(err, dnsprovider.ErrConsoleTokenUnreadable):
+		return unreadable
+	case errors.Is(err, dnsprovider.ErrInvalidCredentials):
+		return coded(http.StatusBadRequest, "BILLING_INVALID_REQUEST", "the console DNS provider is invalid: "+err.Error())
+	}
+	return err
+}
 
 // ConsoleDNS stores the DNS providers the console pushes. Implemented by the dnsprovider service.
 type ConsoleDNS interface {
@@ -126,13 +146,8 @@ func (s *Service) PushDNSProvider(ctx context.Context, externalID, ref string, i
 	p, err := s.dns.UpsertConsole(ctx, ws.ID, dnsprovider.ConsoleInput{
 		ServerURL: strings.TrimRight(conn.ConsoleURL, "/") + ConsoleDNSAPIPath, APIToken: in.APIToken, Zones: zones,
 	})
-	switch {
-	case errors.Is(err, dnsprovider.ErrConsoleNameTaken):
-		return nil, ErrDNSNameTaken
-	case errors.Is(err, dnsprovider.ErrInvalidCredentials):
-		return nil, ErrDNSToken
-	case err != nil:
-		return nil, err
+	if err != nil {
+		return nil, consoleDNSError(err, ErrDNSToken, ErrDNSTokenUnreadable)
 	}
 	if s.dnsDomains != nil {
 		if _, err := s.dnsDomains.ConnectToProvider(ws.ID, p); err != nil {

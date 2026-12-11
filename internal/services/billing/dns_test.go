@@ -87,7 +87,7 @@ func TestConsoleDNSProvider(t *testing.T) {
 	if err := settings.BulkUpsert([]models.Setting{{Key: SettingConsoleURL, Value: "https://console.example.com/", Type: models.SettingTypeString}}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.PushDNSProvider(ctx, "cus_1", "ws-cus_1", DNSProviderPush{Zones: []string{"acme.cd"}}); !isCode(err, ErrDNSToken) {
+	if _, err := s.PushDNSProvider(ctx, "cus_1", "ws-cus_1", DNSProviderPush{Zones: []string{"acme.cd"}}); !errors.Is(err, ErrDNSToken) {
 		t.Fatalf("first push without a token: %v", err)
 	}
 	if _, err := s.PushDNSProvider(ctx, "cus_1", "ws-cus_2", push); !isCode(err, ErrWorkspaceNotFound) {
@@ -114,6 +114,13 @@ func TestConsoleDNSProvider(t *testing.T) {
 	}
 	if _, err := providers.Provider(ws.ID, p.ID); err != nil {
 		t.Fatalf("the stored token was lost on a zones-only update: %v", err)
+	}
+	db.Model(&models.DNSProvider{}).Where("id = ?", p.ID).Update("credentials_enc", "not-encrypted")
+	if _, err := s.PushDNSProvider(ctx, "cus_1", ws.UID, DNSProviderPush{Zones: []string{"acme.cd"}}); !errors.Is(err, ErrDNSTokenUnreadable) {
+		t.Fatalf("zones-only update over an unreadable token: %v", err)
+	}
+	if _, err := s.PushDNSProvider(ctx, "cus_1", ws.UID, DNSProviderPush{APIToken: "mdns_again", Zones: []string{"acme.cd", "shop.cd"}}); err != nil {
+		t.Fatalf("a new token did not replace the unreadable one: %v", err)
 	}
 	if err := providers.Delete(ws.ID, p.ID); !errors.Is(err, dnsprovider.ErrManaged) {
 		t.Fatalf("deleting from Miabi: %v", err)
