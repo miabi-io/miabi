@@ -3,6 +3,7 @@ package dnsprovider
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 
 	"github.com/miabi-io/miabi/internal/dns"
@@ -11,6 +12,11 @@ import (
 
 // ErrConsoleNameTaken: a Miabi-made provider holding ConsoleProviderName is never adopted silently.
 var ErrConsoleNameTaken = errors.New("a DNS provider named " + ConsoleProviderName + " already exists in this workspace")
+
+var (
+	ErrConsoleNoProvider      = errors.New("the workspace has no console DNS provider")
+	ErrConsoleTokenUnreadable = errors.New("the stored console DNS token cannot be read")
+)
 
 // ConsoleInput is what the billing console pushes. An empty APIToken keeps the stored one.
 type ConsoleInput struct {
@@ -31,17 +37,19 @@ func (s *Service) UpsertConsole(_ context.Context, workspaceID uint, in ConsoleI
 	token := strings.TrimSpace(in.APIToken)
 	if token == "" {
 		if p == nil {
-			return nil, ErrInvalidCredentials
+			return nil, ErrConsoleNoProvider
 		}
 		creds, derr := decryptCreds(p.CredentialsEnc)
 		if derr != nil {
-			return nil, derr
+			return nil, errors.Join(ErrConsoleTokenUnreadable, derr)
 		}
-		token = creds["api_token"]
+		if token = creds["api_token"]; token == "" {
+			return nil, ErrConsoleTokenUnreadable
+		}
 	}
 	creds := dns.Credentials{"server_url": in.ServerURL, "api_token": token}
 	if _, err := dns.Build("console", creds); err != nil {
-		return nil, errors.Join(ErrInvalidCredentials, err)
+		return nil, fmt.Errorf("%w: %v", ErrInvalidCredentials, err)
 	}
 	enc, err := encryptCreds(workspaceID, creds)
 	if err != nil {
