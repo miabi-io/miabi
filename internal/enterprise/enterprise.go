@@ -33,8 +33,8 @@ import (
 // Set at link time via -ldflags "-X github.com/miabi-io/miabi/internal/enterprise.embeddedKeyring=<base64>".
 var embeddedKeyring string
 
-// New falls back to MIABI_LICENSE_FILE; an empty instanceURL disables the URL check, install_id always applies.
-func New(db *gorm.DB, licenseFile string, instanceURL string, installID string) EE {
+// New falls back to the operator's license (token, then file); an empty instanceURL disables the URL check.
+func New(db *gorm.DB, src LicenseSource, instanceURL string, installID string) EE {
 	e := &impl{db: db, instanceURL: instanceURL, installID: installID}
 	if ring, err := license.ParseKeyring(embeddedKeyring); err != nil || ring.Product != license.Product {
 		logger.Warn("enterprise: no license keyring configured; licenses cannot be verified")
@@ -44,9 +44,14 @@ func New(db *gorm.DB, licenseFile string, instanceURL string, installID string) 
 	if err := e.load(); err != nil {
 		logger.Warn("enterprise: failed to load installed license", "error", err)
 	}
-	if e.claims == nil && licenseFile != "" {
-		if err := e.installFromFile(licenseFile); err != nil {
-			logger.Warn("enterprise: failed to install license from file", "file", licenseFile, "error", err)
+	if e.claims == nil && src.Token != "" {
+		if _, err := e.Install(context.Background(), src.Token, ""); err != nil {
+			logger.Warn("enterprise: failed to install license from MIABI_LICENSE", "error", err)
+		}
+	}
+	if e.claims == nil && src.File != "" {
+		if err := e.installFromFile(src.File); err != nil {
+			logger.Warn("enterprise: failed to install license from file", "file", src.File, "error", err)
 		}
 	}
 	if e.claims != nil {
@@ -61,9 +66,12 @@ type impl struct {
 	instanceURL  string           // this deployment's public URL (for the URL binding)
 	installID    string           // this deployment's stable Install ID (for the install-id binding)
 	mu           sync.RWMutex
-	claims       *license.Claims   // nil ⇒ community
-	bindMismatch bool              // claims valid but bound to a different instance ⇒ deny
-	bindReason   string            // which binding failed (BindingError*), for display
+	claims       *license.Claims // nil ⇒ community
+	bindMismatch bool            // claims valid but bound to a different instance ⇒ deny
+	bindReason   string          // which binding failed (BindingError*), for display
+	consoleMu    sync.Mutex
+	consoleRead  time.Time
+	consoleHost  string
 	unknownKID   string            // the stored license is signed by this key, which the build does not trust
 	saml         SAMLProvider      // nil until InitSSO + sso_saml entitled
 	scim         SCIMProvider      // nil until InitSSO
@@ -264,9 +272,41 @@ func (e *impl) snapshot() license.Snapshot {
 
 func (e *impl) mismatched() (bool, string) {
 	e.mu.RLock()
-	defer e.mu.RUnlock()
-	return e.bindMismatch, e.bindReason
+	mm, reason, c := e.bindMismatch, e.bindReason, e.claims
+	e.mu.RUnlock()
+	if mm || c == nil || strings.TrimSpace(c.Console) == "" {
+		return mm, reason
+	}
+	switch connected := e.connectedConsole(); {
+	case connected == "":
+		return false, BindingConsolePending
+	case !strings.EqualFold(connected, normalizeHost(c.Console)):
+		return true, BindingErrorConsole
+	}
+	return false, ""
 }
+
+// consoleTTL bounds how long an enrolment or a disconnect takes to change what a console-bound license grants.
+const consoleTTL = 30 * time.Second
+
+// Read from settings rather than the billing package, which itself depends on entitlements.
+func (e *impl) connectedConsole() string {
+	e.consoleMu.Lock()
+	defer e.consoleMu.Unlock()
+	if e.db == nil || time.Since(e.consoleRead) < consoleTTL {
+		return e.consoleHost
+	}
+	var raw []string
+	e.db.Model(&models.Setting{}).Where("key = ?", "billing.console_url").Limit(1).Pluck("value", &raw)
+	e.consoleHost, e.consoleRead = "", time.Now()
+	if len(raw) > 0 {
+		e.consoleHost = normalizeHost(raw[0])
+	}
+	return e.consoleHost
+}
+
+// pendingAllows is what a console-bound license grants before enrolment: just enough to enrol.
+func pendingAllows(flag string) bool { return flag == FlagBilling }
 
 func (e *impl) Entitlements() Entitlements {
 	s := e.snapshot()
@@ -296,10 +336,15 @@ func (e *impl) Entitlements() Entitlements {
 		ent.State = StateUnknownSigningKey
 		ent.SigningKey = unknownKID
 	}
+	ent.Console = s.Console
 	if mm, reason := e.mismatched(); mm {
 		ent.State = StateBindingMismatch
 		ent.BindingError = reason
 		ent.Flags = map[string]bool{}
+		ent.Limits = map[string]int{}
+	} else if reason == BindingConsolePending {
+		ent.BindingError = reason
+		ent.Flags = map[string]bool{FlagBilling: ent.Flags[FlagBilling]}
 		ent.Limits = map[string]int{}
 	}
 	if ent.Flags == nil {
@@ -313,7 +358,7 @@ func (e *impl) Entitlements() Entitlements {
 
 // Has stays true when degraded, which keeps features running.
 func (e *impl) Has(flag string) bool {
-	if mm, _ := e.mismatched(); mm {
+	if mm, reason := e.mismatched(); mm || (reason == BindingConsolePending && !pendingAllows(flag)) {
 		return false
 	}
 	s := e.snapshot()
@@ -322,7 +367,7 @@ func (e *impl) Has(flag string) bool {
 
 // Configuration of a paid feature is frozen once past grace.
 func (e *impl) Mutable(flag string) bool {
-	if mm, _ := e.mismatched(); mm {
+	if mm, reason := e.mismatched(); mm || (reason == BindingConsolePending && !pendingAllows(flag)) {
 		return false
 	}
 	s := e.snapshot()
@@ -330,8 +375,10 @@ func (e *impl) Mutable(flag string) bool {
 }
 
 func (e *impl) Require(flag string) error {
-	if mm, _ := e.mismatched(); mm {
+	if mm, reason := e.mismatched(); mm {
 		return ErrLicenseBindingMismatch
+	} else if reason == BindingConsolePending && !pendingAllows(flag) {
+		return ErrLicenseConsolePending
 	}
 	s := e.snapshot()
 	if s.State == license.StateNone {

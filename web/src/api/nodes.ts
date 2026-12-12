@@ -193,12 +193,14 @@ export interface JoinCommand {
   node: string
   image: string
   control_url: string
+  /** @deprecated The plain-Docker form; the console shows script_command. */
   command: string
-  /** The install-script alternative to command: curl … | bash with the same URL and token. */
   script_command: string
   token_hint: string
-  /** Replaces a running agent in place, carrying its existing token over. */
+  /** @deprecated The plain-Docker form; the console shows script_upgrade_command. */
   upgrade_command: string
+  /** Replaces the running agent in place, reusing its token and rolling back on failure. */
+  script_upgrade_command: string
   upgrade_hint: string
   /** The oldest agent this control plane supports, so the console need not hardcode it twice. */
   agent_min_version: string

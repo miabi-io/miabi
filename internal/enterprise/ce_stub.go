@@ -19,7 +19,7 @@ import (
 )
 
 // New is the only implementation compiled without the `enterprise` tag; it links no license-verification code.
-func New(_ *gorm.DB, _ string, _ string, _ string) EE { return ceStub{} }
+func New(_ *gorm.DB, _ LicenseSource, _ string, _ string) EE { return ceStub{} }
 
 type ceStub struct{}
 

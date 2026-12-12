@@ -214,7 +214,7 @@ func runWorker() error {
 	deployHandler.SetPreRelease(jobHandler, releaseJobs)
 	jobHandler.SetFailureHook(releaseJobs.RunFailed)
 	// Restricted profile is Enterprise-only; the same edition governs analytics retention below.
-	edition := enterprise.New(db, cfg.LicenseFile, cfg.DeploymentURL(), installIDOf(db))
+	edition := enterprise.New(db, enterprise.LicenseSource{File: cfg.LicenseFile, Token: cfg.License}, cfg.DeploymentURL(), installIDOf(db))
 	securityQuota.SetEdition(edition)
 	securityQuota.SetForceNonRoot(cfg.ForceNonRootUser)
 	securityQuota.SetCPUOvercommit(cfg.QuotaCPUOvercommit)

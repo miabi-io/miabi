@@ -353,7 +353,7 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 		logger.Warn("failed to ensure install id", "error", err)
 	}
 	// In Community builds this is the deny-all stub with no verification code linked.
-	ee := enterprise.New(db, cfg.LicenseFile, cfg.DeploymentURL(), installID)
+	ee := enterprise.New(db, enterprise.LicenseSource{File: cfg.LicenseFile, Token: cfg.License}, cfg.DeploymentURL(), installID)
 	// Dormant unless the siem_stream entitlement is present.
 	siemStreamer := siem.NewStreamer(auditRepo, siemConfigRepo, ee)
 	// Keeps auth/session out of the enterprise package; no-op in Community.
@@ -568,6 +568,10 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 		userRepo, repositories.NewNotificationInboxRepository(db), bus))
 	elevationService := elevation.NewService(redisClient, securityService, authService, cfg.AdminUnlock)
 	elevationService.SetNotifier(alerting.NewAdminNotifier(userRepo, repositories.NewNotificationInboxRepository(db), bus))
+	if cfg.BillingEnrolmentCode != "" {
+		startBootEnrolment(cfg, ee, billingService, auditLogger,
+			alerting.NewAdminNotifier(userRepo, repositories.NewNotificationInboxRepository(db), bus))
+	}
 	apiKeyHandler := handlers.NewAPIKeyHandler(apiKeyService, apiKeyRepo, workspaceRepo, auditLogger)
 	apiKeyHandler.SetElevation(userRepo, elevationService)
 	stackService := stack.NewService(stackRepo, appRepo, stackEnvRepo, appEventRepo, appService, storageService, dockerClient, portBindingService)

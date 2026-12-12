@@ -52,12 +52,18 @@ func registerStackCommands(cli *okapicli.CLI) {
 		String("subnet", "", "", "CIDR for the shared `"+stack.DefaultNetwork+"` network — apps and the gateway (default "+stack.DefaultSubnet+")").
 		String("internal-subnet", "", "", "CIDR for the private `"+stack.DefaultInternalNetwork+"` network — control plane, database, cache (default "+stack.DefaultInternalSubnet+")").
 		String("file", "f", "", "Manifest path (default "+stack.DefaultConfigPath+")").
+		String("env-file", "", "", "KEY=VALUE file merged into the control plane's environment (names are checked)").
+		String("allow-env", "", "", "Comma-separated names to accept in --env-file though this build does not know them").
+		String("license-file", "", "", "License token file, installed at boot when the database holds none").
 		Bool("yes", "y", false, "Do not prompt")
 
 	cli.Command("upgrade", "Move the installed stack to a newer version (all components, or one by name)", runUpgrade).
 		String("version", "", "", "Roll out this version, keeping the current registry and repository (1.8.0 or v1.8.0)").
 		String("image", "", "", "Roll out this exact image instead of the one this installer runs from").
 		String("file", "f", "", "Manifest path").
+		String("env-file", "", "", "KEY=VALUE file merged into the control plane's environment (names are checked)").
+		String("allow-env", "", "", "Comma-separated names to accept in --env-file though this build does not know them").
+		String("license-file", "", "", "License token file, installed at boot when the database holds none").
 		Bool("yes", "y", false, "Do not prompt")
 
 	// Kept for pre-1.8 runbooks; okapicli has no hidden commands and a visible Deprecated line reveals the rename.
@@ -124,7 +130,11 @@ func runInstall(cmd *okapicli.Command) error {
 	defer cancel()
 
 	path := manifestPath(cmd)
-	res, err := stackcmd.Setup(ctx, svc, path, stackcmd.SetupOptions{
+	env, gwEnv, license, err := imageEnvInput(cmd)
+	if err != nil {
+		return err
+	}
+	o := stackcmd.SetupOptions{
 		Domain:         cmd.GetString("domain"),
 		AdminEmail:     cmd.GetString("admin-email"),
 		ACMEEmail:      cmd.GetString("acme-email"),
@@ -140,9 +150,15 @@ func runInstall(cmd *okapicli.Command) error {
 		NoHostProc:     cmd.GetBool("no-host-proc"),
 		IPv6:           cmd.GetBool("ipv6"),
 		AdminPassword:  os.Getenv(stack.AdminPasswordEnv),
+		License:        license,
+		Env:            env,
+		GatewayEnv:     gwEnv,
+		AllowEnv:       splitAllow(cmd.GetString("allow-env")),
 		Yes:            cmd.GetBool("yes"),
 		DefaultImage:   imageDefault(dc),
-	}, imageUI{})
+	}
+	stackcmd.TakeInstallerEnv(env, &o)
+	res, err := stackcmd.Setup(ctx, svc, path, o, imageUI{})
 	if err != nil {
 		return err
 	}
@@ -171,13 +187,57 @@ func runUpgrade(cmd *okapicli.Command) error {
 	if args := cmd.Args(); len(args) > 0 {
 		component = args[0]
 	}
+	env, gwEnv, license, err := imageEnvInput(cmd)
+	if err != nil {
+		return err
+	}
+	fromEnv, ignored := stackcmd.TakeUpgradeEnv(env)
+	if license == "" {
+		license = fromEnv
+	}
+	if len(ignored) > 0 {
+		imageUI{}.Info("Ignored on upgrade (install-only): %s", strings.Join(ignored, ", "))
+	}
 	return stackcmd.Upgrade(ctx, svc, manifestPath(cmd), stackcmd.UpgradeOptions{
 		Component:    component,
 		Image:        cmd.GetString("image"),
 		Version:      cmd.GetString("version"),
 		Yes:          cmd.GetBool("yes"),
 		DefaultImage: imageDefault(dc),
+		Env:          env,
+		GatewayEnv:   gwEnv,
+		AllowEnv:     splitAllow(cmd.GetString("allow-env")),
+		License:      license,
 	}, imageUI{})
+}
+
+// okapicli has no repeatable flag, so the image takes a file where the CLI also takes --env.
+func imageEnvInput(cmd *okapicli.Command) (env, gateway map[string]string, license string, err error) {
+	in := stackcmd.EnvInput{}
+	if f := strings.TrimSpace(cmd.GetString("env-file")); f != "" {
+		in.Files = []string{f}
+	}
+	if env, gateway, err = in.Resolve(); err != nil {
+		return nil, nil, "", err
+	}
+	if f := strings.TrimSpace(cmd.GetString("license-file")); f != "" {
+		b, rerr := os.ReadFile(f)
+		if rerr != nil {
+			return nil, nil, "", fmt.Errorf("license file: %w", rerr)
+		}
+		license = strings.TrimSpace(string(b))
+	}
+	return env, gateway, license, nil
+}
+
+func splitAllow(v string) []string {
+	var out []string
+	for _, s := range strings.Split(v, ",") {
+		if s = strings.TrimSpace(s); s != "" {
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 func runRestart(cmd *okapicli.Command) error {

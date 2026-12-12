@@ -70,8 +70,10 @@ type Config struct {
 	BillingHardAfterDays int
 	// BillingConnectionLocked keeps the console connection from being removed from inside Miabi.
 	BillingConnectionLocked bool
-	MetricsEnabled          bool
-	UpdateCheck             bool
+	// BillingEnrolmentCode enrols the install to a console once at boot; ignored after it has been used.
+	BillingEnrolmentCode string
+	MetricsEnabled       bool
+	UpdateCheck          bool
 	// PlanEnforcement false makes all plan limits and capabilities unlimited.
 	PlanEnforcement bool
 	// SecurityEnforcement stops admins from stopping or removing Miabi-managed containers; false is break-glass.
@@ -86,7 +88,9 @@ type Config struct {
 	GPUSampleSeconds int
 
 	// LicenseFile is a signed license token auto-installed on boot; a newer DB-installed license still wins.
-	LicenseFile           string
+	LicenseFile string
+	// License is the token itself, for installs that cannot place a file; same precedence as LicenseFile.
+	License               string
 	MetricsScrapeSeconds  int
 	MetricsRetentionHours int
 
@@ -485,6 +489,7 @@ func New() *Config {
 		BillingAPIEnabled:       goutils.EnvBool("MIABI_BILLING_API_ENABLED", false),
 		BillingHardAfterDays:    goutils.EnvInt("MIABI_BILLING_HARD_AFTER_DAYS", 14),
 		BillingConnectionLocked: goutils.EnvBool("MIABI_BILLING_CONNECTION_LOCKED", false),
+		BillingEnrolmentCode:    strings.TrimSpace(goutils.Env("MIABI_BILLING_ENROLMENT_CODE", "")),
 		UpdateCheck:             goutils.EnvBool("MIABI_UPDATE_CHECK", true),
 		MetricsEnabled:          goutils.EnvBool("MIABI_METRICS_ENABLED", false),
 		PlanEnforcement:         goutils.EnvBool("MIABI_PLAN_ENFORCEMENT", true),
@@ -495,6 +500,7 @@ func New() *Config {
 		GPUInventoryMinutes:     goutils.EnvInt("MIABI_GPU_INVENTORY_MINUTES", 30),
 		GPUSampleSeconds:        goutils.EnvInt("MIABI_GPU_SAMPLE_SECONDS", 60),
 		LicenseFile:             goutils.Env("MIABI_LICENSE_FILE", ""),
+		License:                 strings.TrimSpace(goutils.Env("MIABI_LICENSE", "")),
 		MetricsScrapeSeconds:    goutils.EnvInt("MIABI_METRICS_SCRAPE_SECONDS", 60),
 		MetricsRetentionHours:   goutils.EnvInt("MIABI_METRICS_RETENTION_HOURS", 24),
 		CORSOrigins:             goutils.Env("MIABI_CORS_ORIGINS", goutils.Env("MIABI_WEB_URL", "*")),
@@ -654,6 +660,9 @@ func (c *Config) validate() error {
 	}
 	if c.BillingConnectionLocked && !c.BillingAPIEnabled {
 		return errors.New("MIABI_BILLING_CONNECTION_LOCKED=true needs MIABI_BILLING_API_ENABLED=true")
+	}
+	if c.BillingEnrolmentCode != "" && !c.BillingAPIEnabled {
+		return errors.New("MIABI_BILLING_ENROLMENT_CODE needs MIABI_BILLING_API_ENABLED=true")
 	}
 	if c.WorkspaceCreation != "" && !models.ValidWorkspaceCreation(c.WorkspaceCreation) {
 		return fmt.Errorf(`MIABI_WORKSPACE_CREATION must be "anyone", "except_invited", "admins_only" or "console"`)

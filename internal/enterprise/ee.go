@@ -64,6 +64,12 @@ const (
 	FlagEEFeatures                   = "ee_features"
 )
 
+// LicenseSource is the operator-supplied license installed at boot when the database holds none.
+type LicenseSource struct {
+	File  string
+	Token string
+}
+
 // FlagInfo describes one entitlement flag for tooling and documentation.
 type FlagInfo struct {
 	Name string
@@ -217,6 +223,7 @@ type Entitlements struct {
 	Tier         string `json:"tier,omitempty"` // commercial plan label (professional|business|enterprise)
 	InstallID    string `json:"install_id,omitempty"`
 	URL          string `json:"url,omitempty"`
+	Console      string `json:"console,omitempty"`
 	BindingError string `json:"binding_error,omitempty"`
 	// SigningKey names the untrusted key when State is StateUnknownSigningKey.
 	SigningKey string          `json:"signing_key,omitempty"`
@@ -363,6 +370,7 @@ var (
 	ErrCommunityEdition       = &gateError{code: "COMMUNITY_EDITION", msg: "license management requires the Enterprise build", status: 402}
 	ErrPlanLimitReached       = &gateError{code: "PLAN_LIMIT_REACHED", msg: "the plan-catalog limit for your edition has been reached; upgrade your license to add more plans", status: 402}
 	ErrLicenseBindingMismatch = &gateError{code: "LICENSE_BINDING_MISMATCH", msg: "this license is bound to a different deployment (Install ID or URL)", status: 402}
+	ErrLicenseConsolePending  = &gateError{code: "LICENSE_CONSOLE_PENDING", msg: "this license unlocks Enterprise features once this install is enrolled to its Miabi Console (Admin → Billing)", status: 402}
 	ErrLicenseUnknownKey      = &gateError{code: "LICENSE_UNKNOWN_KEY", msg: "this license is signed by a key this version of Miabi does not trust; upgrade Miabi or download the license again", status: 402}
 )
 
@@ -376,4 +384,7 @@ const StateBindingMismatch = "binding_mismatch"
 const (
 	BindingErrorInstallID = "install_id"
 	BindingErrorURL       = "url"
+	// BindingErrorConsole: enrolled to another console. BindingConsolePending: not enrolled yet, so only billing is granted.
+	BindingErrorConsole   = "console"
+	BindingConsolePending = "console_pending"
 )

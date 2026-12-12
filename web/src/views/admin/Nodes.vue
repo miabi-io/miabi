@@ -6,7 +6,6 @@ import { useRouter } from 'vue-router'
 import { useNotificationStore } from '@/stores/notification'
 import { nodesApi, type CreateNodePayload, type NodeStatusEvent } from '@/api/nodes'
 import { clustersApi } from '@/api/clusters'
-import { adminApi } from '@/api/admin'
 import { ACCESS_MODES, CONNECTIVITY_TYPES, MIN_AGENT_VERSION, nodeOptionDescription } from '@/constants/node'
 import FieldInfo from '@/components/FieldInfo.vue'
 import { copyText } from '@/utils/clipboard'
@@ -20,7 +19,6 @@ const router = useRouter()
 
 const nodes = ref<Server[]>([])
 const loading = ref(false)
-const agentImage = ref('ghcr.io/miabi-io/agent:latest')
 
 const clusters = ref<Cluster[]>([])
 const clusterFilter = ref<number | 'all'>('all')
@@ -88,14 +86,7 @@ async function loadClusters() {
   } catch { /* the Cluster column falls back to a dash */ }
 }
 
-async function loadAgentImage() {
-  try {
-    const cfg = (await adminApi.getDeploymentConfig()).data.data
-    const agent = cfg.images?.find((i) => i.key === 'agent')
-    if (agent?.effective) agentImage.value = agent.effective
-  } catch { /* fall back to the default ref */ }
-}
-onMounted(() => { load(); loadClusters(); loadAgentImage(); openStatusStream() })
+onMounted(() => { load(); loadClusters(); openStatusStream() })
 
 // --- Add node ---
 const showCreate = ref(false)
@@ -116,7 +107,6 @@ function openCreate() {
   form.value = blankForm()
   createdToken.value = null
   createdNodeId.value = null
-  joinMethod.value = 'docker'
   showCreate.value = true
 }
 
@@ -168,27 +158,14 @@ async function submit() {
 const ACCESS_LABELS: Record<string, string> = { socket: 'Local socket', agent: 'Agent', api: 'Docker API' }
 function accessLabel(m?: string): string { return ACCESS_LABELS[m || 'agent'] || m || '—' }
 
-// Server-built so it carries MIABI_CONTROL_URL; the browser origin may not be an address the node can dial.
-const agentCommand = ref('')
+// Server-built so it carries the control URL; the browser origin may not be an address the node can dial.
 const scriptCommand = ref('')
-const joinMethod = ref<'docker' | 'script'>('docker')
-const shownCommand = computed(() => (joinMethod.value === 'script' ? scriptCommand.value : agentCommand.value))
 
 // Fallback only: the token is shown once, so a best-guess URL beats losing it in an empty dialog.
 function localScriptCommand(token: string): string {
   return (
-    `curl -fsSL https://get.miabi.io/agent | \\\n` +
-    `  MIABI_CONTROL_URL=${window.location.origin} MIABI_NODE_TOKEN=${token} bash`
-  )
-}
-
-function localAgentCommand(token: string): string {
-  return (
-    `docker run -d --name miabi-agent --restart unless-stopped \\\n` +
-    `  -e MIABI_CONTROL_URL=${window.location.origin} \\\n` +
-    `  -e MIABI_NODE_TOKEN=${token} \\\n` +
-    `  -v /var/run/docker.sock:/var/run/docker.sock \\\n` +
-    `  ${agentImage.value}`
+    `curl -fsSL https://get.miabi.io/agent | sudo bash -s -- \\\n` +
+    `  --control-url ${window.location.origin} --token ${token}`
   )
 }
 
@@ -196,12 +173,8 @@ function localAgentCommand(token: string): string {
 async function loadAgentCommand(nodeId: number, token: string) {
   try {
     const jc = (await nodesApi.joinCommand(nodeId)).data.data
-    agentCommand.value = jc.command.replace('<JOIN_TOKEN>', token)
-    scriptCommand.value = jc.script_command
-      ? jc.script_command.replace('<JOIN_TOKEN>', token)
-      : localScriptCommand(token)
+    scriptCommand.value = jc.script_command.replace('<JOIN_TOKEN>', token)
   } catch {
-    agentCommand.value = localAgentCommand(token)
     scriptCommand.value = localScriptCommand(token)
   }
 }
@@ -435,13 +408,11 @@ function swarmClass(n: Server): string {
                 <p class="app-banner-text">This is the only time it is shown. Run the agent on the node:</p>
               </div>
             </div>
-            <div class="tabs" style="margin: 14px 0 8px" role="tablist">
-              <button type="button" role="tab" class="tab" :class="{ active: joinMethod === 'docker' }" :aria-selected="joinMethod === 'docker'" @click="joinMethod = 'docker'">
-                <span class="mdi mdi-docker"></span> Docker</button>
-              <button type="button" role="tab" class="tab" :class="{ active: joinMethod === 'script' }" :aria-selected="joinMethod === 'script'" @click="joinMethod = 'script'">
-                <span class="mdi mdi-script-text-outline"></span> Script</button>
-            </div>
-            <div class="code-block" style="white-space: pre">{{ shownCommand }}</div>
+            <div class="code-block" style="white-space: pre; margin-top: 14px">{{ scriptCommand }}</div>
+            <p class="join-other">
+              Running the agent with plain Docker instead?
+              <a href="https://docs.miabi.io/docs/nodes/agent#other-install-methods" target="_blank" rel="noopener">Other install methods</a>
+            </p>
             <p class="join-wait" :class="{ 'join-wait--up': createdNodeOnline }">
               <span v-if="createdNodeOnline" class="mdi mdi-check-circle"></span>
               <span v-else class="spinner spinner-sm"></span>
@@ -450,7 +421,7 @@ function swarmClass(n: Server): string {
           </div>
           <div class="modal-footer">
             <button type="button" class="btn btn-secondary" @click="copy(createdToken!)">Copy token</button>
-            <button type="button" class="btn btn-secondary" @click="copy(shownCommand)">Copy command</button>
+            <button type="button" class="btn btn-secondary" @click="copy(scriptCommand)">Copy command</button>
             <button type="button" class="btn btn-primary" @click="showCreate = false">Done</button>
           </div>
         </template>
@@ -465,6 +436,7 @@ function swarmClass(n: Server): string {
 .live-chip--off .live-dot { background: var(--text-muted); }
 .join-wait { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; font-size: 13px; color: var(--text-muted); }
 .join-wait--up { color: var(--success, #22c55e); }
+.join-other { margin: 8px 0 0; font-size: 12.5px; color: var(--text-muted); }
 .spinner-sm { width: 14px; height: 14px; }
 
 .label-row {

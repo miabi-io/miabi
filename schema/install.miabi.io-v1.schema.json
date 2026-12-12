@@ -218,6 +218,10 @@
       "properties": {
         "file": {
           "type": "string"
+        },
+        "token": {
+          "description": "Token is the license itself, for installs where no file can reach the container.",
+          "type": "string"
         }
       },
       "type": "object"

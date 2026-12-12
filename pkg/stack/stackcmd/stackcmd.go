@@ -52,7 +52,13 @@ type SetupOptions struct {
 	IPv6 bool
 	// AdminPassword is the first admin's password; empty generates one. Only a fresh install uses it.
 	AdminPassword string
-	DefaultImage  func() string
+	// License is a license token, kept in the manifest and installed at boot when the database holds none.
+	License                                string
+	RegistryStorage, RegistryPlatformToken string
+	// Env and GatewayEnv merge into the manifest; Env names are checked against what the control plane reads.
+	Env, GatewayEnv map[string]string
+	AllowEnv        []string
+	DefaultImage    func() string
 }
 
 type SetupResult struct {
@@ -89,6 +95,9 @@ func Setup(ctx context.Context, svc *stack.Service, path string, o SetupOptions,
 	}
 
 	applySetupOptions(m, o)
+	if err := applyEnv(m, o.Env, o.GatewayEnv, o.AllowEnv); err != nil {
+		return nil, err
+	}
 	if o.AdminPassword != "" {
 		if newInstall {
 			m.Secrets.AdminPassword = o.AdminPassword
@@ -133,6 +142,7 @@ func Setup(ctx context.Context, svc *stack.Service, path string, o SetupOptions,
 	}
 
 	printPlan(ui, m, path)
+	printEnvPlan(ui, o.Env, o.GatewayEnv)
 	for _, ref := range []string{m.Images.Miabi, m.Images.Postgres, m.Images.Redis, m.Images.Gateway} {
 		warnFloatingTag(ui, ref)
 	}
@@ -151,6 +161,12 @@ func Setup(ctx context.Context, svc *stack.Service, path string, o SetupOptions,
 		svc.AllowNetworkRecreate()
 	}
 
+	// The flat schema has no home for install settings, so saving one there would drop it.
+	if !newInstall && (o.License != "" || o.RegistryStorage != "" || o.RegistryPlatformToken != "") {
+		if err := convertManifest(path, m, ui); err != nil {
+			return nil, err
+		}
+	}
 	// Persist first: the generated secrets exist nowhere else, and a live Postgres with an unknown password is stranded.
 	if err := stack.Save(path, m); err != nil {
 		return nil, err
@@ -184,6 +200,9 @@ func applySetupOptions(m *stack.Manifest, o SetupOptions) {
 	set(&m.Images.Runner, o.RunnerImage)
 	set(&m.Network.Subnet, o.Subnet)
 	set(&m.InternalNetwork.Subnet, o.InternalSubnet)
+	set(&m.Install.License.Token, strings.TrimSpace(o.License))
+	set(&m.Install.RegistryStorage, o.RegistryStorage)
+	set(&m.Install.RegistryPlatformToken, o.RegistryPlatformToken)
 
 	if o.Registry {
 		m.Registry.Enabled = true
@@ -228,6 +247,20 @@ func printPlan(ui UI, m *stack.Manifest, path string) {
 	}
 	ui.Printf("  manifest    %s\n", path)
 	ui.Printf("  ports       80, 443 (free)\n\n")
+}
+
+func printEnvPlan(ui UI, server, gateway map[string]string) {
+	for _, block := range []struct {
+		name string
+		env  map[string]string
+	}{{"env", server}, {"gateway env", gateway}} {
+		for _, k := range sortedNames(block.env) {
+			ui.Printf("  %-11s %s=%s\n", block.name, k, MaskEnv(k, block.env[k]))
+		}
+	}
+	if len(server)+len(gateway) > 0 {
+		ui.Printf("\n")
+	}
 }
 
 func printResult(ui UI, m *stack.Manifest, path string, newInstall, suppliedPassword bool) {
@@ -294,6 +327,10 @@ type UpgradeOptions struct {
 	DefaultImage func() string
 	// GatewayVersion is the Goma release a whole-stack upgrade moves to; nil or "" means the bundled one.
 	GatewayVersion func() string
+	// Env, GatewayEnv, AllowEnv and License are as in SetupOptions, applied before the rollout.
+	Env, GatewayEnv map[string]string
+	AllowEnv        []string
+	License         string
 }
 
 // The "v" is stripped only before a digit, so a tag like "vnext" survives.
@@ -361,9 +398,20 @@ func Upgrade(ctx context.Context, svc *stack.Service, path string, o UpgradeOpti
 	if err != nil {
 		return WithInstallHint(err)
 	}
+	changesEnv := len(o.Env)+len(o.GatewayEnv) > 0 || o.License != ""
+	if changesEnv && o.Component != "" {
+		return errors.New("--env, --env-file and a license apply to the whole stack; leave out the component")
+	}
+	if err := applyEnv(m, o.Env, o.GatewayEnv, o.AllowEnv); err != nil {
+		return err
+	}
+	if lic := strings.TrimSpace(o.License); lic != "" {
+		m.Install.License.Token = lic
+	}
 	if err := m.Normalize(); err != nil {
 		return err
 	}
+	printEnvPlan(ui, o.Env, o.GatewayEnv)
 
 	wholeStack := o.Component == ""
 	name := stack.ContainerControlPlane
@@ -414,6 +462,9 @@ func Upgrade(ctx context.Context, svc *stack.Service, path string, o UpgradeOpti
 	if prev == target && !isDrifted(ctx, svc, name, target) {
 		ui.Info("%s is already at %s.", name, target)
 		if wholeStack {
+			if changesEnv && gwTarget == "" && !o.Yes && !ui.Confirm("Apply the environment changes?") {
+				return errors.New("cancelled")
+			}
 			if gwTarget != "" {
 				ui.Printf("\nMiabi will roll out:\n\n  %-14s %s → %s\n\n", stack.ContainerGateway, gwPrev, gwTarget)
 				if !o.Yes && !ui.Confirm("Proceed?") {

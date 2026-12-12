@@ -213,6 +213,8 @@ type BackupRetention struct {
 // Installed only when the database holds none: a console-added license takes precedence.
 type LicenseSpec struct {
 	File string `yaml:"file,omitempty"`
+	// Token is the license itself, for installs where no file can reach the container.
+	Token string `yaml:"token,omitempty"`
 }
 
 // Not serialized: the flat schema never had these, and the document writer maps them field by field.

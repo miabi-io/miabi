@@ -45,13 +45,15 @@ var (
 )
 
 type Claims struct {
-	Product   string         `json:"product"`
-	LicenseID string         `json:"license_id"`
-	Customer  string         `json:"customer"`
-	Edition   string         `json:"edition"`        // "enterprise"
-	Tier      string         `json:"tier,omitempty"` // commercial plan label (professional|business|enterprise)
-	InstallID string         `json:"install_id,omitempty"`
-	URL       string         `json:"url,omitempty"`
+	Product   string `json:"product"`
+	LicenseID string `json:"license_id"`
+	Customer  string `json:"customer"`
+	Edition   string `json:"edition"`        // "enterprise"
+	Tier      string `json:"tier,omitempty"` // commercial plan label (professional|business|enterprise)
+	InstallID string `json:"install_id,omitempty"`
+	URL       string `json:"url,omitempty"`
+	// Console is the host of the Miabi Console an install must be enrolled to; until then only billing is granted.
+	Console   string         `json:"console,omitempty"`
 	Flags     []string       `json:"flags,omitempty"`
 	Limits    map[string]int `json:"limits,omitempty"`
 	Trial     bool           `json:"trial,omitempty"`
@@ -153,6 +155,7 @@ type Snapshot struct {
 	Tier      string
 	InstallID string
 	URL       string
+	Console   string
 	Customer  string
 	LicenseID string
 	Flags     map[string]bool
@@ -168,7 +171,7 @@ func Evaluate(c Claims, now time.Time) Snapshot {
 		flags[f] = true
 	}
 	s := Snapshot{
-		Edition: c.Edition, Tier: c.Tier, InstallID: c.InstallID, URL: c.URL,
+		Edition: c.Edition, Tier: c.Tier, InstallID: c.InstallID, URL: c.URL, Console: c.Console,
 		Customer: c.Customer, LicenseID: c.LicenseID,
 		Flags: flags, Limits: c.Limits, NotAfter: c.NotAfter, GraceEnds: graceEnds,
 	}

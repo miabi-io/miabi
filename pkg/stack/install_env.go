@@ -59,6 +59,7 @@ func installEnv(m *Manifest) []string {
 	num("MIABI_DNS_RECONCILE_MINUTES", in.DNS.ReconcileMinutes)
 
 	str("MIABI_LICENSE_FILE", in.License.File)
+	str("MIABI_LICENSE", in.License.Token)
 
 	if b := in.Backup; b != nil {
 		str("MIABI_PLATFORM_BACKUP_SCHEDULE", b.Schedule)

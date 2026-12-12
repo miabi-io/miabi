@@ -392,7 +392,7 @@ func runServer(cli *okapicli.CLI) {
 			deployHandler.SetPreRelease(jobHandler, releaseJobs)
 			jobHandler.SetFailureHook(releaseJobs.RunFailed)
 			// Restricted profile is Enterprise-only; without it every workspace is clamped to the image's user.
-			edition := enterprise.New(res.db, cfg.LicenseFile, cfg.DeploymentURL(), installIDOf(res.db))
+			edition := enterprise.New(res.db, enterprise.LicenseSource{File: cfg.LicenseFile, Token: cfg.License}, cfg.DeploymentURL(), installIDOf(res.db))
 			securityQuota.SetEdition(edition)
 			securityQuota.SetForceNonRoot(cfg.ForceNonRootUser)
 			securityQuota.SetCPUOvercommit(cfg.QuotaCPUOvercommit)
