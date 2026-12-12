@@ -130,14 +130,15 @@ FORWARD_ENV=(
 )
 : > "$WORK_DIR/forward.env"
 chmod 600 "$WORK_DIR/forward.env"
+FORWARDED=()
 _q="'\\''"
 for _k in "${FORWARD_ENV[@]}"; do
   [ -n "${!_k+x}" ] || continue
   _v="${!_k}"
   printf "%s='%s'\n" "$_k" "${_v//\'/$_q}" >> "$WORK_DIR/forward.env"
+  FORWARDED+=("$_k")
 done
 unset _k _v _q
-[ -s "$WORK_DIR/forward.env" ] && PASS_ARGS+=(--env-file "$WORK_DIR/forward.env")
 [ -n "${MIABI_VERSION:-}" ] && VERSION_PINNED=1 || VERSION_PINNED=0
 
 # A failed version lookup stops the install: falling back to :latest would lose rollback and drift detection.
@@ -577,6 +578,19 @@ install_cli() {
 }
 
 # One machine-readable line last, so automation parses the outcome instead of the log.
+# A CLI released before --env-file must keep working for the plain env-var install it always supported.
+cli_args() { # <setup|upgrade>
+  CLI_ARGS=(${PASS_ARGS[@]+"${PASS_ARGS[@]}"})
+  if "${BIN_DIR}/miabi" system "$1" --help 2>&1 | grep -q -- '--env-file'; then
+    [ ${#FORWARDED[@]} -eq 0 ] || CLI_ARGS+=(--env-file "$WORK_DIR/forward.env")
+    return 0
+  fi
+  [ ${#PASS_ARGS[@]} -eq 0 ] ||
+    die "miabi CLI ${MIABI_CLI_VERSION} is too old for --env, --env-file, --license-file or --bootstrap. Set MIABI_CLI_VERSION to a newer release." "$EXIT_INPUT"
+  [ ${#FORWARDED[@]} -eq 0 ] ||
+    warn "miabi CLI ${MIABI_CLI_VERSION} cannot apply ${FORWARDED[*]}; left out. Set them later with: miabi system env set"
+}
+
 print_result() { # <status>
   printf 'MIABI_RESULT {"status":"%s","url":"%s","version":"%s"}\n' "$1" "${RESULT_URL:-}" "$MIABI_VERSION"
   RESULT_DONE=1
@@ -635,6 +649,7 @@ install_stack() {
   # The manifest is the only copy of the database password; on the host it survives `uninstall --volumes`.
   mkdir -p "$STACK_ETC"
 
+  cli_args setup
   # --image is explicit because the CLI and stack versions are independent; the versions block decides every image.
   # shellcheck disable=SC2086
   MIABI_CONFIG_FILE="${STACK_ETC}/miabi.yaml" "${BIN_DIR}/miabi" system setup \
@@ -643,7 +658,7 @@ install_stack() {
     --gateway-image "jkaninda/goma-gateway:${GOMA_IMAGE_TAG}" \
     --runner-image "miabi/runner:${RUNNER_IMAGE_TAG}" \
     ${extra[@]+"${extra[@]}"} \
-    ${PASS_ARGS[@]+"${PASS_ARGS[@]}"} \
+    ${CLI_ARGS[@]+"${CLI_ARGS[@]}"} \
     $assume || die "miabi system setup failed" "$EXIT_SETUP"
     # ${extra[@]+"..."}: under `set -u` an empty array is "unbound" on bash < 4.4.
 
@@ -670,10 +685,11 @@ upgrade_stack() {
   [ "$VERSION_PINNED" = "1" ] && args+=(--version "$MIABI_VERSION")
   interactive || args+=(--yes)
 
+  cli_args upgrade
   if [ "$VERSION_PINNED" = "1" ]; then log "Upgrading the Miabi stack to ${MIABI_VERSION}"; else log "Upgrading the Miabi stack to the latest release"; fi
   MIABI_CONFIG_FILE="$manifest" "${BIN_DIR}/miabi" system upgrade \
     ${args[@]+"${args[@]}"} \
-    ${PASS_ARGS[@]+"${PASS_ARGS[@]}"} || die "the upgrade failed; Miabi rolled the stack back to the previous version" "$EXIT_UPGRADE"
+    ${CLI_ARGS[@]+"${CLI_ARGS[@]}"} || die "the upgrade failed; Miabi rolled the stack back to the previous version" "$EXIT_UPGRADE"
 
   RESULT_URL="https://$(sed -n 's/^[[:space:]]*domain:[[:space:]]*//p' "$manifest" | head -n 1 | tr -d "\"'")"
   print_result upgraded
