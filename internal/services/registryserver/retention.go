@@ -123,7 +123,7 @@ func (s *Service) Retention(ctx context.Context, p RetentionPolicy, dryRun bool,
 func (s *Service) retainWorkspace(ctx context.Context, wsID uint, opt pickOptions, dryRun bool, now time.Time, rep *RetentionWorkspaceReport) {
 	repos, err := s.ListRepositories(ctx, wsID)
 	if err != nil {
-		rep.Repositories = append(rep.Repositories, RetentionRepoReport{Error: err.Error()})
+		rep.Repositories = append(rep.Repositories, RetentionRepoReport{Tags: []string{}, Error: err.Error()})
 		return
 	}
 	for _, r := range repos {

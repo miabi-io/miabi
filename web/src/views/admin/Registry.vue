@@ -197,7 +197,7 @@ async function openRun(id: number) {
   }
 }
 
-const reportRows = computed(() => (report.value?.workspaces ?? []).filter((w) => w.count > 0 || w.skipped || w.repositories.some((r) => r.error)))
+const reportRows = computed(() => (report.value?.workspaces ?? []).filter((w) => w.count > 0 || w.skipped || (w.repositories ?? []).some((r) => r.error)))
 function wsName(id: number) {
   return workspaceNames.value.get(id) ?? `workspace #${id}`
 }
@@ -690,9 +690,9 @@ onBeforeUnmount(() => { if (poll) clearInterval(poll); clearTimeout(usageRetry);
                   <td>{{ w.skipped ? '—' : w.count }}</td>
                   <td>{{ w.skipped ? '—' : fmtBytes(w.freed_bytes) }}</td>
                   <td class="text-sm">
-                    <div v-for="r in w.repositories" :key="r.repository">
+                    <div v-for="r in w.repositories ?? []" :key="r.repository">
                       <code class="mono">{{ r.repository }}</code>: {{ r.count }}
-                      <span v-if="r.tags.length" class="text-muted">({{ r.tags.slice(0, 6).join(', ') }}<template v-if="r.count > 6">, …</template>)</span>
+                      <span v-if="r.tags?.length" class="text-muted">({{ r.tags.slice(0, 6).join(', ') }}<template v-if="r.count > 6">, …</template>)</span>
                       <span v-if="r.error" class="text-danger"> — {{ r.error }}</span>
                     </div>
                   </td>
