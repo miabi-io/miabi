@@ -90,6 +90,7 @@ type Service struct {
 	// externalCerts serves a cluster's generated URLs from one certificate; nil leaves each its own.
 	externalCerts ExternalCertificates
 	health        ReleaseHealthReader
+	dnsRuns       appDNSRuns
 }
 
 // ClusterCap reports whether a gateway of its own serves a cluster. Implemented by services/cluster.
@@ -795,19 +796,10 @@ func (s *Service) RemoveAppRoutes(ctx context.Context, appID uint) error {
 	if s.attacher != nil {
 		_ = s.attacher.ReconcileProxyAttachment(ctx, appID, false)
 	}
-	// Remove any managed public DNS records for this app (best-effort).
-	if s.dnsAddr != nil {
-		wsID := uint(0)
-		if len(routes) > 0 {
-			wsID = routes[0].WorkspaceID
-		} else if app, aerr := s.apps.FindByID(appID); aerr == nil {
-			wsID = app.WorkspaceID
-		}
-		if wsID != 0 {
-			_ = s.dnsAddr.ReconcileAppAddresses(ctx, wsID, appID, nil, models.PublicAddress{})
-		}
-	}
 	if len(routes) == 0 {
+		if app, aerr := s.apps.FindByID(appID); aerr == nil {
+			s.scheduleAppDNS(app.WorkspaceID, appID)
+		}
 		return nil
 	}
 	workspaceID := routes[0].WorkspaceID
@@ -816,6 +808,7 @@ func (s *Service) RemoveAppRoutes(ctx context.Context, appID uint) error {
 			return err
 		}
 	}
+	s.scheduleAppDNS(workspaceID, appID)
 	// Re-render the workspace file without this app's (now deleted) routes.
 	return s.SyncWorkspaceProxy(ctx, workspaceID)
 }
@@ -841,9 +834,9 @@ func (s *Service) SyncRoute(ctx context.Context, appID uint) error {
 	if s.attacher != nil {
 		_ = s.attacher.ReconcileProxyAttachment(ctx, appID, len(routes) > 0)
 	}
-	// Keep the app's public A/AAAA/CNAME records in sync with its routed hosts
-	s.reconcileAppDNS(ctx, app, routes)
-	return s.SyncWorkspaceProxy(ctx, app.WorkspaceID)
+	err = s.SyncWorkspaceProxy(ctx, app.WorkspaceID)
+	s.scheduleAppDNS(app.WorkspaceID, appID)
+	return err
 }
 
 // Fail-closed: a middleware whose secrets can't be decrypted is skipped rather than rendering ciphertext.
@@ -1002,15 +995,6 @@ func (s *Service) inDefaultCluster(clusterID uint) bool {
 // gatewayBackends are the upstreams a gateway dials by alias; a canary, container or service, answers its own alias.
 func gatewayBackends(app *models.Application, port int) []proxy.Backend {
 	return aliasBackends(app, port, portScheme(app, port))
-}
-
-func (s *Service) reconcileAppDNS(ctx context.Context, app *models.Application, routes []models.Route) {
-	if s.dnsAddr == nil {
-		return
-	}
-	if err := s.dnsAddr.ReconcileAppAddresses(ctx, app.WorkspaceID, app.ID, routedHosts(routes), s.dnsTarget(app)); err != nil {
-		logger.Warn("dns app-address reconcile failed", "app", app.ID, "error", err)
-	}
 }
 
 // Apps the control-plane gateway serves use the default cluster's address.
