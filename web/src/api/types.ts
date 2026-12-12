@@ -61,6 +61,8 @@ export interface Plan {
   // The database budget: instance CPU and memory limits summed, apart from the apps'.
   max_database_cpu_cores: number
   max_database_memory_mb: number
+  /** null follows the platform per-workspace registry quota; 0 refuses pushes. */
+  max_registry_storage_mb: number | null
   allow_custom_tls: boolean
   allow_privileged_host_mounts: boolean
   allow_shell_exec: boolean
@@ -149,6 +151,7 @@ export interface WorkspaceQuotaOverride {
   max_gpus: number | null
   max_database_cpu_cores: number | null
   max_database_memory_mb: number | null
+  max_registry_storage_mb?: number | null
   allow_custom_tls: boolean | null
   allow_privileged_host_mounts: boolean | null
   allow_shell_exec: boolean | null

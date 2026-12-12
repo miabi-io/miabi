@@ -607,6 +607,21 @@ func withDelta(base, delta int64) int64 {
 	return 0
 }
 
+// A plan's registry quota left null follows the platform's (0 = unlimited), so an add-on raises that one.
+func limitBase(db *gorm.DB, p Plan, k string) int64 {
+	if v, ok := p.Limits[k]; ok {
+		return v
+	}
+	if k != "max_registry_storage_mb" {
+		return 0
+	}
+	var st models.RegistrySettings
+	if err := db.Order("id ASC").First(&st).Error; err == nil && st.PerWorkspaceQuotaMB > 0 {
+		return int64(st.PerWorkspaceQuotaMB)
+	}
+	return models.Unlimited
+}
+
 // Fields billing no longer pushes are cleared; fields an admin set and billing doesn't manage stay.
 func applyLimits(tx *gorm.DB, wsID uint, plan *models.Plan, oldLimits, newLimits map[string]int64) error {
 	p := Plan{Limits: map[string]int64{}}
@@ -630,7 +645,7 @@ func applyLimits(tx *gorm.DB, wsID uint, plan *models.Plan, oldLimits, newLimits
 		}
 	}
 	for k, d := range newLimits {
-		fields[k] = withDelta(p.Limits[k], d)
+		fields[k] = withDelta(limitBase(tx, p, k), d)
 	}
 	delete(fields, "workspace_id")
 	delete(fields, "updated_at")
@@ -690,7 +705,7 @@ func (s *Service) dryRun(acct *models.BillingAccount, plan *models.Plan, limits 
 			}
 		}
 		for k, d := range limits {
-			target[k] = withDelta(p.Limits[k], d)
+			target[k] = withDelta(limitBase(s.db, p, k), d)
 		}
 		dw := DryRunWorkspace{UID: ws.UID, Name: ws.Name, Violations: []Violation{}}
 		if s.deps.Meter != nil {

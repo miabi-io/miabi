@@ -167,7 +167,7 @@ func SeedPlans(db *gorm.DB) error {
 			MaxApps: u, MaxDatabaseInstances: u, MaxCronJobs: u, MaxVolumes: u, MaxNetworks: u, MaxAPIKeys: u, MaxMembers: u,
 			MaxRunners:              3,
 			MaxDatabasesPerInstance: u, MaxCPUCores: u, MaxMemoryMB: u, MaxDatabaseInstanceSizeMB: u, MaxStorageMB: u,
-			MaxDatabaseCPUCores: u, MaxDatabaseMemoryMB: u,
+			MaxDatabaseCPUCores: u, MaxDatabaseMemoryMB: u, MaxRegistryStorageMB: new(u),
 			AllowCustomTLS: true, AllowPrivilegedHostMounts: true, AllowShellExec: true, AllowSharedStorage: true, AllowDNSProviders: true, AllowCustomLabels: true,
 			AllowOfficialImageUser: true,
 			AllowPlatformRunners:   true,

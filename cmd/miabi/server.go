@@ -580,6 +580,11 @@ func runServer(cli *okapicli.CLI) {
 			pipelineHandler.SetRunnerDispatch(runnerDispatcher, repositories.NewWorkspaceRepository(res.db), cfg.Registry.Host, registryDistributor, cfg.RunnerWaitTimeout)
 			pipelineHandler.SetVersions(newVersionService(res.db, registryDistributor))
 			deployHandler.SetBuildDispatch(runnerDispatcher, cfg.Registry.Host, cfg.RunnerWaitTimeout)
+			// The routes' registry service, not registryDistributor: its usage cache is the one pushes fill.
+			if registrySvc != nil {
+				pipelineHandler.SetPushGate(registrySvc)
+				deployHandler.SetPushGate(registrySvc)
+			}
 
 			// A leaked lease counts against runner concurrency forever, so a free runner would never be scheduled.
 			_ = res.cron.RegisterTask("runner-lease-sweep", 0, "Runner lease sweep", "@every 1m", func() error {

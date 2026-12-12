@@ -101,3 +101,21 @@ func TestSystemPlanIsUnreachableByATenant(t *testing.T) {
 		}
 	}
 }
+
+func TestPlanRegistryQuotaApply(t *testing.T) {
+	ordinary := &models.Plan{Name: "Pro", MaxRegistryStorageMB: new(2048)}
+	PlanBody{Name: "Pro"}.apply(ordinary)
+	if ordinary.MaxRegistryStorageMB != nil {
+		t.Errorf("null on an ordinary plan must follow the platform quota, got %v", *ordinary.MaxRegistryStorageMB)
+	}
+	PlanBody{Name: "Pro", MaxRegistryStorageMB: new(0)}.apply(ordinary)
+	if ordinary.MaxRegistryStorageMB == nil || *ordinary.MaxRegistryStorageMB != 0 {
+		t.Errorf("0 must be stored as no pushes, got %v", ordinary.MaxRegistryStorageMB)
+	}
+
+	system := &models.Plan{Name: models.UnlimitedPlanName, System: true, MaxRegistryStorageMB: new(models.Unlimited)}
+	PlanBody{Name: models.UnlimitedPlanName}.apply(system)
+	if system.MaxRegistryStorageMB == nil || *system.MaxRegistryStorageMB != models.Unlimited {
+		t.Errorf("the system plan must keep its registry quota when the body omits it, got %v", system.MaxRegistryStorageMB)
+	}
+}

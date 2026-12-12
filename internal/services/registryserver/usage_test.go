@@ -146,17 +146,91 @@ func TestQuotaReadsTheIndex(t *testing.T) {
 		blobs: map[string]map[string]int64{"sha256:big": {"layer": 2 << 20}},
 		at:    now,
 	}
-	if !svc.quotaExceeded(7) {
-		t.Fatal("2 MiB against a 1 MiB quota must refuse a push")
+	want := "registry storage quota exceeded (2.0 MB of 1.0 MB, platform quota): delete tags or run retention"
+	if got := svc.PushRefusal(7); got != want {
+		t.Fatalf("2 MiB against a 1 MiB quota: refusal = %q, want %q", got, want)
 	}
 	svc.markDirty(7)
 	svc.usage.refresh[7] = true
-	if !svc.quotaExceeded(7) {
+	if svc.PushRefusal(7) == "" {
 		t.Fatal("a push in progress must not switch the quota off")
 	}
 	svc.usage.index[7].at = now.Add(-usageTTL)
-	if svc.quotaExceeded(7) {
-		t.Fatal("an expired index fails open, so a push never waits on a walk")
+	if got := svc.PushRefusal(7); got != "" {
+		t.Fatalf("an expired index fails open, so a push never waits on a walk; got %q", got)
+	}
+}
+
+func TestWorkspaceQuotaResolution(t *testing.T) {
+	now := time.Now()
+	idx := func() *usageIndex {
+		return &usageIndex{
+			tags:  map[string]map[string]string{"web": {"v1": "sha256:big"}},
+			blobs: map[string]map[string]int64{"sha256:big": {"layer": 2 << 20}},
+			at:    now,
+		}
+	}
+	type resolved struct {
+		mb           int
+		source, plan string
+		ok           bool
+	}
+	cases := []struct {
+		name       string
+		platformMB int
+		resolver   *resolved
+		wantMB     int
+		wantSource string
+		refusal    string
+	}{
+		{"no quota anywhere", 0, nil, -1, "platform", ""},
+		{"platform quota", 1, nil, 1, "platform", "registry storage quota exceeded (2.0 MB of 1.0 MB, platform quota): delete tags or run retention"},
+		{"plan inherits the platform", 1, &resolved{ok: false}, 1, "platform", "registry storage quota exceeded (2.0 MB of 1.0 MB, platform quota): delete tags or run retention"},
+		{"plan raises it", 1, &resolved{10, "plan", "Pro", true}, 10, "plan", ""},
+		{"plan lowers it", 100, &resolved{1, "plan", "Free", true}, 1, "plan", "registry storage quota exceeded (2.0 MB of 1.0 MB, plan Free): delete tags or run retention"},
+		{"plan unlimited over a platform quota", 1, &resolved{-1, "plan", "Unlimited", true}, -1, "plan", ""},
+		{"plan without pushes", 0, &resolved{0, "plan", "Free", true}, 0, "plan", "registry pushes are not included in plan Free"},
+		{"override without pushes", 0, &resolved{0, "override", "Pro", true}, 0, "override", "registry pushes are disabled for this workspace"},
+		{"override lowers it", 100, &resolved{1, "override", "Pro", true}, 1, "override", "registry storage quota exceeded (2.0 MB of 1.0 MB, workspace quota): delete tags or run retention"},
+	}
+	for _, c := range cases {
+		svc := usageSvc(t)
+		svc.usage.nowFn = func() time.Time { return now }
+		svc.usage.quotaMB, svc.usage.quotaAt = c.platformMB, now
+		svc.usage.index[7] = idx()
+		if c.resolver != nil {
+			r := *c.resolver
+			svc.SetQuotaResolver(func(uint) (int, string, string, bool) { return r.mb, r.source, r.plan, r.ok })
+		}
+		q := svc.WorkspaceQuota(7)
+		if q.MB != c.wantMB || q.Source != c.wantSource {
+			t.Errorf("%s: quota = %+v, want %d from %s", c.name, q, c.wantMB, c.wantSource)
+		}
+		if got := svc.PushRefusal(7); got != c.refusal {
+			t.Errorf("%s: refusal = %q, want %q", c.name, got, c.refusal)
+		}
+		u := &Usage{}
+		q.ApplyTo(u)
+		if u.PushDisabled != (c.wantMB == 0) || (c.wantMB > 0) != (u.QuotaBytes > 0) {
+			t.Errorf("%s: usage quota = %+v", c.name, u)
+		}
+	}
+}
+
+func TestForgetQuotasRereadsTheResolver(t *testing.T) {
+	svc := usageSvc(t)
+	mb := 5
+	svc.SetQuotaResolver(func(uint) (int, string, string, bool) { return mb, "plan", "Pro", true })
+	if q := svc.WorkspaceQuota(7); q.MB != 5 {
+		t.Fatalf("quota = %d", q.MB)
+	}
+	mb = 9
+	if q := svc.WorkspaceQuota(7); q.MB != 5 {
+		t.Fatalf("cached quota = %d, want 5 until it expires", q.MB)
+	}
+	svc.ForgetQuotas()
+	if q := svc.WorkspaceQuota(7); q.MB != 9 {
+		t.Fatalf("quota after ForgetQuotas = %d, want 9", q.MB)
 	}
 }
 

@@ -77,9 +77,15 @@ type WorkspaceRegistryUsage struct {
 	// Pending means the workspace's usage is being computed for the first time.
 	Pending    bool       `json:"pending"`
 	ComputedAt *time.Time `json:"computed_at,omitempty"`
+	QuotaBytes int64      `json:"quota_bytes"` // 0 = unlimited, or pushes disabled
+	// QuotaSource is platform, plan or override.
+	QuotaSource  string `json:"quota_source"`
+	QuotaPlan    string `json:"quota_plan,omitempty"`
+	PushDisabled bool   `json:"push_disabled"`
 }
 
 type AdminRegistryUsage struct {
+	// QuotaBytes is the platform per-workspace quota, which plans and overrides may replace.
 	QuotaBytes int64                    `json:"quota_bytes"`
 	Workspaces []WorkspaceRegistryUsage `json:"workspaces"`
 }
@@ -107,6 +113,9 @@ func (h *AdminRegistryHandler) Usage(c *okapi.Context) error {
 			row.Pending = true
 			h.svc.WarmUsage(id)
 		}
+		var q registryserver.Usage
+		h.svc.WorkspaceQuota(id).ApplyTo(&q)
+		row.QuotaBytes, row.QuotaSource, row.QuotaPlan, row.PushDisabled = q.QuotaBytes, q.QuotaSource, q.QuotaPlan, q.PushDisabled
 		out.Workspaces = append(out.Workspaces, row)
 	}
 	sort.Slice(out.Workspaces, func(i, j int) bool { return out.Workspaces[i].TotalBytes > out.Workspaces[j].TotalBytes })

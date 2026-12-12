@@ -3826,7 +3826,9 @@
       "storage": "전체 스토리지",
       "storageDesc": "볼륨 + DB 인스턴스 데이터 볼륨의 합계입니다.",
       "volumes": "볼륨",
-      "volumesDesc": "관리형 영구 볼륨입니다."
+      "volumesDesc": "관리형 영구 볼륨입니다.",
+      "registry": "레지스트리 스토리지",
+      "registryDesc": "워크스페이스 레지스트리의 이미지입니다. 비워 두면 플랫폼 할당량을 따릅니다."
     },
     "general": "일반",
     "inactive": "비활성",
@@ -3886,7 +3888,11 @@
       "requireHint": "기본값을 적용한 후에도 CPU 또는 메모리 제한이 없는 앱은 거부됩니다.",
       "requireSuggest": "이 요금제는 CPU 또는 메모리를 제한하지만, 제한이 없는 앱은 해당 합계에 포함되지 않습니다. 제한을 필수로 하거나 기본값을 설정하는 것을 고려하세요."
     },
-    "managedByConsole": "Miabi Console이 이 요금제를 관리합니다. 이름, 제한, 기능, 데이터베이스 크기는 그곳에서 설정되며, 여기서 변경한 내용은 무시됩니다. 배치, 스토리지 클래스, 러너는 이 인스턴스에서 계속 편집할 수 있습니다."
+    "managedByConsole": "Miabi Console이 이 요금제를 관리합니다. 이름, 제한, 기능, 데이터베이스 크기는 그곳에서 설정되며, 여기서 변경한 내용은 무시됩니다. 배치, 스토리지 클래스, 러너는 이 인스턴스에서 계속 편집할 수 있습니다.",
+    "registryFollows": "플랫폼 할당량을 따름: {quota}",
+    "registryFollowsNone": "플랫폼 할당량을 따름: 설정 안 됨",
+    "registryNoPushes": "푸시 불가",
+    "registryPlaceholder": "플랫폼 할당량"
   },
   "plans": {
     "active": "활성",
@@ -4238,7 +4244,19 @@
     "seeAllTags": "태그 {n}개 모두 보기 →",
     "tagCountMatching": "일치하는 태그 {n}개 | 일치하는 태그 {n}개",
     "noTagMatch": "‘{query}’과(와) 일치하는 태그가 없습니다",
-    "builtForApp": "{app}용으로 빌드됨"
+    "builtForApp": "{app}용으로 빌드됨",
+    "quotaFromPlan": "{plan} 플랜의 할당량",
+    "quotaFromWorkspace": "이 워크스페이스에 설정된 할당량",
+    "quotaReached": "할당량에 도달했습니다: 공간을 확보할 때까지 푸시가 거부됩니다.",
+    "quotaNear": "거의 가득 찼습니다: 할당량에 도달하면 푸시가 거부됩니다.",
+    "pushDisabledPlan": "{plan} 플랜에는 레지스트리 푸시가 포함되어 있지 않습니다. 기존 이미지는 계속 풀할 수 있습니다.",
+    "pushDisabledWorkspace": "이 워크스페이스에서는 레지스트리 푸시가 비활성화되어 있습니다. 기존 이미지는 계속 풀할 수 있습니다.",
+    "freeSpace": "공간 확보",
+    "freeSpaceTitle": "레지스트리 공간 확보",
+    "freeSpaceRule": "플랫폼 보존 규칙을 적용합니다: 각 저장소는 최신 이미지 {n}개를 유지하며, {days}일 미만이거나, 사용 중이거나, 최근 릴리스에 속하거나, 보호된 태그가 있는 이미지는 항상 유지됩니다.",
+    "freeSpaceWould": "삭제할 태그: {n}개, 약 {size} 확보.",
+    "freeSpaceNothing": "삭제할 항목이 없습니다: 모든 저장소가 보존 규칙을 충족합니다.",
+    "freeSpaceDone": "삭제된 태그: {n}개. 디스크 공간은 다음 야간 정리 시 회수됩니다."
   },
   "releases": {
     "active": "활성",

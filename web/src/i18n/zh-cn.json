@@ -3826,7 +3826,9 @@
       "storage": "总存储",
       "storageDesc": "卷 + 数据库实例数据卷的总量。",
       "volumes": "卷",
-      "volumesDesc": "托管的持久卷。"
+      "volumesDesc": "托管的持久卷。",
+      "registry": "镜像仓库存储",
+      "registryDesc": "工作空间镜像仓库中的镜像。留空则沿用平台配额。"
     },
     "general": "常规",
     "inactive": "未启用",
@@ -3886,7 +3888,11 @@
       "requireHint": "应用默认值后仍未设置 CPU 或内存限制的应用将被拒绝。",
       "requireSuggest": "此套餐限制了 CPU 或内存，但未设置限制的应用不计入这些总量。建议要求设置限制或设置默认值。"
     },
-    "managedByConsole": "此套餐由 Miabi Console 管理：其名称、限制、功能和数据库规格均在那里设置，在此处对这些项的更改将被丢弃。放置、存储类和 Runner 仍可在此实例上编辑。"
+    "managedByConsole": "此套餐由 Miabi Console 管理：其名称、限制、功能和数据库规格均在那里设置，在此处对这些项的更改将被丢弃。放置、存储类和 Runner 仍可在此实例上编辑。",
+    "registryFollows": "沿用平台配额：{quota}",
+    "registryFollowsNone": "沿用平台配额：未设置",
+    "registryNoPushes": "禁止推送",
+    "registryPlaceholder": "平台配额"
   },
   "plans": {
     "active": "已启用",
@@ -4238,7 +4244,19 @@
     "seeAllTags": "查看全部 {n} 个标签 →",
     "tagCountMatching": "{n} 个匹配的标签 | {n} 个匹配的标签",
     "noTagMatch": "没有与“{query}”匹配的标签",
-    "builtForApp": "为 {app} 构建"
+    "builtForApp": "为 {app} 构建",
+    "quotaFromPlan": "{plan} 套餐的配额",
+    "quotaFromWorkspace": "为此工作空间设置的配额",
+    "quotaReached": "已达配额：释放空间之前，推送将被拒绝。",
+    "quotaNear": "即将用满：达到配额后推送将被拒绝。",
+    "pushDisabledPlan": "{plan} 套餐不包含镜像仓库推送。已有镜像仍可拉取。",
+    "pushDisabledWorkspace": "此工作空间已禁用镜像仓库推送。已有镜像仍可拉取。",
+    "freeSpace": "释放空间",
+    "freeSpaceTitle": "释放镜像仓库空间",
+    "freeSpaceRule": "应用平台的保留规则：每个仓库保留最新的 {n} 个镜像；创建不足 {days} 天、正在使用、属于近期版本或带有受保护标签的镜像始终保留。",
+    "freeSpaceWould": "待删除标签：{n} 个，约释放 {size}。",
+    "freeSpaceNothing": "无需删除：每个仓库都符合保留规则。",
+    "freeSpaceDone": "已删除标签：{n} 个。磁盘空间将在下一次夜间清理时回收。"
   },
   "releases": {
     "active": "当前",

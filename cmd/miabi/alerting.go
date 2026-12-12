@@ -155,20 +155,27 @@ func (s quotaScanner) registryBreach(workspaceID uint, threshold float64) (alert
 	if reg == nil {
 		return alerting.QuotaBreach{}, false
 	}
-	return registryQuotaBreach(workspaceID, reg.CachedUsage(workspaceID), reg.QuotaMB(), threshold)
+	return registryQuotaBreach(workspaceID, reg.CachedUsage(workspaceID), reg.WorkspaceQuota(workspaceID), threshold)
 }
 
-func registryQuotaBreach(workspaceID uint, u *registryserver.Usage, limitMB int, threshold float64) (alerting.QuotaBreach, bool) {
-	if limitMB <= 0 || u == nil {
+func registryQuotaBreach(workspaceID uint, u *registryserver.Usage, q registryserver.Quota, threshold float64) (alerting.QuotaBreach, bool) {
+	if q.MB <= 0 || u == nil {
 		return alerting.QuotaBreach{}, false
 	}
 	usedMB := u.TotalBytes / (1024 * 1024)
-	if float64(usedMB)/float64(limitMB) < threshold {
+	if float64(usedMB)/float64(q.MB) < threshold {
 		return alerting.QuotaBreach{}, false
 	}
+	hint := "Delete tags you no longer need; past the quota, pushes are refused."
+	switch q.Source {
+	case "plan":
+		hint = "The quota comes from plan " + q.Plan + ". " + hint
+	case "override":
+		hint = "The quota is set for this workspace. " + hint
+	}
 	return alerting.QuotaBreach{
-		WorkspaceID: workspaceID, Resource: "registry storage", Used: int(usedMB), Limit: limitMB, Unit: "MB",
-		Hint: "Delete tags you no longer need; past the quota, pushes are refused.", Link: "/registry",
+		WorkspaceID: workspaceID, Resource: "registry storage", Used: int(usedMB), Limit: q.MB, Unit: "MB",
+		Hint: hint, Link: "/registry",
 	}, true
 }
 

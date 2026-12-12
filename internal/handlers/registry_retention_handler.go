@@ -201,3 +201,26 @@ func (h *RegistryRetentionHandler) UpdateWorkspace(c *okapi.Context, req *Update
 	})
 	return ok(c, o)
 }
+
+type WorkspaceRetentionRunRequest struct {
+	Body struct {
+		DryRun bool `json:"dry_run"`
+	} `json:"body"`
+}
+
+// RunWorkspace frees space on request, typically near the registry quota; a preview deletes nothing.
+func (h *RegistryRetentionHandler) RunWorkspace(c *okapi.Context, req *WorkspaceRetentionRunRequest) error {
+	wsID := middlewares.WorkspaceID(c)
+	rep, err := h.runner.Workspace(c.Request().Context(), wsID, req.Body.DryRun)
+	if err != nil {
+		return c.AbortInternalServerError("failed to apply the retention rule", err)
+	}
+	if !req.Body.DryRun && rep.Count > 0 {
+		actor := middlewares.UserID(c)
+		h.audit.Record(audit.Entry{
+			ActorID: &actor, WorkspaceID: &wsID, Action: "registry.retention_delete", TargetType: "registry", IP: c.RealIP(),
+			Metadata: map[string]any{"tags": rep.Count, "freed_bytes": rep.FreedBytes},
+		})
+	}
+	return ok(c, rep)
+}

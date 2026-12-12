@@ -3826,7 +3826,9 @@
       "storage": "Stockage total",
       "storageDesc": "Volumes cumulés + volumes de données des instances de BD.",
       "volumes": "Volumes",
-      "volumesDesc": "Volumes persistants gérés."
+      "volumesDesc": "Volumes persistants gérés.",
+      "registry": "Stockage du registre",
+      "registryDesc": "Images du registre de l’espace de travail. Vide : suit le quota de la plateforme."
     },
     "general": "Général",
     "inactive": "inactif",
@@ -3886,7 +3888,11 @@
       "requireHint": "Une application qui n’a toujours pas de limite CPU ou mémoire après application des valeurs par défaut est refusée.",
       "requireSuggest": "Ce plan plafonne le CPU ou la mémoire, mais les applications sans limite ne comptent pas dans ces totaux. Pensez à exiger des limites ou à définir des valeurs par défaut."
     },
-    "managedByConsole": "Miabi Console gère ce plan : son nom, ses limites, ses capacités et ses tailles de base de données y sont définis, et les modifications faites ici sont ignorées. Le placement, les classes de stockage et les runners restent modifiables sur cette instance."
+    "managedByConsole": "Miabi Console gère ce plan : son nom, ses limites, ses capacités et ses tailles de base de données y sont définis, et les modifications faites ici sont ignorées. Le placement, les classes de stockage et les runners restent modifiables sur cette instance.",
+    "registryFollows": "Suit le quota de la plateforme : {quota}",
+    "registryFollowsNone": "Suit le quota de la plateforme : aucun",
+    "registryNoPushes": "Aucun push",
+    "registryPlaceholder": "Quota de la plateforme"
   },
   "plans": {
     "active": "actif",
@@ -4238,7 +4244,19 @@
     "seeAllTags": "Voir les {n} tags →",
     "tagCountMatching": "{n} tag correspondant | {n} tags correspondants",
     "noTagMatch": "Aucun tag ne correspond à « {query} »",
-    "builtForApp": "construite pour {app}"
+    "builtForApp": "construite pour {app}",
+    "quotaFromPlan": "Quota du plan {plan}",
+    "quotaFromWorkspace": "Quota défini pour cet espace de travail",
+    "quotaReached": "Quota atteint : les push sont refusés jusqu’à ce que de l’espace soit libéré.",
+    "quotaNear": "Presque plein : les push seront refusés une fois le quota atteint.",
+    "pushDisabledPlan": "Le plan {plan} n’inclut pas les push vers le registre. Les images déjà présentes restent téléchargeables.",
+    "pushDisabledWorkspace": "Les push vers le registre sont désactivés pour cet espace de travail. Les images déjà présentes restent téléchargeables.",
+    "freeSpace": "Libérer de l’espace",
+    "freeSpaceTitle": "Libérer de l’espace dans le registre",
+    "freeSpaceRule": "Applique la règle de rétention de la plateforme : chaque dépôt garde ses {n} images les plus récentes, et les images de moins de {days} jours, utilisées, issues des versions récentes ou portant un tag protégé sont toujours gardées.",
+    "freeSpaceWould": "Tags à supprimer : {n}, libérant environ {size}.",
+    "freeSpaceNothing": "Rien à supprimer : chaque dépôt respecte la règle de rétention.",
+    "freeSpaceDone": "Tags supprimés : {n}. L’espace disque est récupéré au prochain nettoyage nocturne."
   },
   "releases": {
     "active": "active",

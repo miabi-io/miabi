@@ -3826,7 +3826,9 @@
       "storage": "Gesamtspeicher",
       "storageDesc": "Summe aus Volumes und Daten-Volumes der DB-Instanzen.",
       "volumes": "Volumes",
-      "volumesDesc": "Verwaltete persistente Volumes."
+      "volumesDesc": "Verwaltete persistente Volumes.",
+      "registry": "Registry-Speicher",
+      "registryDesc": "Images in der Registry des Workspace. Leer folgt dem Plattform-Kontingent."
     },
     "general": "Allgemein",
     "inactive": "inaktiv",
@@ -3886,7 +3888,11 @@
       "requireHint": "Eine Anwendung, die nach Anwendung der Standards weiterhin kein CPU- oder Speicherlimit hat, wird abgelehnt.",
       "requireSuggest": "Dieser Plan begrenzt CPU oder Arbeitsspeicher, aber Anwendungen ohne Limits zählen nicht zu diesen Summen. Erwägen Sie, Limits zu verlangen oder Standards festzulegen."
     },
-    "managedByConsole": "Miabi Console verwaltet diesen Plan: Name, Limits, Funktionen und Datenbankgrößen werden dort festgelegt, und hier vorgenommene Änderungen daran werden verworfen. Platzierung, Speicherklassen und Runner bleiben auf dieser Instanz bearbeitbar."
+    "managedByConsole": "Miabi Console verwaltet diesen Plan: Name, Limits, Funktionen und Datenbankgrößen werden dort festgelegt, und hier vorgenommene Änderungen daran werden verworfen. Platzierung, Speicherklassen und Runner bleiben auf dieser Instanz bearbeitbar.",
+    "registryFollows": "Folgt dem Plattform-Kontingent: {quota}",
+    "registryFollowsNone": "Folgt dem Plattform-Kontingent: keines gesetzt",
+    "registryNoPushes": "Keine Pushes",
+    "registryPlaceholder": "Plattform-Kontingent"
   },
   "plans": {
     "active": "aktiv",
@@ -4238,7 +4244,19 @@
     "seeAllTags": "Alle {n} Tags anzeigen →",
     "tagCountMatching": "{n} passender Tag | {n} passende Tags",
     "noTagMatch": "Kein Tag entspricht „{query}“",
-    "builtForApp": "gebaut für {app}"
+    "builtForApp": "gebaut für {app}",
+    "quotaFromPlan": "Kontingent des Plans {plan}",
+    "quotaFromWorkspace": "Für diesen Workspace gesetztes Kontingent",
+    "quotaReached": "Kontingent erreicht: Pushes werden abgelehnt, bis Speicher freigegeben ist.",
+    "quotaNear": "Fast voll: Pushes werden abgelehnt, sobald das Kontingent erreicht ist.",
+    "pushDisabledPlan": "Der Plan {plan} enthält keine Registry-Pushes. Vorhandene Images können weiterhin gepullt werden.",
+    "pushDisabledWorkspace": "Registry-Pushes sind für diesen Workspace deaktiviert. Vorhandene Images können weiterhin gepullt werden.",
+    "freeSpace": "Speicher freigeben",
+    "freeSpaceTitle": "Registry-Speicher freigeben",
+    "freeSpaceRule": "Wendet die Aufbewahrungsregel der Plattform an: Jedes Repository behält seine neuesten {n} Images; Images, die jünger als {days} Tage, in Verwendung, aus den letzten Releases oder mit einem geschützten Tag sind, werden immer behalten.",
+    "freeSpaceWould": "Zu löschende Tags: {n}, das gibt etwa {size} frei.",
+    "freeSpaceNothing": "Nichts zu löschen: Jedes Repository hält die Aufbewahrungsregel ein.",
+    "freeSpaceDone": "Gelöschte Tags: {n}. Der Speicherplatz wird bei der nächsten nächtlichen Bereinigung freigegeben."
   },
   "releases": {
     "active": "aktiv",

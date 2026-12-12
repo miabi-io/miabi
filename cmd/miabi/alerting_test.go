@@ -33,14 +33,15 @@ func TestRegistryQuotaBreach(t *testing.T) {
 		limitMB int
 		want    bool
 	}{
-		{"no quota", &registryserver.Usage{TotalBytes: 900 * mib}, 0, false},
+		{"no quota", &registryserver.Usage{TotalBytes: 900 * mib}, -1, false},
+		{"pushes disabled", &registryserver.Usage{TotalBytes: 900 * mib}, 0, false},
 		{"never counted", nil, 1000, false},
 		{"below", &registryserver.Usage{TotalBytes: 899 * mib}, 1000, false},
 		{"at 90%", &registryserver.Usage{TotalBytes: 900 * mib}, 1000, true},
 		{"over", &registryserver.Usage{TotalBytes: 1200 * mib}, 1000, true},
 	}
 	for _, c := range cases {
-		b, ok := registryQuotaBreach(4, c.usage, c.limitMB, 0.9)
+		b, ok := registryQuotaBreach(4, c.usage, registryserver.Quota{MB: c.limitMB, Source: "platform"}, 0.9)
 		if ok != c.want {
 			t.Errorf("%s: breach %v, want %v", c.name, ok, c.want)
 			continue
@@ -48,5 +49,13 @@ func TestRegistryQuotaBreach(t *testing.T) {
 		if ok && (b.WorkspaceID != 4 || b.Unit != "MB" || b.Link != "/registry" || b.Limit != c.limitMB) {
 			t.Errorf("%s: breach = %+v", c.name, b)
 		}
+	}
+}
+
+func TestRegistryQuotaBreachNamesTheSource(t *testing.T) {
+	u := &registryserver.Usage{TotalBytes: 950 * 1024 * 1024}
+	b, ok := registryQuotaBreach(4, u, registryserver.Quota{MB: 1000, Source: "plan", Plan: "Pro"}, 0.9)
+	if !ok || b.Hint != "The quota comes from plan Pro. Delete tags you no longer need; past the quota, pushes are refused." {
+		t.Fatalf("plan breach = %+v, %v", b, ok)
 	}
 }

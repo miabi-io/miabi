@@ -43,7 +43,11 @@ type PlanHandler struct {
 	runners    *repositories.RunnerRepository
 	ee         enterprise.EE
 	audit      *audit.Logger
+	onChange   func()
 }
+
+// OnChange runs after every plan or override change, so caches of resolved limits can drop them.
+func (h *PlanHandler) OnChange(f func()) { h.onChange = f }
 
 func NewPlanHandler(repo *repositories.PlanRepository, overrides *repositories.WorkspaceQuotaRepository, workspaces *repositories.WorkspaceRepository, sizes *repositories.DatabaseSizeRepository, runners *repositories.RunnerRepository, ee enterprise.EE, auditLog *audit.Logger) *PlanHandler {
 	return &PlanHandler{repo: repo, overrides: overrides, workspaces: workspaces, sizes: sizes, runners: runners, ee: ee, audit: auditLog}
@@ -69,9 +73,11 @@ type PlanBody struct {
 	MaxStorageMB              int    `json:"max_storage_mb" min:"-1"`
 	MaxRunners                int    `json:"max_runners" min:"-1"`
 	// The database budget. Omitted keeps the stored value, or unlimited on create, so older clients leave it alone.
-	MaxDatabaseCPUCores       *int `json:"max_database_cpu_cores" min:"-1"`
-	MaxDatabaseMemoryMB       *int `json:"max_database_memory_mb" min:"-1"`
-	MaxGPUs                   int  `json:"max_gpus" min:"-1"`
+	MaxDatabaseCPUCores *int `json:"max_database_cpu_cores" min:"-1"`
+	MaxDatabaseMemoryMB *int `json:"max_database_memory_mb" min:"-1"`
+	MaxGPUs             int  `json:"max_gpus" min:"-1"`
+	// Null follows the platform per-workspace registry quota.
+	MaxRegistryStorageMB      *int `json:"max_registry_storage_mb" min:"-1"`
 	AllowCustomTLS            bool `json:"allow_custom_tls"`
 	AllowPrivilegedHostMounts bool `json:"allow_privileged_host_mounts"`
 	AllowShellExec            bool `json:"allow_shell_exec"`
@@ -172,6 +178,10 @@ func (b PlanBody) apply(p *models.Plan) {
 	}
 	if b.MaxDatabaseMemoryMB != nil {
 		p.MaxDatabaseMemoryMB = *b.MaxDatabaseMemoryMB
+	}
+	// The system plan never follows the platform quota, which could block the system workspace's pushes.
+	if b.MaxRegistryStorageMB != nil || !p.System {
+		p.MaxRegistryStorageMB = b.MaxRegistryStorageMB
 	}
 	p.AllowCustomTLS = b.AllowCustomTLS
 	p.AllowPrivilegedHostMounts = b.AllowPrivilegedHostMounts
@@ -560,6 +570,9 @@ func (h *PlanHandler) id(c *okapi.Context) uint {
 }
 
 func (h *PlanHandler) record(c *okapi.Context, action string, targetID uint) {
+	if h.onChange != nil {
+		h.onChange()
+	}
 	actor := middlewares.UserID(c)
 	var meta map[string]any
 	if why := strings.TrimSpace(c.Header("X-Request-Reason")); why != "" {

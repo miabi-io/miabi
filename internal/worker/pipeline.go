@@ -80,7 +80,16 @@ type PipelineHandler struct {
 	registryHosts     RegistryHostResolver // resolves the live host (UI-/domain-derived)
 	runnerWaitTimeout time.Duration        // how long a run waits for a runner before failing
 	versions          VersionKeeper
+	pushGate          PushGate
 }
+
+// PushGate says why the registry would refuse a workspace's push; satisfied by *registryserver.Service.
+type PushGate interface {
+	PushRefusal(workspaceID uint) string
+}
+
+// SetPushGate fails a build before it starts when its push would be refused.
+func (h *PipelineHandler) SetPushGate(g PushGate) { h.pushGate = g }
 
 // The version tag is checked free before dispatch and given back if the run fails before a runner reports.
 func (h *PipelineHandler) SetVersions(v VersionKeeper) { h.versions = v }
@@ -198,6 +207,11 @@ func (h *PipelineHandler) runOnRunner(ctx context.Context, run *models.PipelineR
 	if err != nil {
 		return h.failRun(run, err)
 	}
+	if in.Repository != "" {
+		if err := pushPrecheck(h.pushGate, run.WorkspaceID); err != nil {
+			return h.failRun(run, err)
+		}
+	}
 	if h.versions != nil {
 		if err := h.versions.VerifyTagFree(ctx, run, in.Repository, func(line string) { h.log(run.ID, line) }); err != nil {
 			return h.failRun(run, err)
@@ -304,6 +318,17 @@ func (h *PipelineHandler) jobInputs(run *models.PipelineRun, def *models.Pipelin
 		}
 	}
 	return in, nil
+}
+
+// Advisory: registry auth stays the gate, this only spares a build whose push is already known to fail.
+func pushPrecheck(g PushGate, workspaceID uint) error {
+	if g == nil {
+		return nil
+	}
+	if reason := g.PushRefusal(workspaceID); reason != "" {
+		return fmt.Errorf("not building: %s", reason)
+	}
+	return nil
 }
 
 // pipelineImagePrefix keeps a pipeline's images out of the application namespace.

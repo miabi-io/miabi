@@ -655,3 +655,30 @@ func (s *Service) DatabaseComputeCapped(workspaceID uint) (cpu, memory bool) {
 	l := s.EffectiveLimits(workspaceID)
 	return l.MaxDatabaseCPUCores >= 0, l.MaxDatabaseMemoryMB >= 0
 }
+
+// RegistryQuota is false when the platform per-workspace quota applies.
+func (s *Service) RegistryQuota(workspaceID uint) (mb int, source, plan string, ok bool) {
+	if !s.Enabled() {
+		return 0, "", "", false
+	}
+	p := s.effectivePlan(workspaceID)
+	var o *models.WorkspaceQuota
+	if s.overrides != nil {
+		o, _ = s.overrides.FindByWorkspace(workspaceID)
+	}
+	mb, source, ok = registryQuotaFrom(p, o)
+	if ok && p != nil {
+		plan = p.Name
+	}
+	return mb, source, plan, ok
+}
+
+func registryQuotaFrom(p *models.Plan, o *models.WorkspaceQuota) (int, string, bool) {
+	if o != nil && o.MaxRegistryStorageMB != nil {
+		return *o.MaxRegistryStorageMB, "override", true
+	}
+	if p != nil && p.MaxRegistryStorageMB != nil {
+		return *p.MaxRegistryStorageMB, "plan", true
+	}
+	return 0, "", false
+}
