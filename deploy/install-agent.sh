@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 #
 # Miabi node-agent installer.
-#   curl -fsSL https://get.miabi.io/agent | \
-#     MIABI_CONTROL_URL=https://miabi.example.com MIABI_NODE_TOKEN=mbn_xxxxxxxx bash
+#   curl -fsSL https://get.miabi.io/agent | sudo bash -s -- \
+#     --control-url https://miabi.example.com --token mbn_xxxxxxxx
+#   curl -fsSL https://get.miabi.io/agent | sudo bash -s -- --upgrade [--version X]
 #
 # The agent is a thin Docker-socket proxy: it dials your Miabi control plane over
 # an outbound WebSocket tunnel and relays Docker API calls to the local engine.
@@ -12,10 +13,13 @@
 # Configuration (environment or flags):
 #   MIABI_CONTROL_URL   control plane base URL, e.g. https://miabi.example.com   (--control-url)
 #   MIABI_NODE_TOKEN    the node's join token, mbn_…  (shown once at creation)   (--token)
-#   AGENT_VERSION       agent release to install       (default: newest stable, from versions.miabi.io)
+#   MIABI_NODE_TOKEN_FILE  file holding the token, kept out of shell history      (--token-file)
+#   AGENT_VERSION       agent release to install       (default: newest stable, from versions.miabi.io)  (--version)
 #   MIABI_AGENT_IMAGE   full agent image ref           (overrides AGENT_VERSION)     (--image)
 #   MIABI_AGENT_NAME    container name                 (default miabi-agent)         (--name)
 #   MIABI_AGENT_INSECURE_SKIP_VERIFY  skip control-plane TLS verification (default false)  (--insecure)
+#   MIABI_CA_CERT_FILE  private CA the control plane's certificate chains to       (--ca-cert)
+#   --upgrade           replace the running agent, reusing its token and settings; rolls back if the new one fails
 #   MIABI_SKIP_DOCKER_INSTALL  1 = never touch the host's packages; Docker must exist
 #   DOCKER_HOST         local Docker endpoint          (default unix:///var/run/docker.sock)
 #
@@ -32,7 +36,7 @@ _ts()  { date '+%H:%M:%S'; }
 log()  { printf "${C_DIM}%s${C_RESET} ${C_CYAN}==>${C_RESET} %s\n" "$(_ts)" "$1"; }
 ok()   { printf "${C_DIM}%s${C_RESET} ${C_GREEN}✓${C_RESET}   %s\n" "$(_ts)" "$1"; }
 warn() { printf "${C_DIM}%s${C_RESET} ${C_YELLOW}!${C_RESET}   %s\n" "$(_ts)" "$1" >&2; }
-die()  { printf "${C_DIM}%s${C_RESET} ${C_RED}✗${C_RESET}   %s\n" "$(_ts)" "$1" >&2; exit 1; }
+die()  { printf "${C_DIM}%s${C_RESET} ${C_RED}✗${C_RESET}   %s\n" "$(_ts)" "$1" >&2; exit "${2:-1}"; }
 
 # === config (env with flag overrides) ===========================
 CONTROL_URL="${MIABI_CONTROL_URL:-${MIABI_API_URL:-}}"
@@ -40,10 +44,16 @@ NODE_TOKEN="${MIABI_NODE_TOKEN:-}"
 AGENT_IMAGE="${MIABI_AGENT_IMAGE:-}"
 AGENT_NAME="${MIABI_AGENT_NAME:-miabi-agent}"
 INSECURE="${MIABI_AGENT_INSECURE_SKIP_VERIFY:-false}"
+TOKEN_FILE="${MIABI_NODE_TOKEN_FILE:-}"
+CA_CERT_FILE="${MIABI_CA_CERT_FILE:-}"
+CA_CERT_VALUE=""
+UPGRADE=0
+# Where a --ca-cert file is kept on the host and mounted, at the same path, into the agent.
+CA_CERT_PATH="/etc/miabi/agent/ca.crt"
 
 # Without this, `shift 2` with nothing left trips `set -e` and exits silently.
 need_value() { # <flag> <value>
-  [ -n "${2:-}" ] || die "$1 needs a value (e.g. $1 <value>)."
+  [ -n "${2:-}" ] || die "$1 needs a value (e.g. $1 <value>)." 2
 }
 
 while [ $# -gt 0 ]; do
@@ -57,14 +67,51 @@ while [ $# -gt 0 ]; do
     --name) need_value "$1" "${2:-}"; AGENT_NAME="$2"; shift 2 ;;
     --name=*) AGENT_NAME="${1#*=}"; shift ;;
     --insecure) INSECURE="true"; shift ;;
+    --token-file) need_value "$1" "${2:-}"; TOKEN_FILE="$2"; shift 2 ;;
+    --version) need_value "$1" "${2:-}"; AGENT_VERSION="$2"; shift 2 ;;
+    --ca-cert) need_value "$1" "${2:-}"; CA_CERT_FILE="$2"; shift 2 ;;
+    --upgrade) UPGRADE=1; shift ;;
     -h|--help)
       # $0 is "bash" when piped from curl, so there is no header to print.
-      if [ -r "$0" ]; then sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'
+      if [ -r "$0" ]; then sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'
       else echo "See https://miabi.io/docs — run this script from a file for the full help."; fi
       exit 0 ;;
-    *) die "unknown argument: $1 (see --help)" ;;
+    *) die "unknown argument: $1 (see --help)" 2 ;;
   esac
 done
+
+if [ -n "$TOKEN_FILE" ]; then
+  [ -r "$TOKEN_FILE" ] || die "cannot read the token file ${TOKEN_FILE}." 2
+  NODE_TOKEN="$(tr -d ' \n\r\t' < "$TOKEN_FILE")"
+fi
+if [ -n "$CA_CERT_FILE" ]; then
+  [ -r "$CA_CERT_FILE" ] || die "cannot read the CA certificate ${CA_CERT_FILE}." 2
+  grep -q "BEGIN CERTIFICATE" "$CA_CERT_FILE" || die "${CA_CERT_FILE} is not a PEM certificate." 2
+fi
+
+# An upgrade needs no new secret: every setting comes back from the running agent, and a flag overrides it.
+agent_env() { # <container> <name>
+  docker inspect "$1" --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null | sed -n "s/^$2=//p" | head -n 1
+}
+if [ "$UPGRADE" = "1" ]; then
+  command -v docker >/dev/null 2>&1 || die "Docker is not installed here, so there is no agent to upgrade." 2
+  docker inspect "$AGENT_NAME" >/dev/null 2>&1 ||
+    die "no '${AGENT_NAME}' container to upgrade; join the node with the command from its page instead." 2
+  [ -n "$CONTROL_URL" ] || CONTROL_URL="$(agent_env "$AGENT_NAME" MIABI_CONTROL_URL)"
+  [ -n "$NODE_TOKEN" ] || NODE_TOKEN="$(agent_env "$AGENT_NAME" MIABI_NODE_TOKEN)"
+  [ "$INSECURE" = "true" ] || INSECURE="$(agent_env "$AGENT_NAME" MIABI_AGENT_INSECURE_SKIP_VERIFY)"
+  INSECURE="${INSECURE:-false}"
+  [ -n "${DOCKER_HOST:-}" ] || DOCKER_HOST="$(agent_env "$AGENT_NAME" DOCKER_HOST)"
+  [ -n "$DOCKER_HOST" ] || unset DOCKER_HOST
+  if [ -z "$CA_CERT_FILE" ]; then
+    CA_CERT_VALUE="$(agent_env "$AGENT_NAME" MIABI_CA_CERT)"
+    # A path value only works with its mount, which the new container gets from the same host file.
+    if [ "$CA_CERT_VALUE" = "$CA_CERT_PATH" ] && [ -r "$CA_CERT_PATH" ]; then
+      CA_CERT_FILE="$CA_CERT_PATH"; CA_CERT_VALUE=""
+    fi
+  fi
+  ok "upgrading '${AGENT_NAME}' with its current settings (control plane ${CONTROL_URL})"
+fi
 
 CONTROL_URL="${CONTROL_URL%/}" # trim trailing slash (the agent does this too)
 
@@ -104,6 +151,7 @@ log "agent image ${AGENT_IMAGE}"
 
 # Installing Docker needs root; without it Docker must already be usable by this user.
 SKIP_DOCKER_INSTALL="${MIABI_SKIP_DOCKER_INSTALL:-0}"
+[ "$UPGRADE" = "1" ] && SKIP_DOCKER_INSTALL=1
 if [ "$(id -u)" -ne 0 ]; then
   command -v docker >/dev/null 2>&1 ||
     die "Docker is not installed, and installing it needs root. Install Docker, or re-run with sudo."
@@ -305,41 +353,90 @@ case "$DOCKER_ENDPOINT" in
 esac
 
 # === (re)create the agent container ====================================
-if docker ps -a --format '{{.Names}}' | grep -qx "$AGENT_NAME"; then
-  warn "an existing '$AGENT_NAME' container was found — replacing it"
-  docker rm -f "$AGENT_NAME" >/dev/null 2>&1 || true
+# The agent is the node's only remote way in: pull first, keep the old one until the new one runs.
+OLD_NAME="${AGENT_NAME}-old"
+if docker inspect "$OLD_NAME" >/dev/null 2>&1; then
+  if docker inspect "$AGENT_NAME" >/dev/null 2>&1; then
+    docker rm -f "$OLD_NAME" >/dev/null 2>&1 || true
+  else
+    warn "found '${OLD_NAME}' from an interrupted run — restoring it before going on"
+    docker rename "$OLD_NAME" "$AGENT_NAME"
+    docker start "$AGENT_NAME" >/dev/null 2>&1 || true
+  fi
 fi
 
 log "pulling agent image $AGENT_IMAGE"
-docker pull "$AGENT_IMAGE" >/dev/null || die "failed to pull $AGENT_IMAGE"
+docker pull "$AGENT_IMAGE" >/dev/null || die "failed to pull $AGENT_IMAGE — the running agent, if any, was left untouched." 6
 
-log "starting the agent"
 # Labels keep the agent off Import/stop lists; the token goes via a 0600 env-file, not -e, which ps shows.
 ENV_FILE="$(mktemp)"
 chmod 600 "$ENV_FILE"
 trap 'rm -f "$ENV_FILE"' EXIT
-cat > "$ENV_FILE" <<EOF
-MIABI_CONTROL_URL=${CONTROL_URL}
-MIABI_NODE_TOKEN=${NODE_TOKEN}
-MIABI_AGENT_INSECURE_SKIP_VERIFY=${INSECURE}
-DOCKER_HOST=${DOCKER_ENDPOINT}
-EOF
+{
+  echo "MIABI_CONTROL_URL=${CONTROL_URL}"
+  echo "MIABI_NODE_TOKEN=${NODE_TOKEN}"
+  echo "MIABI_AGENT_INSECURE_SKIP_VERIFY=${INSECURE}"
+  echo "DOCKER_HOST=${DOCKER_ENDPOINT}"
+} > "$ENV_FILE"
+CA_MOUNT=()
+if [ -n "$CA_CERT_FILE" ]; then
+  if [ "$CA_CERT_FILE" != "$CA_CERT_PATH" ]; then
+    mkdir -p "$(dirname "$CA_CERT_PATH")"
+    install -m 0644 "$CA_CERT_FILE" "$CA_CERT_PATH"
+  fi
+  CA_MOUNT=(-v "${CA_CERT_PATH}:${CA_CERT_PATH}:ro")
+  echo "MIABI_CA_CERT=${CA_CERT_PATH}" >> "$ENV_FILE"
+elif [ -n "$CA_CERT_VALUE" ]; then
+  echo "MIABI_CA_CERT=${CA_CERT_VALUE}" >> "$ENV_FILE"
+fi
 
-docker run -d --name "$AGENT_NAME" --restart unless-stopped \
+HAD_AGENT=0
+if docker inspect "$AGENT_NAME" >/dev/null 2>&1; then
+  HAD_AGENT=1
+  log "stopping the current agent (kept as ${OLD_NAME} until the new one runs)"
+  docker stop "$AGENT_NAME" >/dev/null 2>&1 || true
+  docker rename "$AGENT_NAME" "$OLD_NAME"
+fi
+
+restore_old() {
+  [ "$HAD_AGENT" = "1" ] || return 0
+  docker rm -f "$AGENT_NAME" >/dev/null 2>&1 || true
+  docker rename "$OLD_NAME" "$AGENT_NAME" && docker start "$AGENT_NAME" >/dev/null 2>&1 &&
+    warn "rolled back: the previous agent is running again"
+}
+
+log "starting the agent"
+if ! docker run -d --name "$AGENT_NAME" --restart unless-stopped \
   "${DOCKER_MOUNT[@]}" \
+  ${CA_MOUNT[@]+"${CA_MOUNT[@]}"} \
   --label io.miabi.part-of=miabi \
   --label io.miabi.role=agent \
   --label io.miabi.managed-by=external \
   --label io.miabi.protected=true \
   --env-file "$ENV_FILE" \
-  "$AGENT_IMAGE" >/dev/null
+  "$AGENT_IMAGE" >/dev/null; then
+  restore_old
+  die "could not start the agent container." 6
+fi
 
-# ===== verify it stayed up (a bad token/URL exits almost immediately) ===================
-sleep 3
-if [ "$(docker inspect -f '{{.State.Running}}' "$AGENT_NAME" 2>/dev/null || echo false)" != "true" ]; then
-  warn "the agent container is not running. Recent logs:"
+# ===== verify it stays up (a bad token/URL exits almost immediately) ===================
+up=0
+for _ in 1 2 3 4 5 6; do
+  sleep 2
+  if [ "$(docker inspect -f '{{.State.Running}} {{.State.Restarting}}' "$AGENT_NAME" 2>/dev/null || echo "false false")" = "true false" ]; then
+    up=$((up+1))
+  else
+    up=0
+  fi
+done
+if [ "$up" -lt 3 ]; then
+  warn "the agent container is not staying up. Recent logs:"
   docker logs --tail 20 "$AGENT_NAME" 2>&1 || true
-  die "agent failed to start — check MIABI_CONTROL_URL / MIABI_NODE_TOKEN and the host's outbound network access."
+  restore_old
+  die "agent failed to start — check the control-plane URL and token, and the host's outbound network access." 6
+fi
+if [ "$HAD_AGENT" = "1" ]; then
+  docker rm -f "$OLD_NAME" >/dev/null 2>&1 || true
 fi
 
 ok "agent '$AGENT_NAME' is running and dialing $CONTROL_URL"

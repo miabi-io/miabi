@@ -43,15 +43,17 @@ const concurrency = ref(1)
 const image = ref('miabi/runner:latest')
 // The browser's origin, not the configured control URL, which is often private and not a member's to see.
 const enrollUrl = computed(() => window.location.origin)
+// A published image becomes --version so the script resolves it; a mirror or custom ref goes through --image.
+function runnerImageArg(ref: string): string {
+  const m = /^(?:docker\.io\/)?miabi\/runner:(.+)$/.exec(ref)
+  if (m && (m[1] === 'latest' || m[1] === '')) return ''
+  if (m && /^v?\d+\.\d+\.\d+$/.test(m[1])) return ` --version v${m[1].replace(/^v/, '')}`
+  return ` --image ${ref}`
+}
 const runCommand = computed(
   () =>
-    `docker run -d --name miabi-runner --restart unless-stopped \\\n` +
-    `  -e MIABI_CONTROL_URL=${enrollUrl.value} \\\n` +
-    `  -e MIABI_RUNNER_TOKEN=${createdToken.value ?? '<token>'} \\\n` +
-    `  -v /var/run/docker.sock:/var/run/docker.sock \\\n` +
-    `  -v /srv/miabi/builds:/srv/miabi/builds \\\n` +
-    `  -e MIABI_RUNNER_BUILDS_DIR=/srv/miabi/builds \\\n` +
-    `  ${image.value}`,
+    `curl -fsSL https://get.miabi.io/runner | sudo bash -s -- \\\n` +
+    `  --control-url ${enrollUrl.value} --token ${createdToken.value ?? '<token>'}${runnerImageArg(image.value)}`,
 )
 
 async function load(quiet = false) {

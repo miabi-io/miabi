@@ -16,14 +16,129 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 SKIP_DOCKER_INSTALL="${MIABI_SKIP_DOCKER_INSTALL:-0}"
 
 NON_ROOT="${MIABI_NON_ROOT:-0}"
-for _arg in "$@"; do
-  case "$_arg" in
-    --non-root) NON_ROOT=1 ;;
-    *) echo "miabi: unknown option '${_arg}' (the only option is --non-root; everything else is an environment variable)." >&2; exit 1 ;;
+MODE="install"
+ASSUME_YES="${ASSUME_YES:-0}"
+PASS_ARGS=()
+ENV_FILES=()
+BOOTSTRAP_URL=""
+
+# Exit codes are part of the contract with automation (console, SSH runs): 2 input, 3 Docker, 4 setup, 6 upgrade.
+EXIT_INPUT=2; EXIT_DOCKER=3; EXIT_SETUP=4; EXIT_UPGRADE=6
+
+RESULT_DONE=0
+WORK_DIR=""
+on_exit() {
+  local rc=$?
+  [ -z "$WORK_DIR" ] || rm -rf "$WORK_DIR"
+  if [ "$rc" -ne 0 ] && [ "$RESULT_DONE" = "0" ]; then
+    printf 'MIABI_RESULT {"status":"failed","exit_code":%s}\n' "$rc"
+  fi
+}
+trap on_exit EXIT
+
+usage() {
+  cat <<'EOU'
+Usage: curl -fsSL https://get.miabi.io | sudo bash -s -- [options]
+
+  --domain HOST          panel hostname (MIABI_DOMAIN)
+  --admin-email EMAIL    first admin's email (MIABI_ADMIN_EMAIL)
+  --acme-email EMAIL     Let's Encrypt contact (MIABI_ACME_EMAIL)
+  --registry-host HOST   enable the built-in registry on HOST (MIABI_REGISTRY_HOST)
+  --control-url URL      where nodes and runners dial back (MIABI_CONTROL_URL)
+  --version X            Miabi version to install or upgrade to (MIABI_VERSION)
+  --env KEY=VALUE        control-plane variable (repeatable; names are checked)
+  --env-file PATH        file of KEY=VALUE lines (repeatable)
+  --gateway-env K=V      gateway variable (repeatable)
+  --allow-env NAME       accept a variable this installer does not know (repeatable)
+  --license-file PATH    license token file (or MIABI_LICENSE with the token)
+  --bootstrap URL        fetch the env file from the Miabi console (one-time URL)
+  --upgrade              upgrade an existing install instead of installing
+  --non-root             install into your home, with Docker you can already use
+  --yes                  never prompt
+EOU
+}
+
+need_value() { [ -n "${2:-}" ] || { echo "miabi: $1 needs a value (see --help)." >&2; exit "$EXIT_INPUT"; }; }
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --non-root) NON_ROOT=1; shift ;;
+    --upgrade) MODE="upgrade"; shift ;;
+    --yes|-y) ASSUME_YES=1; shift ;;
+    --domain) need_value "$1" "${2:-}"; MIABI_DOMAIN="$2"; shift 2 ;;
+    --admin-email) need_value "$1" "${2:-}"; MIABI_ADMIN_EMAIL="$2"; shift 2 ;;
+    --acme-email) need_value "$1" "${2:-}"; MIABI_ACME_EMAIL="$2"; shift 2 ;;
+    --registry-host) need_value "$1" "${2:-}"; MIABI_REGISTRY_HOST="$2"; shift 2 ;;
+    --control-url) need_value "$1" "${2:-}"; MIABI_CONTROL_URL="$2"; shift 2 ;;
+    --version) need_value "$1" "${2:-}"; MIABI_VERSION="$2"; shift 2 ;;
+    --env|--gateway-env|--allow-env) need_value "$1" "${2:-}"; PASS_ARGS+=("$1" "$2"); shift 2 ;;
+    --license-file) need_value "$1" "${2:-}"; [ -r "$2" ] || { echo "miabi: cannot read $2." >&2; exit "$EXIT_INPUT"; }
+      PASS_ARGS+=("$1" "$2"); shift 2 ;;
+    --env-file) need_value "$1" "${2:-}"; [ -r "$2" ] || { echo "miabi: cannot read $2." >&2; exit "$EXIT_INPUT"; }
+      ENV_FILES+=("$2"); shift 2 ;;
+    --bootstrap) need_value "$1" "${2:-}"; BOOTSTRAP_URL="$2"; shift 2 ;;
+    -h|--help) usage; exit 0 ;;
+    *) echo "miabi: unknown option '$1' (see --help)." >&2; exit "$EXIT_INPUT" ;;
   esac
 done
-unset _arg
 case "$NON_ROOT" in 1|true|yes) NON_ROOT=1 ;; *) NON_ROOT=0 ;; esac
+case "$ASSUME_YES" in 1|true|yes) ASSUME_YES=1 ;; *) ASSUME_YES=0 ;; esac
+
+# Holds secrets (the bootstrap env, the license), so it is private and removed however the script ends.
+WORK_DIR="$(mktemp -d)"
+chmod 700 "$WORK_DIR"
+
+# The console serves the env once; https only, since it carries the license and the enrolment code.
+if [ -n "$BOOTSTRAP_URL" ]; then
+  case "$BOOTSTRAP_URL" in
+    https://*) : ;;
+    *) echo "miabi: --bootstrap needs an https:// URL." >&2; exit "$EXIT_INPUT" ;;
+  esac
+  ( umask 077; curl -fsS --retry 5 --retry-delay 3 --max-time 30 "$BOOTSTRAP_URL" -o "$WORK_DIR/bootstrap.env" ) || {
+    echo "miabi: could not fetch the bootstrap env. A bootstrap URL works once and expires; generate a new one in the console." >&2
+    exit "$EXIT_INPUT"
+  }
+  ENV_FILES+=("$WORK_DIR/bootstrap.env")
+fi
+
+# Only simple values are read here (versions, hostnames); the CLI parses the files properly.
+envfile_get() { # <key>
+  local f v="" line
+  for f in ${ENV_FILES[@]+"${ENV_FILES[@]}"}; do
+    line="$(sed -n "s/^[[:space:]]*\(export[[:space:]]\{1,\}\)\{0,1\}$1=//p" "$f" | tail -n 1)"
+    [ -n "$line" ] || continue
+    line="${line#\'}"; line="${line%\'}"; line="${line#\"}"; line="${line%\"}"
+    v="$line"
+  done
+  printf '%s' "$v"
+}
+for _k in MIABI_VERSION GOMA_VERSION RUNNER_VERSION MIABI_CLI_VERSION MIABI_DOMAIN MIABI_ADMIN_EMAIL \
+  MIABI_ACME_EMAIL MIABI_REGISTRY_HOST MIABI_REGISTRY_ENABLED MIABI_CONTROL_URL MIABI_NON_ROOT; do
+  [ -n "${!_k:-}" ] || { _v="$(envfile_get "$_k")"; [ -z "$_v" ] || printf -v "$_k" '%s' "$_v"; }
+done
+unset _k _v
+for f in ${ENV_FILES[@]+"${ENV_FILES[@]}"}; do PASS_ARGS+=(--env-file "$f"); done
+
+# Set on the command line as plain variables, these are forwarded through a private file, never argv.
+FORWARD_ENV=(
+  MIABI_BILLING_API_ENABLED MIABI_BILLING_CONNECTION_LOCKED MIABI_BILLING_ENROLMENT_CODE MIABI_BILLING_HARD_AFTER_DAYS
+  MIABI_PLAN_ENFORCEMENT MIABI_QUOTA_CPU_OVERCOMMIT MIABI_MIGRATION_ENABLED MIABI_WORKSPACE_CREATION
+  MIABI_REGISTRY_STORAGE MIABI_REGISTRY_STORAGE_CLASS MIABI_REGISTRY_PLATFORM_TOKEN
+  MIABI_REGISTRY_S3_ENDPOINT MIABI_REGISTRY_S3_BUCKET MIABI_REGISTRY_S3_REGION
+  MIABI_REGISTRY_S3_ACCESS_KEY MIABI_REGISTRY_S3_SECRET_KEY MIABI_REGISTRY_S3_FORCE_PATH_STYLE
+  MIABI_LICENSE
+)
+: > "$WORK_DIR/forward.env"
+chmod 600 "$WORK_DIR/forward.env"
+_q="'\\''"
+for _k in "${FORWARD_ENV[@]}"; do
+  [ -n "${!_k+x}" ] || continue
+  _v="${!_k}"
+  printf "%s='%s'\n" "$_k" "${_v//\'/$_q}" >> "$WORK_DIR/forward.env"
+done
+unset _k _v _q
+[ -s "$WORK_DIR/forward.env" ] && PASS_ARGS+=(--env-file "$WORK_DIR/forward.env")
+[ -n "${MIABI_VERSION:-}" ] && VERSION_PINNED=1 || VERSION_PINNED=0
 
 # A failed version lookup stops the install: falling back to :latest would lose rollback and drift detection.
 [ "${MIABI_VERSION:-}" = "latest" ] && MIABI_VERSION=""
@@ -93,7 +208,7 @@ _ts()  { date '+%H:%M:%S'; }
 log()  { printf "${C_DIM}%s${C_RESET} ${C_CYAN}==>${C_RESET} %s\n" "$(_ts)" "$1"; }
 ok()   { printf "${C_DIM}%s${C_RESET} ${C_GREEN}✓${C_RESET}   %s\n" "$(_ts)" "$1"; }
 warn() { printf "${C_DIM}%s${C_RESET} ${C_YELLOW}!${C_RESET}   %s\n" "$(_ts)" "$1" >&2; }
-die()  { printf "${C_DIM}%s${C_RESET} ${C_RED}✗${C_RESET}   %s\n" "$(_ts)" "$1" >&2; exit 1; }
+die()  { printf "${C_DIM}%s${C_RESET} ${C_RED}✗${C_RESET}   %s\n" "$(_ts)" "$1" >&2; exit "${2:-${DIE_CODE:-1}}"; }
 
 log "Miabi ${MIABI_VERSION}, gateway ${GOMA_VERSION}, runner ${RUNNER_VERSION}, CLI ${MIABI_CLI_VERSION}${VERSIONS_LOOKED_UP:+ (from versions.miabi.io)}"
 
@@ -162,6 +277,7 @@ if [ -n "${MIABI_ADMIN_PASSWORD:-}" ]; then
   ok "Using the admin password from the environment"
 fi
 
+DIE_CODE="$EXIT_DOCKER"
 # >>> shared: docker-install — identical in install.sh and install-agent.sh (scripts/check-installers.sh)
 os_release() { # <field>
   # shellcheck disable=SC1091
@@ -332,6 +448,7 @@ fi
 
 ok "Docker daemon is running"
 # <<< shared: docker-install
+DIE_CODE=1
 
 # `miabi system setup` refuses a rootless daemon too; checking here fails before anything is downloaded.
 if docker info --format '{{json .SecurityOptions}}' 2>/dev/null | grep -q 'name=rootless'; then
@@ -345,7 +462,7 @@ port_busy() { # <port>
   else return 1; fi
 }
 for p in 80 443; do
-  if port_busy "$p"; then
+  if [ "$MODE" = "install" ] && port_busy "$p"; then
     warn "port $p is already in use; Goma needs 80 and 443 for HTTP + TLS."
   fi
 done
@@ -459,10 +576,16 @@ install_cli() {
   esac
 }
 
+# One machine-readable line last, so automation parses the outcome instead of the log.
+print_result() { # <status>
+  printf 'MIABI_RESULT {"status":"%s","url":"%s","version":"%s"}\n' "$1" "${RESULT_URL:-}" "$MIABI_VERSION"
+  RESULT_DONE=1
+}
+
 install_stack() {
   local domain acme admin image
   domain="$(prompt MIABI_DOMAIN 'Panel domain (e.g. miabi.example.com)' '')"
-  [ -n "$domain" ] || die "MIABI_DOMAIN is required: pass it as MIABI_DOMAIN=miabi.example.com (answering a prompt over a pipe is unreliable)."
+  [ -n "$domain" ] || die "MIABI_DOMAIN is required: pass --domain miabi.example.com (answering a prompt over a pipe is unreliable)." "$EXIT_INPUT"
 
   acme="$(prompt MIABI_ACME_EMAIL "Let's Encrypt contact email (blank = admin email)" '')"
   admin="$(prompt MIABI_ADMIN_EMAIL "First admin's email (blank = admin@${domain})" '')"
@@ -520,7 +643,8 @@ install_stack() {
     --gateway-image "jkaninda/goma-gateway:${GOMA_IMAGE_TAG}" \
     --runner-image "miabi/runner:${RUNNER_IMAGE_TAG}" \
     ${extra[@]+"${extra[@]}"} \
-    $assume || die "miabi system setup failed"
+    ${PASS_ARGS[@]+"${PASS_ARGS[@]}"} \
+    $assume || die "miabi system setup failed" "$EXIT_SETUP"
     # ${extra[@]+"..."}: under `set -u` an empty array is "unbound" on bash < 4.4.
 
   printf '\n'
@@ -530,7 +654,33 @@ install_stack() {
   echo "    miabi system uninstall                  # keeps your data; add --volumes to destroy it"
   printf '\n'
   echo "    Manifest (KEEP A BACKUP — it holds the database password):  ${STACK_ETC}/miabi.yaml"
+  RESULT_URL="https://${domain}"
+  print_result installed
   exit 0
 }
 
+upgrade_stack() {
+  local manifest="${STACK_ETC}/miabi.yaml"
+  [ -f "$manifest" ] || die "no install at ${manifest} — run the installer without --upgrade first." "$EXIT_INPUT"
+
+  install_cli
+
+  local args=()
+  # Unpinned, the CLI picks the latest release and moves the gateway with it; a pin names a control-plane release only.
+  [ "$VERSION_PINNED" = "1" ] && args+=(--version "$MIABI_VERSION")
+  interactive || args+=(--yes)
+
+  if [ "$VERSION_PINNED" = "1" ]; then log "Upgrading the Miabi stack to ${MIABI_VERSION}"; else log "Upgrading the Miabi stack to the latest release"; fi
+  MIABI_CONFIG_FILE="$manifest" "${BIN_DIR}/miabi" system upgrade \
+    ${args[@]+"${args[@]}"} \
+    ${PASS_ARGS[@]+"${PASS_ARGS[@]}"} || die "the upgrade failed; Miabi rolled the stack back to the previous version" "$EXIT_UPGRADE"
+
+  RESULT_URL="https://$(sed -n 's/^[[:space:]]*domain:[[:space:]]*//p' "$manifest" | head -n 1 | tr -d "\"'")"
+  print_result upgraded
+  exit 0
+}
+
+if [ "$MODE" = "upgrade" ]; then
+  upgrade_stack
+fi
 install_stack

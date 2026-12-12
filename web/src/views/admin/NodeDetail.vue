@@ -760,19 +760,15 @@ async function toggleCordon() {
 }
 
 const regenToken = ref<string | null>(null)
-// The join commands carrying the new token, so the operator can re-run the agent with it.
-const regenCommands = ref<{ docker: string; script: string } | null>(null)
+// The join command carrying the new token, so the operator can re-run the agent with it.
+const regenCommand = ref<string | null>(null)
 async function regenerate() {
   try {
     const token = (await nodesApi.regenerateToken(id)).data.data.token
     regenToken.value = token
-    regenCommands.value = null
-    joinMethod.value = 'docker'
+    regenCommand.value = null
     const c = (await nodesApi.joinCommand(id)).data.data
-    regenCommands.value = {
-      docker: c.command.replace('<JOIN_TOKEN>', token),
-      script: c.script_command.replace('<JOIN_TOKEN>', token),
-    }
+    regenCommand.value = c.script_command.replace('<JOIN_TOKEN>', token)
   } catch (e) {
     notify.apiError(e)
   }
@@ -884,18 +880,13 @@ async function submitConnectivity() {
   } catch (e) { notify.apiError(e) } finally { connSaving.value = false }
 }
 
-// An upgrade reuses the running agent's token, and the install script always takes one, so it has no script form.
-const joinCmd = ref<{ command: string; script?: string; hint: string; upgrade: boolean } | null>(null)
-const joinMethod = ref<'docker' | 'script'>('docker')
-const joinShown = computed(() =>
-  joinMethod.value === 'script' && joinCmd.value?.script ? joinCmd.value.script : joinCmd.value?.command ?? '')
+const joinCmd = ref<{ command: string; hint: string; upgrade: boolean } | null>(null)
 async function showJoinCommand(upgrade = false) {
   try {
     const c = (await nodesApi.joinCommand(id)).data.data
-    joinMethod.value = 'docker'
     joinCmd.value = upgrade
-      ? { command: c.upgrade_command, hint: c.upgrade_hint, upgrade: true }
-      : { command: c.command, script: c.script_command, hint: c.token_hint, upgrade: false }
+      ? { command: c.script_upgrade_command, hint: c.upgrade_hint, upgrade: true }
+      : { command: c.script_command, hint: c.token_hint, upgrade: false }
   } catch (e) { notify.apiError(e) }
 }
 
@@ -1853,20 +1844,14 @@ const gwBadge = computed(() => {
             </div>
           </div>
           <div class="code-block" style="margin-top: 14px">{{ regenToken }}</div>
-          <template v-if="regenCommands">
-            <p class="text-muted" style="font-size: 13px; margin: 14px 0 0">Or re-run the agent on the node host with the new token:</p>
-            <div class="tabs" style="margin: 8px 0" role="tablist">
-              <button type="button" role="tab" class="tab" :class="{ active: joinMethod === 'docker' }" :aria-selected="joinMethod === 'docker'" @click="joinMethod = 'docker'">
-                <span class="mdi mdi-docker"></span> Docker</button>
-              <button type="button" role="tab" class="tab" :class="{ active: joinMethod === 'script' }" :aria-selected="joinMethod === 'script'" @click="joinMethod = 'script'">
-                <span class="mdi mdi-script-text-outline"></span> Script</button>
-            </div>
-            <pre class="code-block cmd">{{ joinMethod === 'script' ? regenCommands.script : regenCommands.docker }}</pre>
+          <template v-if="regenCommand">
+            <p class="text-muted" style="font-size: 13px; margin: 14px 0 8px">Or re-run the agent on the node host with the new token:</p>
+            <pre class="code-block cmd">{{ regenCommand }}</pre>
           </template>
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary" @click="copy(regenToken!)">Copy token</button>
-          <button v-if="regenCommands" type="button" class="btn btn-secondary" @click="copy(joinMethod === 'script' ? regenCommands.script : regenCommands.docker)">Copy command</button>
+          <button v-if="regenCommand" type="button" class="btn btn-secondary" @click="copy(regenCommand)">Copy command</button>
           <button type="button" class="btn btn-primary" @click="regenToken = null">Done</button>
         </div>
       </AppModal>
@@ -1880,17 +1865,15 @@ const gwBadge = computed(() => {
         </div>
         <div class="modal-body">
           <p class="text-muted" style="font-size: 13px; margin-bottom: 10px">{{ joinCmd.upgrade ? 'Run this on the node host to replace the running agent with the current image.' : 'Run this on the node host to start the agent and connect it to this manager.' }}</p>
-          <div v-if="joinCmd.script" class="tabs" style="margin: 0 0 8px" role="tablist">
-            <button type="button" role="tab" class="tab" :class="{ active: joinMethod === 'docker' }" :aria-selected="joinMethod === 'docker'" @click="joinMethod = 'docker'">
-              <span class="mdi mdi-docker"></span> Docker</button>
-            <button type="button" role="tab" class="tab" :class="{ active: joinMethod === 'script' }" :aria-selected="joinMethod === 'script'" @click="joinMethod = 'script'">
-              <span class="mdi mdi-script-text-outline"></span> Script</button>
-          </div>
-          <pre class="code-block cmd">{{ joinShown }}</pre>
+          <pre class="code-block cmd">{{ joinCmd.command }}</pre>
           <p class="text-muted" style="font-size: 12px; margin-top: 10px"><span class="mdi mdi-information-outline"></span> {{ joinCmd.hint }}</p>
+          <p class="text-muted" style="font-size: 12px; margin-top: 6px">
+            Running the agent with plain Docker?
+            <a href="https://docs.miabi.io/docs/nodes/agent#other-install-methods" target="_blank" rel="noopener">Other install methods</a>
+          </p>
         </div>
         <div class="modal-footer">
-          <button type="button" class="btn btn-secondary" @click="copy(joinShown)">Copy</button>
+          <button type="button" class="btn btn-secondary" @click="copy(joinCmd.command)">Copy</button>
           <button type="button" class="btn btn-primary" @click="joinCmd = null">Done</button>
         </div>
       </AppModal>

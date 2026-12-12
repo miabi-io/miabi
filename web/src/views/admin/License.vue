@@ -94,7 +94,21 @@ const alerts = computed<Alert[]>(() => {
   const v = view.value
   if (!v) return []
   const out: Alert[] = []
-  if (mismatch.value) {
+  if (mismatch.value && v.binding_error === 'console') {
+    out.push({
+      kind: 'danger',
+      icon: 'mdi-link-variant-off',
+      title: 'This license belongs to another Miabi Console',
+      body: `It works only while this install is enrolled to ${v.console}, but it is enrolled to a different console. Enterprise features are off.`,
+    })
+  } else if (v.binding_error === 'console_pending') {
+    out.push({
+      kind: 'warning',
+      icon: 'mdi-link-variant',
+      title: 'Waiting for the console enrolment',
+      body: `This license is bound to the Miabi Console at ${v.console}. Only the Billing API is on until this install is enrolled to it from Admin → Billing.`,
+    })
+  } else if (mismatch.value) {
     out.push(
       v.binding_error === 'install_id'
         ? {
@@ -147,6 +161,7 @@ const boundTo = computed(() => {
   if (!v) return { label: '—', matches: false }
   if (v.install_id) return { label: v.install_id, matches: v.install_id === v.instance_install_id }
   if (v.url) return { label: v.url, matches: !mismatch.value }
+  if (v.console) return { label: `Miabi Console ${v.console}`, matches: !mismatch.value && v.binding_error !== 'console_pending' }
   return { label: 'Any instance', matches: true }
 })
 

@@ -3622,7 +3622,9 @@ export interface LicenseEntitlements {
   tier?: string // commercial plan label (professional | business | enterprise)
   install_id?: string // Install ID the license is bound to (empty = not bound)
   url?: string // deployment URL the license is bound to (empty = not bound)
-  binding_error?: 'install_id' | 'url' // which binding failed, when state is binding_mismatch
+  console?: string // Miabi Console host the license is bound to (empty = not bound)
+  // console_pending keeps the state valid: only billing is granted until the install enrols to that console.
+  binding_error?: 'install_id' | 'url' | 'console' | 'console_pending'
   signing_key?: string // the untrusted key id, when state is unknown_signing_key
   state: LicenseState
   customer?: string

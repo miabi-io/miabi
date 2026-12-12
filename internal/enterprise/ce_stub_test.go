@@ -19,7 +19,7 @@ import (
 
 // The Community build must link no LDAP authenticator, so go-ldap is never compiled in.
 func TestCommunityLDAPDisabled(t *testing.T) {
-	ee := New(nil, "", "", "")
+	ee := New(nil, LicenseSource{}, "", "")
 	if ee.LDAP() != nil {
 		t.Error("Community LDAP() must be nil")
 	}

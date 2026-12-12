@@ -24,6 +24,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -258,25 +259,47 @@ func (h *NodeHandler) JoinCommand(c *okapi.Context) error {
 	}
 	const tokenPlaceholder = "<JOIN_TOKEN>"
 	return ok(c, map[string]any{
-		"node":              srv.Name,
-		"image":             image,
-		"control_url":       controlURL,
-		"command":           agentRunCommand(image, controlURL, tokenPlaceholder),
-		"script_command":    agentScriptCommand(controlURL, tokenPlaceholder),
-		"upgrade_command":   agentUpgradeCommand(image, controlURL),
-		"token_hint":        "Replace " + tokenPlaceholder + " with the node's join token (shown once at creation; use Regenerate token to mint a new one).",
-		"upgrade_hint":      "Reads the running agent's own token, so it needs no new one. Pulls before it removes anything: a pull that fails after the old agent is gone would leave the node with no way back.",
-		"agent_min_version": updatecheck.MinAgentVersion,
+		"node":                   srv.Name,
+		"image":                  image,
+		"control_url":            controlURL,
+		"command":                agentRunCommand(image, controlURL, tokenPlaceholder),
+		"script_command":         agentScriptCommand(image, controlURL, tokenPlaceholder),
+		"upgrade_command":        agentUpgradeCommand(image, controlURL),
+		"script_upgrade_command": agentScriptUpgradeCommand(image),
+		"token_hint":             "Replace " + tokenPlaceholder + " with the node's join token (shown once at creation; use Regenerate token to mint a new one).",
+		"upgrade_hint":           "Reuses the running agent's token and settings, so it needs no new one. Pulls first, and rolls back to the old agent if the new one does not stay up.",
+		"agent_min_version":      updatecheck.MinAgentVersion,
 	})
 }
 
 const agentInstallScript = "https://get.miabi.io/agent"
 
-// agentScriptCommand is the one-liner alternative to agentRunCommand.
-func agentScriptCommand(controlURL, token string) string {
-	return "curl -fsSL " + agentInstallScript + " | \\\n" +
-		"  MIABI_CONTROL_URL=" + controlURL + " MIABI_NODE_TOKEN=" + token + " bash"
+func agentScriptCommand(image, controlURL, token string) string {
+	return "curl -fsSL " + agentInstallScript + " | sudo bash -s -- \\\n" +
+		"  --control-url " + controlURL + " --token " + token + agentImageArg(image)
 }
+
+// The script reads the token and settings back from the running agent, so an upgrade needs no secret.
+func agentScriptUpgradeCommand(image string) string {
+	return "curl -fsSL " + agentInstallScript + " | sudo bash -s -- --upgrade" + agentImageArg(image)
+}
+
+// A published image becomes --version so the script resolves it; a mirror or custom ref goes through --image.
+func agentImageArg(image string) string {
+	for _, repo := range []string{"miabi/agent:", "docker.io/miabi/agent:", "docker.io/library/miabi/agent:"} {
+		if tag, ok := strings.CutPrefix(image, repo); ok {
+			if tag == "latest" || tag == "" {
+				return ""
+			}
+			if semverTag.MatchString(tag) {
+				return " --version v" + strings.TrimPrefix(tag, "v")
+			}
+		}
+	}
+	return " --image " + image
+}
+
+var semverTag = regexp.MustCompile(`^v?\d+\.\d+\.\d+$`)
 
 // The labels keep the agent out of the import list and block stop/remove; managed-by=external.
 func agentRunCommand(image, controlURL, token string) string {
