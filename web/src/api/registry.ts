@@ -164,10 +164,15 @@ export interface RegistryRepoUsage {
   tags: number
 }
 
+export type RegistryQuotaSource = 'platform' | 'plan' | 'override'
+
 export interface RegistryUsage {
   total_bytes: number
-  /** 0 = no quota. */
+  /** 0 = no quota, or pushes disabled. */
   quota_bytes: number
+  quota_source: RegistryQuotaSource
+  quota_plan?: string
+  push_disabled: boolean
   repositories: RegistryRepoUsage[]
   computed_at?: string
   /** A refresh is running; the numbers are from computed_at. */
@@ -175,6 +180,7 @@ export interface RegistryUsage {
 }
 
 export interface AdminRegistryUsage {
+  /** The platform per-workspace quota; plans and overrides may replace it. */
   quota_bytes: number
   workspaces: {
     workspace_id: number
@@ -184,6 +190,10 @@ export interface AdminRegistryUsage {
     /** Being computed for the first time. */
     pending: boolean
     computed_at?: string
+    quota_bytes: number
+    quota_source: RegistryQuotaSource
+    quota_plan?: string
+    push_disabled: boolean
   }[]
 }
 
@@ -265,6 +275,9 @@ export const registryApi = {
     api.post<ApiResponse<TagDeleteResponse>>(`/workspaces/${workspaceId}/registry/repository/tags/delete`, {
       repository: repo, tags, dry_run: dryRun,
     }),
+  /** The platform retention rule on this workspace alone; dry_run deletes nothing. */
+  runWorkspaceRetention: (workspaceId: number, dryRun: boolean) =>
+    api.post<ApiResponse<RetentionWorkspaceReport>>(`/workspaces/${workspaceId}/registry/retention/run`, { dry_run: dryRun }),
   /** Picks tags by rule; deletes nothing. */
   selectTags: (workspaceId: number, repo: string, rule: { keep_newest?: number; older_than_days?: number }) =>
     api.post<ApiResponse<TagSelection>>(`/workspaces/${workspaceId}/registry/repository/tags/select`, {

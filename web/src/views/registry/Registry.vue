@@ -9,11 +9,13 @@ import {
   type RegistryUsage,
   type RetentionOverride,
   type RetentionPolicy,
+  type RetentionWorkspaceReport,
 } from '@/api/registry'
 import { useWorkspaceStore } from '@/stores/workspace'
 import { useNotificationStore } from '@/stores/notification'
 import { usePagination } from '@/composables/usePagination'
 import Pagination from '@/components/Pagination.vue'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import { copyText } from '@/utils/clipboard'
 import { formatBytes } from '@/utils/bytes'
 import { relativeTime } from '@/utils/time'
@@ -67,6 +69,49 @@ const usagePercent = computed(() =>
 )
 const usedText = computed(() => (usage.value?.total_bytes ? formatBytes(usage.value.total_bytes) : '0 B'))
 const usageBarClass = computed(() => (usagePercent.value >= 95 ? 'bar-danger' : usagePercent.value >= 80 ? 'bar-warning' : ''))
+const quotaSourceText = computed(() => {
+  const u = usage.value
+  if (!u || u.quota_bytes <= 0) return ''
+  if (u.quota_source === 'plan') return t('registry.quotaFromPlan', { plan: u.quota_plan })
+  if (u.quota_source === 'override') return t('registry.quotaFromWorkspace')
+  return ''
+})
+const quotaState = computed<'reached' | 'near' | ''>(() => {
+  const u = usage.value
+  if (!u || u.quota_bytes <= 0) return ''
+  if (u.total_bytes >= u.quota_bytes) return 'reached'
+  return usagePercent.value >= 80 ? 'near' : ''
+})
+
+const canFreeSpace = computed(() => ws.isWorkspaceAdmin && !!info.value?.delete_enabled && !!retention.value && quotaState.value !== '')
+const freeSpace = ref<RetentionWorkspaceReport | null>(null)
+const freeSpaceBusy = ref(false)
+async function previewFreeSpace() {
+  if (!wsId.value) return
+  freeSpaceBusy.value = true
+  try {
+    freeSpace.value = (await registryApi.runWorkspaceRetention(wsId.value, true)).data.data
+  } catch (e) {
+    notify.apiError(e)
+  } finally {
+    freeSpaceBusy.value = false
+  }
+}
+async function confirmFreeSpace() {
+  if (!wsId.value || !freeSpace.value?.count) return
+  freeSpaceBusy.value = true
+  try {
+    const rep = (await registryApi.runWorkspaceRetention(wsId.value, false)).data.data
+    freeSpace.value = null
+    notify.success(t('registry.freeSpaceDone', { n: rep.count }))
+    loadUsage()
+    goToPage(pageable.value.current_page)
+  } catch (e) {
+    notify.apiError(e)
+  } finally {
+    freeSpaceBusy.value = false
+  }
+}
 
 // The first read walks the registry, so it never blocks the repository list.
 let usageRetry: ReturnType<typeof setTimeout> | undefined
@@ -219,6 +264,19 @@ watch(wsId, async () => {
             </div>
             <div v-if="usage.quota_bytes > 0" class="usage-bar" role="progressbar" :aria-valuenow="Math.round(usagePercent)" aria-valuemin="0" aria-valuemax="100">
               <div class="usage-fill" :class="usageBarClass" :style="{ width: `${usagePercent}%` }"></div>
+            </div>
+            <p v-if="quotaSourceText" class="text-muted text-sm usage-source">{{ quotaSourceText }}</p>
+            <p v-if="usage.push_disabled" class="text-sm quota-note text-warning">
+              <span class="mdi mdi-upload-off-outline"></span>
+              {{ usage.quota_source === 'plan' ? $t('registry.pushDisabledPlan', { plan: usage.quota_plan }) : $t('registry.pushDisabledWorkspace') }}
+            </p>
+            <div v-else-if="quotaState" class="quota-note" :class="quotaState === 'reached' ? 'text-danger' : 'text-warning'">
+              <p class="text-sm">
+                <span class="mdi mdi-alert-outline"></span>
+                {{ quotaState === 'reached' ? $t('registry.quotaReached') : $t('registry.quotaNear') }}
+              </p>
+              <button v-if="canFreeSpace" class="btn btn-secondary btn-sm" :disabled="freeSpaceBusy" @click="previewFreeSpace">
+                <span class="mdi mdi-broom" :class="{ 'mdi-spin': freeSpaceBusy && !freeSpace }"></span>{{ $t('registry.freeSpace') }}</button>
             </div>
             <p class="text-muted text-sm usage-hint">{{ $t('registry.usageReclaimHint') }}</p>
             <div v-if="retention?.platform.enabled" class="retention">
@@ -377,10 +435,36 @@ watch(wsId, async () => {
       </template>
     </template>
 
+    <ConfirmDialog
+      :open="!!freeSpace"
+      :title="$t('registry.freeSpaceTitle')"
+      :message="freeSpace?.count ? $t('registry.freeSpaceWould', { n: freeSpace.count, size: formatBytes(freeSpace.freed_bytes) }) : $t('registry.freeSpaceNothing')"
+      :confirm-label="$t('action.delete')"
+      variant="danger"
+      :busy="freeSpaceBusy"
+      :confirm-disabled="!freeSpace?.count"
+      @confirm="confirmFreeSpace"
+      @cancel="freeSpace = null"
+    >
+      <template v-if="freeSpace">
+        <p class="text-muted text-sm">{{ $t('registry.freeSpaceRule', { n: freeSpace.keep, days: retention?.platform.min_age_days ?? 0 }) }}</p>
+        <ul v-if="freeSpace.repositories.length" class="free-space-list text-sm">
+          <li v-for="r in freeSpace.repositories" :key="r.repository">
+            <code class="mono">{{ r.repository }}</code>: {{ r.count }}
+            <span v-if="r.tags?.length" class="text-muted">({{ r.tags.slice(0, 6).join(', ') }}<template v-if="r.count > 6">, …</template>)</span>
+            <span v-if="r.error" class="text-danger"> — {{ r.error }}</span>
+          </li>
+        </ul>
+      </template>
+    </ConfirmDialog>
   </div>
 </template>
 
 <style scoped>
+.usage-source { margin: 6px 0 0; }
+.quota-note { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0 0; }
+.quota-note p { margin: 0; }
+.free-space-list { margin: 10px 0 0; padding-left: 18px; }
 .page-header { display: flex; align-items: center; gap: 12px; }
 .host-pill {
   padding: 4px 10px; border-radius: var(--radius); background: var(--bg-tertiary);

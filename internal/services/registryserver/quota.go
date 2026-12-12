@@ -21,6 +21,7 @@ package registryserver
 
 import (
 	"context"
+	"fmt"
 	"sort"
 	"strings"
 	"sync"
@@ -48,22 +49,27 @@ type usageCache struct {
 	index   map[uint]*usageIndex
 	dirty   map[uint]time.Time // last push or delete
 	refresh map[uint]bool      // in-flight refresh guard
-	quotaMB int                // last-seen quota (0 = unlimited)
+	quotaMB int                // last-seen platform quota (0 = unlimited)
 	quotaAt time.Time
+	quotas  map[uint]cachedQuota
 	nowFn   func() time.Time
 }
 
 func newUsageCache() *usageCache {
 	return &usageCache{
 		index: map[uint]*usageIndex{}, dirty: map[uint]time.Time{}, refresh: map[uint]bool{},
-		nowFn: time.Now,
+		quotas: map[uint]cachedQuota{}, nowFn: time.Now,
 	}
 }
 
 // Usage is a workspace's registry storage, deduplicated by blob.
 type Usage struct {
-	TotalBytes   int64       `json:"total_bytes"`
-	QuotaBytes   int64       `json:"quota_bytes"` // 0 = unlimited
+	TotalBytes int64 `json:"total_bytes"`
+	QuotaBytes int64 `json:"quota_bytes"` // 0 = unlimited, or pushes disabled
+	// QuotaSource is platform, plan or override.
+	QuotaSource  string      `json:"quota_source"`
+	QuotaPlan    string      `json:"quota_plan,omitempty"`
+	PushDisabled bool        `json:"push_disabled"`
 	Repositories []RepoUsage `json:"repositories"`
 	ComputedAt   *time.Time  `json:"computed_at,omitempty"`
 	// Stale means a refresh is running and the numbers are from ComputedAt.
@@ -92,9 +98,7 @@ func (s *Service) Usage(ctx context.Context, workspaceID uint) (*Usage, error) {
 	}
 	out := idx.usage()
 	out.Stale = stale
-	if mb := s.quotaMB(); mb > 0 {
-		out.QuotaBytes = int64(mb) * 1024 * 1024
-	}
+	s.WorkspaceQuota(workspaceID).ApplyTo(out)
 	return out, nil
 }
 
@@ -106,6 +110,7 @@ func (s *Service) CachedUsage(workspaceID uint) *Usage {
 	}
 	out := idx.usage()
 	out.Stale = stale
+	s.WorkspaceQuota(workspaceID).ApplyTo(out)
 	return out
 }
 
@@ -130,21 +135,32 @@ func (s *Service) NamespaceUsageBytes(ctx context.Context, workspaceID uint) (in
 	return idx.total(), nil
 }
 
-// Fail-open: a stale entry triggers an async refresh and returns false, so pushes never wait on a registry walk.
-func (s *Service) quotaExceeded(workspaceID uint) bool {
-	if s.usage == nil || s.reg == nil {
-		return false
+// PushRefusal is why a push would be refused now, or empty; fail-open on a stale index, so pushes never wait on a walk.
+func (s *Service) PushRefusal(workspaceID uint) string {
+	if s == nil || s.usage == nil || s.reg == nil {
+		return ""
 	}
-	quotaMB := s.quotaMB()
-	if quotaMB <= 0 {
-		return false // unlimited
+	q := s.WorkspaceQuota(workspaceID)
+	if q.MB < 0 {
+		return ""
+	}
+	if q.MB == 0 {
+		if q.Source == quotaSourcePlan {
+			return fmt.Sprintf("registry pushes are not included in plan %s", q.Plan)
+		}
+		return "registry pushes are disabled for this workspace"
 	}
 	idx, _ := s.cachedIndex(workspaceID)
 	// A pending push doesn't make the last count useless, or steady pushing would never be refused.
 	if idx == nil || s.usage.nowFn().Sub(idx.at) >= usageTTL {
-		return false
+		return ""
 	}
-	return idx.total() >= int64(quotaMB)*1024*1024
+	used, limit := idx.total(), int64(q.MB)*1024*1024
+	if used < limit {
+		return ""
+	}
+	return fmt.Sprintf("registry storage quota exceeded (%s of %s, %s): delete tags or run retention",
+		formatSize(used), formatSize(limit), q.describe())
 }
 
 // cachedIndex reports the index and whether it is stale, starting a background refresh when it is.
@@ -350,8 +366,101 @@ func sumBlobs(m map[string]int64) int64 {
 	return total
 }
 
-// QuotaMB is the per-workspace registry quota; 0 means none.
-func (s *Service) QuotaMB() int { return s.quotaMB() }
+const (
+	quotaSourcePlatform = "platform"
+	quotaSourcePlan     = "plan"
+	quotaSourceOverride = "override"
+)
+
+// Quota is a workspace's registry storage quota in MB: below 0 unlimited, 0 no pushes.
+type Quota struct {
+	MB     int
+	Source string
+	Plan   string
+}
+
+func (q Quota) describe() string {
+	switch q.Source {
+	case quotaSourcePlan:
+		return "plan " + q.Plan
+	case quotaSourceOverride:
+		return "workspace quota"
+	default:
+		return "platform quota"
+	}
+}
+
+func (q Quota) ApplyTo(u *Usage) {
+	u.QuotaSource, u.QuotaPlan, u.PushDisabled = q.Source, q.Plan, q.MB == 0
+	if q.Source != quotaSourcePlan {
+		u.QuotaPlan = ""
+	}
+	if q.MB > 0 {
+		u.QuotaBytes = int64(q.MB) * 1024 * 1024
+	}
+}
+
+// QuotaResolver answers a plan or override quota; ok false leaves the platform quota.
+type QuotaResolver func(workspaceID uint) (mb int, source, plan string, ok bool)
+
+type cachedQuota struct {
+	q  Quota
+	at time.Time
+}
+
+func (s *Service) SetQuotaResolver(r QuotaResolver) { s.quotaFor = r }
+
+// WorkspaceQuota is cached for a minute per workspace, since every push token asks for it.
+func (s *Service) WorkspaceQuota(workspaceID uint) Quota {
+	if s.usage == nil {
+		return Quota{MB: -1, Source: quotaSourcePlatform}
+	}
+	c := s.usage
+	c.mu.Lock()
+	if e, ok := c.quotas[workspaceID]; ok && c.nowFn().Sub(e.at) < time.Minute {
+		c.mu.Unlock()
+		return e.q
+	}
+	c.mu.Unlock()
+
+	q := Quota{MB: s.quotaMB(), Source: quotaSourcePlatform}
+	if q.MB <= 0 {
+		q.MB = -1
+	}
+	if s.quotaFor != nil {
+		if mb, source, plan, ok := s.quotaFor(workspaceID); ok {
+			q = Quota{MB: mb, Source: source, Plan: plan}
+		}
+	}
+	c.mu.Lock()
+	c.quotas[workspaceID] = cachedQuota{q: q, at: c.nowFn()}
+	c.mu.Unlock()
+	return q
+}
+
+func formatSize(b int64) string {
+	const unit = 1024
+	if b < unit {
+		return fmt.Sprintf("%d B", b)
+	}
+	div, exp := int64(unit), 0
+	for n := b / unit; n >= unit && exp < 4; n /= unit {
+		div *= unit
+		exp++
+	}
+	return fmt.Sprintf("%.1f %cB", float64(b)/float64(div), "KMGTP"[exp])
+}
+
+// ForgetQuotas drops cached quotas so a settings, plan or override change applies to the next push.
+func (s *Service) ForgetQuotas() {
+	if s.usage == nil {
+		return
+	}
+	s.usage.mu.Lock()
+	s.usage.quotaAt = time.Time{}
+	s.usage.quotas = map[uint]cachedQuota{}
+	s.usage.mu.Unlock()
+}
 
 // Cached briefly so the hot path avoids a DB read per request.
 func (s *Service) quotaMB() int {

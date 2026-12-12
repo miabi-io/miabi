@@ -221,9 +221,30 @@ async function loadUsage() {
   }
 }
 const usageTotal = computed(() => (usage.value?.workspaces ?? []).reduce((sum, w) => sum + w.total_bytes, 0))
-function quotaShare(bytes: number): string {
-  const q = usage.value?.quota_bytes ?? 0
-  return q > 0 ? `${Math.round((bytes / q) * 100)}%` : '—'
+type UsageRow = AdminRegistryUsage['workspaces'][number]
+const usageSort = ref<'used' | 'percent'>('used')
+const overQuotaOnly = ref(false)
+function quotaPercent(w: UsageRow): number {
+  return w.quota_bytes > 0 ? (w.total_bytes / w.quota_bytes) * 100 : -1
+}
+const usageRows = computed(() => {
+  let rows = [...(usage.value?.workspaces ?? [])]
+  if (overQuotaOnly.value) rows = rows.filter((w) => !w.pending && w.quota_bytes > 0 && w.total_bytes >= w.quota_bytes)
+  if (usageSort.value === 'percent') rows.sort((a, b) => quotaPercent(b) - quotaPercent(a))
+  return rows
+})
+function quotaLabel(w: UsageRow): string {
+  if (w.push_disabled) return 'No pushes'
+  return w.quota_bytes > 0 ? fmtBytes(w.quota_bytes) : 'Unlimited'
+}
+function quotaSourceLabel(w: UsageRow): string {
+  if (w.quota_source === 'plan') return `Plan ${w.quota_plan}`
+  if (w.quota_source === 'override') return 'Workspace override'
+  return 'Platform'
+}
+function percentClass(w: UsageRow): string {
+  const p = quotaPercent(w)
+  return p >= 100 ? 'text-danger' : p >= 80 ? 'text-warning' : ''
 }
 
 const statusLabel = computed(() => {
@@ -584,27 +605,37 @@ onBeforeUnmount(() => { if (poll) clearInterval(poll); clearTimeout(usageRetry);
           <div>
             <h2>Usage by workspace</h2>
             <p class="section-note" style="margin: 2px 0 0">
-              {{ fmtBytes(usageTotal) }} referenced in total<template v-if="usage?.quota_bytes">, against a
-              {{ fmtBytes(usage.quota_bytes) }} quota per workspace</template>. Layers shared between workspaces count
-              once per workspace, so the disk holds less than the sum.
+              {{ fmtBytes(usageTotal) }} referenced in total<template v-if="usage?.quota_bytes">; the platform quota is
+              {{ fmtBytes(usage.quota_bytes) }} per workspace unless a plan or override sets another</template>. Layers shared
+              between workspaces count once per workspace, so the disk holds less than the sum.
             </p>
           </div>
-          <button class="btn btn-secondary btn-sm" :disabled="usageLoading" @click="loadUsage">
-            <span class="mdi mdi-refresh" :class="{ 'mdi-spin': usageLoading }"></span> Refresh
-          </button>
+          <div class="usage-actions">
+            <label class="checkbox-label text-sm"><input v-model="overQuotaOnly" type="checkbox" /> Over quota only</label>
+            <select v-model="usageSort" class="form-select form-select-sm" aria-label="Sort workspaces">
+              <option value="used">Most used</option>
+              <option value="percent">Fullest</option>
+            </select>
+            <button class="btn btn-secondary btn-sm" :disabled="usageLoading" @click="loadUsage">
+              <span class="mdi mdi-refresh" :class="{ 'mdi-spin': usageLoading }"></span> Refresh
+            </button>
+          </div>
         </div>
         <div v-if="!usage" class="card-body"><span class="spinner"></span></div>
         <div v-else-if="usage.workspaces.length === 0" class="card-body text-muted">No workspace has pushed an image yet.</div>
         <div v-else class="table-wrapper">
           <table>
             <thead>
-              <tr><th>Workspace</th><th>Used</th><th>Of quota</th><th>Repositories</th><th>Counted</th></tr>
+              <tr><th>Workspace</th><th>Used</th><th>Quota</th><th>Of quota</th><th>Quota from</th><th>Repositories</th><th>Counted</th></tr>
             </thead>
             <tbody>
-              <tr v-for="w in usage.workspaces" :key="w.workspace_id">
+              <tr v-if="usageRows.length === 0"><td colspan="7" class="text-muted">No workspace is over its quota.</td></tr>
+              <tr v-for="w in usageRows" :key="w.workspace_id">
                 <td><router-link :to="`/admin/workspaces/${w.workspace_id}`">{{ w.workspace }}</router-link></td>
                 <td>{{ w.pending ? 'Counting…' : w.total_bytes ? fmtBytes(w.total_bytes) : '0 B' }}</td>
-                <td>{{ w.pending ? '—' : quotaShare(w.total_bytes) }}</td>
+                <td>{{ quotaLabel(w) }}</td>
+                <td :class="percentClass(w)">{{ w.pending || quotaPercent(w) < 0 ? '—' : `${Math.round(quotaPercent(w))}%` }}</td>
+                <td class="text-muted">{{ quotaSourceLabel(w) }}</td>
                 <td>{{ w.pending ? '—' : w.repositories }}</td>
                 <td class="text-muted">{{ w.computed_at ? relativeTime(w.computed_at) : '—' }}</td>
               </tr>
@@ -787,6 +818,7 @@ onBeforeUnmount(() => { if (poll) clearInterval(poll); clearTimeout(usageRetry);
 .subtitle { margin: 4px 0 0; }
 .tabs { margin-bottom: 16px; }
 .usage-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.usage-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
 tr.clickable { cursor: pointer; }
 tr.clickable:hover { background: var(--bg-tertiary); }
 .actions { display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap; }

@@ -3826,7 +3826,9 @@
       "storage": "Storage totale",
       "storageDesc": "Volumi complessivi + volumi di dati delle istanze DB.",
       "volumes": "Volumi",
-      "volumesDesc": "Volumi persistenti gestiti."
+      "volumesDesc": "Volumi persistenti gestiti.",
+      "registry": "Storage del registry",
+      "registryDesc": "Immagini nel registry del workspace. Vuoto segue la quota della piattaforma."
     },
     "general": "Generale",
     "inactive": "inattivo",
@@ -3886,7 +3888,11 @@
       "requireHint": "Un’applicazione che non ha ancora un limite di CPU o di memoria dopo l’applicazione dei valori predefiniti viene rifiutata.",
       "requireSuggest": "Questo piano limita CPU o memoria, ma le applicazioni senza limiti non vengono conteggiate in questi totali. Valuta di richiedere i limiti o di impostare valori predefiniti."
     },
-    "managedByConsole": "Questo piano è gestito da Miabi Console: nome, limiti, funzionalità e dimensioni dei database vengono impostati lì e le modifiche apportate qui a questi campi vengono scartate. Posizionamento, classi di storage e runner restano modificabili su questa istanza."
+    "managedByConsole": "Questo piano è gestito da Miabi Console: nome, limiti, funzionalità e dimensioni dei database vengono impostati lì e le modifiche apportate qui a questi campi vengono scartate. Posizionamento, classi di storage e runner restano modificabili su questa istanza.",
+    "registryFollows": "Segue la quota della piattaforma: {quota}",
+    "registryFollowsNone": "Segue la quota della piattaforma: nessuna",
+    "registryNoPushes": "Nessun push",
+    "registryPlaceholder": "Quota della piattaforma"
   },
   "plans": {
     "active": "attivo",
@@ -4238,7 +4244,19 @@
     "seeAllTags": "Vedi tutti i {n} tag →",
     "tagCountMatching": "{n} tag corrispondente | {n} tag corrispondenti",
     "noTagMatch": "Nessun tag corrisponde a «{query}»",
-    "builtForApp": "compilata per {app}"
+    "builtForApp": "compilata per {app}",
+    "quotaFromPlan": "Quota del piano {plan}",
+    "quotaFromWorkspace": "Quota impostata per questo workspace",
+    "quotaReached": "Quota raggiunta: i push vengono rifiutati finché non si libera spazio.",
+    "quotaNear": "Quasi pieno: i push verranno rifiutati al raggiungimento della quota.",
+    "pushDisabledPlan": "Il piano {plan} non include i push nel registry. Le immagini già presenti si possono ancora scaricare.",
+    "pushDisabledWorkspace": "I push nel registry sono disattivati per questo workspace. Le immagini già presenti si possono ancora scaricare.",
+    "freeSpace": "Libera spazio",
+    "freeSpaceTitle": "Libera spazio nel registry",
+    "freeSpaceRule": "Applica la regola di conservazione della piattaforma: ogni repository mantiene le sue {n} immagini più recenti, e le immagini con meno di {days} giorni, in uso, delle release recenti o con un tag protetto vengono sempre mantenute.",
+    "freeSpaceWould": "Tag da eliminare: {n}, liberando circa {size}.",
+    "freeSpaceNothing": "Niente da eliminare: ogni repository rispetta la regola di conservazione.",
+    "freeSpaceDone": "Tag eliminati: {n}. Lo spazio su disco viene recuperato alla prossima pulizia notturna."
   },
   "releases": {
     "active": "attiva",

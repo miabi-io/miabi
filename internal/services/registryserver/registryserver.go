@@ -93,6 +93,8 @@ type Service struct {
 	catalog Catalog
 	// classes places the filesystem driver's volume on a storage class. nil keeps it in Docker's data root.
 	classes StorageClasses
+	// quotaFor resolves plan and override quotas; nil leaves every workspace on the platform quota.
+	quotaFor QuotaResolver
 }
 
 // StorageClasses resolves and prepares the storage class the registry's data volume lands on.
@@ -284,6 +286,7 @@ func (s *Service) Save(in SaveInput) (*models.RegistrySettings, error) {
 	if err := s.repo.Upsert(st); err != nil {
 		return nil, err
 	}
+	s.ForgetQuotas()
 	// Return the env-layered view so the caller renders the effective configuration.
 	s.applyEnvConfig(st)
 	st.S3SecretSet = st.S3SecretKeyEnc != ""

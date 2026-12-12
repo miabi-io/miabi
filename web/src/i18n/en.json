@@ -3826,7 +3826,9 @@
       "storage": "Total storage",
       "storageDesc": "Aggregate volumes + DB instance data volumes.",
       "volumes": "Volumes",
-      "volumesDesc": "Managed persistent volumes."
+      "volumesDesc": "Managed persistent volumes.",
+      "registry": "Registry storage",
+      "registryDesc": "Images in the workspace registry. Blank follows the platform quota."
     },
     "general": "General",
     "inactive": "inactive",
@@ -3886,7 +3888,11 @@
       "requireHint": "An app that still has no CPU or memory limit after the defaults are applied is refused.",
       "requireSuggest": "This plan caps CPU or memory, but apps without limits don't count toward those totals. Consider requiring limits or setting defaults."
     },
-    "managedByConsole": "Miabi Console manages this plan: its name, limits, capabilities and database sizes are set there, and changes made here to them are discarded. Placement, storage classes and runners stay editable on this instance."
+    "managedByConsole": "Miabi Console manages this plan: its name, limits, capabilities and database sizes are set there, and changes made here to them are discarded. Placement, storage classes and runners stay editable on this instance.",
+    "registryFollows": "Follows the platform quota: {quota}",
+    "registryFollowsNone": "Follows the platform quota: none set",
+    "registryNoPushes": "No pushes",
+    "registryPlaceholder": "Platform quota"
   },
   "plans": {
     "active": "active",
@@ -4238,7 +4244,19 @@
     "seeAllTags": "See all {n} tags →",
     "tagCountMatching": "{n} tag matching | {n} tags matching",
     "noTagMatch": "No tag matches “{query}”",
-    "builtForApp": "built for {app}"
+    "builtForApp": "built for {app}",
+    "quotaFromPlan": "Quota of the {plan} plan",
+    "quotaFromWorkspace": "Quota set for this workspace",
+    "quotaReached": "Quota reached: pushes are refused until space is freed.",
+    "quotaNear": "Nearly full: pushes are refused once the quota is reached.",
+    "pushDisabledPlan": "The {plan} plan does not include registry pushes. Images already here can still be pulled.",
+    "pushDisabledWorkspace": "Registry pushes are disabled for this workspace. Images already here can still be pulled.",
+    "freeSpace": "Free space",
+    "freeSpaceTitle": "Free registry space",
+    "freeSpaceRule": "Applies the platform retention rule: each repository keeps its newest {n} images, and images younger than {days} days, in use, from recent releases or with a protected tag are always kept.",
+    "freeSpaceWould": "Tags to delete: {n}, freeing about {size}.",
+    "freeSpaceNothing": "Nothing to delete: every repository is within the retention rule.",
+    "freeSpaceDone": "Tags deleted: {n}. The disk space comes back at the next nightly cleanup."
   },
   "releases": {
     "active": "active",

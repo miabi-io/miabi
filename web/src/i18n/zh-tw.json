@@ -3826,7 +3826,9 @@
       "storage": "總儲存空間",
       "storageDesc": "磁碟區與資料庫執行個體資料磁碟區的總量。",
       "volumes": "磁碟區",
-      "volumesDesc": "受管理的永續性磁碟區。"
+      "volumesDesc": "受管理的永續性磁碟區。",
+      "registry": "映像檔儲存庫空間",
+      "registryDesc": "工作區映像檔儲存庫中的映像檔。留空則沿用平台配額。"
     },
     "general": "一般",
     "inactive": "未啟用",
@@ -3886,7 +3888,11 @@
       "requireHint": "套用預設值後仍未設定 CPU 或記憶體限制的應用程式將被拒絕。",
       "requireSuggest": "此方案限制了 CPU 或記憶體，但未設定限制的應用程式不會計入這些總量。建議要求設定限制或設定預設值。"
     },
-    "managedByConsole": "此方案由 Miabi Console 管理：其名稱、限制、功能與資料庫規格均在該處設定，在此對這些項目所做的變更將被捨棄。放置、儲存類別與 Runner 仍可在此執行個體上編輯。"
+    "managedByConsole": "此方案由 Miabi Console 管理：其名稱、限制、功能與資料庫規格均在該處設定，在此對這些項目所做的變更將被捨棄。放置、儲存類別與 Runner 仍可在此執行個體上編輯。",
+    "registryFollows": "沿用平台配額：{quota}",
+    "registryFollowsNone": "沿用平台配額：未設定",
+    "registryNoPushes": "禁止推送",
+    "registryPlaceholder": "平台配額"
   },
   "plans": {
     "active": "啟用中",
@@ -4238,7 +4244,19 @@
     "seeAllTags": "查看全部 {n} 個標籤 →",
     "tagCountMatching": "{n} 個符合的標籤 | {n} 個符合的標籤",
     "noTagMatch": "沒有符合「{query}」的標籤",
-    "builtForApp": "為 {app} 建置"
+    "builtForApp": "為 {app} 建置",
+    "quotaFromPlan": "{plan} 方案的配額",
+    "quotaFromWorkspace": "為此工作區設定的配額",
+    "quotaReached": "已達配額：釋放空間之前，推送會遭拒。",
+    "quotaNear": "即將用滿：達到配額後推送會遭拒。",
+    "pushDisabledPlan": "{plan} 方案不包含映像檔儲存庫推送。現有映像檔仍可拉取。",
+    "pushDisabledWorkspace": "此工作區已停用映像檔儲存庫推送。現有映像檔仍可拉取。",
+    "freeSpace": "釋放空間",
+    "freeSpaceTitle": "釋放映像檔儲存庫空間",
+    "freeSpaceRule": "套用平台的保留規則：每個儲存庫保留最新的 {n} 個映像檔；未滿 {days} 天、使用中、屬於近期版本或帶有受保護標籤的映像檔一律保留。",
+    "freeSpaceWould": "待刪除標籤：{n} 個，約釋放 {size}。",
+    "freeSpaceNothing": "無需刪除：每個儲存庫都符合保留規則。",
+    "freeSpaceDone": "已刪除標籤：{n} 個。磁碟空間將在下次夜間清理時回收。"
   },
   "releases": {
     "active": "使用中",

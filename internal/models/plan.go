@@ -98,17 +98,19 @@ type Plan struct {
 	MaxGPUs                   int     `json:"max_gpus" gorm:"not null;default:0"`
 	MaxDatabaseCPUCores       int     `json:"max_database_cpu_cores" gorm:"not null;default:-1"` // database budget, apart from the apps'
 	MaxDatabaseMemoryMB       int     `json:"max_database_memory_mb" gorm:"not null;default:-1"` // -1 by default: older plans stay unchanged
-	AllowCustomTLS            bool    `json:"allow_custom_tls" gorm:"not null;default:false"`
-	AllowPrivilegedHostMounts bool    `json:"allow_privileged_host_mounts" gorm:"not null;default:false"`
-	AllowShellExec            bool    `json:"allow_shell_exec" gorm:"not null;default:false"`
-	AllowSharedStorage        bool    `json:"allow_shared_storage" gorm:"not null;default:false"`
-	AllowDNSProviders         bool    `json:"allow_dns_providers" gorm:"not null;default:false"`
-	AllowCustomLabels         bool    `json:"allow_custom_labels" gorm:"not null;default:false"`
-	AllowPlatformRunners      bool    `json:"allow_platform_runners" gorm:"not null;default:false"`
-	AllowCustomBuilder        bool    `json:"allow_custom_builder" gorm:"not null;default:false"`
-	SecurityProfile           string  `json:"security_profile" gorm:"not null;default:'default'"`
-	AllowOfficialImageUser    bool    `json:"allow_official_image_user" gorm:"not null;default:false"`
-	AllowGPU                  bool    `json:"allow_gpu" gorm:"not null;default:false"`
+	// Nil falls back to the platform per-workspace registry quota.
+	MaxRegistryStorageMB      *int   `json:"max_registry_storage_mb"`
+	AllowCustomTLS            bool   `json:"allow_custom_tls" gorm:"not null;default:false"`
+	AllowPrivilegedHostMounts bool   `json:"allow_privileged_host_mounts" gorm:"not null;default:false"`
+	AllowShellExec            bool   `json:"allow_shell_exec" gorm:"not null;default:false"`
+	AllowSharedStorage        bool   `json:"allow_shared_storage" gorm:"not null;default:false"`
+	AllowDNSProviders         bool   `json:"allow_dns_providers" gorm:"not null;default:false"`
+	AllowCustomLabels         bool   `json:"allow_custom_labels" gorm:"not null;default:false"`
+	AllowPlatformRunners      bool   `json:"allow_platform_runners" gorm:"not null;default:false"`
+	AllowCustomBuilder        bool   `json:"allow_custom_builder" gorm:"not null;default:false"`
+	SecurityProfile           string `json:"security_profile" gorm:"not null;default:'default'"`
+	AllowOfficialImageUser    bool   `json:"allow_official_image_user" gorm:"not null;default:false"`
+	AllowGPU                  bool   `json:"allow_gpu" gorm:"not null;default:false"`
 	// Defaults on so existing plans keep the runtime they always had.
 	AllowServiceRuntime bool `json:"allow_service_runtime" gorm:"not null;default:true"`
 	// RequireResourceLimits refuses apps still without limits so they cannot slip past the plan totals.
@@ -144,6 +146,7 @@ type WorkspaceQuota struct {
 	MaxGPUs                   *int           `json:"max_gpus,omitempty" min:"-1"`
 	MaxDatabaseCPUCores       *int           `json:"max_database_cpu_cores,omitempty" min:"-1"`
 	MaxDatabaseMemoryMB       *int           `json:"max_database_memory_mb,omitempty" min:"-1"`
+	MaxRegistryStorageMB      *int           `json:"max_registry_storage_mb,omitempty" min:"-1"`
 	AllowCustomTLS            *bool          `json:"allow_custom_tls,omitempty"`
 	AllowPrivilegedHostMounts *bool          `json:"allow_privileged_host_mounts,omitempty"`
 	AllowShellExec            *bool          `json:"allow_shell_exec,omitempty"`

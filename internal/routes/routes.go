@@ -1027,6 +1027,7 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 	storageClassService.AddPlatformUser(registryServerService)
 	// Holds a pipeline's app-bound registry token to that app's own repository.
 	registryServerService.SetApps(appRepo)
+	registryServerService.SetQuotaResolver(quotaService.RegistryQuota)
 	gitRepoRepo := repositories.NewGitRepoRepository(db)
 	gitRepoService := gitrepo.NewService(gitRepoRepo)
 	gitRepoService.SetSecrets(secretService) // same vault-reference support as registries
@@ -1449,6 +1450,9 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 		}
 	}
 
+	adminPlanHandler := handlers.NewPlanHandler(planRepo, quotaOverrideRepo, workspaceRepo, databaseSizeRepo, repositories.NewRunnerRepository(db), ee, auditLogger)
+	adminPlanHandler.OnChange(registryServerService.ForgetQuotas)
+
 	// A typed nil would read as a running allocator.
 	var poolStats handlers.PoolStats
 	if subnetAllocator != nil {
@@ -1555,7 +1559,7 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 			register:            handlers.NewRegisterHandler(registrationService, authService, userRepo, platformMailer, auditLogger),
 			update:              handlers.NewUpdateHandler(updateService),
 			telemetry:           handlers.NewTelemetryHandler(telemetryService),
-			adminPlan:           handlers.NewPlanHandler(planRepo, quotaOverrideRepo, workspaceRepo, databaseSizeRepo, repositories.NewRunnerRepository(db), ee, auditLogger),
+			adminPlan:           adminPlanHandler,
 			deploymentCfg:       handlers.NewDeploymentConfigHandler(imageResolver, settingRepo, settingsProvider, auditLogger, ee),
 			adminJob:            handlers.NewAdminJobHandler(cronManager),
 			adminControlManager: handlers.NewAdminControlManagerHandler(controlManager),

@@ -29,6 +29,7 @@ import (
 
 	"github.com/miabi-io/miabi/internal/models"
 	"gorm.io/driver/postgres"
+	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 )
 
@@ -172,5 +173,58 @@ func TestKeepConsoleFields(t *testing.T) {
 	}
 	if edited.Name != "Pro" || edited.MaxApps != 10 || !edited.AllowGPU || !slices.Equal(edited.StorageClasses, []string{"hdd"}) {
 		t.Errorf("after keep: %+v", edited)
+	}
+}
+
+func TestNullableRegistryQuotaSyncs(t *testing.T) {
+	schema, err := (&Service{}).PlanSchema()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(schema.Limits, "max_registry_storage_mb") {
+		t.Fatalf("schema limits %v miss the nullable registry quota", schema.Limits)
+	}
+	p := &models.Plan{}
+	before, err := ToPlan(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := before.Limits["max_registry_storage_mb"]; ok {
+		t.Error("an unset registry quota must stay out of limits, so existing plans keep their hash")
+	}
+	ignored, err := applyPlanPush(p, PlanPush{Name: "Pro", Limits: map[string]int64{"max_registry_storage_mb": 5120}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ignored) != 0 || p.MaxRegistryStorageMB == nil || *p.MaxRegistryStorageMB != 5120 {
+		t.Fatalf("pushed quota = %v, ignored %v", p.MaxRegistryStorageMB, ignored)
+	}
+	if _, ok := applyPlanPush(p, PlanPush{Name: "Pro", Limits: map[string]int64{"max_apps": 3}}); ok != nil || *p.MaxRegistryStorageMB != 5120 {
+		t.Error("a push without the quota must keep it")
+	}
+}
+
+func TestAddOnRaisesThePlatformRegistryQuota(t *testing.T) {
+	db, err := gorm.Open(sqlite.Open("file:"+t.Name()+"?mode=memory&cache=shared"), &gorm.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.AutoMigrate(&models.RegistrySettings{}); err != nil {
+		t.Fatal(err)
+	}
+	plan := Plan{Limits: map[string]int64{"max_apps": 5}}
+	if got := withDelta(limitBase(db, plan, "max_registry_storage_mb"), 1024); got != models.Unlimited {
+		t.Errorf("no platform quota: %d, want unlimited", got)
+	}
+	db.Create(&models.RegistrySettings{PerWorkspaceQuotaMB: 4096})
+	if got := withDelta(limitBase(db, plan, "max_registry_storage_mb"), 1024); got != 5120 {
+		t.Errorf("platform quota plus add-on = %d, want 5120", got)
+	}
+	plan.Limits["max_registry_storage_mb"] = 2048
+	if got := withDelta(limitBase(db, plan, "max_registry_storage_mb"), 1024); got != 3072 {
+		t.Errorf("plan quota plus add-on = %d, want 3072", got)
+	}
+	if got := limitBase(db, plan, "max_volumes"); got != 0 {
+		t.Errorf("an unset ordinary limit counts from %d, want 0", got)
 	}
 }

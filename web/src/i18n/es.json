@@ -3826,7 +3826,9 @@
       "storage": "Almacenamiento total",
       "storageDesc": "Volúmenes + volúmenes de datos de las instancias de BD.",
       "volumes": "Volúmenes",
-      "volumesDesc": "Volúmenes persistentes gestionados."
+      "volumesDesc": "Volúmenes persistentes gestionados.",
+      "registry": "Almacenamiento del registro",
+      "registryDesc": "Imágenes en el registro del espacio de trabajo. Vacío sigue la cuota de la plataforma."
     },
     "general": "General",
     "inactive": "inactivo",
@@ -3886,7 +3888,11 @@
       "requireHint": "Se rechaza una aplicación que siga sin límite de CPU o de memoria después de aplicar los valores predeterminados.",
       "requireSuggest": "Este plan limita la CPU o la memoria, pero las aplicaciones sin límites no cuentan para esos totales. Considera exigir límites o definir valores predeterminados."
     },
-    "managedByConsole": "Miabi Console gestiona este plan: su nombre, sus límites, sus funciones y sus tamaños de base de datos se definen allí, y los cambios que hagas aquí en ellos se descartan. La ubicación de cargas, las clases de almacenamiento y los runners siguen siendo editables en esta instancia."
+    "managedByConsole": "Miabi Console gestiona este plan: su nombre, sus límites, sus funciones y sus tamaños de base de datos se definen allí, y los cambios que hagas aquí en ellos se descartan. La ubicación de cargas, las clases de almacenamiento y los runners siguen siendo editables en esta instancia.",
+    "registryFollows": "Sigue la cuota de la plataforma: {quota}",
+    "registryFollowsNone": "Sigue la cuota de la plataforma: ninguna",
+    "registryNoPushes": "Sin push",
+    "registryPlaceholder": "Cuota de la plataforma"
   },
   "plans": {
     "active": "activo",
@@ -4238,7 +4244,19 @@
     "seeAllTags": "Ver las {n} etiquetas →",
     "tagCountMatching": "{n} etiqueta coincidente | {n} etiquetas coincidentes",
     "noTagMatch": "Ninguna etiqueta coincide con «{query}»",
-    "builtForApp": "compilada para {app}"
+    "builtForApp": "compilada para {app}",
+    "quotaFromPlan": "Cuota del plan {plan}",
+    "quotaFromWorkspace": "Cuota definida para este espacio de trabajo",
+    "quotaReached": "Cuota alcanzada: los push se rechazan hasta que se libere espacio.",
+    "quotaNear": "Casi lleno: los push se rechazarán al alcanzar la cuota.",
+    "pushDisabledPlan": "El plan {plan} no incluye push al registro. Las imágenes que ya están aquí se pueden seguir descargando.",
+    "pushDisabledWorkspace": "Los push al registro están desactivados para este espacio de trabajo. Las imágenes que ya están aquí se pueden seguir descargando.",
+    "freeSpace": "Liberar espacio",
+    "freeSpaceTitle": "Liberar espacio del registro",
+    "freeSpaceRule": "Aplica la regla de retención de la plataforma: cada repositorio conserva sus {n} imágenes más recientes, y siempre se conservan las imágenes con menos de {days} días, en uso, de versiones recientes o con una etiqueta protegida.",
+    "freeSpaceWould": "Etiquetas por eliminar: {n}, liberando unos {size}.",
+    "freeSpaceNothing": "Nada que eliminar: todos los repositorios cumplen la regla de retención.",
+    "freeSpaceDone": "Etiquetas eliminadas: {n}. El espacio en disco se recupera en la próxima limpieza nocturna."
   },
   "releases": {
     "active": "activa",

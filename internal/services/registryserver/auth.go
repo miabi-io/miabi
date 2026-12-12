@@ -118,9 +118,10 @@ func (s *Service) Authorize(in AuthInput) AuthResult {
 	if reason := s.authorizeMountSource(in.URI, ws.ID); reason != "" {
 		return AuthResult{Status: http.StatusForbidden, Reason: reason}
 	}
-	// Soft per-workspace storage quota (push only; non-blocking, cached).
-	if push && s.quotaExceeded(ws.ID) {
-		return AuthResult{Status: http.StatusForbidden, Reason: "workspace registry storage quota exceeded"}
+	if push {
+		if reason := s.PushRefusal(ws.ID); reason != "" {
+			return AuthResult{Status: http.StatusForbidden, Reason: reason}
+		}
 	}
 	if push {
 		s.markDirty(ws.ID)

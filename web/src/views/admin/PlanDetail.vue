@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { adminApi } from '@/api/admin'
 import { clustersApi } from '@/api/clusters'
 import { adminRunnerApi, type Runner } from '@/api/runners'
+import { registryApi } from '@/api/registry'
 import type { Cluster, DatabaseSize, Plan, PlanInput, StorageClass } from '@/api/types'
 import { useNotificationStore } from '@/stores/notification'
 import { useEntitlement } from '@/composables/useEntitlement'
@@ -62,6 +63,23 @@ const computeFields: LimitField[] = [
   { key: 'max_storage_mb', label: 'planDetail.field.storage', desc: 'planDetail.field.storageDesc', unit: 'planDetail.unit.mb' },
   { key: 'max_gpus', label: 'planDetail.field.gpus', desc: 'planDetail.field.gpusDesc', unit: 'planDetail.unit.gpus' },
 ]
+
+const platformRegistryQuotaMb = ref(0)
+registryApi.getSettings().then((r) => { platformRegistryQuotaMb.value = r.data.data.per_workspace_quota_mb ?? 0 }).catch(() => {})
+// Blank stores null, which follows the platform's per-workspace registry quota.
+const registryQuota = computed<number | ''>({
+  get: () => form.value?.max_registry_storage_mb ?? '',
+  set: (v) => { if (form.value) form.value.max_registry_storage_mb = v === '' || v == null ? null : Number(v) },
+})
+const registryQuotaText = computed(() => {
+  const v = form.value?.max_registry_storage_mb
+  if (v == null) {
+    return platformRegistryQuotaMb.value > 0
+      ? t('planDetail.registryFollows', { quota: describe(platformRegistryQuotaMb.value, 'planDetail.unit.mb') })
+      : t('planDetail.registryFollowsNone')
+  }
+  return v === 0 ? t('planDetail.registryNoPushes') : describe(v, 'planDetail.unit.mb')
+})
 
 // The API stores CPU in millicores; the form edits cores like every other CPU field.
 const defaultCpuCores = computed({
@@ -277,6 +295,11 @@ function fmtDate(s?: string): string {
               <label class="form-label">{{ $t(f.label) }} <span v-if="f.unit" class="text-muted">({{ $t(f.unit) }})</span></label>
               <input v-model.number="form[f.key]" type="number" min="-1" class="form-input" />
               <p class="form-hint">{{ $t(f.desc) }} <strong>{{ describe(form[f.key], f.unit) }}</strong></p>
+            </div>
+            <div class="limit-cell">
+              <label class="form-label">{{ $t('planDetail.field.registry') }} <span class="text-muted">({{ $t('planDetail.unit.mb') }})</span></label>
+              <input v-model.number="registryQuota" type="number" min="-1" class="form-input" :placeholder="$t('planDetail.registryPlaceholder')" />
+              <p class="form-hint">{{ $t('planDetail.field.registryDesc') }} <strong>{{ registryQuotaText }}</strong></p>
             </div>
           </div>
 

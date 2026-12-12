@@ -76,16 +76,17 @@ type PlanSchema struct {
 
 // Derived from the plan model so a new limit is offered without touching this code.
 func (s *Service) PlanSchema() (PlanSchema, error) {
-	p, err := ToPlan(&models.Plan{})
+	fields, err := planFields(&models.Plan{})
 	if err != nil {
 		return PlanSchema{}, err
 	}
 	out := PlanSchema{Limits: []string{}, Capabilities: []string{}, Settings: append([]string{}, models.PlanConsoleSettings...)}
-	for k := range p.Limits {
-		out.Limits = append(out.Limits, k)
-	}
-	for k := range p.Capabilities {
-		out.Capabilities = append(out.Capabilities, k)
+	for k, v := range fields {
+		if isLimitField(fields, k) {
+			out.Limits = append(out.Limits, k)
+		} else if _, ok := v.(bool); ok && strings.HasPrefix(k, "allow_") {
+			out.Capabilities = append(out.Capabilities, k)
+		}
 	}
 	sort.Strings(out.Limits)
 	sort.Strings(out.Capabilities)
@@ -174,18 +175,14 @@ func planForKey(tx *gorm.DB, key, name string) (p *models.Plan, created, adopted
 
 // Returns fields not applied: unknown, wrong type, or instance-local.
 func applyPlanPush(p *models.Plan, in PlanPush) ([]string, error) {
-	raw, err := json.Marshal(p)
+	fields, err := planFields(p)
 	if err != nil {
-		return nil, err
-	}
-	var fields map[string]any
-	if err := json.Unmarshal(raw, &fields); err != nil {
 		return nil, err
 	}
 	set := map[string]any{"name": in.Name}
 	ignored := []string{}
 	for k, v := range in.Limits {
-		if _, ok := fields[k].(float64); ok && strings.HasPrefix(k, "max_") {
+		if isLimitField(fields, k) {
 			set[k] = v
 		} else {
 			ignored = append(ignored, k)
@@ -214,6 +211,25 @@ func applyPlanPush(p *models.Plan, in PlanPush) ([]string, error) {
 		return nil, coded(http.StatusBadRequest, "BILLING_INVALID_REQUEST", "a plan setting has the wrong type: "+err.Error())
 	}
 	return ignored, nil
+}
+
+func planFields(p *models.Plan) (map[string]any, error) {
+	raw, err := json.Marshal(p)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]any
+	return fields, json.Unmarshal(raw, &fields)
+}
+
+// A null limit is a nullable one left unset, such as a registry quota that follows the platform's.
+func isLimitField(fields map[string]any, k string) bool {
+	v, known := fields[k]
+	if !known || !strings.HasPrefix(k, "max_") {
+		return false
+	}
+	_, num := v.(float64)
+	return num || v == nil
 }
 
 // planDryRun reports, for each workspace on the plan, the limits the pushed values would break.

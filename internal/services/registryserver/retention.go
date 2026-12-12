@@ -92,13 +92,9 @@ func (s *Service) Retention(ctx context.Context, p RetentionPolicy, dryRun bool,
 	if p.KeepImages < 1 {
 		return nil, ErrBadRule
 	}
-	var keepDigests, keepRefs map[string]bool
-	if s.catalog != nil {
-		var err error
-		if keepDigests, keepRefs, err = s.catalog.RecentReleaseRefs(p.ReleaseWindow); err != nil {
-			// Without the rollback window a run could delete what a rollback needs.
-			return nil, err
-		}
+	keepDigests, keepRefs, err := s.rollbackWindow(p)
+	if err != nil {
+		return nil, err
 	}
 	ids, err := s.Namespaces(ctx)
 	if err != nil {
@@ -118,6 +114,33 @@ func (s *Service) Retention(ctx context.Context, p RetentionPolicy, dryRun bool,
 		out = append(out, rep)
 	}
 	return out, nil
+}
+
+// Without the rollback window a run could delete what a rollback needs, so its error stops the run.
+func (s *Service) rollbackWindow(p RetentionPolicy) (keepDigests, keepRefs map[string]bool, err error) {
+	if s.catalog == nil {
+		return nil, nil, nil
+	}
+	return s.catalog.RecentReleaseRefs(p.ReleaseWindow)
+}
+
+// RetainOne applies the platform rule to one workspace at its own admin's request, so its opt-out does not apply.
+func (s *Service) RetainOne(ctx context.Context, p RetentionPolicy, wsID uint, dryRun bool, now time.Time) (RetentionWorkspaceReport, error) {
+	if p.KeepImages < 1 {
+		return RetentionWorkspaceReport{}, ErrBadRule
+	}
+	keepDigests, keepRefs, err := s.rollbackWindow(p)
+	if err != nil {
+		return RetentionWorkspaceReport{}, err
+	}
+	keep := max(p.KeepImages, p.Overrides[wsID].KeepImages)
+	rep := RetentionWorkspaceReport{WorkspaceID: wsID, Keep: keep, Repositories: []RetentionRepoReport{}}
+	opt := pickOptions{keepNewest: keep, olderThanDays: p.MinAgeDays, keepDigests: keepDigests, keepRefs: keepRefs, keepPatterns: p.ProtectedTags}
+	s.retainWorkspace(ctx, wsID, opt, dryRun, now, &rep)
+	if !dryRun && rep.Count > 0 {
+		metrics.RegistryRetentionDeleted(rep.Count)
+	}
+	return rep, nil
 }
 
 func (s *Service) retainWorkspace(ctx context.Context, wsID uint, opt pickOptions, dryRun bool, now time.Time, rep *RetentionWorkspaceReport) {
@@ -217,6 +240,19 @@ func (r *RetentionRunner) Start(dryRun bool, trigger string) (*models.RegistryRe
 	}
 	go r.execute(context.Background(), run, policy)
 	return run, nil
+}
+
+// Workspace runs or previews the platform rule on one workspace now, without recording a platform run.
+func (r *RetentionRunner) Workspace(ctx context.Context, wsID uint, dryRun bool) (RetentionWorkspaceReport, error) {
+	p, err := r.store.Policy()
+	if err != nil {
+		return RetentionWorkspaceReport{}, err
+	}
+	overrides, err := r.store.Overrides()
+	if err != nil {
+		return RetentionWorkspaceReport{}, err
+	}
+	return r.svc.RetainOne(ctx, PolicyFrom(p, overrides), wsID, dryRun, r.now())
 }
 
 func (r *RetentionRunner) begin(dryRun bool, trigger string) (*models.RegistryRetentionRun, RetentionPolicy, error) {

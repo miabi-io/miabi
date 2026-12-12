@@ -123,6 +123,26 @@ func TestRetentionOverrides(t *testing.T) {
 	}
 }
 
+func TestRetainOneIgnoresTheOptOutButKeepsMore(t *testing.T) {
+	svc, tags := retentionSvc(t)
+	optedOut := RetentionPolicy{KeepImages: 2, Overrides: map[uint]models.RegistryRetentionOverride{7: {WorkspaceID: 7, Disabled: true}}}
+	rep, err := svc.RetainOne(context.Background(), optedOut, 7, true, ruleNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.Count != 2 || rep.Skipped || len(tags) != 6 {
+		t.Fatalf("preview of an opted-out workspace: count %d skipped %v, %d tags left", rep.Count, rep.Skipped, len(tags))
+	}
+	keepsMore := RetentionPolicy{KeepImages: 2, Overrides: map[uint]models.RegistryRetentionOverride{7: {WorkspaceID: 7, KeepImages: 3}}}
+	rep, err = svc.RetainOne(context.Background(), keepsMore, 7, false, ruleNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.Count != 1 || rep.Keep != 3 || !slices.Equal(remaining(tags), []string{"latest", "mystery", "v2", "v3", "v4"}) {
+		t.Fatalf("count %d keep %d, left %v", rep.Count, rep.Keep, remaining(tags))
+	}
+}
+
 type memRetentionStore struct {
 	policy  models.RegistryRetention
 	running bool

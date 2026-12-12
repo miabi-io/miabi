@@ -149,7 +149,7 @@ type NumKey =
   | 'max_apps' | 'max_database_instances' | 'max_databases_per_instance' | 'max_cron_jobs'
   | 'max_volumes' | 'max_networks' | 'max_api_keys' | 'max_members' | 'max_runners' | 'max_cpu_cores' | 'max_memory_mb'
   | 'max_database_instance_size_mb' | 'max_storage_mb' | 'max_gpus' | 'max_database_cpu_cores' | 'max_database_memory_mb'
-  | 'default_cpu_millicores' | 'default_memory_mb'
+  | 'max_registry_storage_mb' | 'default_cpu_millicores' | 'default_memory_mb'
 const overrideFields: { key: NumKey; label: string }[] = [
   { key: 'max_apps', label: 'Apps' },
   { key: 'max_database_instances', label: 'DB instances' },
@@ -167,6 +167,7 @@ const overrideFields: { key: NumKey; label: string }[] = [
   { key: 'max_database_instance_size_mb', label: 'DB size (MB)' },
   { key: 'max_storage_mb', label: 'Storage (MB)' },
   { key: 'max_gpus', label: 'GPUs' },
+  { key: 'max_registry_storage_mb', label: 'Registry storage (MB)' },
   { key: 'default_cpu_millicores', label: 'Default app CPU (millicores)' },
   { key: 'default_memory_mb', label: 'Default app memory (MB)' },
 ]

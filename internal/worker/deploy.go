@@ -95,6 +95,7 @@ type DeployHandler struct {
 
 	// A git-source app's image is built on a runner and pushed to the internal registry, never on this node.
 	buildDispatch     BuildDispatcher
+	pushGate          PushGate
 	registryHost      string        // MIABI_REGISTRY host runners push to / login
 	runnerWaitTimeout time.Duration // how long a deploy waits for a runner before failing
 
@@ -139,6 +140,9 @@ type BuildDispatcher interface {
 	RunBuild(ctx context.Context, in runners.BuildInputs, subjectUserID uint, onLog func(string)) (string, error)
 	RunnerWaitReason(workspaceID uint) string
 }
+
+// SetPushGate fails a git build before it starts when its push would be refused.
+func (h *DeployHandler) SetPushGate(g PushGate) { h.pushGate = g }
 
 func (h *DeployHandler) SetBuildDispatch(d BuildDispatcher, registryHost string, runnerWaitTimeout time.Duration) {
 	h.buildDispatch = d
@@ -1484,6 +1488,9 @@ func (h *DeployHandler) buildOnRunner(ctx context.Context, app *models.Applicati
 	}
 	if h.buildDispatch == nil {
 		return "", errBuildDispatchUnavailable
+	}
+	if err := pushPrecheck(h.pushGate, app.WorkspaceID); err != nil {
+		return "", err
 	}
 	buildRef := h.distributor.BuildRef(app.WorkspaceID, app.Name, dep.ID)
 	repository, _ := models.SplitImageRef(buildRef)

@@ -210,6 +210,16 @@ func (r *Router) registryServerRoutes() []okapi.RouteDefinition {
 			Response:    &dto.Response[models.RegistryRetentionOverride]{},
 		},
 		{
+			Method:      http.MethodPost,
+			Path:        "/{workspace}/registry/retention/run",
+			Group:       ws,
+			Middlewares: []okapi.Middleware{r.authenticate, r.scope, middlewares.RequireRole(models.WorkspaceRoleAdmin)},
+			Handler:     okapi.H(r.h.registryRetention.RunWorkspace),
+			Summary:     "Apply the platform retention rule to this workspace now, or preview it with dry_run",
+			Request:     &handlers.WorkspaceRetentionRunRequest{},
+			Response:    &dto.Response[registryserver.RetentionWorkspaceReport]{},
+		},
+		{
 			Method:      http.MethodGet,
 			Path:        "/{workspace}/registry/usage",
 			Group:       ws,
