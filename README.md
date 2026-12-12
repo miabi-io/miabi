@@ -98,8 +98,8 @@ Your cloud starts with one server.
 **Requirements:** a Linux host with a reachable Docker socket, a domain pointing at it, and ports 80/443 free. 1 vCPU and 1 GB run the platform itself; size up for your apps and databases. PostgreSQL and Redis are brought up as part of the stack.
 
 ```bash
-curl -fsSL https://get.miabi.io | sudo MIABI_DOMAIN=miabi.example.com \
-  MIABI_ADMIN_EMAIL=you@example.com bash
+curl -fsSL https://get.miabi.io | sudo bash -s -- \
+  --domain miabi.example.com --admin-email you@example.com
 ```
 
 The script installs Docker if missing, installs the `miabi` CLI, brings up the stack, and prints the admin password. From there:
