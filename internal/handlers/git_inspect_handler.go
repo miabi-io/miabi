@@ -43,14 +43,16 @@ func NewGitInspectHandler(gitRepos *gitrepo.Service) *GitInspectHandler {
 }
 
 type InspectGitRequest struct {
-	Body struct {
-		// May be omitted when GitRepositoryID names a stored credential carrying its own URL.
-		GitRepo string `json:"git_repo"`
-		// GitRef is the branch, tag or commit to inspect (blank = default branch).
-		GitRef string `json:"git_ref"`
-		// GitRepositoryID selects a stored credential for a private repository.
-		GitRepositoryID *uint `json:"git_repository_id"`
-	} `json:"body"`
+	Body InspectGitRequestBody `json:"body"`
+}
+
+type InspectGitRequestBody struct {
+	// May be omitted when GitRepositoryID names a stored credential carrying its own URL.
+	GitRepo string `json:"git_repo"`
+	// GitRef is the branch, tag or commit to inspect (blank = default branch).
+	GitRef string `json:"git_ref"`
+	// GitRepositoryID selects a stored credential for a private repository.
+	GitRepositoryID *uint `json:"git_repository_id"`
 }
 
 // InspectGitStep is one step of a discovered pipeline, flattened for preview.

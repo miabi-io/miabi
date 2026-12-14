@@ -65,78 +65,92 @@ func (h *AdminPlatformBackupHandler) SetReschedule(fn func(*models.PlatformBacku
 
 // S3SecretKey empty keeps the stored secret unchanged.
 type UpdatePlatformBackupSettingsRequest struct {
-	Body struct {
-		S3Enabled        bool   `json:"s3_enabled"`
-		S3Endpoint       string `json:"s3_endpoint"`
-		S3Bucket         string `json:"s3_bucket"`
-		S3Region         string `json:"s3_region"`
-		S3AccessKey      string `json:"s3_access_key"`
-		S3SecretKey      string `json:"s3_secret_key"`
-		S3UseSSL         bool   `json:"s3_use_ssl"`
-		S3ForcePathStyle bool   `json:"s3_force_path_style"`
+	Body UpdatePlatformBackupSettingsRequestBody `json:"body"`
+}
 
-		// DatabaseBackupPath and VolumeBackupPath default to <root>/databases and <root>/volumes.
-		RootPath           string `json:"root_path"`
-		DatabaseBackupPath string `json:"database_backup_path"`
-		VolumeBackupPath   string `json:"volume_backup_path"`
+type UpdatePlatformBackupSettingsRequestBody struct {
+	S3Enabled        bool   `json:"s3_enabled"`
+	S3Endpoint       string `json:"s3_endpoint"`
+	S3Bucket         string `json:"s3_bucket"`
+	S3Region         string `json:"s3_region"`
+	S3AccessKey      string `json:"s3_access_key"`
+	S3SecretKey      string `json:"s3_secret_key"`
+	S3UseSSL         bool   `json:"s3_use_ssl"`
+	S3ForcePathStyle bool   `json:"s3_force_path_style"`
 
-		// BackupPassphrase must never be MIABI_ENCRYPTION_KEY; empty keeps the stored one, never returned.
-		EncryptBackups   bool   `json:"encrypt_backups"`
-		BackupPassphrase string `json:"backup_passphrase"`
-		IncludeIdentity  bool   `json:"include_identity"`
-		// IncludeTenantData turns a control-plane recovery point into a whole-platform one.
-		IncludeTenantData bool `json:"include_tenant_data"`
+	// DatabaseBackupPath and VolumeBackupPath default to <root>/databases and <root>/volumes.
+	RootPath           string `json:"root_path"`
+	DatabaseBackupPath string `json:"database_backup_path"`
+	VolumeBackupPath   string `json:"volume_backup_path"`
 
-		ScheduleEnabled bool     `json:"schedule_enabled"`
-		ScheduleCron    string   `json:"schedule_cron"`
-		MaxBackups      int      `json:"max_backups"`
-		RetentionDays   int      `json:"retention_days"`
-		Volumes         []string `json:"volumes"`
-	} `json:"body"`
+	// BackupPassphrase must never be MIABI_ENCRYPTION_KEY; empty keeps the stored one, never returned.
+	EncryptBackups   bool   `json:"encrypt_backups"`
+	BackupPassphrase string `json:"backup_passphrase"`
+	IncludeIdentity  bool   `json:"include_identity"`
+	// IncludeTenantData turns a control-plane recovery point into a whole-platform one.
+	IncludeTenantData bool `json:"include_tenant_data"`
+
+	ScheduleEnabled bool     `json:"schedule_enabled"`
+	ScheduleCron    string   `json:"schedule_cron"`
+	MaxBackups      int      `json:"max_backups"`
+	RetentionDays   int      `json:"retention_days"`
+	Volumes         []string `json:"volumes"`
 }
 
 type CreatePlatformBackupSetRequest struct {
-	Body struct{} `json:"body"`
+	Body CreatePlatformBackupSetRequestBody `json:"body"`
 }
 
+type CreatePlatformBackupSetRequestBody struct{}
+
 type RestoreSelectedRequest struct {
-	Body struct {
-		// By id, so the request means exactly what the operator was shown.
-		ArtifactIDs []uint `json:"artifact_ids"`
-		// Empty uses the stored passphrase, correct only for this platform's own recovery points.
-		Passphrase string `json:"passphrase"`
-		StopApps   bool   `json:"stop_apps"`
-		// Confirm is required: this overwrites live data.
-		Confirm bool `json:"confirm"`
-	} `json:"body"`
+	Body RestoreSelectedRequestBody `json:"body"`
+}
+
+type RestoreSelectedRequestBody struct {
+	// By id, so the request means exactly what the operator was shown.
+	ArtifactIDs []uint `json:"artifact_ids"`
+	// Empty uses the stored passphrase, correct only for this platform's own recovery points.
+	Passphrase string `json:"passphrase"`
+	StopApps   bool   `json:"stop_apps"`
+	// Confirm is required: this overwrites live data.
+	Confirm bool `json:"confirm"`
 }
 
 // ImportRecoveryPointRequest adopts a recovery point found in the bucket.
 type ImportRecoveryPointRequest struct {
-	Body struct {
-		Ref string `json:"ref"`
-	} `json:"body"`
+	Body ImportRecoveryPointRequestBody `json:"body"`
+}
+
+type ImportRecoveryPointRequestBody struct {
+	Ref string `json:"ref"`
 }
 
 // The stored passphrase proves the artifacts exist but not that the operator can still open them, so the UI asks.
 type VerifyPlatformBackupSetRequest struct {
-	Body struct {
-		Passphrase string `json:"passphrase"`
-	} `json:"body"`
+	Body VerifyPlatformBackupSetRequestBody `json:"body"`
+}
+
+type VerifyPlatformBackupSetRequestBody struct {
+	Passphrase string `json:"passphrase"`
 }
 
 // CreatePlatformBackupRequest selects what to back up now.
 type CreatePlatformBackupRequest struct {
-	Body struct {
-		Database bool     `json:"database"` // back up the control-plane DB (default when nothing selected)
-		Volumes  []string `json:"volumes"`  // platform volumes to back up
-	} `json:"body"`
+	Body CreatePlatformBackupRequestBody `json:"body"`
+}
+
+type CreatePlatformBackupRequestBody struct {
+	Database bool     `json:"database"` // back up the control-plane DB (default when nothing selected)
+	Volumes  []string `json:"volumes"`  // platform volumes to back up
 }
 
 type RestorePlatformBackupRequest struct {
-	Body struct {
-		Confirm bool `json:"confirm"`
-	} `json:"body"`
+	Body RestorePlatformBackupRequestBody `json:"body"`
+}
+
+type RestorePlatformBackupRequestBody struct {
+	Confirm bool `json:"confirm"`
 }
 
 // GetSettings returns the platform backup settings (secret omitted).
@@ -232,12 +246,17 @@ func (h *AdminPlatformBackupHandler) TestSettings(c *okapi.Context, req *UpdateP
 	return message(c, "platform backup settings look valid")
 }
 
+type PlatformBackupPageRequest struct {
+	Page int `query:"page" default:"0" description:"Zero-based page index"`
+	Size int `query:"size" default:"20" description:"Page size; values outside 1-100 fall back to 20"`
+}
+
 // ListBackups returns the platform backup history (paginated, newest first).
-func (h *AdminPlatformBackupHandler) ListBackups(c *okapi.Context) error {
+func (h *AdminPlatformBackupHandler) ListBackups(c *okapi.Context, req *PlatformBackupPageRequest) error {
 	if err := h.ee.Require(enterprise.FlagPlatformBackup); err != nil {
 		return entitlementAbort(c, err)
 	}
-	page, size, offset := normalizePageParams(queryInt(c, "page", 0), queryInt(c, "size", 20))
+	page, size, offset := normalizePageParams(req.Page, req.Size)
 	items, total, err := h.svc.ListPaged(size, offset)
 	if err != nil {
 		return c.AbortInternalServerError("failed to list platform backups", err)
@@ -286,11 +305,11 @@ func (h *AdminPlatformBackupHandler) createErr(c *okapi.Context, err error) erro
 	}
 }
 
-func (h *AdminPlatformBackupHandler) ListSets(c *okapi.Context) error {
+func (h *AdminPlatformBackupHandler) ListSets(c *okapi.Context, req *PlatformBackupPageRequest) error {
 	if err := h.ee.Require(enterprise.FlagPlatformBackup); err != nil {
 		return entitlementAbort(c, err)
 	}
-	page, size, offset := normalizePageParams(queryInt(c, "page", 0), queryInt(c, "size", 20))
+	page, size, offset := normalizePageParams(req.Page, req.Size)
 	items, total, err := h.svc.ListSetsPaged(size, offset)
 	if err != nil {
 		return c.AbortInternalServerError("failed to list recovery points", err)

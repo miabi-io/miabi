@@ -58,9 +58,11 @@ type LicenseView struct {
 }
 
 type InstallLicenseRequest struct {
-	Body struct {
-		Token string `json:"token" required:"true"`
-	} `json:"body"`
+	Body InstallLicenseRequestBody `json:"body"`
+}
+
+type InstallLicenseRequestBody struct {
+	Token string `json:"token" required:"true"`
 }
 
 func (h *LicenseHandler) view() LicenseView {
@@ -109,10 +111,16 @@ func (h *LicenseHandler) Entitlements(c *okapi.Context) error {
 	return ok(c, LicenseEntitlements{Edition: ent.Edition, Tier: ent.Tier, State: ent.State, Flags: ent.Flags})
 }
 
+type LicenseHealth struct {
+	State    string   `json:"state"`
+	Edition  string   `json:"edition"`
+	Warnings []string `json:"warnings"`
+}
+
 // Health returns just the warnings list (drives the global UI banner).
 func (h *LicenseHandler) Health(c *okapi.Context) error {
 	ent := h.ee.Entitlements()
-	return ok(c, map[string]any{"state": ent.State, "edition": ent.Edition, "warnings": warnings(ent)})
+	return ok(c, LicenseHealth{State: ent.State, Edition: ent.Edition, Warnings: warnings(ent)})
 }
 
 func (h *LicenseHandler) Install(c *okapi.Context, req *InstallLicenseRequest) error {

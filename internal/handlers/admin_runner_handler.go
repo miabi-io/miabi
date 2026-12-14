@@ -74,7 +74,7 @@ func (h *AdminRunnerHandler) Create(c *okapi.Context, req *RunnerRequest) error 
 		return h.base.mapErr(c, err)
 	}
 	h.record(c, "runner.create", r.ID)
-	return created(c, map[string]any{"runner": r, "token": token, "image": h.svc.Image()})
+	return created(c, RunnerCreateResponse{Runner: r, Token: token, Image: h.svc.Image()})
 }
 
 func (h *AdminRunnerHandler) Update(c *okapi.Context, req *RunnerRequest) error {
@@ -106,7 +106,7 @@ func (h *AdminRunnerHandler) RegenerateToken(c *okapi.Context) error {
 		return h.base.mapErr(c, err)
 	}
 	h.record(c, "runner.token", h.id(c))
-	return ok(c, map[string]any{"token": token})
+	return ok(c, RunnerTokenResponse{Token: token})
 }
 
 // Delete removes a shared runner.

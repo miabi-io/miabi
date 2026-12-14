@@ -115,11 +115,13 @@ func (h *NetworkingHandler) SetFabric(f *netfabric.Service, auditLog *audit.Logg
 }
 
 type RemoveOrphanNetworksRequest struct {
-	Body struct {
-		NodeID uint `json:"node_id" required:"true"`
-		// Networks are Docker network names the check reported as orphans; each is checked again before removal.
-		Networks []string `json:"networks" required:"true" minItems:"1" maxItems:"200"`
-	} `json:"body"`
+	Body RemoveOrphanNetworksRequestBody `json:"body"`
+}
+
+type RemoveOrphanNetworksRequestBody struct {
+	NodeID uint `json:"node_id" required:"true"`
+	// Networks are Docker network names the check reported as orphans; each is checked again before removal.
+	Networks []string `json:"networks" required:"true" minItems:"1" maxItems:"200"`
 }
 
 type RemoveOrphanNetworksResponse struct {

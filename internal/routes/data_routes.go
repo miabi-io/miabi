@@ -23,9 +23,13 @@ import (
 	"net/http"
 
 	"github.com/jkaninda/okapi"
+	"github.com/miabi-io/miabi/internal/dto"
 	"github.com/miabi-io/miabi/internal/handlers"
 	"github.com/miabi-io/miabi/internal/middlewares"
 	"github.com/miabi-io/miabi/internal/models"
+	"github.com/miabi-io/miabi/internal/services/database"
+	"github.com/miabi-io/miabi/internal/services/portforward"
+	"github.com/miabi-io/miabi/internal/services/storage"
 )
 
 func (r *Router) databaseRoutes() []okapi.RouteDefinition {
@@ -44,6 +48,7 @@ func (r *Router) databaseRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.database.Engines,
 			Summary:     "List engine default images/versions",
+			Response:    &dto.Response[[]database.EngineDefault]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -52,6 +57,7 @@ func (r *Router) databaseRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.database.Sizes,
 			Summary:     "List the database sizes the workspace may pick from",
+			Response:    &dto.Response[database.SizeOffer]{},
 		},
 
 		{
@@ -61,15 +67,18 @@ func (r *Router) databaseRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.database.List,
 			Summary:     "List database instances",
+			Response:    &dto.Response[[]models.DatabaseInstance]{},
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        base,
-			Group:       g,
-			Middlewares: scoped(models.WorkspaceRoleDeveloper),
-			Handler:     okapi.H(r.h.database.Create),
-			Summary:     "Provision a database instance",
-			Request:     &handlers.CreateDatabaseRequest{},
+			Method:        http.MethodPost,
+			Path:          base,
+			Group:         g,
+			Middlewares:   scoped(models.WorkspaceRoleDeveloper),
+			Handler:       okapi.H(r.h.database.Create),
+			Summary:       "Provision a database instance",
+			Request:       &handlers.CreateDatabaseRequest{},
+			Response:      &dto.Response[models.DatabaseInstance]{},
+			DefaultStatus: http.StatusCreated,
 		},
 		// Static segment registered before "/{databaseID}" so it isn't captured as an id.
 		{
@@ -79,6 +88,9 @@ func (r *Router) databaseRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.database.WorkspaceEvents,
 			Summary:     "Stream live status of all instances in the workspace (SSE)",
+			Options: []okapi.RouteOption{
+				okapi.DocResponseDescription(200, "Server-sent events stream: live status of every instance in the workspace"),
+			},
 		},
 		{
 			Method:      http.MethodGet,
@@ -87,6 +99,7 @@ func (r *Router) databaseRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.database.Get,
 			Summary:     "Get a database instance",
+			Response:    &dto.Response[models.DatabaseInstance]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -95,6 +108,7 @@ func (r *Router) databaseRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.database.Status,
 			Summary:     "Get live instance status (one-shot)",
+			Response:    &dto.Response[database.LiveStatus]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -103,6 +117,9 @@ func (r *Router) databaseRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.database.Events,
 			Summary:     "Stream live instance status: provisioning/upgrade/start-stop (SSE)",
+			Options: []okapi.RouteOption{
+				okapi.DocResponseDescription(200, "Server-sent events stream: live instance status"),
+			},
 		},
 		{
 			Method:      http.MethodGet,
@@ -111,6 +128,7 @@ func (r *Router) databaseRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleAdmin),
 			Handler:     r.h.database.Credentials,
 			Summary:     "Reveal the instance admin connection (admin)",
+			Response:    &dto.Response[database.ConnectionInfo]{},
 		},
 
 		{
@@ -120,14 +138,17 @@ func (r *Router) databaseRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleAdmin),
 			Handler:     r.h.database.ListForwards,
 			Summary:     "List live forward sessions (admin)",
+			Response:    &dto.Response[[]portforward.Session]{},
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        base + "/{databaseID}/forward",
-			Group:       g,
-			Middlewares: scoped(models.WorkspaceRoleAdmin),
-			Handler:     r.h.database.OpenForward,
-			Summary:     "Open an external port-forward (admin)",
+			Method:        http.MethodPost,
+			Path:          base + "/{databaseID}/forward",
+			Group:         g,
+			Middlewares:   scoped(models.WorkspaceRoleAdmin),
+			Handler:       r.h.database.OpenForward,
+			Summary:       "Open an external port-forward (admin)",
+			Response:      &dto.Response[portforward.Session]{},
+			DefaultStatus: http.StatusCreated,
 		},
 		{
 			Method:      http.MethodDelete,
@@ -136,6 +157,7 @@ func (r *Router) databaseRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleAdmin),
 			Handler:     r.h.database.CloseForward,
 			Summary:     "Close a port-forward session (admin)",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -144,6 +166,7 @@ func (r *Router) databaseRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleDeveloper),
 			Handler:     r.h.database.Start,
 			Summary:     "Start the database instance",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -152,6 +175,7 @@ func (r *Router) databaseRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleDeveloper),
 			Handler:     r.h.database.Stop,
 			Summary:     "Stop the database instance",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -160,6 +184,7 @@ func (r *Router) databaseRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleDeveloper),
 			Handler:     r.h.database.Restart,
 			Summary:     "Restart the database instance",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -168,6 +193,7 @@ func (r *Router) databaseRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleDeveloper),
 			Handler:     r.h.database.Redeploy,
 			Summary:     "Recreate the database instance's container on its existing data volume",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
 			Method:      http.MethodPut,
@@ -177,6 +203,7 @@ func (r *Router) databaseRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.database.Resize),
 			Summary:     "Set the database instance's CPU and memory limits",
 			Request:     &handlers.ResizeDatabaseRequest{},
+			Response:    &dto.Response[models.DatabaseInstance]{},
 		},
 		{
 			Method:      http.MethodPut,
@@ -186,6 +213,7 @@ func (r *Router) databaseRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.database.SetPlacement),
 			Summary:     "Mark the database instance dedicated or open for sharing (admin)",
 			Request:     &handlers.SetDatabasePlacementRequest{},
+			Response:    &dto.Response[models.DatabaseInstance]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -194,22 +222,32 @@ func (r *Router) databaseRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleDeveloper),
 			Handler:     r.h.database.SyncSizes,
 			Summary:     "Refresh database size info",
+			Response:    &dto.Response[models.DatabaseInstance]{},
 		},
 		{
 			Method:      http.MethodGet,
 			Path:        base + "/{databaseID}/logs",
 			Group:       g,
 			Middlewares: scoped(models.WorkspaceRoleViewer),
-			Handler:     r.h.database.Logs,
+			Handler:     okapi.H(r.h.database.Logs),
 			Summary:     "Stream database container logs (SSE)",
+			Request:     &handlers.DatabaseLogsRequest{},
+			Options: []okapi.RouteOption{
+				okapi.DocResponseDescription(200, "Server-sent events stream: container log lines"),
+			},
 		},
 		{
 			Method:      http.MethodGet,
 			Path:        base + "/{databaseID}/upgrade",
 			Group:       g,
 			Middlewares: scoped(models.WorkspaceRoleDeveloper),
-			Handler:     r.h.database.UpgradeOptions,
+			Handler:     okapi.H(r.h.database.UpgradeOptions),
 			Summary:     "Upgrade options + plan preview (use ?version= to preview a target)",
+			Request:     &handlers.DatabaseUpgradeOptionsRequest{},
+			Response:    &dto.Response[database.UpgradeOptions]{},
+			Options: []okapi.RouteOption{
+				okapi.DocResponseDescription(200, "The upgrade options; with ?version= the upgrade plan (database.UpgradePlan) instead"),
+			},
 		},
 		{
 			Method:      http.MethodPost,
@@ -219,6 +257,7 @@ func (r *Router) databaseRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.database.Upgrade),
 			Summary:     "Upgrade the database engine version",
 			Request:     &handlers.UpgradeDatabaseRequest{},
+			Response:    &dto.Response[models.DatabaseInstance]{},
 		},
 		{
 			Method:      http.MethodDelete,
@@ -227,6 +266,7 @@ func (r *Router) databaseRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleDeveloper),
 			Handler:     r.h.database.Delete,
 			Summary:     "Delete a database instance",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 
 		// Networks the instance is attached to (the default is always attached).
@@ -237,6 +277,7 @@ func (r *Router) databaseRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleDeveloper),
 			Handler:     r.h.database.AttachNetwork,
 			Summary:     "Attach a network to a database",
+			Response:    &dto.Response[models.DatabaseInstance]{},
 		},
 		{
 			Method:      http.MethodDelete,
@@ -245,6 +286,7 @@ func (r *Router) databaseRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleDeveloper),
 			Handler:     r.h.database.DetachNetwork,
 			Summary:     "Detach a network from a database",
+			Response:    &dto.Response[models.DatabaseInstance]{},
 		},
 
 		// Named "timeline" because /{databaseID}/events is already the live status stream.
@@ -253,8 +295,10 @@ func (r *Router) databaseRoutes() []okapi.RouteDefinition {
 			Path:        base + "/{databaseID}/timeline",
 			Group:       g,
 			Middlewares: scoped(models.WorkspaceRoleViewer),
-			Handler:     r.h.events.DatabaseList,
+			Handler:     okapi.H(r.h.events.DatabaseList),
 			Summary:     "List database instance timeline events",
+			Request:     &handlers.ListEventsRequest{},
+			Response:    &dto.Response[[]models.AppEvent]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -263,6 +307,9 @@ func (r *Router) databaseRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.events.DatabaseStream,
 			Summary:     "Stream database instance timeline events (SSE)",
+			Options: []okapi.RouteOption{
+				okapi.DocResponseDescription(200, "Server-sent events stream: database instance timeline events as they happen"),
+			},
 		},
 		// Logical databases hosted on an instance (SQL engines).
 		{
@@ -272,15 +319,18 @@ func (r *Router) databaseRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.database.ListDatabases,
 			Summary:     "List databases on an instance",
+			Response:    &dto.Response[[]models.Database]{},
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        base + "/{databaseID}/databases",
-			Group:       g,
-			Middlewares: scoped(models.WorkspaceRoleDeveloper),
-			Handler:     okapi.H(r.h.database.CreateDatabase),
-			Summary:     "Create a database (optionally attach to an app)",
-			Request:     &handlers.CreateLogicalDatabaseRequest{},
+			Method:        http.MethodPost,
+			Path:          base + "/{databaseID}/databases",
+			Group:         g,
+			Middlewares:   scoped(models.WorkspaceRoleDeveloper),
+			Handler:       okapi.H(r.h.database.CreateDatabase),
+			Summary:       "Create a database (optionally attach to an app)",
+			Request:       &handlers.CreateLogicalDatabaseRequest{},
+			Response:      &dto.Response[handlers.LogicalDatabaseCreated]{},
+			DefaultStatus: http.StatusCreated,
 		},
 		{
 			Method:      http.MethodGet,
@@ -289,6 +339,7 @@ func (r *Router) databaseRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleAdmin),
 			Handler:     r.h.database.DatabaseConnection,
 			Summary:     "Reveal a database connection (admin)",
+			Response:    &dto.Response[database.ConnectionInfo]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -298,6 +349,7 @@ func (r *Router) databaseRoutes() []okapi.RouteDefinition {
 			Handler:     r.h.database.EnableReadOnlyUser,
 			Summary:     "Add a read-only user (PostgreSQL)",
 			Description: "SELECT on every table, now and future. Its credentials are revealed with the connection. Idempotent.",
+			Response:    &dto.Response[models.Database]{},
 		},
 		{
 			Method:      http.MethodDelete,
@@ -306,6 +358,7 @@ func (r *Router) databaseRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleAdmin),
 			Handler:     r.h.database.DisableReadOnlyUser,
 			Summary:     "Remove the read-only user",
+			Response:    &dto.Response[models.Database]{},
 		},
 		{
 			Method:      http.MethodDelete,
@@ -314,6 +367,7 @@ func (r *Router) databaseRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleDeveloper),
 			Handler:     r.h.database.DeleteDatabase,
 			Summary:     "Delete a database",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 	}
 }
@@ -333,6 +387,7 @@ func (r *Router) volumeRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.volume.List,
 			Summary:     "List volumes",
+			Response:    &dto.Response[[]models.Volume]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -341,23 +396,28 @@ func (r *Router) volumeRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.volume.Storage,
 			Summary:     "Workspace storage summary (declared vs measured usage)",
+			Response:    &dto.Response[storage.WorkspaceStorage]{},
 		},
 		{
 			Method:      http.MethodGet,
 			Path:        "/{workspace}/storage-classes",
 			Group:       g,
 			Middlewares: scoped(models.WorkspaceRoleViewer),
-			Handler:     r.h.volume.StorageClasses,
+			Handler:     okapi.H(r.h.volume.StorageClasses),
 			Summary:     "List the storage classes this workspace may create volumes on",
+			Request:     &handlers.StorageClassesRequest{},
+			Response:    &dto.Response[[]handlers.StorageClassOption]{},
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        base,
-			Group:       g,
-			Middlewares: scoped(models.WorkspaceRoleDeveloper),
-			Handler:     okapi.H(r.h.volume.Create),
-			Summary:     "Create a volume",
-			Request:     &handlers.VolumeCreateRequest{},
+			Method:        http.MethodPost,
+			Path:          base,
+			Group:         g,
+			Middlewares:   scoped(models.WorkspaceRoleDeveloper),
+			Handler:       okapi.H(r.h.volume.Create),
+			Summary:       "Create a volume",
+			Request:       &handlers.VolumeCreateRequest{},
+			Response:      &dto.Response[models.Volume]{},
+			DefaultStatus: http.StatusCreated,
 		},
 		{
 			Method:      http.MethodGet,
@@ -366,6 +426,7 @@ func (r *Router) volumeRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.volume.Get,
 			Summary:     "Get a volume (with usage)",
+			Response:    &dto.Response[storage.VolumeDetail]{},
 		},
 		{
 			Method:      http.MethodDelete,
@@ -374,6 +435,7 @@ func (r *Router) volumeRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleDeveloper),
 			Handler:     r.h.volume.Delete,
 			Summary:     "Delete a volume",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -383,6 +445,7 @@ func (r *Router) volumeRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.volume.Expand),
 			Summary:     "Expand a volume's declared capacity",
 			Request:     &handlers.VolumeExpandRequest{},
+			Response:    &dto.Response[models.Volume]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -391,30 +454,39 @@ func (r *Router) volumeRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.volume.ListFiles,
 			Summary:     "List files in a volume",
+			Response:    &dto.Response[[]storage.VolumeFile]{},
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        base + "/{volumeID}/files",
-			Group:       g,
-			Middlewares: scoped(models.WorkspaceRoleDeveloper),
-			Handler:     r.h.volume.UploadFile,
-			Summary:     "Upload a file into a volume (multipart: file, path)",
+			Method:        http.MethodPost,
+			Path:          base + "/{volumeID}/files",
+			Group:         g,
+			Middlewares:   scoped(models.WorkspaceRoleDeveloper),
+			Handler:       r.h.volume.UploadFile,
+			Summary:       "Upload a file into a volume (multipart: file, path)",
+			Response:      &dto.Response[handlers.VolumeFileUploaded]{},
+			DefaultStatus: http.StatusCreated,
 		},
 		{
 			Method:      http.MethodGet,
 			Path:        base + "/{volumeID}/files/download",
 			Group:       g,
 			Middlewares: scoped(models.WorkspaceRoleViewer),
-			Handler:     r.h.volume.DownloadFile,
-			Summary:     "Download a file from a volume (query: path)",
+			Handler:     okapi.H(r.h.volume.DownloadFile),
+			Summary:     "Download a file from a volume",
+			Request:     &handlers.VolumeFilePathRequest{},
+			Options: []okapi.RouteOption{
+				okapi.DocResponseDescription(200, "The file contents as an application/octet-stream attachment"),
+			},
 		},
 		{
 			Method:      http.MethodDelete,
 			Path:        base + "/{volumeID}/files",
 			Group:       g,
 			Middlewares: scoped(models.WorkspaceRoleDeveloper),
-			Handler:     r.h.volume.DeleteFile,
-			Summary:     "Delete a file from a volume (query: path)",
+			Handler:     okapi.H(r.h.volume.DeleteFile),
+			Summary:     "Delete a file from a volume",
+			Request:     &handlers.VolumeFilePathRequest{},
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 	}
 }

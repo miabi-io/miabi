@@ -55,9 +55,11 @@ type AdminBillingStatus struct {
 
 // ConnectBillingRequest connects this Miabi with a console enrolment code.
 type ConnectBillingRequest struct {
-	Body struct {
-		Code string `json:"code" required:"true" doc:"The mce1.… enrolment code shown by the console"`
-	} `json:"body"`
+	Body ConnectBillingRequestBody `json:"body"`
+}
+
+type ConnectBillingRequestBody struct {
+	Code string `json:"code" required:"true" doc:"The mce1.… enrolment code shown by the console"`
 }
 
 // AbortWithError returns nil once written, so callers must check the bool, not an error.

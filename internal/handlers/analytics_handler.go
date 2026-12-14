@@ -67,17 +67,38 @@ func (h *AnalyticsHandler) maxWindow() time.Duration {
 	return maxAnalyticsRange
 }
 
-// range is a window ending now (15m..30d, default 24h) or "<from>..<to>"; app filters to one app.
-func (h *AnalyticsHandler) Report(c *okapi.Context) error {
+type AnalyticsQueryRequest struct {
+	Range string `query:"range" default:"24h" description:"Window ending now (e.g. 15m, 6h, 7d, capped by retention; invalid values give 24h) or an absolute <from>..<to> range in RFC 3339 or YYYY-MM-DD"`
+	App   string `query:"app" description:"Only this application: id, uid or name"`
+}
+
+type AnalyticsAppsRequest struct {
+	Range string `query:"range" default:"24h" description:"Window ending now (e.g. 15m, 6h, 7d, capped by retention; invalid values give 24h) or an absolute <from>..<to> range in RFC 3339 or YYYY-MM-DD"`
+}
+
+type AnalyticsLiveRequest struct {
+	App string `query:"app" description:"Only this application: id, uid or name"`
+}
+
+type AnalyticsAppIDs struct {
+	ApplicationIDs []uint `json:"application_ids"`
+}
+
+type AnalyticsLiveVisitors struct {
+	Visitors      int64 `json:"visitors"`
+	WindowSeconds int   `json:"window_seconds"`
+}
+
+func (h *AnalyticsHandler) Report(c *okapi.Context, req *AnalyticsQueryRequest) error {
 	wsID := middlewares.WorkspaceID(c)
 
-	since, until, err := resolveWindow(c.Query("range"), time.Now().UTC(), h.maxWindow())
+	since, until, err := resolveWindow(req.Range, time.Now().UTC(), h.maxWindow())
 	if err != nil {
 		return c.AbortBadRequest(err.Error())
 	}
 	window := until.Sub(since)
 
-	appFilter, err := h.appFilterParam(c)
+	appFilter, err := h.appFilterParam(c, req.App)
 	if err != nil {
 		return c.AbortNotFound("application not found")
 	}
@@ -100,17 +121,17 @@ func (h *AnalyticsHandler) Report(c *okapi.Context) error {
 	return ok(c, report)
 }
 
-func (h *AnalyticsHandler) Export(c *okapi.Context) error {
+func (h *AnalyticsHandler) Export(c *okapi.Context, req *AnalyticsQueryRequest) error {
 	if err := h.ee.Require(enterprise.FlagAnalyticsExport); err != nil {
 		return entitlementAbort(c, err)
 	}
 	wsID := middlewares.WorkspaceID(c)
-	since, until, err := resolveWindow(c.Query("range"), time.Now().UTC(), maxAnalyticsRange)
+	since, until, err := resolveWindow(req.Range, time.Now().UTC(), maxAnalyticsRange)
 	if err != nil {
 		return c.AbortBadRequest(err.Error())
 	}
 
-	appFilter, err := h.appFilterParam(c)
+	appFilter, err := h.appFilterParam(c, req.App)
 	if err != nil {
 		return c.AbortNotFound("application not found")
 	}
@@ -144,16 +165,16 @@ func (h *AnalyticsHandler) Export(c *okapi.Context) error {
 }
 
 // Summary reads fewer columns than Report, so the traffic card costs a fraction of a full report.
-func (h *AnalyticsHandler) Summary(c *okapi.Context) error {
+func (h *AnalyticsHandler) Summary(c *okapi.Context, req *AnalyticsQueryRequest) error {
 	wsID := middlewares.WorkspaceID(c)
 
-	since, until, err := resolveWindow(c.Query("range"), time.Now().UTC(), h.maxWindow())
+	since, until, err := resolveWindow(req.Range, time.Now().UTC(), h.maxWindow())
 	if err != nil {
 		return c.AbortBadRequest(err.Error())
 	}
 	window := until.Sub(since)
 
-	appFilter, err := h.appFilterParam(c)
+	appFilter, err := h.appFilterParam(c, req.App)
 	if err != nil {
 		return c.AbortNotFound("application not found")
 	}
@@ -175,10 +196,10 @@ func (h *AnalyticsHandler) Summary(c *okapi.Context) error {
 }
 
 // Polled by the dashboard, so it stays a single cheap Redis read and never touches the database.
-func (h *AnalyticsHandler) Live(c *okapi.Context) error {
+func (h *AnalyticsHandler) Live(c *okapi.Context, req *AnalyticsLiveRequest) error {
 	wsID := middlewares.WorkspaceID(c)
 
-	appFilter, err := h.appFilterParam(c)
+	appFilter, err := h.appFilterParam(c, req.App)
 	if err != nil {
 		return c.AbortNotFound("application not found")
 	}
@@ -196,15 +217,12 @@ func (h *AnalyticsHandler) Live(c *okapi.Context) error {
 	if err != nil {
 		count = 0
 	}
-	return ok(c, map[string]any{
-		"visitors":       count,
-		"window_seconds": int(window.Seconds()),
-	})
+	return ok(c, AnalyticsLiveVisitors{Visitors: count, WindowSeconds: int(window.Seconds())})
 }
 
 // A numeric id is used without lookup, so a deleted app's traffic stays filterable.
-func (h *AnalyticsHandler) appFilterParam(c *okapi.Context) (*uint, error) {
-	q := strings.TrimSpace(c.Query("app"))
+func (h *AnalyticsHandler) appFilterParam(c *okapi.Context, raw string) (*uint, error) {
+	q := strings.TrimSpace(raw)
 	if q == "" {
 		return nil, nil
 	}
@@ -224,9 +242,9 @@ func (h *AnalyticsHandler) appFilterParam(c *okapi.Context) (*uint, error) {
 
 var errAppNotFound = errors.New("application not found")
 
-func (h *AnalyticsHandler) Apps(c *okapi.Context) error {
+func (h *AnalyticsHandler) Apps(c *okapi.Context, req *AnalyticsAppsRequest) error {
 	wsID := middlewares.WorkspaceID(c)
-	since, until, err := resolveWindow(c.Query("range"), time.Now().UTC(), h.maxWindow())
+	since, until, err := resolveWindow(req.Range, time.Now().UTC(), h.maxWindow())
 	if err != nil {
 		return c.AbortBadRequest(err.Error())
 	}
@@ -237,7 +255,7 @@ func (h *AnalyticsHandler) Apps(c *okapi.Context) error {
 	if ids == nil {
 		ids = []uint{}
 	}
-	return ok(c, map[string]any{"application_ids": ids})
+	return ok(c, AnalyticsAppIDs{ApplicationIDs: ids})
 }
 
 // Supports bare "d" days, which time.ParseDuration can't; falls back to def on invalid input.

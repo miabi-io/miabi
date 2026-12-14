@@ -51,9 +51,11 @@ type UpdateInfo struct {
 
 // DismissUpdateRequest silences the notice for one version.
 type DismissUpdateRequest struct {
-	Body struct {
-		Version string `json:"version" required:"true"`
-	} `json:"body"`
+	Body DismissUpdateRequestBody `json:"body"`
+}
+
+type DismissUpdateRequestBody struct {
+	Version string `json:"version" required:"true"`
 }
 
 func (h *UpdateHandler) Get(c *okapi.Context) error {

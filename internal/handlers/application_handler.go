@@ -95,61 +95,63 @@ type PortSpecBody struct {
 }
 
 type CreateAppRequest struct {
-	Body struct {
-		// Name is derived from DisplayName when blank.
-		DisplayName string `json:"display_name" required:"true"`
-		Name        string `json:"name"`
-		// Location is where the app runs; empty uses the workspace's default location.
-		Location string `json:"location"`
-		// ServerID pins a node; platform admins only.
-		ServerID   uint   `json:"server_id"`
-		SourceType string `json:"source_type" enum:"image,git"`
-		Image      string `json:"image"`
-		Tag        string `json:"tag"`
-		GitRepo    string `json:"git_repo"`
-		GitRef     string `json:"git_ref"`
-		// Rejected for image apps.
-		BuildMethod string            `json:"build_method" enum:"auto,dockerfile,buildpack"`
-		Builder     string            `json:"builder"`
-		Buildpacks  []string          `json:"buildpacks"`
-		BuildEnv    map[string]string `json:"build_env"`
-		// Git source only; a repository with no pipeline still creates the app, which then builds directly.
-		UsePipeline     bool           `json:"use_pipeline"`
-		RegistryID      *uint          `json:"registry_id"`
-		GitRepositoryID *uint          `json:"git_repository_id"`
-		StackID         *uint          `json:"stack_id"`
-		NetworkIDs      []uint         `json:"network_ids"`
-		Ports           []PortSpecBody `json:"ports"`
-		Command         []string       `json:"command"`
-		Port            int            `json:"port"`
-		MemoryBytes     int64          `json:"memory_bytes" min:"0"`
-		NanoCPUs        int64          `json:"nano_cpus" min:"0"`
-		// GPUCount requests whole devices (0 = none); gated by the AllowGPU plan capability.
-		GPUCount int    `json:"gpu_count" min:"0"`
-		GPUKind  string `json:"gpu_kind"`
-		// NVIDIA driver capabilities; empty = compute,utility.
-		GPUCapabilities []string `json:"gpu_capabilities"`
-		// Like docker run --user; a restricted-profile workspace must give a non-root numeric uid.
-		RunAsUser string `json:"run_as_user"`
-		// Allow-listed kernel privileges; need a privileged workspace.
-		AddCapabilities []string `json:"add_capabilities"`
-		Devices         []string `json:"devices"`
-		// drop_capabilities takes any Linux capability, or ALL.
-		ReadOnlyRootFilesystem bool     `json:"read_only_root_filesystem"`
-		NoNewPrivileges        bool     `json:"no_new_privileges"`
-		DropCapabilities       []string `json:"drop_capabilities"`
-		RestartPolicy          string   `json:"restart_policy" enum:"no,always,unless-stopped,on-failure"`
-		ImagePullPolicy        string   `json:"image_pull_policy" enum:"always,if-not-present,never"`
-		// Omitted means container, which Okapi fills in so the stored kind is never empty.
-		RuntimeKind          string   `json:"runtime_kind" enum:"container,service" default:"container"`
-		Replicas             int      `json:"replicas" min:"0" max:"100"`
-		PlacementConstraints []string `json:"placement_constraints"`
-		// Node pins the app to a node by its fixed name; a service gets it as a placement constraint.
-		Node         string                   `json:"node"`
-		UpdateConfig *ServiceUpdateConfigBody `json:"update_config"`
-		// Metadata: user labels. Reserved "miabi.io/" keys are stripped.
-		Metadata map[string]string `json:"metadata"`
-	} `json:"body"`
+	Body CreateAppRequestBody `json:"body"`
+}
+
+type CreateAppRequestBody struct {
+	// Name is derived from DisplayName when blank.
+	DisplayName string `json:"display_name" required:"true"`
+	Name        string `json:"name"`
+	// Location is where the app runs; empty uses the workspace's default location.
+	Location string `json:"location"`
+	// ServerID pins a node; platform admins only.
+	ServerID   uint   `json:"server_id"`
+	SourceType string `json:"source_type" enum:"image,git"`
+	Image      string `json:"image"`
+	Tag        string `json:"tag"`
+	GitRepo    string `json:"git_repo"`
+	GitRef     string `json:"git_ref"`
+	// Rejected for image apps.
+	BuildMethod string            `json:"build_method" enum:"auto,dockerfile,buildpack"`
+	Builder     string            `json:"builder"`
+	Buildpacks  []string          `json:"buildpacks"`
+	BuildEnv    map[string]string `json:"build_env"`
+	// Git source only; a repository with no pipeline still creates the app, which then builds directly.
+	UsePipeline     bool           `json:"use_pipeline"`
+	RegistryID      *uint          `json:"registry_id"`
+	GitRepositoryID *uint          `json:"git_repository_id"`
+	StackID         *uint          `json:"stack_id"`
+	NetworkIDs      []uint         `json:"network_ids"`
+	Ports           []PortSpecBody `json:"ports"`
+	Command         []string       `json:"command"`
+	Port            int            `json:"port"`
+	MemoryBytes     int64          `json:"memory_bytes" min:"0"`
+	NanoCPUs        int64          `json:"nano_cpus" min:"0"`
+	// GPUCount requests whole devices (0 = none); gated by the AllowGPU plan capability.
+	GPUCount int    `json:"gpu_count" min:"0"`
+	GPUKind  string `json:"gpu_kind"`
+	// NVIDIA driver capabilities; empty = compute,utility.
+	GPUCapabilities []string `json:"gpu_capabilities"`
+	// Like docker run --user; a restricted-profile workspace must give a non-root numeric uid.
+	RunAsUser string `json:"run_as_user"`
+	// Allow-listed kernel privileges; need a privileged workspace.
+	AddCapabilities []string `json:"add_capabilities"`
+	Devices         []string `json:"devices"`
+	// drop_capabilities takes any Linux capability, or ALL.
+	ReadOnlyRootFilesystem bool     `json:"read_only_root_filesystem"`
+	NoNewPrivileges        bool     `json:"no_new_privileges"`
+	DropCapabilities       []string `json:"drop_capabilities"`
+	RestartPolicy          string   `json:"restart_policy" enum:"no,always,unless-stopped,on-failure"`
+	ImagePullPolicy        string   `json:"image_pull_policy" enum:"always,if-not-present,never"`
+	// Omitted means container, which Okapi fills in so the stored kind is never empty.
+	RuntimeKind          string   `json:"runtime_kind" enum:"container,service" default:"container"`
+	Replicas             int      `json:"replicas" min:"0" max:"100"`
+	PlacementConstraints []string `json:"placement_constraints"`
+	// Node pins the app to a node by its fixed name; a service gets it as a placement constraint.
+	Node         string                   `json:"node"`
+	UpdateConfig *ServiceUpdateConfigBody `json:"update_config"`
+	// Metadata: user labels. Reserved "miabi.io/" keys are stripped.
+	Metadata map[string]string `json:"metadata"`
 }
 
 // ServiceUpdateConfigBody tunes the Swarm rolling update for a service app.
@@ -441,52 +443,64 @@ func toPortSpecs(in []PortSpecBody) []application.PortSpec {
 
 type DeployRequest struct {
 	// Max 900 seconds; 0 returns at once.
-	Wait int `query:"wait"`
-	Body struct {
-		RegistryID *uint  `json:"registry_id"`
-		Tag        string `json:"tag"`
-		Strategy   string `json:"strategy" enum:"recreate,rolling,canary"`
-		// NoCache rebuilds the image from scratch for this deploy only (git-source apps).
-		NoCache bool `json:"no_cache"`
-	} `json:"body"`
+	Wait int               `query:"wait"`
+	Body DeployRequestBody `json:"body"`
+}
+
+type DeployRequestBody struct {
+	RegistryID *uint  `json:"registry_id"`
+	Tag        string `json:"tag"`
+	Strategy   string `json:"strategy" enum:"recreate,rolling,canary"`
+	// NoCache rebuilds the image from scratch for this deploy only (git-source apps).
+	NoCache bool `json:"no_cache"`
 }
 
 type PinReleaseRequest struct {
-	Body struct {
-		Pinned bool `json:"pinned"`
-	} `json:"body"`
+	Body PinReleaseRequestBody `json:"body"`
+}
+
+type PinReleaseRequestBody struct {
+	Pinned bool `json:"pinned"`
 }
 
 type SetEnvVarRequest struct {
-	Body struct {
-		Key      string `json:"key" required:"true"`
-		Value    string `json:"value"`
-		IsSecret bool   `json:"is_secret"`
-	} `json:"body"`
+	Body SetEnvVarRequestBody `json:"body"`
+}
+
+type SetEnvVarRequestBody struct {
+	Key      string `json:"key" required:"true"`
+	Value    string `json:"value"`
+	IsSecret bool   `json:"is_secret"`
 }
 
 type ImportEnvVarsRequest struct {
-	Body struct {
-		// Content is .env-style text (KEY=VALUE per line).
-		Content string `json:"content" required:"true"`
-		// IsSecret marks all imported variables as secrets (encrypted at rest).
-		IsSecret bool `json:"is_secret"`
-	} `json:"body"`
+	Body ImportEnvVarsRequestBody `json:"body"`
+}
+
+type ImportEnvVarsRequestBody struct {
+	// Content is .env-style text (KEY=VALUE per line).
+	Content string `json:"content" required:"true"`
+	// IsSecret marks all imported variables as secrets (encrypted at rest).
+	IsSecret bool `json:"is_secret"`
 }
 
 type RollbackRequest struct {
 	// Wait blocks up to this many seconds (max 900) for the rollback to settle; see DeployRequest.
-	Wait int `query:"wait"`
-	Body struct {
-		ReleaseID uint `json:"release_id" required:"true"`
-	} `json:"body"`
+	Wait int                 `query:"wait"`
+	Body RollbackRequestBody `json:"body"`
+}
+
+type RollbackRequestBody struct {
+	ReleaseID uint `json:"release_id" required:"true"`
 }
 
 type AttachVolumeRequest struct {
-	Body struct {
-		VolumeID uint   `json:"volume_id" required:"true"`
-		Path     string `json:"path" required:"true"`
-	} `json:"body"`
+	Body AttachVolumeRequestBody `json:"body"`
+}
+
+type AttachVolumeRequestBody struct {
+	VolumeID uint   `json:"volume_id" required:"true"`
+	Path     string `json:"path" required:"true"`
 }
 
 func (h *ApplicationHandler) Create(c *okapi.Context, req *CreateAppRequest) error {
@@ -546,12 +560,16 @@ type AppListItem struct {
 	Live *application.LiveSummary `json:"live,omitempty"`
 }
 
-func (h *ApplicationHandler) List(c *okapi.Context) error {
+type ListAppsRequest struct {
+	Live bool `query:"live" description:"Attach each app's observed state (status, ready/desired, restarts, uptime) as live"`
+}
+
+func (h *ApplicationHandler) List(c *okapi.Context, req *ListAppsRequest) error {
 	apps, err := h.svc.List(middlewares.WorkspaceID(c))
 	if err != nil {
 		return c.AbortInternalServerError("failed to list applications", err)
 	}
-	if live, _ := strconv.ParseBool(c.Query("live")); !live {
+	if !req.Live {
 		return ok(c, apps)
 	}
 	sums := h.svc.LiveSummaries(c.Request().Context(), apps)
@@ -765,7 +783,17 @@ func (h *ApplicationHandler) ImportEnvVars(c *okapi.Context, req *ImportEnvVarsR
 	}
 	h.record(c, app.WorkspaceID, "app.env_import", app.ID)
 	redeployed := n > 0 && h.markRedeploy(c, app)
-	return ok(c, map[string]any{"imported": n, "redeploying": redeployed})
+	return ok(c, ImportEnvVarsResponse{Imported: n, Redeploying: redeployed})
+}
+
+type ImportEnvVarsResponse struct {
+	Imported    int  `json:"imported"`
+	Redeploying bool `json:"redeploying"`
+}
+
+type RevealedEnvVar struct {
+	Key   string `json:"key"`
+	Value string `json:"value"`
 }
 
 // Reading a secret's plaintext is gated to workspace admins, mirroring the Secret Manager reveal.
@@ -783,7 +811,7 @@ func (h *ApplicationHandler) RevealEnvVar(c *okapi.Context) error {
 		return c.AbortInternalServerError("failed to reveal env var", err)
 	}
 	h.record(c, app.WorkspaceID, "app.env_reveal", app.ID)
-	return ok(c, map[string]string{"key": key, "value": val})
+	return ok(c, RevealedEnvVar{Key: key, Value: val})
 }
 
 func (h *ApplicationHandler) DeleteEnvVar(c *okapi.Context) error {
@@ -799,9 +827,11 @@ func (h *ApplicationHandler) DeleteEnvVar(c *okapi.Context) error {
 }
 
 type SetLabelsRequest struct {
-	Body struct {
-		Labels map[string]string `json:"labels"`
-	} `json:"body"`
+	Body SetLabelsRequestBody `json:"body"`
+}
+
+type SetLabelsRequestBody struct {
+	Labels map[string]string `json:"labels"`
 }
 
 func (h *ApplicationHandler) ListLabels(c *okapi.Context) error {
@@ -846,12 +876,14 @@ func (h *ApplicationHandler) mapLabelErr(c *okapi.Context, err error) error {
 }
 
 type AttachConfigRequest struct {
-	Body struct {
-		ConfigID uint   `json:"config_id" required:"true"`
-		Key      string `json:"key"`
-		Path     string `json:"path" required:"true"`
-		Mode     string `json:"mode"`
-	} `json:"body"`
+	Body AttachConfigRequestBody `json:"body"`
+}
+
+type AttachConfigRequestBody struct {
+	ConfigID uint   `json:"config_id" required:"true"`
+	Key      string `json:"key"`
+	Path     string `json:"path" required:"true"`
+	Mode     string `json:"mode"`
 }
 
 func (h *ApplicationHandler) AttachConfig(c *okapi.Context, req *AttachConfigRequest) error {
@@ -874,7 +906,11 @@ func (h *ApplicationHandler) AttachConfig(c *okapi.Context, req *AttachConfigReq
 	return ok(c, app)
 }
 
-func (h *ApplicationHandler) DetachConfig(c *okapi.Context) error {
+type DetachConfigRequest struct {
+	Key string `query:"key" description:"Config key of the mount to remove; omit for a mount of the whole config"`
+}
+
+func (h *ApplicationHandler) DetachConfig(c *okapi.Context, req *DetachConfigRequest) error {
 	app, err := h.load(c)
 	if err != nil {
 		return c.AbortNotFound("application not found")
@@ -883,7 +919,7 @@ func (h *ApplicationHandler) DetachConfig(c *okapi.Context) error {
 	if err != nil || configID <= 0 {
 		return c.AbortBadRequest("invalid config id")
 	}
-	if err := h.svc.DetachConfig(app, uint(configID), c.Query("key")); err != nil {
+	if err := h.svc.DetachConfig(app, uint(configID), req.Key); err != nil {
 		if errors.Is(err, application.ErrMountNotFound) {
 			return c.AbortNotFound(err.Error())
 		}
@@ -938,11 +974,13 @@ func (h *ApplicationHandler) DetachVolume(c *okapi.Context) error {
 
 // AttachHostMountRequest is the body for attaching a privileged host bind.
 type AttachHostMountRequest struct {
-	Body struct {
-		Preset   string `json:"preset" required:"true"`
-		Path     string `json:"path"`
-		ReadOnly bool   `json:"read_only"`
-	} `json:"body"`
+	Body AttachHostMountRequestBody `json:"body"`
+}
+
+type AttachHostMountRequestBody struct {
+	Preset   string `json:"preset" required:"true"`
+	Path     string `json:"path"`
+	ReadOnly bool   `json:"read_only"`
 }
 
 func (h *ApplicationHandler) AttachHostMount(c *okapi.Context, req *AttachHostMountRequest) error {
@@ -1099,13 +1137,15 @@ func (h *ApplicationHandler) lifecycle(c *okapi.Context, action string) error {
 
 // ChangeRuntimeRequest moves an app between the container and service runtimes.
 type ChangeRuntimeRequest struct {
-	Body struct {
-		Runtime string `json:"runtime" required:"true" enum:"container,service"`
-		// Replicas applies to the service runtime; omitted keeps the stored count.
-		Replicas int `json:"replicas,omitempty" min:"0" max:"100"`
-		// DryRun reports what the change would do without changing anything.
-		DryRun bool `json:"dry_run,omitempty"`
-	} `json:"body"`
+	Body ChangeRuntimeRequestBody `json:"body"`
+}
+
+type ChangeRuntimeRequestBody struct {
+	Runtime string `json:"runtime" required:"true" enum:"container,service"`
+	// Replicas applies to the service runtime; omitted keeps the stored count.
+	Replicas int `json:"replicas,omitempty" min:"0" max:"100"`
+	// DryRun reports what the change would do without changing anything.
+	DryRun bool `json:"dry_run,omitempty"`
 }
 
 // ChangeRuntimeResult is the preflight and, once applied, the deployment doing the handover.
@@ -1138,9 +1178,11 @@ func (h *ApplicationHandler) ChangeRuntime(c *okapi.Context, req *ChangeRuntimeR
 
 // ScaleRequest sets a service app's replica count.
 type ScaleRequest struct {
-	Body struct {
-		Replicas int `json:"replicas" required:"true" min:"1" max:"100"`
-	} `json:"body"`
+	Body ScaleRequestBody `json:"body"`
+}
+
+type ScaleRequestBody struct {
+	Replicas int `json:"replicas" required:"true" min:"1" max:"100"`
 }
 
 func (h *ApplicationHandler) Scale(c *okapi.Context, req *ScaleRequest) error {
@@ -1178,16 +1220,20 @@ func (h *ApplicationHandler) Rollback(c *okapi.Context, req *RollbackRequest) er
 }
 
 type StartCanaryRequest struct {
-	Body struct {
-		RegistryID *uint  `json:"registry_id"`
-		Tag        string `json:"tag"`
-	} `json:"body"`
+	Body StartCanaryRequestBody `json:"body"`
+}
+
+type StartCanaryRequestBody struct {
+	RegistryID *uint  `json:"registry_id"`
+	Tag        string `json:"tag"`
 }
 
 type CanaryWeightRequest struct {
-	Body struct {
-		Weight int `json:"weight" required:"true"`
-	} `json:"body"`
+	Body CanaryWeightRequestBody `json:"body"`
+}
+
+type CanaryWeightRequestBody struct {
+	Weight int `json:"weight" required:"true"`
 }
 
 // CanaryMatchRuleBody is one request-attribute condition in a canary rule set.
@@ -1199,12 +1245,14 @@ type CanaryMatchRuleBody struct {
 }
 
 type CanaryRoutingRequest struct {
-	Body struct {
-		Mode      string                `json:"mode" enum:"auto,manual" required:"true"`
-		Exclusive bool                  `json:"exclusive"`
-		Priority  int                   `json:"priority"`
-		Match     []CanaryMatchRuleBody `json:"match"`
-	} `json:"body"`
+	Body CanaryRoutingRequestBody `json:"body"`
+}
+
+type CanaryRoutingRequestBody struct {
+	Mode      string                `json:"mode" enum:"auto,manual" required:"true"`
+	Exclusive bool                  `json:"exclusive"`
+	Priority  int                   `json:"priority"`
+	Match     []CanaryMatchRuleBody `json:"match"`
 }
 
 // Warnings are advisory: the save happened, but something outside Miabi must hold for the rules to route.
@@ -1214,12 +1262,14 @@ type CanaryRoutingResponse struct {
 }
 
 type CanaryPreviewRequest struct {
-	Body struct {
-		Headers map[string]string `json:"headers"`
-		Query   map[string]string `json:"query"`
-		Cookies map[string]string `json:"cookies"`
-		IP      string            `json:"ip"`
-	} `json:"body"`
+	Body CanaryPreviewRequestBody `json:"body"`
+}
+
+type CanaryPreviewRequestBody struct {
+	Headers map[string]string `json:"headers"`
+	Query   map[string]string `json:"query"`
+	Cookies map[string]string `json:"cookies"`
+	IP      string            `json:"ip"`
 }
 
 // StartCanary deploys a new version alongside the running release (canary).

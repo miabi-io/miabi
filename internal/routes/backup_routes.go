@@ -23,9 +23,11 @@ import (
 	"net/http"
 
 	"github.com/jkaninda/okapi"
+	"github.com/miabi-io/miabi/internal/dto"
 	"github.com/miabi-io/miabi/internal/handlers"
 	"github.com/miabi-io/miabi/internal/middlewares"
 	"github.com/miabi-io/miabi/internal/models"
+	"github.com/miabi-io/miabi/internal/services/backup"
 )
 
 func (r *Router) backupRoutes() []okapi.RouteDefinition {
@@ -47,6 +49,7 @@ func (r *Router) backupRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.backup.Restores,
 			Summary:     "List the instance's recent restores (database and recovery point), newest first",
+			Response:    &dto.Response[[]models.Restore]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -55,15 +58,18 @@ func (r *Router) backupRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.backup.ListSets,
 			Summary:     "List an instance's backup sets (recovery points)",
+			Response:    &dto.Response[handlers.BackupSetsResponse]{},
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        sets,
-			Group:       g,
-			Middlewares: scoped(models.WorkspaceRoleDeveloper),
-			Handler:     okapi.H(r.h.backup.RunSet),
-			Summary:     "Back up every database on the instance as one recovery point",
-			Request:     &handlers.RunBackupSetRequest{},
+			Method:        http.MethodPost,
+			Path:          sets,
+			Group:         g,
+			Middlewares:   scoped(models.WorkspaceRoleDeveloper),
+			Handler:       okapi.H(r.h.backup.RunSet),
+			Summary:       "Back up every database on the instance as one recovery point",
+			Request:       &handlers.RunBackupSetRequest{},
+			Response:      &dto.Response[models.DatabaseBackupSet]{},
+			DefaultStatus: http.StatusAccepted,
 		},
 		{
 			Method:      http.MethodDelete,
@@ -72,6 +78,7 @@ func (r *Router) backupRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleDeveloper),
 			Handler:     r.h.backup.DeleteSet,
 			Summary:     "Delete a backup set and its artifacts",
+			Response:    &dto.Response[handlers.BackupDeleteResult]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -80,6 +87,7 @@ func (r *Router) backupRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleDeveloper),
 			Handler:     r.h.backup.DiscoverSets,
 			Summary:     "List the recovery points in the workspace's bucket, including unknown ones",
+			Response:    &dto.Response[[]backup.DiscoveredSet]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -89,15 +97,18 @@ func (r *Router) backupRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.backup.AdoptSet),
 			Summary:     "Adopt a recovery point found in the bucket into this instance's history",
 			Request:     &handlers.AdoptSetRequest{},
+			Response:    &dto.Response[backup.AdoptResult]{},
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        sets + "/{setID}/restore",
-			Group:       g,
-			Middlewares: scoped(models.WorkspaceRoleDeveloper),
-			Handler:     okapi.H(r.h.backup.RestoreSet),
-			Summary:     "Restore every database in a recovery point",
-			Request:     &handlers.RestoreSetRequest{},
+			Method:        http.MethodPost,
+			Path:          sets + "/{setID}/restore",
+			Group:         g,
+			Middlewares:   scoped(models.WorkspaceRoleDeveloper),
+			Handler:       okapi.H(r.h.backup.RestoreSet),
+			Summary:       "Restore every database in a recovery point",
+			Request:       &handlers.RestoreSetRequest{},
+			Response:      &dto.Response[models.Restore]{},
+			DefaultStatus: http.StatusAccepted,
 		},
 		{
 			Method:      http.MethodPost,
@@ -106,6 +117,7 @@ func (r *Router) backupRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleDeveloper),
 			Handler:     r.h.backup.VerifySet,
 			Summary:     "Re-check a recovery point against the bucket",
+			Response:    &dto.Response[backup.VerifyResult]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -114,6 +126,7 @@ func (r *Router) backupRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleDeveloper),
 			Handler:     r.h.backup.RecoveryKit,
 			Summary:     "Download instructions for restoring a recovery point without Miabi",
+			Options:     []okapi.RouteOption{okapi.DocResponseDescription(200, "Markdown file download (text/markdown attachment) with the recovery instructions")},
 		},
 		{
 			Method:      http.MethodGet,
@@ -122,6 +135,7 @@ func (r *Router) backupRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.backup.ListSetSchedules,
 			Summary:     "List an instance's recovery-point schedules",
+			Response:    &dto.Response[[]models.DatabaseBackupSetSchedule]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -131,6 +145,7 @@ func (r *Router) backupRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.backup.CreateSetSchedule),
 			Summary:     "Schedule recovery points for the instance",
 			Request:     &handlers.SetScheduleRequest{},
+			Response:    &dto.Response[models.DatabaseBackupSetSchedule]{},
 		},
 		{
 			Method:      http.MethodDelete,
@@ -139,6 +154,7 @@ func (r *Router) backupRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleDeveloper),
 			Handler:     r.h.backup.DeleteSetSchedule,
 			Summary:     "Delete a recovery-point schedule",
+			Response:    &dto.Response[handlers.BackupDeleteResult]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -147,15 +163,18 @@ func (r *Router) backupRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.backup.List,
 			Summary:     "List backups",
+			Response:    &dto.Response[[]models.Backup]{},
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        base,
-			Group:       g,
-			Middlewares: scoped(models.WorkspaceRoleDeveloper),
-			Handler:     okapi.H(r.h.backup.Run),
-			Summary:     "Run a manual backup (local or s3)",
-			Request:     &handlers.RunBackupRequest{},
+			Method:        http.MethodPost,
+			Path:          base,
+			Group:         g,
+			Middlewares:   scoped(models.WorkspaceRoleDeveloper),
+			Handler:       okapi.H(r.h.backup.Run),
+			Summary:       "Run a manual backup (local or s3)",
+			Request:       &handlers.RunBackupRequest{},
+			Response:      &dto.Response[models.Backup]{},
+			DefaultStatus: http.StatusAccepted,
 		},
 		{
 			Method:      http.MethodPatch,
@@ -165,23 +184,28 @@ func (r *Router) backupRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.backup.Update),
 			Summary:     "Edit a backup's comment and retention pin",
 			Request:     &handlers.UpdateBackupRequest{},
+			Response:    &dto.Response[models.Backup]{},
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        base + "/{backupID}/restore",
-			Group:       g,
-			Middlewares: scoped(models.WorkspaceRoleDeveloper),
-			Handler:     okapi.H(r.h.backup.Restore),
-			Summary:     "Restore from a backup",
-			Request:     &handlers.RestoreRequest{},
+			Method:        http.MethodPost,
+			Path:          base + "/{backupID}/restore",
+			Group:         g,
+			Middlewares:   scoped(models.WorkspaceRoleDeveloper),
+			Handler:       okapi.H(r.h.backup.Restore),
+			Summary:       "Restore from a backup",
+			Request:       &handlers.RestoreRequest{},
+			Response:      &dto.Response[models.Restore]{},
+			DefaultStatus: http.StatusAccepted,
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        "/{workspace}/databases/{databaseID}/databases/{dbID}/restore-file",
-			Group:       g,
-			Middlewares: scoped(models.WorkspaceRoleDeveloper),
-			Handler:     r.h.backup.RestoreFile,
-			Summary:     "Restore from an uploaded dump (multipart: file, method)",
+			Method:        http.MethodPost,
+			Path:          "/{workspace}/databases/{databaseID}/databases/{dbID}/restore-file",
+			Group:         g,
+			Middlewares:   scoped(models.WorkspaceRoleDeveloper),
+			Handler:       r.h.backup.RestoreFile,
+			Summary:       "Restore from an uploaded dump (multipart: file, method)",
+			Response:      &dto.Response[models.Restore]{},
+			DefaultStatus: http.StatusAccepted,
 		},
 		{
 			Method:      http.MethodGet,
@@ -190,6 +214,7 @@ func (r *Router) backupRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleDeveloper),
 			Handler:     r.h.backup.Download,
 			Summary:     "Download a local backup artifact",
+			Options:     []okapi.RouteOption{okapi.DocResponseDescription(200, "Backup artifact file download (application/gzip attachment)")},
 		},
 		{
 			Method:      http.MethodGet,
@@ -198,6 +223,7 @@ func (r *Router) backupRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.backup.LogsDownload,
 			Summary:     "Download a backup run's full logs",
+			Options:     []okapi.RouteOption{okapi.DocResponseDescription(200, "Plain-text log file download (may be gzip Content-Encoded)")},
 		},
 		{
 			Method:      http.MethodDelete,
@@ -206,6 +232,7 @@ func (r *Router) backupRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleDeveloper),
 			Handler:     r.h.backup.Delete,
 			Summary:     "Delete a backup",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 
 		{
@@ -215,15 +242,18 @@ func (r *Router) backupRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.backup.ListSchedules,
 			Summary:     "List backup schedules",
+			Response:    &dto.Response[[]models.BackupSchedule]{},
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        sched,
-			Group:       g,
-			Middlewares: scoped(models.WorkspaceRoleDeveloper),
-			Handler:     okapi.H(r.h.backup.CreateSchedule),
-			Summary:     "Create a backup schedule",
-			Request:     &handlers.CreateScheduleRequest{},
+			Method:        http.MethodPost,
+			Path:          sched,
+			Group:         g,
+			Middlewares:   scoped(models.WorkspaceRoleDeveloper),
+			Handler:       okapi.H(r.h.backup.CreateSchedule),
+			Summary:       "Create a backup schedule",
+			Request:       &handlers.CreateScheduleRequest{},
+			Response:      &dto.Response[models.BackupSchedule]{},
+			DefaultStatus: http.StatusCreated,
 		},
 		{
 			Method:      http.MethodDelete,
@@ -232,6 +262,7 @@ func (r *Router) backupRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleDeveloper),
 			Handler:     r.h.backup.DeleteSchedule,
 			Summary:     "Delete a backup schedule",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 	}
 }

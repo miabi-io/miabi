@@ -46,34 +46,36 @@ func NewWorkspaceBackupSettingsHandler(svc *backupsettings.Service, auditLog *au
 
 // S3SecretKey empty keeps the stored secret.
 type UpdateBackupSettingsRequest struct {
-	Body struct {
-		S3Enabled        bool   `json:"s3_enabled"`
-		S3Endpoint       string `json:"s3_endpoint"`
-		S3Bucket         string `json:"s3_bucket"`
-		S3Region         string `json:"s3_region"`
-		S3AccessKey      string `json:"s3_access_key"`
-		S3SecretKey      string `json:"s3_secret_key"`
-		S3UseSSL         bool   `json:"s3_use_ssl"`
-		S3ForcePathStyle bool   `json:"s3_force_path_style"`
+	Body UpdateBackupSettingsRequestBody `json:"body"`
+}
 
-		DatabaseBackupPath string `json:"database_backup_path"`
-		VolumeBackupPath   string `json:"volume_backup_path"`
+type UpdateBackupSettingsRequestBody struct {
+	S3Enabled        bool   `json:"s3_enabled"`
+	S3Endpoint       string `json:"s3_endpoint"`
+	S3Bucket         string `json:"s3_bucket"`
+	S3Region         string `json:"s3_region"`
+	S3AccessKey      string `json:"s3_access_key"`
+	S3SecretKey      string `json:"s3_secret_key"`
+	S3UseSSL         bool   `json:"s3_use_ssl"`
+	S3ForcePathStyle bool   `json:"s3_force_path_style"`
 
-		// Only the *Clear flags remove encryption, so it is never lost by an empty field submitted by accident.
-		BundlePath            string `json:"bundle_path"`
-		BundlePassphrase      string `json:"bundle_passphrase"`
-		BundlePassphraseClear bool   `json:"bundle_passphrase_clear"`
-		BackupPassphrase      string `json:"backup_passphrase"`
-		BackupPassphraseClear bool   `json:"backup_passphrase_clear"`
+	DatabaseBackupPath string `json:"database_backup_path"`
+	VolumeBackupPath   string `json:"volume_backup_path"`
 
-		// AgeIdentity is write-only and lets the platform restore and verify age backups itself.
-		BackupEncryption string `json:"backup_encryption" enum:",gpg,age"`
-		AgeRecipients    string `json:"age_recipients"`
-		AgeIdentity      string `json:"age_identity"`
-		AgeIdentityClear bool   `json:"age_identity_clear"`
-		// SkipBackupVerify turns off reading each backup back right after it is written.
-		SkipBackupVerify bool `json:"skip_backup_verify"`
-	} `json:"body"`
+	// Only the *Clear flags remove encryption, so it is never lost by an empty field submitted by accident.
+	BundlePath            string `json:"bundle_path"`
+	BundlePassphrase      string `json:"bundle_passphrase"`
+	BundlePassphraseClear bool   `json:"bundle_passphrase_clear"`
+	BackupPassphrase      string `json:"backup_passphrase"`
+	BackupPassphraseClear bool   `json:"backup_passphrase_clear"`
+
+	// AgeIdentity is write-only and lets the platform restore and verify age backups itself.
+	BackupEncryption string `json:"backup_encryption" enum:",gpg,age"`
+	AgeRecipients    string `json:"age_recipients"`
+	AgeIdentity      string `json:"age_identity"`
+	AgeIdentityClear bool   `json:"age_identity_clear"`
+	// SkipBackupVerify turns off reading each backup back right after it is written.
+	SkipBackupVerify bool `json:"skip_backup_verify"`
 }
 
 // Get returns the workspace's backup settings (secret omitted).

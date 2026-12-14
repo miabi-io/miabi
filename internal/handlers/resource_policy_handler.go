@@ -43,10 +43,12 @@ func NewResourcePolicyHandler(repo *repositories.ResourcePolicyRepository, works
 }
 
 type GrantPolicyRequest struct {
-	Body struct {
-		UserID      uint     `json:"user_id" required:"true"`
-		Permissions []string `json:"permissions" required:"true"`
-	} `json:"body"`
+	Body GrantPolicyRequestBody `json:"body"`
+}
+
+type GrantPolicyRequestBody struct {
+	UserID      uint     `json:"user_id" required:"true"`
+	Permissions []string `json:"permissions" required:"true"`
 }
 
 // ListApp returns the grants on an application.

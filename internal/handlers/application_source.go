@@ -35,24 +35,26 @@ import (
 type SetSourceRequest struct {
 	WorkspaceID string `path:"workspace"`
 	AppID       string `path:"appID"`
-	Body        struct {
-		// SourceType is required: "image" pulls a prebuilt image, "git" builds from a repository.
-		SourceType string `json:"source_type" enum:"image,git" required:"true"`
+	Body        SetSourceRequestBody
+}
 
-		// Image source. Image is required when source_type is "image".
-		Image      string `json:"image"`
-		Tag        string `json:"tag"`
-		RegistryID *uint  `json:"registry_id"`
+type SetSourceRequestBody struct {
+	// SourceType is required: "image" pulls a prebuilt image, "git" builds from a repository.
+	SourceType string `json:"source_type" enum:"image,git" required:"true"`
 
-		// Git source. One of git_repo or git_repository_id is required when source_type is "git".
-		GitRepo         string            `json:"git_repo"`
-		GitRef          string            `json:"git_ref"`
-		GitRepositoryID *uint             `json:"git_repository_id"`
-		BuildMethod     string            `json:"build_method" enum:"auto,dockerfile,buildpack"`
-		Builder         string            `json:"builder"`
-		Buildpacks      []string          `json:"buildpacks"`
-		BuildEnv        map[string]string `json:"build_env"`
-	}
+	// Image source. Image is required when source_type is "image".
+	Image      string `json:"image"`
+	Tag        string `json:"tag"`
+	RegistryID *uint  `json:"registry_id"`
+
+	// Git source. One of git_repo or git_repository_id is required when source_type is "git".
+	GitRepo         string            `json:"git_repo"`
+	GitRef          string            `json:"git_ref"`
+	GitRepositoryID *uint             `json:"git_repository_id"`
+	BuildMethod     string            `json:"build_method" enum:"auto,dockerfile,buildpack"`
+	Builder         string            `json:"builder"`
+	Buildpacks      []string          `json:"buildpacks"`
+	BuildEnv        map[string]string `json:"build_env"`
 }
 
 // Reported because none of it is visible in the app record afterwards.
@@ -88,7 +90,7 @@ func (h *ApplicationHandler) SetSource(c *okapi.Context, req *SetSourceRequest) 
 		}
 		return h.mapErr(c, err)
 	}
-	return c.OK(okapi.M{"success": true, "data": SetSourceResponse{Application: app, Change: ch}})
+	return ok(c, SetSourceResponse{Application: app, Change: ch})
 }
 
 // Returns the refusal rather than aborting: an aborted response returns nil and the caller would continue.
@@ -148,7 +150,5 @@ func (h *ApplicationHandler) ResyncPipeline(c *okapi.Context, req *ResyncPipelin
 		}
 		return h.mapErr(c, err)
 	}
-	return c.OK(okapi.M{"success": true, "data": ResyncPipelineResponse{
-		Pipeline: def, Changed: changed, Adopted: had == nil,
-	}})
+	return ok(c, ResyncPipelineResponse{Pipeline: def, Changed: changed, Adopted: had == nil})
 }

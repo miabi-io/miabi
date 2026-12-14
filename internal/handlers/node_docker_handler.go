@@ -42,37 +42,45 @@ import (
 // Platform-managed resources cannot be removed here; they go through their owning app or volume.
 
 type RunContainerRequest struct {
-	Body struct {
-		Name        string            `json:"name" required:"true"`
-		Image       string            `json:"image" required:"true"`
-		Env         map[string]string `json:"env"`
-		Cmd         []string          `json:"cmd"`
-		Ports       map[string]string `json:"ports"`  // "80/tcp" -> "8080"
-		Mounts      map[string]string `json:"mounts"` // volume -> path
-		MemoryBytes int64             `json:"memory_bytes"`
-		NanoCPUs    int64             `json:"nano_cpus"`
-		Network     string            `json:"network"`
-	} `json:"body"`
+	Body RunContainerRequestBody `json:"body"`
+}
+
+type RunContainerRequestBody struct {
+	Name        string            `json:"name" required:"true"`
+	Image       string            `json:"image" required:"true"`
+	Env         map[string]string `json:"env"`
+	Cmd         []string          `json:"cmd"`
+	Ports       map[string]string `json:"ports"`  // "80/tcp" -> "8080"
+	Mounts      map[string]string `json:"mounts"` // volume -> path
+	MemoryBytes int64             `json:"memory_bytes"`
+	NanoCPUs    int64             `json:"nano_cpus"`
+	Network     string            `json:"network"`
 }
 
 type PullImageRequest struct {
-	Body struct {
-		Ref string `json:"ref" required:"true"`
-	} `json:"body"`
+	Body PullImageRequestBody `json:"body"`
+}
+
+type PullImageRequestBody struct {
+	Ref string `json:"ref" required:"true"`
 }
 
 type CreateVolumeRequest struct {
-	Body struct {
-		Name string `json:"name" required:"true"`
-	} `json:"body"`
+	Body CreateVolumeRequestBody `json:"body"`
+}
+
+type CreateVolumeRequestBody struct {
+	Name string `json:"name" required:"true"`
 }
 
 type CreateDockerNetworkRequest struct {
-	Body struct {
-		Name     string `json:"name" required:"true"`
-		Driver   string `json:"driver"`
-		Internal bool   `json:"internal"`
-	} `json:"body"`
+	Body CreateDockerNetworkRequestBody `json:"body"`
+}
+
+type CreateDockerNetworkRequestBody struct {
+	Name     string `json:"name" required:"true"`
+	Driver   string `json:"driver"`
+	Internal bool   `json:"internal"`
 }
 
 type RunContainerResponse struct {
@@ -171,12 +179,16 @@ func protectedMessage(labels map[string]string) string {
 	return msg
 }
 
-func (h *NodeHandler) ContainersList(c *okapi.Context) error {
+type NodeContainersListRequest struct {
+	All bool `query:"all" default:"true" description:"Include stopped containers; false lists running ones only"`
+}
+
+func (h *NodeHandler) ContainersList(c *okapi.Context, req *NodeContainersListRequest) error {
 	dc, err := h.dc(c)
 	if err != nil {
 		return err
 	}
-	list, err := dc.ListContainers(c.Request().Context(), c.Query("all") != "false")
+	list, err := dc.ListContainers(c.Request().Context(), req.All)
 	if err != nil {
 		return c.AbortInternalServerError("failed to list containers", err)
 	}
@@ -375,7 +387,11 @@ func (h *NodeHandler) RestartContainer(c *okapi.Context) error {
 	return message(c, "container restarted")
 }
 
-func (h *NodeHandler) RemoveContainer(c *okapi.Context) error {
+type NodeRemoveContainerRequest struct {
+	Force bool `query:"force" description:"Kill and remove the container even if it is running"`
+}
+
+func (h *NodeHandler) RemoveContainer(c *okapi.Context, req *NodeRemoveContainerRequest) error {
 	dc, err := h.dc(c)
 	if err != nil {
 		return err
@@ -386,15 +402,20 @@ func (h *NodeHandler) RemoveContainer(c *okapi.Context) error {
 	if h.guardContainerOp(c, dc, id, cid, h.secEnforce) {
 		return nil // 409 already written by the guard
 	}
-	if err := dc.RemoveContainer(c.Request().Context(), cid, c.Query("force") == "true"); err != nil {
+	if err := dc.RemoveContainer(c.Request().Context(), cid, req.Force); err != nil {
 		return h.dockerErr(c, err, "container")
 	}
 	h.recordDocker(c, "container.remove", "container", cid)
 	return message(c, "container removed")
 }
 
+type NodeLogsRequest struct {
+	Follow bool   `query:"follow" description:"Keep the stream open for new lines"`
+	Tail   string `query:"tail" default:"100" description:"Lines of history to send first: a number (capped at 5000) or all; invalid values fall back to 100"`
+}
+
 // Another tenant's logs can leak secrets; unowned and infra containers are exempt.
-func (h *NodeHandler) ContainerLogs(c *okapi.Context) error {
+func (h *NodeHandler) ContainerLogs(c *okapi.Context, req *NodeLogsRequest) error {
 	dc, err := h.dc(c)
 	if err != nil {
 		return err
@@ -402,8 +423,7 @@ func (h *NodeHandler) ContainerLogs(c *okapi.Context) error {
 	if h.blockForeignLogs(c, dc, c.Param("cid")) {
 		return nil // 403 already written by the guard
 	}
-	follow := c.Query("follow") == "true"
-	serr := dc.StreamLogs(c.Request().Context(), c.Param("cid"), follow, c.Query("tail"), func(line docker.LogLine) error {
+	serr := dc.StreamLogs(c.Request().Context(), c.Param("cid"), req.Follow, req.Tail, func(line docker.LogLine) error {
 		return c.SSESendJSON(line)
 	})
 	if errors.Is(serr, docker.ErrNotFound) {
@@ -508,7 +528,11 @@ func (h *NodeHandler) CreateVolume(c *okapi.Context, req *CreateVolumeRequest) e
 	return created(c, vol)
 }
 
-func (h *NodeHandler) RemoveVolume(c *okapi.Context) error {
+type NodeRemoveVolumeRequest struct {
+	Force bool `query:"force" description:"Remove the volume even if a container still references it"`
+}
+
+func (h *NodeHandler) RemoveVolume(c *okapi.Context, req *NodeRemoveVolumeRequest) error {
 	dc, err := h.dc(c)
 	if err != nil {
 		return err
@@ -518,7 +542,7 @@ func (h *NodeHandler) RemoveVolume(c *okapi.Context) error {
 	if v, ierr := dc.InspectVolume(c.Request().Context(), name); ierr == nil && isManaged(v.Labels) {
 		return c.AbortWithError(http.StatusConflict, errors.New("this volume is managed by Miabi; remove it from its volume page"))
 	}
-	if err := dc.RemoveVolume(c.Request().Context(), name, c.Query("force") == "true"); err != nil {
+	if err := dc.RemoveVolume(c.Request().Context(), name, req.Force); err != nil {
 		return h.dockerErr(c, err, "volume")
 	}
 	h.recordDocker(c, "volume.remove", "volume", name)
@@ -776,6 +800,13 @@ func (h *NodeHandler) GatewayTeardown(c *okapi.Context) error {
 	return message(c, "gateway removed")
 }
 
+type NodeGatewayCandidate struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Image string `json:"image"`
+	State string `json:"state"`
+}
+
 func (h *NodeHandler) GatewayCandidates(c *okapi.Context) error {
 	dc, err := h.dc(c)
 	if err != nil {
@@ -785,13 +816,7 @@ func (h *NodeHandler) GatewayCandidates(c *okapi.Context) error {
 	if err != nil {
 		return c.AbortInternalServerError("failed to list containers", err)
 	}
-	type candidate struct {
-		ID    string `json:"id"`
-		Name  string `json:"name"`
-		Image string `json:"image"`
-		State string `json:"state"`
-	}
-	out := []candidate{}
+	out := []NodeGatewayCandidate{}
 	for _, ct := range list {
 		if !edgegateway.LooksLikeGateway(ct.Image) {
 			continue
@@ -800,17 +825,19 @@ func (h *NodeHandler) GatewayCandidates(c *okapi.Context) error {
 		if len(ct.Names) > 0 {
 			name = strings.TrimPrefix(ct.Names[0], "/")
 		}
-		out = append(out, candidate{ID: ct.ID, Name: name, Image: ct.Image, State: ct.State})
+		out = append(out, NodeGatewayCandidate{ID: ct.ID, Name: name, Image: ct.Image, State: ct.State})
 	}
 	return ok(c, out)
 }
 
 // ImportGatewayRequest selects an existing gateway container to adopt.
 type ImportGatewayRequest struct {
-	Body struct {
-		// If empty and exactly one candidate exists on the node, that one is adopted.
-		Container string `json:"container"`
-	} `json:"body"`
+	Body ImportGatewayRequestBody `json:"body"`
+}
+
+type ImportGatewayRequestBody struct {
+	// If empty and exactly one candidate exists on the node, that one is adopted.
+	Container string `json:"container"`
 }
 
 // No recreate, zero downtime.
@@ -866,6 +893,13 @@ func (h *NodeHandler) GatewayImport(c *okapi.Context, req *ImportGatewayRequest)
 	return h.GatewayState(c)
 }
 
+type NodeGatewayConfigResponse struct {
+	Config                string `json:"config"`
+	Default               string `json:"default"`
+	IsDefault             bool   `json:"is_default"`
+	LegacyProviderCluster string `json:"legacy_provider_cluster"`
+}
+
 func (h *NodeHandler) GatewayConfig(c *okapi.Context) error {
 	id, err := h.id(c)
 	if err != nil {
@@ -881,15 +915,17 @@ func (h *NodeHandler) GatewayConfig(c *okapi.Context) error {
 	if isDefault {
 		cfg = def
 	}
-	return ok(c, map[string]any{"config": cfg, "default": def, "is_default": isDefault, "legacy_provider_cluster": h.gateway.LegacyProviderCluster(srv)})
+	return ok(c, NodeGatewayConfigResponse{Config: cfg, Default: def, IsDefault: isDefault, LegacyProviderCluster: h.gateway.LegacyProviderCluster(srv)})
 }
 
 // UpdateNodeGatewayConfigRequest is the body for saving a node's gateway config.
 type UpdateNodeGatewayConfigRequest struct {
-	Body struct {
-		// Config is the goma.yml; empty resets the node to the rendered default.
-		Config string `json:"config"`
-	} `json:"body"`
+	Body UpdateNodeGatewayConfigRequestBody `json:"body"`
+}
+
+type UpdateNodeGatewayConfigRequestBody struct {
+	// Config is the goma.yml; empty resets the node to the rendered default.
+	Config string `json:"config"`
 }
 
 func (h *NodeHandler) UpdateGatewayConfig(c *okapi.Context, req *UpdateNodeGatewayConfigRequest) error {
@@ -912,10 +948,12 @@ func (h *NodeHandler) UpdateGatewayConfig(c *okapi.Context, req *UpdateNodeGatew
 
 // UpdateNodeGatewayImageRequest is the body for overriding a node's gateway image.
 type UpdateNodeGatewayImageRequest struct {
-	Body struct {
-		// Image is the gateway image/tag; empty resets to the resolved default.
-		Image string `json:"image"`
-	} `json:"body"`
+	Body UpdateNodeGatewayImageRequestBody `json:"body"`
+}
+
+type UpdateNodeGatewayImageRequestBody struct {
+	// Image is the gateway image/tag; empty resets to the resolved default.
+	Image string `json:"image"`
 }
 
 func (h *NodeHandler) UpdateGatewayImage(c *okapi.Context, req *UpdateNodeGatewayImageRequest) error {
@@ -931,7 +969,7 @@ func (h *NodeHandler) UpdateGatewayImage(c *okapi.Context, req *UpdateNodeGatewa
 }
 
 // GatewayLogs streams the node gateway container's logs as SSE.
-func (h *NodeHandler) GatewayLogs(c *okapi.Context) error {
+func (h *NodeHandler) GatewayLogs(c *okapi.Context, req *NodeLogsRequest) error {
 	dc, err := h.dc(c)
 	if err != nil {
 		return err
@@ -942,8 +980,7 @@ func (h *NodeHandler) GatewayLogs(c *okapi.Context) error {
 			name = edgegateway.ContainerNameFor(srv)
 		}
 	}
-	follow := c.Query("follow") == "true"
-	serr := dc.StreamLogs(c.Request().Context(), name, follow, c.Query("tail"), func(line docker.LogLine) error {
+	serr := dc.StreamLogs(c.Request().Context(), name, req.Follow, req.Tail, func(line docker.LogLine) error {
 		return c.SSESendJSON(line)
 	})
 	if errors.Is(serr, docker.ErrNotFound) {

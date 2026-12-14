@@ -52,36 +52,40 @@ func NewGitOpsHandler(svc *gitops.Service, auditLog *audit.Logger) *GitOpsHandle
 }
 
 type CreateGitSourceRequest struct {
-	Body struct {
-		Name        string `json:"name" required:"true"` // desired unique slug handle
-		DisplayName string `json:"display_name"`         // free-text label (defaults to name)
-		// Optional when git_repository_id is set, which supplies the URL and credentials.
-		RepoURL         string `json:"repo_url"`
-		Ref             string `json:"ref"`
-		Path            string `json:"path"`
-		GitRepositoryID *uint  `json:"git_repository_id"`
-		SyncPolicy      string `json:"sync_policy" enum:"manual,auto"`
-		Prune           bool   `json:"prune"`
-		SelfHeal        bool   `json:"self_heal"`
-		AllowEmpty      bool   `json:"allow_empty"`
-		// RequireSealedSecrets refuses a sync that carries a Secret with a plaintext value.
-		RequireSealedSecrets bool `json:"require_sealed_secrets"`
-	} `json:"body"`
+	Body CreateGitSourceRequestBody `json:"body"`
+}
+
+type CreateGitSourceRequestBody struct {
+	Name        string `json:"name" required:"true"` // desired unique slug handle
+	DisplayName string `json:"display_name"`         // free-text label (defaults to name)
+	// Optional when git_repository_id is set, which supplies the URL and credentials.
+	RepoURL         string `json:"repo_url"`
+	Ref             string `json:"ref"`
+	Path            string `json:"path"`
+	GitRepositoryID *uint  `json:"git_repository_id"`
+	SyncPolicy      string `json:"sync_policy" enum:"manual,auto"`
+	Prune           bool   `json:"prune"`
+	SelfHeal        bool   `json:"self_heal"`
+	AllowEmpty      bool   `json:"allow_empty"`
+	// RequireSealedSecrets refuses a sync that carries a Secret with a plaintext value.
+	RequireSealedSecrets bool `json:"require_sealed_secrets"`
 }
 
 type UpdateGitSourceRequest struct {
-	Body struct {
-		RepoURL         string `json:"repo_url"`
-		Ref             string `json:"ref"`
-		Path            string `json:"path"`
-		GitRepositoryID *uint  `json:"git_repository_id"`
-		SyncPolicy      string `json:"sync_policy" enum:"manual,auto"`
-		Prune           bool   `json:"prune"`
-		SelfHeal        bool   `json:"self_heal"`
-		AllowEmpty      bool   `json:"allow_empty"`
-		// RequireSealedSecrets refuses a sync that carries a Secret with a plaintext value.
-		RequireSealedSecrets bool `json:"require_sealed_secrets"`
-	} `json:"body"`
+	Body UpdateGitSourceRequestBody `json:"body"`
+}
+
+type UpdateGitSourceRequestBody struct {
+	RepoURL         string `json:"repo_url"`
+	Ref             string `json:"ref"`
+	Path            string `json:"path"`
+	GitRepositoryID *uint  `json:"git_repository_id"`
+	SyncPolicy      string `json:"sync_policy" enum:"manual,auto"`
+	Prune           bool   `json:"prune"`
+	SelfHeal        bool   `json:"self_heal"`
+	AllowEmpty      bool   `json:"allow_empty"`
+	// RequireSealedSecrets refuses a sync that carries a Secret with a plaintext value.
+	RequireSealedSecrets bool `json:"require_sealed_secrets"`
 }
 
 func (h *GitOpsHandler) List(c *okapi.Context) error {
@@ -142,7 +146,15 @@ func (h *GitOpsHandler) Update(c *okapi.Context, req *UpdateGitSourceRequest) er
 	return ok(c, src)
 }
 
-func (h *GitOpsHandler) Delete(c *okapi.Context) error {
+type GitOpsDeleteRequest struct {
+	Cascade bool `query:"cascade" description:"Also delete the resources the source manages; by default they keep running"`
+}
+
+type GitOpsStatusResponse struct {
+	Statuses map[string]string `json:"statuses"`
+}
+
+func (h *GitOpsHandler) Delete(c *okapi.Context, req *GitOpsDeleteRequest) error {
 	id, err := h.id(c)
 	if err != nil {
 		return c.AbortBadRequest("invalid git source id")
@@ -151,8 +163,7 @@ func (h *GitOpsHandler) Delete(c *okapi.Context) error {
 	if err := h.nestedConflict(wsID, id); err != nil {
 		return c.AbortWithError(http.StatusConflict, err)
 	}
-	// Default keeps the project's resources running.
-	cascade := c.Query("cascade") == "true"
+	cascade := req.Cascade
 	teardown, err := h.svc.Delete(c.Request().Context(), wsID, id, cascade)
 	if err != nil {
 		return h.mapErr(c, err)
@@ -269,7 +280,7 @@ func (h *GitOpsHandler) Status(c *okapi.Context) error {
 	if err != nil {
 		return h.mapErr(c, err)
 	}
-	return ok(c, map[string]any{"statuses": st})
+	return ok(c, GitOpsStatusResponse{Statuses: st})
 }
 
 // Unauthenticated; the request is verified against the source's webhook secret.

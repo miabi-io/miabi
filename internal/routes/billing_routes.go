@@ -77,6 +77,7 @@ func (r *Router) billingRoutes() []okapi.RouteDefinition {
 			Summary:     "Withdraw a console-managed plan",
 			Description: "Deactivated while workspaces use it (or it is the default plan), deleted otherwise.",
 			Request:     &handlers.BillingPlanRef{},
+			Response:    &dto.Response[handlers.BillingPlanRemoval]{},
 		},
 		{
 			Method:      http.MethodPut,
@@ -310,6 +311,7 @@ func (r *Router) billingRoutes() []okapi.RouteDefinition {
 			Summary:     "Roll a move back on the source: unfreeze the account's workspace",
 			Description: "Its apps start again and it accepts changes. A workspace not frozen by a migration is left as it is.",
 			Request:     &handlers.BillingWorkspaceMigrationRef{},
+			Response:    &dto.Response[handlers.BillingMigrationUnfreeze]{},
 		},
 		{
 			Method:      http.MethodGet,

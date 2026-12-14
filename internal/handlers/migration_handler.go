@@ -164,11 +164,13 @@ func (h *MigrationHandler) SourceInfo(c *okapi.Context) error {
 }
 
 type MigrationExportRequest struct {
-	Workspace string `path:"workspace" required:"true"`
-	Body      struct {
-		Freeze bool `json:"freeze" doc:"Stop the workspace's apps and refuse changes before the copy"`
-		Data   bool `json:"data" doc:"Dump the databases and archive the volumes too"`
-	} `json:"body"`
+	Workspace string                     `path:"workspace" required:"true"`
+	Body      MigrationExportRequestBody `json:"body"`
+}
+
+type MigrationExportRequestBody struct {
+	Freeze bool `json:"freeze" doc:"Stop the workspace's apps and refuse changes before the copy"`
+	Data   bool `json:"data" doc:"Dump the databases and archive the volumes too"`
 }
 
 // StartExport stages the workspace for the caller to pull.
@@ -295,11 +297,13 @@ func rangeStart(h string, size int64) (int64, error) {
 }
 
 type MigrationRetireRequest struct {
-	Workspace string `path:"workspace" required:"true"`
-	ID        uint   `path:"id" required:"true"`
-	Body      struct {
-		Target string `json:"target" doc:"Where the workspace now lives, shown to anyone who opens it here"`
-	} `json:"body"`
+	Workspace string                     `path:"workspace" required:"true"`
+	ID        uint                       `path:"id" required:"true"`
+	Body      MigrationRetireRequestBody `json:"body"`
+}
+
+type MigrationRetireRequestBody struct {
+	Target string `json:"target" doc:"Where the workspace now lives, shown to anyone who opens it here"`
 }
 
 // Retire records that the workspace moved: it stays frozen, saying where it went.
@@ -346,6 +350,10 @@ func (h *MigrationHandler) Unfreeze(c *okapi.Context, req *MigrationExportRef) e
 	return ok(c, wsbackup.ExportView(b))
 }
 
+type MigrationExportPurged struct {
+	Purged bool `json:"purged"`
+}
+
 // DeleteExport purges an export's staged data once the importer has it.
 func (h *MigrationHandler) DeleteExport(c *okapi.Context, req *MigrationExportRef) error {
 	b, err := h.loadExport(c, req)
@@ -355,14 +363,16 @@ func (h *MigrationHandler) DeleteExport(c *okapi.Context, req *MigrationExportRe
 	if err := h.svc.PurgeMigrationExport(c.Request().Context(), b); err != nil {
 		return moveAbort(c, err, "failed to purge the export")
 	}
-	return ok(c, map[string]any{"purged": true})
+	return ok(c, MigrationExportPurged{Purged: true})
 }
 
 // MigrationStartRequest opens a migration for another install to pull from.
 type MigrationStartRequest struct {
-	Body struct {
-		ExpiresInHours int `json:"expires_in_hours" doc:"1 to 168; 24 when omitted"`
-	} `json:"body"`
+	Body MigrationStartRequestBody `json:"body"`
+}
+
+type MigrationStartRequestBody struct {
+	ExpiresInHours int `json:"expires_in_hours" doc:"1 to 168; 24 when omitted"`
 }
 
 // MigrationStarted is shown once: the code cannot be read again, only replaced by starting anew.
@@ -516,6 +526,10 @@ func (h *MigrationHandler) StartWorkspaceMigration(c *okapi.Context, req *Migrat
 	return ok(c, out)
 }
 
+type MigrationCancelled struct {
+	Cancelled bool `json:"cancelled"`
+}
+
 // CancelWorkspaceMigration closes the workspace's open migration: its code stops working.
 func (h *MigrationHandler) CancelWorkspaceMigration(c *okapi.Context) error {
 	wsID := uint(middlewares.WorkspaceID(c))
@@ -523,7 +537,7 @@ func (h *MigrationHandler) CancelWorkspaceMigration(c *okapi.Context) error {
 		return c.AbortInternalServerError("failed to cancel the migration", err)
 	}
 	h.record(c, wsID, "workspace.migration_cancel", "", nil)
-	return ok(c, map[string]any{"cancelled": true})
+	return ok(c, MigrationCancelled{Cancelled: true})
 }
 
 // InstanceMigration shows the install's open migration and every pull. Platform admin only.
@@ -551,7 +565,11 @@ func (h *MigrationHandler) CancelInstanceMigration(c *okapi.Context) error {
 		return c.AbortInternalServerError("failed to cancel the migration", err)
 	}
 	h.record(c, 0, "admin.migration_cancel", "", nil)
-	return ok(c, map[string]any{"cancelled": true})
+	return ok(c, MigrationCancelled{Cancelled: true})
+}
+
+type MigrationUnfrozen struct {
+	Unfrozen bool `json:"unfrozen"`
 }
 
 // UnfreezeWorkspace lets the source's owner roll a migration back from this install.
@@ -561,7 +579,7 @@ func (h *MigrationHandler) UnfreezeWorkspace(c *okapi.Context) error {
 		return moveAbort(c, err, "failed to unfreeze the workspace")
 	}
 	h.record(c, wsID, "workspace.migration_unfreeze", "", nil)
-	return ok(c, map[string]any{"unfrozen": true})
+	return ok(c, MigrationUnfrozen{Unfrozen: true})
 }
 
 // MigrationSourceRequest identifies a source install and the key it issued.
@@ -654,14 +672,16 @@ func (h *MigrationHandler) GetImport(c *okapi.Context, req *MigrationRunRef) err
 
 // MigrationBatchRequest pulls several workspaces from one source with an instance key.
 type MigrationBatchRequest struct {
-	Body struct {
-		wsbackup.MigrationSource
-		Workspaces   []string `json:"workspaces" doc:"Source workspace names; every workspace the key opens when empty"`
-		RestoreData  bool     `json:"restore_data"`
-		DeployApps   bool     `json:"deploy_apps"`
-		Freeze       bool     `json:"freeze"`
-		RetireSource bool     `json:"retire_source"`
-	} `json:"body"`
+	Body MigrationBatchRequestBody `json:"body"`
+}
+
+type MigrationBatchRequestBody struct {
+	wsbackup.MigrationSource
+	Workspaces   []string `json:"workspaces" doc:"Source workspace names; every workspace the key opens when empty"`
+	RestoreData  bool     `json:"restore_data"`
+	DeployApps   bool     `json:"deploy_apps"`
+	Freeze       bool     `json:"freeze"`
+	RetireSource bool     `json:"retire_source"`
 }
 
 // MigrationBatch is what a batch started: one run per workspace, or why it could not.

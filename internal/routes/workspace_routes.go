@@ -44,14 +44,15 @@ func (r *Router) workspaceRoutes() []okapi.RouteDefinition {
 
 	return []okapi.RouteDefinition{
 		{
-			Method:      http.MethodPost,
-			Path:        "",
-			Group:       ws,
-			Middlewares: authed(),
-			Handler:     okapi.H(r.h.workspace.Create),
-			Summary:     "Create a workspace",
-			Request:     &handlers.CreateWorkspaceRequest{},
-			Response:    &dto.Response[models.Workspace]{},
+			Method:        http.MethodPost,
+			Path:          "",
+			Group:         ws,
+			Middlewares:   authed(),
+			Handler:       okapi.H(r.h.workspace.Create),
+			Summary:       "Create a workspace",
+			Request:       &handlers.CreateWorkspaceRequest{},
+			Response:      &dto.Response[models.Workspace]{},
+			DefaultStatus: http.StatusCreated,
 		},
 		{
 			Method:      http.MethodGet,
@@ -60,6 +61,7 @@ func (r *Router) workspaceRoutes() []okapi.RouteDefinition {
 			Middlewares: authed(),
 			Handler:     r.h.workspace.List,
 			Summary:     "List my workspaces",
+			Response:    &dto.Response[[]models.WorkspaceWithRole]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -98,6 +100,7 @@ func (r *Router) workspaceRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.workspace.Get,
 			Summary:     "Get a workspace",
+			Response:    &dto.Response[models.Workspace]{},
 		},
 		{
 			Method:      http.MethodPatch,
@@ -107,6 +110,7 @@ func (r *Router) workspaceRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.workspace.Update),
 			Summary:     "Update a workspace",
 			Request:     &handlers.UpdateWorkspaceRequest{},
+			Response:    &dto.Response[models.Workspace]{},
 		},
 		{
 			Method:      http.MethodPatch,
@@ -116,6 +120,7 @@ func (r *Router) workspaceRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.workspace.UpdateName),
 			Summary:     "Change a workspace name (its unique handle)",
 			Request:     &handlers.UpdateWorkspaceNameRequest{},
+			Response:    &dto.Response[models.Workspace]{},
 		},
 		{
 			Method:      http.MethodDelete,
@@ -151,6 +156,9 @@ func (r *Router) workspaceRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleOwner),
 			Handler:     r.h.workspace.DeletionJobEvents,
 			Summary:     "Stream workspace deletion progress (SSE)",
+			Options: []okapi.RouteOption{
+				okapi.DocResponseDescription(200, "Server-sent events stream: deletion progress events"),
+			},
 		},
 
 		{
@@ -160,6 +168,7 @@ func (r *Router) workspaceRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.workspace.ListMembers,
 			Summary:     "List members",
+			Response:    &dto.Response[[]models.WorkspaceMember]{},
 		},
 		{
 			Method:      http.MethodPatch,
@@ -169,6 +178,7 @@ func (r *Router) workspaceRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.workspace.UpdateMemberRole),
 			Summary:     "Update a member's role",
 			Request:     &handlers.UpdateMemberRoleRequest{},
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
 			Method:      http.MethodDelete,
@@ -181,14 +191,15 @@ func (r *Router) workspaceRoutes() []okapi.RouteDefinition {
 		},
 
 		{
-			Method:      http.MethodPost,
-			Path:        "/{workspace}/invitations",
-			Group:       ws,
-			Middlewares: scoped(models.WorkspaceRoleAdmin),
-			Handler:     okapi.H(r.h.workspace.Invite),
-			Summary:     "Invite a member",
-			Request:     &handlers.InviteRequest{},
-			Response:    &dto.Response[handlers.InvitationCreated]{},
+			Method:        http.MethodPost,
+			Path:          "/{workspace}/invitations",
+			Group:         ws,
+			Middlewares:   scoped(models.WorkspaceRoleAdmin),
+			Handler:       okapi.H(r.h.workspace.Invite),
+			Summary:       "Invite a member",
+			Request:       &handlers.InviteRequest{},
+			Response:      &dto.Response[handlers.InvitationCreated]{},
+			DefaultStatus: http.StatusCreated,
 		},
 		{
 			Method:      http.MethodGet,
@@ -197,6 +208,7 @@ func (r *Router) workspaceRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleAdmin),
 			Handler:     r.h.workspace.ListInvitations,
 			Summary:     "List pending invitations",
+			Response:    &dto.Response[[]models.WorkspaceInvitation]{},
 		},
 
 		// Resource usage vs plan limits (viewer+).
@@ -216,8 +228,10 @@ func (r *Router) workspaceRoutes() []okapi.RouteDefinition {
 			Path:        "/{workspace}/events",
 			Group:       ws,
 			Middlewares: scoped(models.WorkspaceRoleViewer),
-			Handler:     r.h.events.WorkspaceList,
+			Handler:     okapi.H(r.h.events.WorkspaceList),
 			Summary:     "List workspace application events",
+			Request:     &handlers.WorkspaceEventsRequest{},
+			Response:    &dto.PageableResponse[handlers.WorkspaceEvent]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -226,6 +240,9 @@ func (r *Router) workspaceRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.events.WorkspaceStream,
 			Summary:     "Stream workspace application events (SSE)",
+			Options: []okapi.RouteOption{
+				okapi.DocResponseDescription(200, "Server-sent events stream: workspace events as they happen, with periodic pings"),
+			},
 		},
 
 		{
@@ -233,8 +250,10 @@ func (r *Router) workspaceRoutes() []okapi.RouteDefinition {
 			Path:        "/{workspace}/audit-logs",
 			Group:       ws,
 			Middlewares: scoped(models.WorkspaceRoleAdmin),
-			Handler:     r.h.workspace.AuditLog,
+			Handler:     okapi.H(r.h.workspace.AuditLog),
 			Summary:     "List workspace audit log",
+			Request:     &handlers.WorkspaceAuditLogRequest{},
+			Response:    &dto.PageableResponse[handlers.AuditEntry]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -243,6 +262,7 @@ func (r *Router) workspaceRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleAdmin),
 			Handler:     r.h.workspace.GetAuditLog,
 			Summary:     "Get a workspace audit entry",
+			Response:    &dto.Response[handlers.AuditLogDetail]{},
 		},
 	}
 }

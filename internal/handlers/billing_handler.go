@@ -94,6 +94,11 @@ type BillingPlanRef struct {
 	Key string `path:"key" required:"true"`
 }
 
+type BillingPlanRemoval struct {
+	Key     string `json:"key"`
+	Deleted bool   `json:"deleted"`
+}
+
 // RemovePlan withdraws a console-managed plan.
 func (h *BillingHandler) RemovePlan(c *okapi.Context, req *BillingPlanRef) error {
 	return h.write(c, struct{}{}, func() (any, error) {
@@ -102,7 +107,7 @@ func (h *BillingHandler) RemovePlan(c *okapi.Context, req *BillingPlanRef) error
 			return nil, err
 		}
 		h.record(c, "billing.plan.remove", "", map[string]any{"key": req.Key, "deleted": deleted})
-		return map[string]any{"key": req.Key, "deleted": deleted}, nil
+		return BillingPlanRemoval{Key: req.Key, Deleted: deleted}, nil
 	})
 }
 

@@ -44,19 +44,21 @@ func (h *NodeHandler) ImportableResources(c *okapi.Context) error {
 
 // ImportResourcesRequest is the selection of resources to import.
 type ImportResourcesRequest struct {
-	Body struct {
-		// WorkspaceID is the workspace the imported resources are assigned to.
-		WorkspaceID uint `json:"workspace_id" required:"true"`
-		// Fallback only: per-item stack_name wins, so each compose project maps to its own stack.
+	Body ImportResourcesRequestBody `json:"body"`
+}
+
+type ImportResourcesRequestBody struct {
+	// WorkspaceID is the workspace the imported resources are assigned to.
+	WorkspaceID uint `json:"workspace_id" required:"true"`
+	// Fallback only: per-item stack_name wins, so each compose project maps to its own stack.
+	StackName string `json:"stack_name"`
+	Items     []struct {
+		Kind      string `json:"kind" required:"true" enum:"container,volume,network"`
+		Ref       string `json:"ref" required:"true"`
+		AppName   string `json:"app_name"`
+		Mode      string `json:"mode" enum:"adopt,reconcile"`
 		StackName string `json:"stack_name"`
-		Items     []struct {
-			Kind      string `json:"kind" required:"true" enum:"container,volume,network"`
-			Ref       string `json:"ref" required:"true"`
-			AppName   string `json:"app_name"`
-			Mode      string `json:"mode" enum:"adopt,reconcile"`
-			StackName string `json:"stack_name"`
-		} `json:"items" required:"true"`
-	} `json:"body"`
+	} `json:"items" required:"true"`
 }
 
 // Non-destructive by default (adopt-in-place); per-item "reconcile" recreates natively.

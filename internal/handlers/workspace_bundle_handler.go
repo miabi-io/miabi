@@ -39,12 +39,18 @@ func NewWorkspaceBundleHandler(svc *wsbackup.Service, auditLog *audit.Logger) *W
 	return &WorkspaceBundleHandler{svc: svc, audit: auditLog}
 }
 
+type WorkspaceBundleStatus struct {
+	Configured bool   `json:"configured"`
+	Encrypted  bool   `json:"encrypted"`
+	Reason     string `json:"reason,omitempty"`
+}
+
 func (h *WorkspaceBundleHandler) Status(c *okapi.Context) error {
 	wsID := middlewares.WorkspaceID(c)
 	encrypted, err := h.svc.Configured(wsID)
-	res := map[string]any{"configured": err == nil, "encrypted": encrypted}
+	res := WorkspaceBundleStatus{Configured: err == nil, Encrypted: encrypted}
 	if err != nil {
-		res["reason"] = err.Error()
+		res.Reason = err.Error()
 	}
 	return ok(c, res)
 }
@@ -127,16 +133,18 @@ func (h *WorkspaceBundleHandler) Export(c *okapi.Context) error {
 
 // RestoreBundleRequest is the body for starting a restore.
 type RestoreBundleRequest struct {
-	Body struct {
-		// Ref names the bundle in the bucket.
-		Ref string `json:"ref"`
-		// Restores into a new workspace: a clone rather than an overwrite.
-		NewWorkspace string `json:"new_workspace"`
-		// RestoreData pulls the database dumps and volume archives too.
-		RestoreData bool `json:"restore_data"`
-		// DeployApps rolls the restored applications out at the end.
-		DeployApps bool `json:"deploy_apps"`
-	} `json:"body"`
+	Body RestoreBundleRequestBody `json:"body"`
+}
+
+type RestoreBundleRequestBody struct {
+	// Ref names the bundle in the bucket.
+	Ref string `json:"ref"`
+	// Restores into a new workspace: a clone rather than an overwrite.
+	NewWorkspace string `json:"new_workspace"`
+	// RestoreData pulls the database dumps and volume archives too.
+	RestoreData bool `json:"restore_data"`
+	// DeployApps rolls the restored applications out at the end.
+	DeployApps bool `json:"deploy_apps"`
 }
 
 // Restore starts a restore from a bundle in the bucket.

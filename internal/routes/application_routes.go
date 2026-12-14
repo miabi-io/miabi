@@ -23,11 +23,16 @@ import (
 	"net/http"
 
 	"github.com/jkaninda/okapi"
+	"github.com/miabi-io/miabi/internal/docker"
 	"github.com/miabi-io/miabi/internal/dto"
 	"github.com/miabi-io/miabi/internal/handlers"
+	"github.com/miabi-io/miabi/internal/hostmount"
 	"github.com/miabi-io/miabi/internal/middlewares"
 	"github.com/miabi-io/miabi/internal/models"
+	"github.com/miabi-io/miabi/internal/services/application"
+	"github.com/miabi-io/miabi/internal/services/database"
 	"github.com/miabi-io/miabi/internal/services/gpu"
+	"github.com/miabi-io/miabi/internal/services/route"
 )
 
 // Viewer reads; Developer deploys and edits; Admin deletes.
@@ -48,11 +53,10 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Path:        base,
 			Group:       apps,
 			Middlewares: scoped(models.WorkspaceRoleViewer),
-			Handler:     r.h.app.List,
+			Handler:     okapi.H(r.h.app.List),
 			Summary:     "List applications",
-			Options: []okapi.RouteOption{
-				okapi.DocQueryParam("live", "boolean", "Attach each app's observed state (status, ready/desired, restarts, uptime) as `live`", false),
-			},
+			Request:     &handlers.ListAppsRequest{},
+			Response:    &dto.Response[[]handlers.AppListItem]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -64,13 +68,15 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Response:    &dto.Response[handlers.ResourceLimitsResponse]{},
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        base,
-			Group:       apps,
-			Middlewares: scoped(models.WorkspaceRoleDeveloper),
-			Handler:     okapi.H(r.h.app.Create),
-			Summary:     "Create an application",
-			Request:     &handlers.CreateAppRequest{},
+			Method:        http.MethodPost,
+			Path:          base,
+			Group:         apps,
+			Middlewares:   scoped(models.WorkspaceRoleDeveloper),
+			Handler:       okapi.H(r.h.app.Create),
+			Summary:       "Create an application",
+			Request:       &handlers.CreateAppRequest{},
+			Response:      &dto.Response[models.Application]{},
+			DefaultStatus: http.StatusCreated,
 		},
 		{
 			Method:      http.MethodGet,
@@ -79,6 +85,7 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.app.Get,
 			Summary:     "Get an application",
+			Response:    &dto.Response[models.Application]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -96,6 +103,7 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.app.Overview,
 			Summary:     "Get application overview (summary + counts)",
+			Response:    &dto.Response[application.Overview]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -104,6 +112,7 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.app.Status,
 			Summary:     "Get live container status (+ stats snapshot)",
+			Response:    &dto.Response[application.LiveStatus]{},
 		},
 		{
 			Method:      http.MethodPatch,
@@ -113,6 +122,7 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.app.Update),
 			Summary:     "Update an application",
 			Request:     &handlers.UpdateAppRequest{},
+			Response:    &dto.Response[models.Application]{},
 		},
 		{
 			Method:      http.MethodDelete,
@@ -121,6 +131,7 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleAdmin),
 			Handler:     r.h.app.Delete,
 			Summary:     "Delete an application",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 
 		{
@@ -130,6 +141,7 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.app.ListEnvVars,
 			Summary:     "List env vars",
+			Response:    &dto.Response[[]models.AppEnvVar]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -138,6 +150,7 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.app.ManagedEnv,
 			Summary:     "List the MIABI_* variables the next deploy sets",
+			Response:    &dto.Response[application.ManagedEnvPreview]{},
 		},
 		{
 			Method:      http.MethodPut,
@@ -147,6 +160,7 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.app.SetEnvVar),
 			Summary:     "Set an env var",
 			Request:     &handlers.SetEnvVarRequest{},
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -156,6 +170,7 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.app.ImportEnvVars),
 			Summary:     "Bulk-import env vars from .env",
 			Request:     &handlers.ImportEnvVarsRequest{},
+			Response:    &dto.Response[handlers.ImportEnvVarsResponse]{},
 		},
 		{
 			Method:      http.MethodDelete,
@@ -164,6 +179,7 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleDeveloper),
 			Handler:     r.h.app.DeleteEnvVar,
 			Summary:     "Delete an env var",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -172,6 +188,7 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleAdmin),
 			Handler:     r.h.app.RevealEnvVar,
 			Summary:     "Reveal a secret env var's value (admin)",
+			Response:    &dto.Response[handlers.RevealedEnvVar]{},
 		},
 
 		{
@@ -181,6 +198,7 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.app.ListLabels,
 			Summary:     "List custom container labels",
+			Response:    &dto.Response[map[string]string]{},
 		},
 		{
 			Method:      http.MethodPut,
@@ -190,6 +208,7 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.app.SetLabels),
 			Summary:     "Replace custom container labels",
 			Request:     &handlers.SetLabelsRequest{},
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 
 		{
@@ -199,6 +218,7 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.database.ListByApp,
 			Summary:     "List databases attached to the app",
+			Response:    &dto.Response[[]database.AppDatabase]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -207,6 +227,7 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleDeveloper),
 			Handler:     r.h.database.AppDatabaseConnection,
 			Summary:     "Reveal an attached database connection",
+			Response:    &dto.Response[database.ConnectionInfo]{},
 		},
 		{
 			Method:      http.MethodPut,
@@ -216,6 +237,7 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.database.AttachToApp),
 			Summary:     "Attach an existing database to the app",
 			Request:     &handlers.AttachDatabaseRequest{},
+			Response:    &dto.Response[handlers.AppDatabaseAttachment]{},
 		},
 		{
 			Method:      http.MethodDelete,
@@ -224,6 +246,7 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleDeveloper),
 			Handler:     r.h.database.DetachFromApp,
 			Summary:     "Detach a database from the app",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
 			Method:      http.MethodPut,
@@ -233,6 +256,7 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.database.LinkInstanceToApp),
 			Summary:     "Link a database instance (Redis) to the app",
 			Request:     &handlers.AttachDatabaseRequest{},
+			Response:    &dto.Response[handlers.AppInstanceLink]{},
 		},
 		{
 			Method:      http.MethodDelete,
@@ -241,6 +265,7 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleDeveloper),
 			Handler:     r.h.database.UnlinkInstanceFromApp,
 			Summary:     "Unlink a database instance from the app",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -249,6 +274,7 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleDeveloper),
 			Handler:     r.h.database.AppInstanceConnection,
 			Summary:     "Reveal a linked database instance connection",
+			Response:    &dto.Response[database.ConnectionInfo]{},
 		},
 
 		{
@@ -259,6 +285,7 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.app.AttachVolume),
 			Summary:     "Attach a volume",
 			Request:     &handlers.AttachVolumeRequest{},
+			Response:    &dto.Response[models.Application]{},
 		},
 		{
 			Method:      http.MethodDelete,
@@ -267,6 +294,7 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleDeveloper),
 			Handler:     r.h.app.DetachVolume,
 			Summary:     "Detach a volume",
+			Response:    &dto.Response[models.Application]{},
 		},
 
 		{
@@ -277,14 +305,17 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.app.AttachConfig),
 			Summary:     "Mount a config file set",
 			Request:     &handlers.AttachConfigRequest{},
+			Response:    &dto.Response[models.Application]{},
 		},
 		{
 			Method:      http.MethodDelete,
 			Path:        base + "/{appID}/configs/{configID}",
 			Group:       apps,
 			Middlewares: scoped(models.WorkspaceRoleDeveloper),
-			Handler:     r.h.app.DetachConfig,
+			Handler:     okapi.H(r.h.app.DetachConfig),
 			Summary:     "Remove a config file mount",
+			Request:     &handlers.DetachConfigRequest{},
+			Response:    &dto.Response[models.Application]{},
 		},
 
 		// One-click external access: auto-generated public hostnames + Gateway routes.
@@ -295,6 +326,7 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.route.ExternalAccess,
 			Summary:     "Get the app's external-access state",
+			Response:    &dto.Response[route.ExternalAccess]{},
 		},
 		{
 			Method:      http.MethodPut,
@@ -304,6 +336,7 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.route.SetExternalAccess),
 			Summary:     "Expose/unexpose app ports externally",
 			Request:     &handlers.SetExternalAccessRequest{},
+			Response:    &dto.Response[route.ExternalAccess]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -312,6 +345,7 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.app.AddressReferences,
 			Summary:     "List apps whose env reads this app's public address",
+			Response:    &dto.Response[[]handlers.AddressReference]{},
 		},
 
 		// Privileged host binds (allow-listed; Admin-only, privileged workspace only).
@@ -322,6 +356,7 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.app.HostMountPresets,
 			Summary:     "List allow-listed host mount presets",
+			Response:    &dto.Response[[]hostmount.Preset]{},
 		},
 		{
 			Method:      http.MethodPut,
@@ -331,6 +366,7 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.app.AttachHostMount),
 			Summary:     "Attach a privileged host mount",
 			Request:     &handlers.AttachHostMountRequest{},
+			Response:    &dto.Response[models.Application]{},
 		},
 		{
 			Method:      http.MethodDelete,
@@ -339,16 +375,22 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleAdmin),
 			Handler:     r.h.app.DetachHostMount,
 			Summary:     "Detach a privileged host mount",
+			Response:    &dto.Response[models.Application]{},
 		},
 
 		{
-			Method:      http.MethodPost,
-			Path:        base + "/{appID}/deploy",
-			Group:       apps,
-			Middlewares: appOp(models.PermAppDeploy),
-			Handler:     okapi.H(r.h.app.Deploy),
-			Summary:     "Deploy the application",
-			Request:     &handlers.DeployRequest{},
+			Method:        http.MethodPost,
+			Path:          base + "/{appID}/deploy",
+			Group:         apps,
+			Middlewares:   appOp(models.PermAppDeploy),
+			Handler:       okapi.H(r.h.app.Deploy),
+			Summary:       "Deploy the application",
+			Request:       &handlers.DeployRequest{},
+			Response:      &dto.Response[models.Deployment]{},
+			DefaultStatus: http.StatusCreated,
+			Options: []okapi.RouteOption{
+				okapi.DocResponseDescription(201, "The deployment; a pipeline-built app returns {kind: pipeline_run, run} instead"),
+			},
 		},
 		{
 			Method:      http.MethodPost,
@@ -357,6 +399,7 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Middlewares: appOp(models.PermAppDeploy),
 			Handler:     r.h.app.InvalidateBuildCache,
 			Summary:     "Invalidate the application's build cache",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -365,6 +408,11 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Middlewares: appOp(models.PermAppDeploy),
 			Handler:     r.h.app.Start,
 			Summary:     "Start the application container",
+			Response:    &dto.Response[dto.MessageData]{},
+			Options: []okapi.RouteOption{
+				okapi.DocResponse(201, &dto.Response[models.Deployment]{}),
+				okapi.DocResponseDescription(201, "The start became a redeploy"),
+			},
 		},
 		{
 			Method:      http.MethodPost,
@@ -373,6 +421,7 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Middlewares: appOp(models.PermAppDeploy),
 			Handler:     r.h.app.Stop,
 			Summary:     "Stop the application container",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -381,6 +430,11 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Middlewares: appOp(models.PermAppDeploy),
 			Handler:     r.h.app.Restart,
 			Summary:     "Restart the application container",
+			Response:    &dto.Response[dto.MessageData]{},
+			Options: []okapi.RouteOption{
+				okapi.DocResponse(201, &dto.Response[models.Deployment]{}),
+				okapi.DocResponseDescription(201, "The restart became a redeploy"),
+			},
 		},
 		{
 			Method:      http.MethodPut,
@@ -390,6 +444,7 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.app.SetSource),
 			Summary:     "Replace the application's source (switch between image and git)",
 			Request:     &handlers.SetSourceRequest{},
+			Response:    &dto.Response[handlers.SetSourceResponse]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -399,6 +454,7 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.app.ResyncPipeline),
 			Summary:     "Reload the repository's pipelines.yaml for a git application",
 			Request:     &handlers.ResyncPipelineRequest{},
+			Response:    &dto.Response[handlers.ResyncPipelineResponse]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -418,26 +474,31 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.app.Scale),
 			Summary:     "Scale a cluster (service) application",
 			Request:     &handlers.ScaleRequest{},
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        base + "/{appID}/rollback",
-			Group:       apps,
-			Middlewares: appOp(models.PermAppDeploy),
-			Handler:     okapi.H(r.h.app.Rollback),
-			Summary:     "Roll back to a release",
-			Request:     &handlers.RollbackRequest{},
+			Method:        http.MethodPost,
+			Path:          base + "/{appID}/rollback",
+			Group:         apps,
+			Middlewares:   appOp(models.PermAppDeploy),
+			Handler:       okapi.H(r.h.app.Rollback),
+			Summary:       "Roll back to a release",
+			Request:       &handlers.RollbackRequest{},
+			Response:      &dto.Response[models.Deployment]{},
+			DefaultStatus: http.StatusCreated,
 		},
 
 		// Canary deployment: run a new version alongside the stable one and shift traffic.
 		{
-			Method:      http.MethodPost,
-			Path:        base + "/{appID}/canary",
-			Group:       apps,
-			Middlewares: appOp(models.PermAppDeploy),
-			Handler:     okapi.H(r.h.app.StartCanary),
-			Summary:     "Start a canary deployment",
-			Request:     &handlers.StartCanaryRequest{},
+			Method:        http.MethodPost,
+			Path:          base + "/{appID}/canary",
+			Group:         apps,
+			Middlewares:   appOp(models.PermAppDeploy),
+			Handler:       okapi.H(r.h.app.StartCanary),
+			Summary:       "Start a canary deployment",
+			Request:       &handlers.StartCanaryRequest{},
+			Response:      &dto.Response[models.Deployment]{},
+			DefaultStatus: http.StatusCreated,
 		},
 		{
 			Method:      http.MethodPatch,
@@ -447,6 +508,7 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.app.SetCanaryWeight),
 			Summary:     "Set canary traffic weight",
 			Request:     &handlers.CanaryWeightRequest{},
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -455,6 +517,7 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Middlewares: appOp(models.PermAppDeploy),
 			Handler:     r.h.app.PauseCanary,
 			Summary:     "Pause the canary rollout at its current weight",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -463,14 +526,17 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Middlewares: appOp(models.PermAppDeploy),
 			Handler:     r.h.app.ResumeCanary,
 			Summary:     "Resume a paused canary rollout",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        base + "/{appID}/canary/promote",
-			Group:       apps,
-			Middlewares: appOp(models.PermAppDeploy),
-			Handler:     r.h.app.PromoteCanary,
-			Summary:     "Promote canary to stable",
+			Method:        http.MethodPost,
+			Path:          base + "/{appID}/canary/promote",
+			Group:         apps,
+			Middlewares:   appOp(models.PermAppDeploy),
+			Handler:       r.h.app.PromoteCanary,
+			Summary:       "Promote canary to stable",
+			Response:      &dto.Response[models.Deployment]{},
+			DefaultStatus: http.StatusCreated,
 		},
 		{
 			Method:      http.MethodDelete,
@@ -479,6 +545,7 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Middlewares: appOp(models.PermAppDeploy),
 			Handler:     r.h.app.AbortCanary,
 			Summary:     "Abort the canary deployment",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
 			Method:      http.MethodPut,
@@ -488,6 +555,7 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.app.SetCanaryRouting),
 			Summary:     "Set canary mode and match rules (Enterprise beyond the automatic ramp)",
 			Request:     &handlers.CanaryRoutingRequest{},
+			Response:    &dto.Response[handlers.CanaryRoutingResponse]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -497,6 +565,7 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.app.PreviewCanaryRouting),
 			Summary:     "Preview which backend would serve a request",
 			Request:     &handlers.CanaryPreviewRequest{},
+			Response:    &dto.Response[application.CanaryPreview]{},
 		},
 
 		// Per-resource access policies (Enterprise; gated resource_policies → 402 in CE).
@@ -507,15 +576,18 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleAdmin),
 			Handler:     r.h.resourcePolicy.ListApp,
 			Summary:     "List access policies on the app",
+			Response:    &dto.Response[[]models.ResourcePolicy]{},
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        base + "/{appID}/policies",
-			Group:       apps,
-			Middlewares: scoped(models.WorkspaceRoleAdmin),
-			Handler:     okapi.H(r.h.resourcePolicy.GrantApp),
-			Summary:     "Grant a user permissions on the app",
-			Request:     &handlers.GrantPolicyRequest{},
+			Method:        http.MethodPost,
+			Path:          base + "/{appID}/policies",
+			Group:         apps,
+			Middlewares:   scoped(models.WorkspaceRoleAdmin),
+			Handler:       okapi.H(r.h.resourcePolicy.GrantApp),
+			Summary:       "Grant a user permissions on the app",
+			Request:       &handlers.GrantPolicyRequest{},
+			Response:      &dto.Response[models.ResourcePolicy]{},
+			DefaultStatus: http.StatusCreated,
 		},
 		{
 			Method:      http.MethodDelete,
@@ -524,6 +596,7 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleAdmin),
 			Handler:     r.h.resourcePolicy.RevokeApp,
 			Summary:     "Revoke a user's app access policy",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 
 		{
@@ -533,6 +606,7 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.app.ListDeployments,
 			Summary:     "List deployments",
+			Response:    &dto.Response[[]models.DeploymentWithActor]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -541,6 +615,7 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.app.GetDeployment,
 			Summary:     "Get one deployment",
+			Response:    &dto.Response[models.Deployment]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -549,6 +624,9 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.app.DeploymentLogs,
 			Summary:     "Stream deployment logs (SSE)",
+			Options: []okapi.RouteOption{
+				okapi.DocResponseDescription(200, "Server-sent events stream: log events, then a status event"),
+			},
 		},
 		{
 			Method:      http.MethodGet,
@@ -557,6 +635,7 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.app.DeploymentLogsHistory,
 			Summary:     "Get a deployment's full stored logs (JSON)",
+			Response:    &dto.Response[handlers.DeploymentLogHistory]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -565,14 +644,19 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.app.DeploymentLogsDownload,
 			Summary:     "Download deployment logs (full)",
+			Options: []okapi.RouteOption{
+				okapi.DocResponseDescription(200, "The deployment log as a text file attachment"),
+			},
 		},
 		{
 			Method:      http.MethodGet,
 			Path:        base + "/{appID}/events",
 			Group:       apps,
 			Middlewares: scoped(models.WorkspaceRoleViewer),
-			Handler:     r.h.events.List,
+			Handler:     okapi.H(r.h.events.List),
 			Summary:     "List application events",
+			Request:     &handlers.ListEventsRequest{},
+			Response:    &dto.Response[[]models.AppEvent]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -581,14 +665,21 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.events.Stream,
 			Summary:     "Stream application events (SSE)",
+			Options: []okapi.RouteOption{
+				okapi.DocResponseDescription(200, "Server-sent events stream: application events as they happen"),
+			},
 		},
 		{
 			Method:      http.MethodGet,
 			Path:        base + "/{appID}/logs/stream",
 			Group:       apps,
 			Middlewares: scoped(models.WorkspaceRoleViewer),
-			Handler:     r.h.events.LogsStream,
+			Handler:     okapi.H(r.h.events.LogsStream),
 			Summary:     "Stream runtime container logs (SSE)",
+			Request:     &handlers.LogsStreamRequest{},
+			Options: []okapi.RouteOption{
+				okapi.DocResponseDescription(200, "Server-sent events stream: container log lines"),
+			},
 		},
 		{
 			Method:      http.MethodGet,
@@ -597,6 +688,7 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.app.Processes,
 			Summary:     "List running processes in the container (docker top)",
+			Response:    &dto.Response[docker.ProcessList]{},
 		},
 		// Admin+ and gated by the plan's shell-exec capability; auth via ?token= (WebSocket).
 		{
@@ -606,6 +698,9 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleAdmin),
 			Handler:     r.h.app.ExecShell,
 			Summary:     "Open an interactive shell in the container (WebSocket)",
+			Options: []okapi.RouteOption{
+				okapi.DocResponseDescription(101, "Switches to a WebSocket terminal session"),
+			},
 		},
 
 		{
@@ -615,6 +710,7 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.app.ListReleases,
 			Summary:     "List releases",
+			Response:    &dto.Response[[]models.Release]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -623,6 +719,7 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.app.GetRelease,
 			Summary:     "Get a release",
+			Response:    &dto.Response[models.Release]{},
 		},
 		{
 			Method:      http.MethodPatch,
@@ -632,6 +729,7 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.app.PinRelease),
 			Summary:     "Pin or unpin a release",
 			Request:     &handlers.PinReleaseRequest{},
+			Response:    &dto.Response[models.Release]{},
 		},
 		{
 			Method:      http.MethodDelete,
@@ -640,6 +738,7 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleDeveloper),
 			Handler:     r.h.app.DeleteRelease,
 			Summary:     "Delete a release",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 	}
 }
@@ -658,17 +757,21 @@ func (r *Router) jobRoutes() []okapi.RouteDefinition {
 			Path:        base + "/jobs",
 			Group:       g,
 			Middlewares: scoped(models.WorkspaceRoleViewer),
-			Handler:     r.h.job.List,
+			Handler:     okapi.H(r.h.job.List),
 			Summary:     "List job runs (optionally ?app_id=, ?status=, ?source= or ?deployment_id=)",
+			Request:     &handlers.ListJobsRequest{},
+			Response:    &dto.Response[[]models.Job]{},
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        base + "/jobs",
-			Group:       g,
-			Middlewares: scoped(models.WorkspaceRoleDeveloper),
-			Handler:     okapi.H(r.h.job.Run),
-			Summary:     "Run a one-off job",
-			Request:     &handlers.RunJobRequest{},
+			Method:        http.MethodPost,
+			Path:          base + "/jobs",
+			Group:         g,
+			Middlewares:   scoped(models.WorkspaceRoleDeveloper),
+			Handler:       okapi.H(r.h.job.Run),
+			Summary:       "Run a one-off job",
+			Request:       &handlers.RunJobRequest{},
+			Response:      &dto.Response[models.Job]{},
+			DefaultStatus: http.StatusCreated,
 		},
 		{
 			Method:      http.MethodGet,
@@ -677,6 +780,7 @@ func (r *Router) jobRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.job.Get,
 			Summary:     "Get a job run (incl. logs)",
+			Response:    &dto.Response[models.Job]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -685,6 +789,9 @@ func (r *Router) jobRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.job.LogsDownload,
 			Summary:     "Download a job's full logs",
+			Options: []okapi.RouteOption{
+				okapi.DocResponseDescription(200, "The job log as a text file attachment"),
+			},
 		},
 		{
 			Method:      http.MethodPost,
@@ -693,6 +800,7 @@ func (r *Router) jobRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleDeveloper),
 			Handler:     r.h.job.Cancel,
 			Summary:     "Cancel a running job",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
 			Method:      http.MethodDelete,
@@ -701,6 +809,7 @@ func (r *Router) jobRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleDeveloper),
 			Handler:     r.h.job.Delete,
 			Summary:     "Delete a job run",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 
 		// CronJobs: schedules that spawn Jobs.
@@ -709,17 +818,21 @@ func (r *Router) jobRoutes() []okapi.RouteDefinition {
 			Path:        base + "/cronjobs",
 			Group:       g,
 			Middlewares: scoped(models.WorkspaceRoleViewer),
-			Handler:     r.h.job.ListCronJobs,
+			Handler:     okapi.H(r.h.job.ListCronJobs),
 			Summary:     "List cronjobs (optionally ?app_id=)",
+			Request:     &handlers.AppFilterRequest{},
+			Response:    &dto.Response[[]models.CronJob]{},
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        base + "/cronjobs",
-			Group:       g,
-			Middlewares: scoped(models.WorkspaceRoleDeveloper),
-			Handler:     okapi.H(r.h.job.CreateCronJob),
-			Summary:     "Create a cronjob",
-			Request:     &handlers.CronJobRequest{},
+			Method:        http.MethodPost,
+			Path:          base + "/cronjobs",
+			Group:         g,
+			Middlewares:   scoped(models.WorkspaceRoleDeveloper),
+			Handler:       okapi.H(r.h.job.CreateCronJob),
+			Summary:       "Create a cronjob",
+			Request:       &handlers.CronJobRequest{},
+			Response:      &dto.Response[models.CronJob]{},
+			DefaultStatus: http.StatusCreated,
 		},
 		{
 			Method:      http.MethodGet,
@@ -728,6 +841,7 @@ func (r *Router) jobRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.job.GetCronJob,
 			Summary:     "Get a cronjob",
+			Response:    &dto.Response[models.CronJob]{},
 		},
 		{
 			Method:      http.MethodPut,
@@ -737,14 +851,17 @@ func (r *Router) jobRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.job.UpdateCronJob),
 			Summary:     "Update a cronjob",
 			Request:     &handlers.CronJobRequest{},
+			Response:    &dto.Response[models.CronJob]{},
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        base + "/cronjobs/{cronJobID}/run",
-			Group:       g,
-			Middlewares: scoped(models.WorkspaceRoleDeveloper),
-			Handler:     r.h.job.RunCronJobNow,
-			Summary:     "Trigger a cronjob run now",
+			Method:        http.MethodPost,
+			Path:          base + "/cronjobs/{cronJobID}/run",
+			Group:         g,
+			Middlewares:   scoped(models.WorkspaceRoleDeveloper),
+			Handler:       r.h.job.RunCronJobNow,
+			Summary:       "Trigger a cronjob run now",
+			Response:      &dto.Response[models.Job]{},
+			DefaultStatus: http.StatusCreated,
 		},
 		{
 			Method:      http.MethodDelete,
@@ -753,6 +870,7 @@ func (r *Router) jobRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleDeveloper),
 			Handler:     r.h.job.DeleteCronJob,
 			Summary:     "Delete a cronjob",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		// Job definitions: declared Jobs, created by apply/GitOps.
 		{
@@ -760,16 +878,20 @@ func (r *Router) jobRoutes() []okapi.RouteDefinition {
 			Path:        base + "/job-definitions",
 			Group:       g,
 			Middlewares: scoped(models.WorkspaceRoleViewer),
-			Handler:     r.h.job.ListJobDefinitions,
+			Handler:     okapi.H(r.h.job.ListJobDefinitions),
 			Summary:     "List declared jobs (optionally ?app_id=)",
+			Request:     &handlers.AppFilterRequest{},
+			Response:    &dto.Response[[]models.JobDefinition]{},
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        base + "/job-definitions/{definitionID}/run",
-			Group:       g,
-			Middlewares: scoped(models.WorkspaceRoleDeveloper),
-			Handler:     r.h.job.RunJobDefinition,
-			Summary:     "Run a declared job again",
+			Method:        http.MethodPost,
+			Path:          base + "/job-definitions/{definitionID}/run",
+			Group:         g,
+			Middlewares:   scoped(models.WorkspaceRoleDeveloper),
+			Handler:       r.h.job.RunJobDefinition,
+			Summary:       "Run a declared job again",
+			Response:      &dto.Response[models.Job]{},
+			DefaultStatus: http.StatusCreated,
 		},
 		{
 			Method:      http.MethodGet,
@@ -778,6 +900,7 @@ func (r *Router) jobRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.job.GetPreRelease,
 			Summary:     "Get an application's pre-release command",
+			Response:    &dto.Response[models.JobDefinition]{},
 		},
 		{
 			Method:      http.MethodPut,
@@ -787,6 +910,7 @@ func (r *Router) jobRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.job.PutPreRelease),
 			Summary:     "Set the command each deploy runs before its release starts",
 			Request:     &handlers.PreReleaseRequest{},
+			Response:    &dto.Response[models.JobDefinition]{},
 		},
 		{
 			Method:      http.MethodDelete,
@@ -795,6 +919,7 @@ func (r *Router) jobRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleDeveloper),
 			Handler:     r.h.job.DeletePreRelease,
 			Summary:     "Remove an application's pre-release command",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 	}
 }

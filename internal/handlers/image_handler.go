@@ -40,17 +40,12 @@ func NewImageHandler(svc *image.Service, remover image.Remover, auditLog *audit.
 	return &ImageHandler{svc: svc, remover: remover, audit: auditLog}
 }
 
-// List returns the workspace catalog, optionally filtered by ?app=<id>.
-func (h *ImageHandler) List(c *okapi.Context) error {
-	wsID := middlewares.WorkspaceID(c)
-	var appID *uint
-	if raw := c.Query("app"); raw != "" {
-		if id, err := strconv.ParseUint(raw, 10, 64); err == nil {
-			v := uint(id)
-			appID = &v
-		}
-	}
-	out, err := h.svc.List(wsID, appID)
+type ImageListRequest struct {
+	App *uint `query:"app" description:"Only images built for this application id"`
+}
+
+func (h *ImageHandler) List(c *okapi.Context, req *ImageListRequest) error {
+	out, err := h.svc.List(middlewares.WorkspaceID(c), req.App)
 	if err != nil {
 		return c.AbortInternalServerError("failed to list images", err)
 	}

@@ -93,32 +93,34 @@ func (h *ClusterHandler) GetCluster(c *okapi.Context) error {
 
 // Omitted fields are left unchanged.
 type UpdateClusterRequest struct {
-	Body struct {
-		// DisplayName is the location name tenants see, e.g. "Frankfurt". Empty clears it.
-		DisplayName *string `json:"display_name"`
-		// LocationCode is the short region code, e.g. "eu-central". Empty clears it.
-		LocationCode *string `json:"location_code"`
-		// Visibility "restricted" hides the location from tenants; only platform admins place into it.
-		Visibility string `json:"visibility" enum:"all,restricted,organization"`
-		// The owning org is also confined to the clusters it owns; 0 releases the location to shared.
-		OrganizationID *uint `json:"organization_id"`
-		// Cordoned stops new placements in the location; running workloads stay.
-		Cordoned *bool `json:"cordoned"`
-		// Empty turns one-click external access off; a change re-hosts the URLs already generated.
-		ExternalBaseDomain *string `json:"external_base_domain"`
-		// ExternalCertProvider names the gateway's certManager provider for those URLs; empty uses its default.
-		ExternalCertProvider *string `json:"external_cert_provider"`
-		// Must cover *.<external domain>; 0 goes back to a certificate per app.
-		ExternalCertificateID *uint `json:"external_certificate_id"`
-		// "dnsrr" is for hosts that cannot run IPVS, such as LXC containers; running services switch in place.
-		ServiceEndpointMode string `json:"service_endpoint_mode" enum:"vip,dnsrr"`
-		// Each IP gets its own A or AAAA record; the hostname is a CNAME target used only when there is no IP.
-		IngressIP       *string `json:"ingress_ip"`
-		IngressIPv6     *string `json:"ingress_ipv6"`
-		IngressHostname *string `json:"ingress_hostname"`
-		// Required whenever organization_id actually changes hands.
-		Acknowledge bool `json:"acknowledge"`
-	} `json:"body"`
+	Body UpdateClusterRequestBody `json:"body"`
+}
+
+type UpdateClusterRequestBody struct {
+	// DisplayName is the location name tenants see, e.g. "Frankfurt". Empty clears it.
+	DisplayName *string `json:"display_name"`
+	// LocationCode is the short region code, e.g. "eu-central". Empty clears it.
+	LocationCode *string `json:"location_code"`
+	// Visibility "restricted" hides the location from tenants; only platform admins place into it.
+	Visibility string `json:"visibility" enum:"all,restricted,organization"`
+	// The owning org is also confined to the clusters it owns; 0 releases the location to shared.
+	OrganizationID *uint `json:"organization_id"`
+	// Cordoned stops new placements in the location; running workloads stay.
+	Cordoned *bool `json:"cordoned"`
+	// Empty turns one-click external access off; a change re-hosts the URLs already generated.
+	ExternalBaseDomain *string `json:"external_base_domain"`
+	// ExternalCertProvider names the gateway's certManager provider for those URLs; empty uses its default.
+	ExternalCertProvider *string `json:"external_cert_provider"`
+	// Must cover *.<external domain>; 0 goes back to a certificate per app.
+	ExternalCertificateID *uint `json:"external_certificate_id"`
+	// "dnsrr" is for hosts that cannot run IPVS, such as LXC containers; running services switch in place.
+	ServiceEndpointMode string `json:"service_endpoint_mode" enum:"vip,dnsrr"`
+	// Each IP gets its own A or AAAA record; the hostname is a CNAME target used only when there is no IP.
+	IngressIP       *string `json:"ingress_ip"`
+	IngressIPv6     *string `json:"ingress_ipv6"`
+	IngressHostname *string `json:"ingress_hostname"`
+	// Required whenever organization_id actually changes hands.
+	Acknowledge bool `json:"acknowledge"`
 }
 
 // UpdateCluster renames a cluster, sets its location code, visibility or cordon.
@@ -166,14 +168,16 @@ func (h *ClusterHandler) UpdateCluster(c *okapi.Context, req *UpdateClusterReque
 
 // SetClusterGatewayRequest picks the node serving a swarm cluster's routes.
 type SetClusterGatewayRequest struct {
-	Body struct {
-		// ServerID is an edge-gateway node of the cluster.
-		ServerID uint `json:"server_id" required:"true"`
-		// Omitted fields keep their value; empty clears one.
-		IngressIP       *string `json:"ingress_ip"`
-		IngressIPv6     *string `json:"ingress_ipv6"`
-		IngressHostname *string `json:"ingress_hostname"`
-	} `json:"body"`
+	Body SetClusterGatewayRequestBody `json:"body"`
+}
+
+type SetClusterGatewayRequestBody struct {
+	// ServerID is an edge-gateway node of the cluster.
+	ServerID uint `json:"server_id" required:"true"`
+	// Omitted fields keep their value; empty clears one.
+	IngressIP       *string `json:"ingress_ip"`
+	IngressIPv6     *string `json:"ingress_ipv6"`
+	IngressHostname *string `json:"ingress_hostname"`
 }
 
 // SetClusterGateway picks the node that serves a swarm cluster's routes and the address its DNS points at.
@@ -210,11 +214,13 @@ func (h *ClusterHandler) SetClusterGateway(c *okapi.Context, req *SetClusterGate
 
 // ConvertIngressRequest settles how a standalone cluster's node serves its apps.
 type ConvertIngressRequest struct {
-	Body struct {
-		// "join" joins the node to a swarm cluster as a worker, whose gateway then serves them.
-		Action          string `json:"action" required:"true" enum:"gateway,join"`
-		TargetClusterID uint   `json:"target_cluster_id"`
-	} `json:"body"`
+	Body ConvertIngressRequestBody `json:"body"`
+}
+
+type ConvertIngressRequestBody struct {
+	// "join" joins the node to a swarm cluster as a worker, whose gateway then serves them.
+	Action          string `json:"action" required:"true" enum:"gateway,join"`
+	TargetClusterID uint   `json:"target_cluster_id"`
 }
 
 // ConvertIngress gives a standalone cluster's node a gateway to serve its apps: its own, or a swarm's.

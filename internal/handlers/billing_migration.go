@@ -32,11 +32,13 @@ func (h *BillingHandler) SetMigration(m *MigrationHandler) { h.migration = m }
 
 // BillingMigrationStartRequest opens a migration of one of the account's workspaces.
 type BillingMigrationStartRequest struct {
-	ExternalID string `path:"external_id" required:"true"`
-	Workspace  string `path:"workspace" required:"true" doc:"Workspace uid or handle"`
-	Body       struct {
-		ExpiresInHours int `json:"expires_in_hours" doc:"1 to 168; 24 when omitted"`
-	} `json:"body"`
+	ExternalID string                           `path:"external_id" required:"true"`
+	Workspace  string                           `path:"workspace" required:"true" doc:"Workspace uid or handle"`
+	Body       BillingMigrationStartRequestBody `json:"body"`
+}
+
+type BillingMigrationStartRequestBody struct {
+	ExpiresInHours int `json:"expires_in_hours" doc:"1 to 168; 24 when omitted"`
 }
 
 func (h *BillingHandler) MigrationStart(c *okapi.Context, req *BillingMigrationStartRequest) error {
@@ -131,6 +133,10 @@ type BillingWorkspaceMigrationRef struct {
 }
 
 // A workspace not frozen by a migration is left as it is.
+type BillingMigrationUnfreeze struct {
+	Unfrozen bool `json:"unfrozen"`
+}
+
 func (h *BillingHandler) MigrationUnfreeze(c *okapi.Context, req *BillingWorkspaceMigrationRef) error {
 	return h.write(c, struct{}{}, func() (any, error) {
 		if h.migration == nil || !h.migration.enabled {
@@ -144,6 +150,6 @@ func (h *BillingHandler) MigrationUnfreeze(c *okapi.Context, req *BillingWorkspa
 			return nil, err
 		}
 		h.record(c, "billing.workspace.migration_unfreeze", req.ExternalID, map[string]any{"workspace": req.Workspace})
-		return map[string]any{"unfrozen": true}, nil
+		return BillingMigrationUnfreeze{Unfrozen: true}, nil
 	})
 }

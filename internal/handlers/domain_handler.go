@@ -45,29 +45,33 @@ func NewDomainHandler(svc *domain.Service, routes *repositories.RouteRepository,
 }
 
 type CreateDomainRequest struct {
-	Body struct {
-		Name     string `json:"name" required:"true"`
-		TLSMode  string `json:"tls_mode" enum:"acme,custom" default:"acme"`
-		Wildcard bool   `json:"wildcard"`
-	} `json:"body"`
+	Body CreateDomainRequestBody `json:"body"`
+}
+
+type CreateDomainRequestBody struct {
+	Name     string `json:"name" required:"true"`
+	TLSMode  string `json:"tls_mode" enum:"acme,custom" default:"acme"`
+	Wildcard bool   `json:"wildcard"`
 }
 
 type UpdateDomainRequest struct {
-	Body struct {
-		Name     string `json:"name"`
-		TLSMode  string `json:"tls_mode" enum:"acme,custom"`
-		Wildcard bool   `json:"wildcard"`
-	} `json:"body"`
+	Body UpdateDomainRequestBody `json:"body"`
 }
 
-type domainView struct {
+type UpdateDomainRequestBody struct {
+	Name     string `json:"name"`
+	TLSMode  string `json:"tls_mode" enum:"acme,custom"`
+	Wildcard bool   `json:"wildcard"`
+}
+
+type DomainView struct {
 	*models.Domain
 	ChallengeHost  string `json:"challenge_host"`
 	ChallengeValue string `json:"challenge_value"`
 	Automated      bool   `json:"automated"`
 }
 
-type domainRoute struct {
+type DomainRoute struct {
 	ID           uint               `json:"id"`
 	Name         string             `json:"name"`
 	Hosts        []string           `json:"hosts"`
@@ -76,13 +80,13 @@ type domainRoute struct {
 	Enabled      bool               `json:"enabled"`
 }
 
-type domainDetail struct {
-	domainView
-	Routes []domainRoute `json:"routes"`
+type DomainDetail struct {
+	DomainView
+	Routes []DomainRoute `json:"routes"`
 }
 
-func (h *DomainHandler) dependentRoutes(d *models.Domain) []domainRoute {
-	out := []domainRoute{}
+func (h *DomainHandler) dependentRoutes(d *models.Domain) []DomainRoute {
+	out := []DomainRoute{}
 	if h.routes == nil {
 		return out
 	}
@@ -96,7 +100,7 @@ func (h *DomainHandler) dependentRoutes(d *models.Domain) []domainRoute {
 		if !routeHostsUnder(rt.Hosts, name) {
 			continue
 		}
-		out = append(out, domainRoute{
+		out = append(out, DomainRoute{
 			ID: rt.ID, Name: rt.Name, Hosts: rt.Hosts, Status: rt.Status,
 			StatusReason: rt.StatusReason, Enabled: rt.Enabled,
 		})
@@ -104,8 +108,8 @@ func (h *DomainHandler) dependentRoutes(d *models.Domain) []domainRoute {
 	return out
 }
 
-func view(d *models.Domain) domainView {
-	return domainView{
+func view(d *models.Domain) DomainView {
+	return DomainView{
 		Domain: d, ChallengeHost: d.ChallengeHost(), ChallengeValue: d.ChallengeValue(),
 		Automated: d.DNSProviderID != nil,
 	}
@@ -116,7 +120,7 @@ func (h *DomainHandler) List(c *okapi.Context) error {
 	if err != nil {
 		return c.AbortInternalServerError("failed to list domains", err)
 	}
-	out := make([]domainView, 0, len(items))
+	out := make([]DomainView, 0, len(items))
 	for i := range items {
 		out = append(out, view(&items[i]))
 	}
@@ -144,7 +148,7 @@ func (h *DomainHandler) Get(c *okapi.Context) error {
 	if err != nil {
 		return c.AbortNotFound("domain not found")
 	}
-	return ok(c, domainDetail{domainView: view(d), Routes: h.dependentRoutes(d)})
+	return ok(c, DomainDetail{DomainView: view(d), Routes: h.dependentRoutes(d)})
 }
 
 func (h *DomainHandler) Update(c *okapi.Context, req *UpdateDomainRequest) error {
@@ -178,9 +182,11 @@ func (h *DomainHandler) Delete(c *okapi.Context) error {
 
 // SetDNSProviderRequest links (or, with null, unlinks) a DNS provider to a domain.
 type SetDNSProviderRequest struct {
-	Body struct {
-		DNSProviderID *uint `json:"dns_provider_id"` // null = revert to manual
-	} `json:"body"`
+	Body SetDNSProviderRequestBody `json:"body"`
+}
+
+type SetDNSProviderRequestBody struct {
+	DNSProviderID *uint `json:"dns_provider_id"` // null = revert to manual
 }
 
 // SetDNSProvider connects a DNS provider to a domain (or clears it).

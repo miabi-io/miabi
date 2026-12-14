@@ -54,13 +54,15 @@ func (h *RegistryRetentionHandler) GetPolicy(c *okapi.Context) error {
 }
 
 type UpdateRetentionPolicyRequest struct {
-	Body struct {
-		Enabled       bool     `json:"enabled"`
-		KeepImages    int      `json:"keep_images" min:"1" max:"1000"`
-		MinAgeDays    int      `json:"min_age_days" min:"0" max:"3650"`
-		ReleaseWindow int      `json:"release_window" min:"0" max:"100"`
-		ProtectedTags []string `json:"protected_tags"`
-	} `json:"body"`
+	Body UpdateRetentionPolicyRequestBody `json:"body"`
+}
+
+type UpdateRetentionPolicyRequestBody struct {
+	Enabled       bool     `json:"enabled"`
+	KeepImages    int      `json:"keep_images" min:"1" max:"1000"`
+	MinAgeDays    int      `json:"min_age_days" min:"0" max:"3650"`
+	ReleaseWindow int      `json:"release_window" min:"0" max:"100"`
+	ProtectedTags []string `json:"protected_tags"`
 }
 
 func (h *RegistryRetentionHandler) UpdatePolicy(c *okapi.Context, req *UpdateRetentionPolicyRequest) error {
@@ -109,10 +111,12 @@ func cleanPatterns(in []string) ([]string, error) {
 }
 
 type StartRetentionRequest struct {
-	Body struct {
-		// DryRun previews what the policy would delete, whether or not it is enabled.
-		DryRun bool `json:"dry_run"`
-	} `json:"body"`
+	Body StartRetentionRequestBody `json:"body"`
+}
+
+type StartRetentionRequestBody struct {
+	// DryRun previews what the policy would delete, whether or not it is enabled.
+	DryRun bool `json:"dry_run"`
 }
 
 // StartRun answers at once with the run; its report is filled in as it finishes.
@@ -180,11 +184,13 @@ func (h *RegistryRetentionHandler) GetWorkspace(c *okapi.Context) error {
 }
 
 type UpdateWorkspaceRetentionRequest struct {
-	Body struct {
-		Disabled bool `json:"disabled"`
-		// KeepImages 0 follows the platform; below the platform's count it has no effect.
-		KeepImages int `json:"keep_images" min:"0" max:"1000"`
-	} `json:"body"`
+	Body UpdateWorkspaceRetentionRequestBody `json:"body"`
+}
+
+type UpdateWorkspaceRetentionRequestBody struct {
+	Disabled bool `json:"disabled"`
+	// KeepImages 0 follows the platform; below the platform's count it has no effect.
+	KeepImages int `json:"keep_images" min:"0" max:"1000"`
 }
 
 func (h *RegistryRetentionHandler) UpdateWorkspace(c *okapi.Context, req *UpdateWorkspaceRetentionRequest) error {
@@ -203,9 +209,11 @@ func (h *RegistryRetentionHandler) UpdateWorkspace(c *okapi.Context, req *Update
 }
 
 type WorkspaceRetentionRunRequest struct {
-	Body struct {
-		DryRun bool `json:"dry_run"`
-	} `json:"body"`
+	Body WorkspaceRetentionRunRequestBody `json:"body"`
+}
+
+type WorkspaceRetentionRunRequestBody struct {
+	DryRun bool `json:"dry_run"`
 }
 
 // RunWorkspace frees space on request, typically near the registry quota; a preview deletes nothing.

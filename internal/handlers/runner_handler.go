@@ -87,12 +87,14 @@ func (h *RunnerHandler) annotateWith(r *models.Runner, latest string) {
 
 // RunnerRequest is the create/update body for a workspace or shared runner.
 type RunnerRequest struct {
-	Body struct {
-		Name        string   `json:"name" required:"true"` // desired unique slug handle
-		DisplayName string   `json:"display_name"`         // free-text label (defaults to name)
-		Labels      []string `json:"labels"`               // e.g. ["arch=amd64","buildkit"]
-		Concurrency int      `json:"concurrency"`          // max simultaneous leases (min 1)
-	} `json:"body"`
+	Body RunnerRequestBody `json:"body"`
+}
+
+type RunnerRequestBody struct {
+	Name        string   `json:"name" required:"true"` // desired unique slug handle
+	DisplayName string   `json:"display_name"`         // free-text label (defaults to name)
+	Labels      []string `json:"labels"`               // e.g. ["arch=amd64","buildkit"]
+	Concurrency int      `json:"concurrency"`          // max simultaneous leases (min 1)
 }
 
 func (r *RunnerRequest) input() runner.Input {
@@ -106,9 +108,21 @@ func (r *RunnerRequest) input() runner.Input {
 
 // RunnerCordonRequest toggles an operator hold (cordon) on a runner.
 type RunnerCordonRequest struct {
-	Body struct {
-		Cordoned bool `json:"cordoned"`
-	} `json:"body"`
+	Body RunnerCordonRequestBody `json:"body"`
+}
+
+type RunnerCordonRequestBody struct {
+	Cordoned bool `json:"cordoned"`
+}
+
+type RunnerCreateResponse struct {
+	Runner *models.Runner `json:"runner"`
+	Token  string         `json:"token"`
+	Image  string         `json:"image"`
+}
+
+type RunnerTokenResponse struct {
+	Token string `json:"token"`
 }
 
 // List returns the workspace's own runners.
@@ -150,7 +164,7 @@ func (h *RunnerHandler) Create(c *okapi.Context, req *RunnerRequest) error {
 		return h.mapErr(c, err)
 	}
 	h.record(c, &wsID, "runner.create", r.ID)
-	return created(c, map[string]any{"runner": r, "token": token, "image": h.svc.Image()})
+	return created(c, RunnerCreateResponse{Runner: r, Token: token, Image: h.svc.Image()})
 }
 
 // Update edits a workspace runner's mutable fields.
@@ -186,7 +200,7 @@ func (h *RunnerHandler) RegenerateToken(c *okapi.Context) error {
 		return h.mapErr(c, err)
 	}
 	h.record(c, &wsID, "runner.token", h.id(c))
-	return ok(c, map[string]any{"token": token})
+	return ok(c, RunnerTokenResponse{Token: token})
 }
 
 // Delete removes a workspace runner.

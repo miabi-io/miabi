@@ -32,23 +32,25 @@ import (
 // Every destructive housekeeping apply is dry-run-first (Plan) and audited.
 
 type HousekeepingSelectionRequest struct {
-	Body struct {
-		Reclaim struct {
-			DanglingImages bool `json:"dangling_images"`
-			BuildCache     bool `json:"build_cache"`
-			UnusedImages   bool `json:"unused_images"`
-			UnusedVolumes  bool `json:"unused_volumes"`
-		} `json:"reclaim"`
-		Orphans []struct {
-			Kind string `json:"kind"` // container | volume
-			Ref  string `json:"ref"`
-		} `json:"orphans"`
-		// Missing are the workloads to redeploy: container | service, ref "app:<id>".
-		Missing []struct {
-			Kind string `json:"kind"`
-			Ref  string `json:"ref"`
-		} `json:"missing"`
-	} `json:"body"`
+	Body HousekeepingSelectionRequestBody `json:"body"`
+}
+
+type HousekeepingSelectionRequestBody struct {
+	Reclaim struct {
+		DanglingImages bool `json:"dangling_images"`
+		BuildCache     bool `json:"build_cache"`
+		UnusedImages   bool `json:"unused_images"`
+		UnusedVolumes  bool `json:"unused_volumes"`
+	} `json:"reclaim"`
+	Orphans []struct {
+		Kind string `json:"kind"` // container | volume
+		Ref  string `json:"ref"`
+	} `json:"orphans"`
+	// Missing are the workloads to redeploy: container | service, ref "app:<id>".
+	Missing []struct {
+		Kind string `json:"kind"`
+		Ref  string `json:"ref"`
+	} `json:"missing"`
 }
 
 func (r *HousekeepingSelectionRequest) selection() housekeeping.Selection {

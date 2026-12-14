@@ -163,23 +163,25 @@ func (h *NodeHandler) SetAllowedOrigins(origins []string) {
 }
 
 type CreateNodeRequest struct {
-	Body struct {
-		// The URL-safe handle is derived from it at creation.
-		DisplayName string `json:"display_name" required:"true"`
-		Address     string `json:"address"`
-		// Connectivity "cluster" relies on the cluster's gateway, "edge-gateway" runs one on the node.
-		Connectivity string `json:"connectivity" enum:"edge-gateway,cluster"`
-		// AccessMode is how the control plane reaches this node's Docker engine.
-		AccessMode string `json:"access_mode" enum:"agent,api,socket"`
-		// DockerEndpoint is required for api: tcp://host:2376.
-		DockerEndpoint string `json:"docker_endpoint"`
-		// api TLS material (optional, PEM).
-		TLSCACert string `json:"tls_ca_cert"`
-		TLSCert   string `json:"tls_cert"`
-		TLSKey    string `json:"tls_key"`
-		// A reachability change may briefly interrupt the node's running workloads.
-		Acknowledge bool `json:"acknowledge"`
-	} `json:"body"`
+	Body CreateNodeRequestBody `json:"body"`
+}
+
+type CreateNodeRequestBody struct {
+	// The URL-safe handle is derived from it at creation.
+	DisplayName string `json:"display_name" required:"true"`
+	Address     string `json:"address"`
+	// Connectivity "cluster" relies on the cluster's gateway, "edge-gateway" runs one on the node.
+	Connectivity string `json:"connectivity" enum:"edge-gateway,cluster"`
+	// AccessMode is how the control plane reaches this node's Docker engine.
+	AccessMode string `json:"access_mode" enum:"agent,api,socket"`
+	// DockerEndpoint is required for api: tcp://host:2376.
+	DockerEndpoint string `json:"docker_endpoint"`
+	// api TLS material (optional, PEM).
+	TLSCACert string `json:"tls_ca_cert"`
+	TLSCert   string `json:"tls_cert"`
+	TLSKey    string `json:"tls_key"`
+	// A reachability change may briefly interrupt the node's running workloads.
+	Acknowledge bool `json:"acknowledge"`
 }
 
 func (r *CreateNodeRequest) input() node.NodeInput {
@@ -217,6 +219,12 @@ func (h *NodeHandler) List(c *okapi.Context) error {
 	return ok(c, servers)
 }
 
+type NodeCreateResponse struct {
+	Node         *models.Server `json:"node"`
+	Token        string         `json:"token"`
+	ConnectError string         `json:"connect_error,omitempty"`
+}
+
 func (h *NodeHandler) Create(c *okapi.Context, req *CreateNodeRequest) error {
 	srv, token, err := h.nodes.CreateNode(req.input())
 	if err != nil {
@@ -231,10 +239,23 @@ func (h *NodeHandler) Create(c *okapi.Context, req *CreateNodeRequest) error {
 	if cerr := h.manager.ConnectDirect(srv); cerr != nil {
 		// Record stays; the node simply shows offline until the config is fixed.
 		h.record(c, "node.create", srv.ID)
-		return created(c, map[string]any{"node": srv, "token": token, "connect_error": cerr.Error()})
+		return created(c, NodeCreateResponse{Node: srv, Token: token, ConnectError: cerr.Error()})
 	}
 	h.record(c, "node.create", srv.ID)
-	return created(c, map[string]any{"node": srv, "token": token})
+	return created(c, NodeCreateResponse{Node: srv, Token: token})
+}
+
+type NodeJoinCommandResponse struct {
+	Node                 string `json:"node"`
+	Image                string `json:"image"`
+	ControlURL           string `json:"control_url"`
+	Command              string `json:"command"`
+	ScriptCommand        string `json:"script_command"`
+	UpgradeCommand       string `json:"upgrade_command"`
+	ScriptUpgradeCommand string `json:"script_upgrade_command"`
+	TokenHint            string `json:"token_hint"`
+	UpgradeHint          string `json:"upgrade_hint"`
+	AgentMinVersion      string `json:"agent_min_version"`
 }
 
 // The join token is hashed and unrecoverable, so the command carries a placeholder.
@@ -258,17 +279,17 @@ func (h *NodeHandler) JoinCommand(c *okapi.Context) error {
 		controlURL = "https://<your-control-plane-url>"
 	}
 	const tokenPlaceholder = "<JOIN_TOKEN>"
-	return ok(c, map[string]any{
-		"node":                   srv.Name,
-		"image":                  image,
-		"control_url":            controlURL,
-		"command":                agentRunCommand(image, controlURL, tokenPlaceholder),
-		"script_command":         agentScriptCommand(image, controlURL, tokenPlaceholder),
-		"upgrade_command":        agentUpgradeCommand(image, controlURL),
-		"script_upgrade_command": agentScriptUpgradeCommand(image),
-		"token_hint":             "Replace " + tokenPlaceholder + " with the node's join token (shown once at creation; use Regenerate token to mint a new one).",
-		"upgrade_hint":           "Reuses the running agent's token and settings, so it needs no new one. Pulls first, and rolls back to the old agent if the new one does not stay up.",
-		"agent_min_version":      updatecheck.MinAgentVersion,
+	return ok(c, NodeJoinCommandResponse{
+		Node:                 srv.Name,
+		Image:                image,
+		ControlURL:           controlURL,
+		Command:              agentRunCommand(image, controlURL, tokenPlaceholder),
+		ScriptCommand:        agentScriptCommand(image, controlURL, tokenPlaceholder),
+		UpgradeCommand:       agentUpgradeCommand(image, controlURL),
+		ScriptUpgradeCommand: agentScriptUpgradeCommand(image),
+		TokenHint:            "Replace " + tokenPlaceholder + " with the node's join token (shown once at creation; use Regenerate token to mint a new one).",
+		UpgradeHint:          "Reuses the running agent's token and settings, so it needs no new one. Pulls first, and rolls back to the old agent if the new one does not stay up.",
+		AgentMinVersion:      updatecheck.MinAgentVersion,
 	})
 }
 
@@ -358,6 +379,11 @@ func (h *NodeHandler) Update(c *okapi.Context, req *CreateNodeRequest) error {
 	return ok(c, srv)
 }
 
+type NodeWorkloadsResponse struct {
+	Apps      int64 `json:"apps"`
+	Databases int64 `json:"databases"`
+}
+
 func (h *NodeHandler) Workloads(c *okapi.Context) error {
 	id, err := h.id(c)
 	if err != nil {
@@ -367,7 +393,7 @@ func (h *NodeHandler) Workloads(c *okapi.Context) error {
 	if err != nil {
 		return c.AbortInternalServerError("failed to count node workloads", err)
 	}
-	return ok(c, map[string]any{"apps": apps, "databases": dbs})
+	return ok(c, NodeWorkloadsResponse{Apps: apps, Databases: dbs})
 }
 
 // SetPoolLabeler wires mirroring a node's pool onto its Swarm node label.
@@ -377,10 +403,12 @@ func (h *NodeHandler) SetPoolLabeler(fn func(ctx context.Context, srv *models.Se
 
 // SetNodePoolRequest puts a node in a pool.
 type SetNodePoolRequest struct {
-	Body struct {
-		// Pool is the pool name, e.g. "pro"; empty takes the node out of its pool.
-		Pool string `json:"pool"`
-	} `json:"body"`
+	Body SetNodePoolRequestBody `json:"body"`
+}
+
+type SetNodePoolRequestBody struct {
+	// Pool is the pool name, e.g. "pro"; empty takes the node out of its pool.
+	Pool string `json:"pool"`
 }
 
 // SetPool puts a node in a pool and mirrors it onto the node's Swarm label.
@@ -430,6 +458,10 @@ func (h *NodeHandler) applyConnectivity(ctx context.Context, prev, srv *models.S
 	}
 }
 
+type NodeTokenResponse struct {
+	Token string `json:"token"`
+}
+
 // RegenerateToken issues a fresh join token.
 func (h *NodeHandler) RegenerateToken(c *okapi.Context) error {
 	id, err := h.id(c)
@@ -441,7 +473,7 @@ func (h *NodeHandler) RegenerateToken(c *okapi.Context) error {
 		return h.mapErr(c, err)
 	}
 	h.record(c, "node.token_regenerate", id)
-	return ok(c, map[string]any{"token": token})
+	return ok(c, NodeTokenResponse{Token: token})
 }
 
 // Cordon / Uncordon toggle a node's drain flag.
@@ -657,10 +689,12 @@ func (h *NodeHandler) gpuList(c *okapi.Context, id uint) error {
 }
 
 type UpdateGPURequest struct {
-	Body struct {
-		Enabled *bool `json:"enabled"`
-		Shared  *bool `json:"shared"`
-	} `json:"body"`
+	Body UpdateGPURequestBody `json:"body"`
+}
+
+type UpdateGPURequestBody struct {
+	Enabled *bool `json:"enabled"`
+	Shared  *bool `json:"shared"`
 }
 
 // Devices arrive disabled until an admin opts each one in.

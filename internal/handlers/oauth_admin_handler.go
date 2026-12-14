@@ -73,62 +73,66 @@ func hiddenAllowed(ee enterprise.EE) bool {
 func (h *OAuthAdminHandler) canHide() bool { return hiddenAllowed(h.ee) }
 
 type CreateOAuthProviderRequest struct {
-	Body struct {
-		DisplayName  string `json:"display_name" required:"true"`
-		Name         string `json:"name"`
-		Type         string `json:"type" required:"true" enum:"google,oidc"`
-		ClientID     string `json:"client_id" required:"true"`
-		ClientSecret string `json:"client_secret" required:"true"`
-		Issuer       string `json:"issuer"`
-		AuthURL      string `json:"auth_url"`
-		TokenURL     string `json:"token_url"`
-		UserInfoURL  string `json:"userinfo_url"`
-		Scopes       string `json:"scopes"`
-		Enabled      *bool  `json:"enabled"`
-		Hidden       *bool  `json:"hidden"`
-		AutoRegister *bool  `json:"auto_register"`
-		// AllowUnverifiedEmail accepts identities whose email the provider has not verified.
-		AllowUnverifiedEmail *bool  `json:"allow_unverified_email"`
-		AllowedDomains       string `json:"allowed_domains"`
-		EmailClaim           string `json:"email_claim"`
-		NameClaim            string `json:"name_claim"`
-		UsernameClaim        string `json:"username_claim"`
-		DefaultWorkspaceID   *uint  `json:"default_workspace_id"`
-		DefaultRole          string `json:"default_role" enum:"owner,admin,developer,viewer"`
-		// GroupsClaim and GroupPrefix turn on group mapping (Enterprise sso_group_mapping).
-		GroupsClaim string `json:"groups_claim"`
-		GroupPrefix string `json:"group_prefix"`
-		// Set once: it never moves existing accounts, so changing it later would split the provider's users.
-		OrganizationID *uint `json:"organization_id"`
-	} `json:"body"`
+	Body CreateOAuthProviderRequestBody `json:"body"`
+}
+
+type CreateOAuthProviderRequestBody struct {
+	DisplayName  string `json:"display_name" required:"true"`
+	Name         string `json:"name"`
+	Type         string `json:"type" required:"true" enum:"google,oidc"`
+	ClientID     string `json:"client_id" required:"true"`
+	ClientSecret string `json:"client_secret" required:"true"`
+	Issuer       string `json:"issuer"`
+	AuthURL      string `json:"auth_url"`
+	TokenURL     string `json:"token_url"`
+	UserInfoURL  string `json:"userinfo_url"`
+	Scopes       string `json:"scopes"`
+	Enabled      *bool  `json:"enabled"`
+	Hidden       *bool  `json:"hidden"`
+	AutoRegister *bool  `json:"auto_register"`
+	// AllowUnverifiedEmail accepts identities whose email the provider has not verified.
+	AllowUnverifiedEmail *bool  `json:"allow_unverified_email"`
+	AllowedDomains       string `json:"allowed_domains"`
+	EmailClaim           string `json:"email_claim"`
+	NameClaim            string `json:"name_claim"`
+	UsernameClaim        string `json:"username_claim"`
+	DefaultWorkspaceID   *uint  `json:"default_workspace_id"`
+	DefaultRole          string `json:"default_role" enum:"owner,admin,developer,viewer"`
+	// GroupsClaim and GroupPrefix turn on group mapping (Enterprise sso_group_mapping).
+	GroupsClaim string `json:"groups_claim"`
+	GroupPrefix string `json:"group_prefix"`
+	// Set once: it never moves existing accounts, so changing it later would split the provider's users.
+	OrganizationID *uint `json:"organization_id"`
 }
 
 type UpdateOAuthProviderRequest struct {
-	Body struct {
-		// Name is immutable because it is part of the OAuth callback URL.
-		DisplayName  string `json:"display_name"`
-		ClientID     string `json:"client_id"`
-		ClientSecret string `json:"client_secret"` // blank keeps the stored secret
-		Issuer       string `json:"issuer"`
-		AuthURL      string `json:"auth_url"`
-		TokenURL     string `json:"token_url"`
-		UserInfoURL  string `json:"userinfo_url"`
-		Scopes       string `json:"scopes"`
-		Enabled      *bool  `json:"enabled"`
-		Hidden       *bool  `json:"hidden"`
-		AutoRegister *bool  `json:"auto_register"`
-		// AllowUnverifiedEmail accepts identities whose email the provider has not verified.
-		AllowUnverifiedEmail *bool   `json:"allow_unverified_email"`
-		AllowedDomains       *string `json:"allowed_domains"`
-		EmailClaim           *string `json:"email_claim"`
-		NameClaim            *string `json:"name_claim"`
-		UsernameClaim        *string `json:"username_claim"`
-		DefaultWorkspaceID   *uint   `json:"default_workspace_id"`
-		DefaultRole          *string `json:"default_role" enum:"owner,admin,developer,viewer"`
-		// Empty strings turn group mapping off.
-		GroupsClaim *string `json:"groups_claim"`
-		GroupPrefix *string `json:"group_prefix"`
-	} `json:"body"`
+	Body UpdateOAuthProviderRequestBody `json:"body"`
+}
+
+type UpdateOAuthProviderRequestBody struct {
+	// Name is immutable because it is part of the OAuth callback URL.
+	DisplayName  string `json:"display_name"`
+	ClientID     string `json:"client_id"`
+	ClientSecret string `json:"client_secret"` // blank keeps the stored secret
+	Issuer       string `json:"issuer"`
+	AuthURL      string `json:"auth_url"`
+	TokenURL     string `json:"token_url"`
+	UserInfoURL  string `json:"userinfo_url"`
+	Scopes       string `json:"scopes"`
+	Enabled      *bool  `json:"enabled"`
+	Hidden       *bool  `json:"hidden"`
+	AutoRegister *bool  `json:"auto_register"`
+	// AllowUnverifiedEmail accepts identities whose email the provider has not verified.
+	AllowUnverifiedEmail *bool   `json:"allow_unverified_email"`
+	AllowedDomains       *string `json:"allowed_domains"`
+	EmailClaim           *string `json:"email_claim"`
+	NameClaim            *string `json:"name_claim"`
+	UsernameClaim        *string `json:"username_claim"`
+	DefaultWorkspaceID   *uint   `json:"default_workspace_id"`
+	DefaultRole          *string `json:"default_role" enum:"owner,admin,developer,viewer"`
+	// Empty strings turn group mapping off.
+	GroupsClaim *string `json:"groups_claim"`
+	GroupPrefix *string `json:"group_prefix"`
 }
 
 // List returns all configured providers.
@@ -422,14 +426,16 @@ func (h *OAuthAdminHandler) ListGroupMappings(c *okapi.Context) error {
 
 // ReplaceGroupMappingsRequest is a provider's full mapping set.
 type ReplaceGroupMappingsRequest struct {
-	Body struct {
-		Mappings []struct {
-			Group         string `json:"group" required:"true"`
-			SystemAdmin   bool   `json:"system_admin"`
-			WorkspaceID   *uint  `json:"workspace_id"`
-			WorkspaceRole string `json:"workspace_role" enum:",owner,admin,developer,viewer"`
-		} `json:"mappings"`
-	} `json:"body"`
+	Body ReplaceGroupMappingsRequestBody `json:"body"`
+}
+
+type ReplaceGroupMappingsRequestBody struct {
+	Mappings []struct {
+		Group         string `json:"group" required:"true"`
+		SystemAdmin   bool   `json:"system_admin"`
+		WorkspaceID   *uint  `json:"workspace_id"`
+		WorkspaceRole string `json:"workspace_role" enum:",owner,admin,developer,viewer"`
+	} `json:"mappings"`
 }
 
 // ReplaceGroupMappings swaps a provider's explicit group mappings for the given set.

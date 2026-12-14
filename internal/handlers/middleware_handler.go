@@ -41,22 +41,26 @@ func NewMiddlewareHandler(svc *mwsvc.Service, auditLog *audit.Logger) *Middlewar
 }
 
 type CreateMiddlewareRequest struct {
-	Body struct {
-		Name        string                 `json:"name" required:"true"` // unique slug handle (Goma middleware name)
-		DisplayName string                 `json:"display_name"`         // free-text label (defaults to name)
-		Type        string                 `json:"type" required:"true"`
-		Paths       []string               `json:"paths"`
-		Rule        map[string]interface{} `json:"rule"`
-	} `json:"body"`
+	Body CreateMiddlewareRequestBody `json:"body"`
+}
+
+type CreateMiddlewareRequestBody struct {
+	Name        string                 `json:"name" required:"true"` // unique slug handle (Goma middleware name)
+	DisplayName string                 `json:"display_name"`         // free-text label (defaults to name)
+	Type        string                 `json:"type" required:"true"`
+	Paths       []string               `json:"paths"`
+	Rule        map[string]interface{} `json:"rule"`
 }
 
 type UpdateMiddlewareRequest struct {
-	Body struct {
-		Name  string                 `json:"name"`
-		Type  string                 `json:"type"`
-		Paths []string               `json:"paths"`
-		Rule  map[string]interface{} `json:"rule"`
-	} `json:"body"`
+	Body UpdateMiddlewareRequestBody `json:"body"`
+}
+
+type UpdateMiddlewareRequestBody struct {
+	Name  string                 `json:"name"`
+	Type  string                 `json:"type"`
+	Paths []string               `json:"paths"`
+	Rule  map[string]interface{} `json:"rule"`
 }
 
 func (h *MiddlewareHandler) Create(c *okapi.Context, req *CreateMiddlewareRequest) error {

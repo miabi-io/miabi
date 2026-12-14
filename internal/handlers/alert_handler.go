@@ -37,9 +37,13 @@ func NewAlertHandler(repo *repositories.AlertRepository) *AlertHandler {
 	return &AlertHandler{repo: repo}
 }
 
-func (h *AlertHandler) List(c *okapi.Context) error {
+type AlertListRequest struct {
+	Active bool `query:"active" description:"Only alerts that are still firing or acknowledged"`
+}
+
+func (h *AlertHandler) List(c *okapi.Context, req *AlertListRequest) error {
 	wsID := middlewares.WorkspaceID(c)
-	alerts, err := h.repo.ListByWorkspace(wsID, c.Query("active") == "true", 0)
+	alerts, err := h.repo.ListByWorkspace(wsID, req.Active, 0)
 	if err != nil {
 		return c.AbortInternalServerError("failed to list alerts", err)
 	}

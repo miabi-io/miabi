@@ -33,8 +33,13 @@ func NewSearchHandler(svc *search.Service) *SearchHandler {
 	return &SearchHandler{svc: svc}
 }
 
-func (h *SearchHandler) Search(c *okapi.Context) error {
-	res, err := h.svc.Search(middlewares.WorkspaceID(c), c.Query("q"), queryInt(c, "limit", search.DefaultLimit))
+type SearchRequest struct {
+	Q     string `query:"q" description:"Search text, at least 2 characters; a kind prefix such as app: narrows to one resource kind"`
+	Limit int    `query:"limit" default:"20" description:"Maximum results; values outside 1-50 fall back to 20"`
+}
+
+func (h *SearchHandler) Search(c *okapi.Context, req *SearchRequest) error {
+	res, err := h.svc.Search(middlewares.WorkspaceID(c), req.Q, req.Limit)
 	if err != nil {
 		return c.AbortInternalServerError("search failed", err)
 	}

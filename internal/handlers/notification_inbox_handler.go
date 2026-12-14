@@ -20,7 +20,6 @@
 package handlers
 
 import (
-	"strconv"
 	"time"
 
 	"github.com/jkaninda/okapi"
@@ -44,9 +43,11 @@ func NewNotificationInboxHandler(repo *repositories.NotificationInboxRepository,
 
 // DismissRequest hides items from the app-wide banner.
 type DismissRequest struct {
-	Body struct {
-		IDs []uint `json:"ids"`
-	}
+	Body DismissRequestBody
+}
+
+type DismissRequestBody struct {
+	IDs []uint `json:"ids"`
 }
 
 // Runs on read paths so users created later, or newly added to a targeted workspace, still see it.
@@ -58,27 +59,32 @@ func (h *NotificationInboxHandler) syncAnnouncements(userID uint) {
 
 // MarkReadRequest marks specific notifications read.
 type MarkReadRequest struct {
-	Body struct {
-		IDs []uint `json:"ids"`
-	}
+	Body MarkReadRequestBody
 }
 
-func (h *NotificationInboxHandler) List(c *okapi.Context) error {
+type MarkReadRequestBody struct {
+	IDs []uint `json:"ids"`
+}
+
+type InboxListRequest struct {
+	Workspace uint `query:"workspace" description:"Only this workspace's notifications (plus platform-wide ones)"`
+	Unread    bool `query:"unread" description:"Only unread notifications"`
+	Before    uint `query:"before" description:"Cursor: return notifications older than this id"`
+	Limit     int  `query:"limit" default:"30" description:"Notifications to return, 1 to 100; other values give 30"`
+}
+
+func (h *NotificationInboxHandler) List(c *okapi.Context, req *InboxListRequest) error {
 	userID := middlewares.UserID(c)
 	h.syncAnnouncements(userID)
-	ws := uintQuery(c, "workspace")
-	before := uintQuery(c, "before")
-	limit := 30
-	if q := c.Query("limit"); q != "" {
-		if n, err := strconv.Atoi(q); err == nil && n > 0 {
-			limit = n
-		}
-	}
-	items, err := h.repo.ListByUser(userID, ws, c.Query("unread") == "true", before, limit)
+	items, err := h.repo.ListByUser(userID, req.Workspace, req.Unread, req.Before, req.Limit)
 	if err != nil {
 		return c.AbortInternalServerError("failed to list notifications", err)
 	}
 	return ok(c, items)
+}
+
+type InboxUnreadCount struct {
+	Unread int64 `json:"unread"`
 }
 
 // UnreadCount returns the bell badge count for the user.
@@ -89,7 +95,7 @@ func (h *NotificationInboxHandler) UnreadCount(c *okapi.Context) error {
 	if err != nil {
 		return c.AbortInternalServerError("failed to count notifications", err)
 	}
-	return ok(c, map[string]int64{"unread": n})
+	return ok(c, InboxUnreadCount{Unread: n})
 }
 
 // MarkRead marks the given notification ids read (ownership-scoped to the user).
@@ -97,14 +103,18 @@ func (h *NotificationInboxHandler) MarkRead(c *okapi.Context, req *MarkReadReque
 	if err := h.repo.MarkRead(middlewares.UserID(c), req.Body.IDs); err != nil {
 		return c.AbortInternalServerError("failed to mark read", err)
 	}
-	return ok(c, map[string]string{"message": "ok"})
+	return message(c, "ok")
 }
 
-func (h *NotificationInboxHandler) MarkAllRead(c *okapi.Context) error {
-	if err := h.repo.MarkAllRead(middlewares.UserID(c), uintQuery(c, "workspace")); err != nil {
+type InboxMarkAllReadRequest struct {
+	Workspace uint `query:"workspace" description:"Only mark this workspace's notifications (plus platform-wide ones) read"`
+}
+
+func (h *NotificationInboxHandler) MarkAllRead(c *okapi.Context, req *InboxMarkAllReadRequest) error {
+	if err := h.repo.MarkAllRead(middlewares.UserID(c), req.Workspace); err != nil {
 		return c.AbortInternalServerError("failed to mark all read", err)
 	}
-	return ok(c, map[string]string{"message": "ok"})
+	return message(c, "ok")
 }
 
 func (h *NotificationInboxHandler) Banners(c *okapi.Context) error {
@@ -122,7 +132,7 @@ func (h *NotificationInboxHandler) Dismiss(c *okapi.Context, req *DismissRequest
 	if err := h.repo.Dismiss(middlewares.UserID(c), req.Body.IDs); err != nil {
 		return c.AbortInternalServerError("failed to dismiss", err)
 	}
-	return ok(c, map[string]string{"message": "ok"})
+	return message(c, "ok")
 }
 
 // The payload is only a nudge to refetch; Postgres stays the source of truth.
@@ -151,13 +161,4 @@ func (h *NotificationInboxHandler) Stream(c *okapi.Context) error {
 		}
 	}()
 	return c.SSEStreamWithOptions(ctx, msgs, &okapi.StreamOptions{PingInterval: 15 * time.Second})
-}
-
-func uintQuery(c *okapi.Context, name string) uint {
-	if q := c.Query(name); q != "" {
-		if n, err := strconv.ParseUint(q, 10, 64); err == nil {
-			return uint(n)
-		}
-	}
-	return 0
 }

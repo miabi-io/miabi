@@ -44,29 +44,31 @@ func NewLDAPAdminHandler(ldap *repositories.LDAPRepository, ee enterprise.EE, au
 }
 
 type LDAPConfigRequest struct {
-	Body struct {
-		DisplayName     string `json:"display_name" required:"true"`
-		Name            string `json:"name"`
-		Host            string `json:"host"`
-		Port            int    `json:"port"`
-		TLSMode         string `json:"tls_mode"`
-		CACertPEM       string `json:"ca_cert_pem"`
-		InsecureSkipTLS *bool  `json:"insecure_skip_tls"`
-		TimeoutSeconds  int    `json:"timeout_seconds"`
-		BindDN          string `json:"bind_dn"`
-		// Blank on update preserves the stored secret.
-		BindPassword string `json:"bind_password"`
-		UserBaseDN   string `json:"user_base_dn"`
-		UserFilter   string `json:"user_filter"`
-		AttrEmail    string `json:"attr_email"`
-		AttrName     string `json:"attr_name"`
-		AttrUsername string `json:"attr_username"`
-		GroupBaseDN  string `json:"group_base_dn"`
-		GroupFilter  string `json:"group_filter"`
-		MemberAttr   string `json:"member_attr"`
-		NestedGroups *bool  `json:"nested_groups"`
-		Enabled      *bool  `json:"enabled"`
-	} `json:"body"`
+	Body LDAPConfigRequestBody `json:"body"`
+}
+
+type LDAPConfigRequestBody struct {
+	DisplayName     string `json:"display_name" required:"true"`
+	Name            string `json:"name"`
+	Host            string `json:"host"`
+	Port            int    `json:"port"`
+	TLSMode         string `json:"tls_mode"`
+	CACertPEM       string `json:"ca_cert_pem"`
+	InsecureSkipTLS *bool  `json:"insecure_skip_tls"`
+	TimeoutSeconds  int    `json:"timeout_seconds"`
+	BindDN          string `json:"bind_dn"`
+	// Blank on update preserves the stored secret.
+	BindPassword string `json:"bind_password"`
+	UserBaseDN   string `json:"user_base_dn"`
+	UserFilter   string `json:"user_filter"`
+	AttrEmail    string `json:"attr_email"`
+	AttrName     string `json:"attr_name"`
+	AttrUsername string `json:"attr_username"`
+	GroupBaseDN  string `json:"group_base_dn"`
+	GroupFilter  string `json:"group_filter"`
+	MemberAttr   string `json:"member_attr"`
+	NestedGroups *bool  `json:"nested_groups"`
+	Enabled      *bool  `json:"enabled"`
 }
 
 func (h *LDAPAdminHandler) List(c *okapi.Context) error {
@@ -234,12 +236,14 @@ func (h *LDAPAdminHandler) TestConnection(c *okapi.Context) error {
 }
 
 type LDAPMappingRequest struct {
-	Body struct {
-		GroupDN       string               `json:"group_dn" required:"true"`
-		SystemAdmin   *bool                `json:"system_admin"`
-		WorkspaceID   *uint                `json:"workspace_id"`
-		WorkspaceRole models.WorkspaceRole `json:"workspace_role"`
-	} `json:"body"`
+	Body LDAPMappingRequestBody `json:"body"`
+}
+
+type LDAPMappingRequestBody struct {
+	GroupDN       string               `json:"group_dn" required:"true"`
+	SystemAdmin   *bool                `json:"system_admin"`
+	WorkspaceID   *uint                `json:"workspace_id"`
+	WorkspaceRole models.WorkspaceRole `json:"workspace_role"`
 }
 
 func (h *LDAPAdminHandler) CreateMapping(c *okapi.Context, req *LDAPMappingRequest) error {

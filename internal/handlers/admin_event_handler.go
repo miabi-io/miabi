@@ -41,13 +41,23 @@ func NewAdminEventHandler(auditRepo *repositories.AuditLogRepository, users *rep
 	return &AdminEventHandler{audit: auditRepo, users: users, bus: bus, ee: ee}
 }
 
-func (h *AdminEventHandler) List(c *okapi.Context) error {
+type AdminListEventsRequest struct {
+	Search string `query:"search" description:"Matches action, target type or target ID"`
+	Action string `query:"action" description:"Only events with exactly this action"`
+	Order  string `query:"order" default:"desc" description:"asc for oldest first; any other value is newest first"`
+	From   string `query:"from" description:"Earliest event time, RFC 3339 or YYYY-MM-DD"`
+	To     string `query:"to" description:"Latest event time, RFC 3339 or YYYY-MM-DD (a date includes the whole day)"`
+	Page   int    `query:"page" default:"0" description:"Zero-based page index"`
+	Size   int    `query:"size" default:"20" description:"Page size; values outside 1-100 fall back to 20"`
+}
+
+func (h *AdminEventHandler) List(c *okapi.Context, req *AdminListEventsRequest) error {
 	if err := h.ee.Require(enterprise.FlagAuditLog); err != nil {
 		return entitlementAbort(c, err)
 	}
-	page, size, offset := normalizePageParams(queryInt(c, "page", 0), queryInt(c, "size", 20))
-	from, to := timeRange(c)
-	entries, total, err := h.audit.FindAll(c.Query("search"), c.Query("action"), c.Query("order"), from, to, size, offset)
+	page, size, offset := normalizePageParams(req.Page, req.Size)
+	from, to := parseTimeParam(req.From, false), parseTimeParam(req.To, true)
+	entries, total, err := h.audit.FindAll(req.Search, req.Action, req.Order, from, to, size, offset)
 	if err != nil {
 		return c.AbortInternalServerError("failed to list events", err)
 	}

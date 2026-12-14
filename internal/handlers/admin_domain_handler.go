@@ -84,14 +84,22 @@ type AdminDomainDetail struct {
 	RecentEvents        []models.AuditLog  `json:"recent_events"`
 }
 
-func (h *AdminDomainHandler) List(c *okapi.Context) error {
-	page, size, offset := normalizePageParams(queryInt(c, "page", 0), queryInt(c, "size", 20))
+type AdminListDomainsRequest struct {
+	Search    string `query:"search" description:"Filter domains by name"`
+	Status    string `query:"status" description:"pending, verified, failed or banned; other values do not filter"`
+	Workspace int    `query:"workspace" description:"Only domains of this workspace ID"`
+	Page      int    `query:"page" default:"0" description:"Zero-based page index"`
+	Size      int    `query:"size" default:"20" description:"Page size; values outside 1-100 fall back to 20"`
+}
+
+func (h *AdminDomainHandler) List(c *okapi.Context, req *AdminListDomainsRequest) error {
+	page, size, offset := normalizePageParams(req.Page, req.Size)
 	var wsFilter *uint
-	if v := queryInt(c, "workspace", 0); v > 0 {
-		w := uint(v)
+	if req.Workspace > 0 {
+		w := uint(req.Workspace)
 		wsFilter = &w
 	}
-	domains, total, err := h.domains.ListPagedAll(c.Query("search"), c.Query("status"), wsFilter, size, offset)
+	domains, total, err := h.domains.ListPagedAll(req.Search, req.Status, wsFilter, size, offset)
 	if err != nil {
 		return c.AbortInternalServerError("failed to list domains", err)
 	}
@@ -205,9 +213,11 @@ func displayName(d *models.Domain) string {
 
 // BanDomainRequest carries the optional reason recorded with a ban.
 type BanDomainRequest struct {
-	Body struct {
-		Reason string `json:"reason"`
-	} `json:"body"`
+	Body BanDomainRequestBody `json:"body"`
+}
+
+type BanDomainRequestBody struct {
+	Reason string `json:"reason"`
 }
 
 func (h *AdminDomainHandler) Ban(c *okapi.Context, req *BanDomainRequest) error {

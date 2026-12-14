@@ -23,9 +23,11 @@ import (
 	"net/http"
 
 	"github.com/jkaninda/okapi"
+	"github.com/miabi-io/miabi/internal/dto"
 	"github.com/miabi-io/miabi/internal/handlers"
 	"github.com/miabi-io/miabi/internal/middlewares"
 	"github.com/miabi-io/miabi/internal/models"
+	"github.com/miabi-io/miabi/internal/services/release"
 )
 
 func (r *Router) environmentRoutes() []okapi.RouteDefinition {
@@ -43,15 +45,18 @@ func (r *Router) environmentRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.environment.List,
 			Summary:     "List environments",
+			Response:    &dto.Response[[]models.Environment]{},
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        base,
-			Group:       g,
-			Middlewares: scoped(models.WorkspaceRoleDeveloper),
-			Handler:     okapi.H(r.h.environment.Create),
-			Summary:     "Create an environment",
-			Request:     &handlers.EnvironmentRequest{},
+			Method:        http.MethodPost,
+			Path:          base,
+			Group:         g,
+			Middlewares:   scoped(models.WorkspaceRoleDeveloper),
+			Handler:       okapi.H(r.h.environment.Create),
+			Summary:       "Create an environment",
+			Request:       &handlers.EnvironmentRequest{},
+			Response:      &dto.Response[models.Environment]{},
+			DefaultStatus: http.StatusCreated,
 		},
 		{
 			Method:      http.MethodGet,
@@ -60,6 +65,7 @@ func (r *Router) environmentRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.environment.Get,
 			Summary:     "Get an environment",
+			Response:    &dto.Response[models.Environment]{},
 		},
 		{
 			Method:      http.MethodPatch,
@@ -69,6 +75,7 @@ func (r *Router) environmentRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.environment.Update),
 			Summary:     "Update an environment",
 			Request:     &handlers.EnvironmentRequest{},
+			Response:    &dto.Response[models.Environment]{},
 		},
 		{
 			Method:      http.MethodDelete,
@@ -77,6 +84,7 @@ func (r *Router) environmentRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleAdmin),
 			Handler:     r.h.environment.Delete,
 			Summary:     "Delete an environment",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 	}
 }
@@ -94,7 +102,9 @@ func (r *Router) releaseRoutes() []okapi.RouteDefinition {
 			Path:        base,
 			Group:       g,
 			Middlewares: scoped(models.WorkspaceRoleViewer),
-			Handler:     r.h.release.List,
+			Handler:     okapi.H(r.h.release.List),
+			Request:     &handlers.ReleaseListRequest{},
+			Response:    &dto.PageableResponse[release.View]{},
 			Summary:     "List releases",
 		},
 		{
@@ -104,6 +114,7 @@ func (r *Router) releaseRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.release.Approvals,
 			Summary:     "Release approval status",
+			Response:    &dto.Response[release.ApprovalStatus]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -113,15 +124,18 @@ func (r *Router) releaseRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.release.Approve),
 			Summary:     "Approve a release for an environment",
 			Request:     &handlers.ApproveReleaseRequest{},
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        base + "/{releaseID}/promote",
-			Group:       g,
-			Middlewares: scoped(models.WorkspaceRoleDeveloper),
-			Handler:     okapi.H(r.h.release.Promote),
-			Summary:     "Promote a release into an environment",
-			Request:     &handlers.PromoteReleaseRequest{},
+			Method:        http.MethodPost,
+			Path:          base + "/{releaseID}/promote",
+			Group:         g,
+			Middlewares:   scoped(models.WorkspaceRoleDeveloper),
+			Handler:       okapi.H(r.h.release.Promote),
+			Summary:       "Promote a release into an environment",
+			Request:       &handlers.PromoteReleaseRequest{},
+			Response:      &dto.Response[models.Deployment]{},
+			DefaultStatus: http.StatusCreated,
 		},
 	}
 }

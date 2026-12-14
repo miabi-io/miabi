@@ -23,6 +23,7 @@ import (
 	"net/http"
 
 	"github.com/jkaninda/okapi"
+	"github.com/miabi-io/miabi/internal/dto"
 	"github.com/miabi-io/miabi/internal/handlers"
 	"github.com/miabi-io/miabi/internal/middlewares"
 	"github.com/miabi-io/miabi/internal/models"
@@ -48,6 +49,7 @@ func (r *Router) locationMigrationRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.migration.Plan),
 			Summary:     "Plan moving an application to another location (dry run)",
 			Request:     &handlers.MigrationPlanRequest{},
+			Response:    &dto.Response[models.MigrationPlan]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -57,6 +59,7 @@ func (r *Router) locationMigrationRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.migration.Start),
 			Summary:     "Start moving an application to another location",
 			Request:     &handlers.StartMigrationRequest{},
+			Response:    &dto.Response[models.LocationMigration]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -65,6 +68,7 @@ func (r *Router) locationMigrationRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.migration.ListForApp,
 			Summary:     "List an application's migrations",
+			Response:    &dto.Response[[]models.LocationMigration]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -73,6 +77,7 @@ func (r *Router) locationMigrationRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.migration.List,
 			Summary:     "List the workspace's migrations",
+			Response:    &dto.Response[[]models.LocationMigration]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -81,6 +86,7 @@ func (r *Router) locationMigrationRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.migration.Get,
 			Summary:     "Get a migration with its progress and report",
+			Response:    &dto.Response[models.LocationMigration]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -89,6 +95,9 @@ func (r *Router) locationMigrationRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.migration.Events,
 			Summary:     "Stream a migration's progress (SSE)",
+			Options: []okapi.RouteOption{
+				okapi.DocResponseDescription(200, "Server-sent events stream: migration progress events"),
+			},
 		},
 		{
 			Method:      http.MethodPost,
@@ -97,6 +106,7 @@ func (r *Router) locationMigrationRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.migration.Cutover,
 			Summary:     "Cut over a migration waiting for it",
+			Response:    &dto.Response[models.LocationMigration]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -105,6 +115,7 @@ func (r *Router) locationMigrationRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.migration.Cancel,
 			Summary:     "Cancel a migration before the application goes down",
+			Response:    &dto.Response[models.LocationMigration]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -113,6 +124,7 @@ func (r *Router) locationMigrationRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.migration.Rollback,
 			Summary:     "Roll a migration back to the source location",
+			Response:    &dto.Response[models.LocationMigration]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -121,6 +133,7 @@ func (r *Router) locationMigrationRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.migration.Finalize,
 			Summary:     "Delete the source copy now, ending the rollback window",
+			Response:    &dto.Response[models.LocationMigration]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -129,6 +142,7 @@ func (r *Router) locationMigrationRoutes() []okapi.RouteDefinition {
 			Middlewares: []okapi.Middleware{r.authenticate, r.systemAdmin},
 			Handler:     r.h.migration.AdminList,
 			Summary:     "List every location migration on the platform",
+			Response:    &dto.Response[[]models.LocationMigration]{},
 		},
 	}
 }

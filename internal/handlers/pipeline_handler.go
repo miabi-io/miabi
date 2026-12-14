@@ -56,54 +56,71 @@ func NewPipelineHandler(svc *pipeline.Service, bus *eventbus.Bus, auditLog *audi
 func (h *PipelineHandler) SetLogStore(s *logstore.Store) { h.logs = s }
 
 type CreatePipelineRequest struct {
-	Body struct {
-		Name        string `json:"name" required:"true"` // desired unique slug handle
-		DisplayName string `json:"display_name"`         // free-text label (defaults to name)
-		// Not both; a repository-bound pipeline builds and pushes without a deploy target.
-		ApplicationID *uint `json:"application_id"`
-		// A string is a name and a number is an id: an all-digit name like "123" is a valid handle.
-		GitRepository json.RawMessage `json:"git_repository"`
-		Branch        string          `json:"branch"` // ref a repository-bound run builds
-		// Ignored with from_repository, which reads the spec from the repository's .miabi/ file.
-		Spec    string `json:"spec"`
-		Enabled bool   `json:"enabled"`
-		// FromRepository makes the pipeline mirror the bound repository's file, re-read on each run and push.
-		FromRepository bool `json:"from_repository"`
-		// Omitted gives v1.0.0, then a patch bump per build.
-		Versioning *versioning.Settings `json:"versioning"`
-	} `json:"body"`
+	Body CreatePipelineRequestBody `json:"body"`
+}
+
+type CreatePipelineRequestBody struct {
+	Name        string `json:"name" required:"true"` // desired unique slug handle
+	DisplayName string `json:"display_name"`         // free-text label (defaults to name)
+	// Not both; a repository-bound pipeline builds and pushes without a deploy target.
+	ApplicationID *uint `json:"application_id"`
+	// A string is a name and a number is an id: an all-digit name like "123" is a valid handle.
+	GitRepository json.RawMessage `json:"git_repository"`
+	Branch        string          `json:"branch"` // ref a repository-bound run builds
+	// Ignored with from_repository, which reads the spec from the repository's .miabi/ file.
+	Spec    string `json:"spec"`
+	Enabled bool   `json:"enabled"`
+	// FromRepository makes the pipeline mirror the bound repository's file, re-read on each run and push.
+	FromRepository bool `json:"from_repository"`
+	// Omitted gives v1.0.0, then a patch bump per build.
+	Versioning *versioning.Settings `json:"versioning"`
 }
 
 // Pointers and tri-state application_id so a spec-only PATCH cannot silently disable or unbind it.
 type UpdatePipelineRequest struct {
-	Body struct {
-		Name          string          `json:"name"`
-		ApplicationID json.RawMessage `json:"application_id"` // omitted=keep, null=unbind, N=bind
-		// Tri-state: omitted keeps, null unbinds, a string or number binds.
-		GitRepository json.RawMessage `json:"git_repository"`
-		Branch        *string         `json:"branch"` // nil=keep
-		Spec          string          `json:"spec"`
-		Enabled       *bool           `json:"enabled"`
-	} `json:"body"`
+	Body UpdatePipelineRequestBody `json:"body"`
+}
+
+type UpdatePipelineRequestBody struct {
+	Name          string          `json:"name"`
+	ApplicationID json.RawMessage `json:"application_id"` // omitted=keep, null=unbind, N=bind
+	// Tri-state: omitted keeps, null unbinds, a string or number binds.
+	GitRepository json.RawMessage `json:"git_repository"`
+	Branch        *string         `json:"branch"` // nil=keep
+	Spec          string          `json:"spec"`
+	Enabled       *bool           `json:"enabled"`
 }
 
 type TriggerPipelineRequest struct {
-	Body struct {
-		// Blank uses the tracked ref, which is also where a repo-owned pipeline re-reads its spec.
-		Branch        string `json:"branch"`
-		Commit        string `json:"commit"`
-		CommitMessage string `json:"commit_message"`
-		// Per-run only: it never edits the pipeline file.
-		NoCache bool `json:"no_cache"`
-		// Bump raises this run's version by patch, minor or major instead of the policy default.
-		Bump string `json:"bump"`
-		// Version sets this run's exact version, e.g. 2.0.0. Admins only.
-		Version string `json:"version"`
-	} `json:"body"`
+	Body TriggerPipelineRequestBody `json:"body"`
 }
 
-func (h *PipelineHandler) List(c *okapi.Context) error {
-	page, size, offset := normalizePageParams(queryInt(c, "page", 0), queryInt(c, "size", 20))
+type TriggerPipelineRequestBody struct {
+	// Blank uses the tracked ref, which is also where a repo-owned pipeline re-reads its spec.
+	Branch        string `json:"branch"`
+	Commit        string `json:"commit"`
+	CommitMessage string `json:"commit_message"`
+	// Per-run only: it never edits the pipeline file.
+	NoCache bool `json:"no_cache"`
+	// Bump raises this run's version by patch, minor or major instead of the policy default.
+	Bump string `json:"bump"`
+	// Version sets this run's exact version, e.g. 2.0.0. Admins only.
+	Version string `json:"version"`
+}
+
+type PipelinePageRequest struct {
+	Page int `query:"page" default:"0" description:"Zero-based page number"`
+	Size int `query:"size" default:"20" description:"Page size; values outside 1-100 fall back to 20"`
+}
+
+type PipelineWebhookInfo struct {
+	Path            string `json:"path"`
+	Secret          string `json:"secret"`
+	SignatureHeader string `json:"signature_header"`
+}
+
+func (h *PipelineHandler) List(c *okapi.Context, req *PipelinePageRequest) error {
+	page, size, offset := normalizePageParams(req.Page, req.Size)
 	out, total, err := h.svc.ListPaged(middlewares.WorkspaceID(c), size, offset)
 	if err != nil {
 		return c.AbortInternalServerError("failed to list pipelines", err)
@@ -230,10 +247,10 @@ func (h *PipelineHandler) WebhookInfo(c *okapi.Context) error {
 	if err != nil {
 		return c.AbortNotFound("pipeline not found")
 	}
-	return ok(c, map[string]string{
-		"path":             fmt.Sprintf("/api/v1/workspaces/%d/pipelines/%d/webhook", wsID, p.ID),
-		"secret":           p.WebhookSecret,
-		"signature_header": "X-Hub-Signature-256", // GitHub HMAC; GitLab uses X-Gitlab-Token = secret
+	return ok(c, PipelineWebhookInfo{
+		Path:            fmt.Sprintf("/api/v1/workspaces/%d/pipelines/%d/webhook", wsID, p.ID),
+		Secret:          p.WebhookSecret,
+		SignatureHeader: "X-Hub-Signature-256", // GitHub HMAC; GitLab uses X-Gitlab-Token = secret
 	})
 }
 
@@ -305,12 +322,12 @@ func (h *PipelineHandler) StreamWorkspaceRuns(c *okapi.Context) error {
 }
 
 // ListRuns returns a page of a pipeline's runs.
-func (h *PipelineHandler) ListRuns(c *okapi.Context) error {
+func (h *PipelineHandler) ListRuns(c *okapi.Context, req *PipelinePageRequest) error {
 	id, err := h.pipelineRef(c)
 	if err != nil {
 		return c.AbortNotFound("pipeline not found")
 	}
-	page, size, offset := normalizePageParams(queryInt(c, "page", 0), queryInt(c, "size", 20))
+	page, size, offset := normalizePageParams(req.Page, req.Size)
 	runs, total, err := h.svc.ListRunsPaged(middlewares.WorkspaceID(c), id, size, offset)
 	if err != nil {
 		return c.AbortInternalServerError("failed to list runs", err)
@@ -320,9 +337,11 @@ func (h *PipelineHandler) ListRuns(c *okapi.Context) error {
 
 // GetRun returns a single run with its steps.
 type RerunPipelineRequest struct {
-	Body struct {
-		NoCache bool `json:"no_cache"`
-	} `json:"body"`
+	Body RerunPipelineRequestBody `json:"body"`
+}
+
+type RerunPipelineRequestBody struct {
+	NoCache bool `json:"no_cache"`
 }
 
 // Rerun starts a new run of the same pipeline at the earlier run's ref and commit.

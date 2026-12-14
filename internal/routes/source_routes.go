@@ -23,6 +23,7 @@ import (
 	"net/http"
 
 	"github.com/jkaninda/okapi"
+	"github.com/miabi-io/miabi/internal/dto"
 	"github.com/miabi-io/miabi/internal/handlers"
 	"github.com/miabi-io/miabi/internal/middlewares"
 	"github.com/miabi-io/miabi/internal/models"
@@ -43,15 +44,18 @@ func (r *Router) registryRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.registry.List,
 			Summary:     "List registries",
+			Response:    &dto.Response[[]models.Registry]{},
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        base,
-			Group:       g,
-			Middlewares: scoped(models.WorkspaceRoleDeveloper),
-			Handler:     okapi.H(r.h.registry.Create),
-			Summary:     "Add a registry credential",
-			Request:     &handlers.CreateRegistryRequest{},
+			Method:        http.MethodPost,
+			Path:          base,
+			Group:         g,
+			Middlewares:   scoped(models.WorkspaceRoleDeveloper),
+			Handler:       okapi.H(r.h.registry.Create),
+			Summary:       "Add a registry credential",
+			Request:       &handlers.CreateRegistryRequest{},
+			Response:      &dto.Response[models.Registry]{},
+			DefaultStatus: http.StatusCreated,
 		},
 		{
 			Method:      http.MethodGet,
@@ -60,6 +64,7 @@ func (r *Router) registryRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.registry.Get,
 			Summary:     "Get a registry",
+			Response:    &dto.Response[models.Registry]{},
 		},
 		{
 			Method:      http.MethodPatch,
@@ -69,6 +74,7 @@ func (r *Router) registryRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.registry.Update),
 			Summary:     "Update a registry credential",
 			Request:     &handlers.UpdateRegistryRequest{},
+			Response:    &dto.Response[models.Registry]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -77,6 +83,7 @@ func (r *Router) registryRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleDeveloper),
 			Handler:     r.h.registry.Test,
 			Summary:     "Test registry authentication",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
 			Method:      http.MethodDelete,
@@ -85,6 +92,7 @@ func (r *Router) registryRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleAdmin),
 			Handler:     r.h.registry.Delete,
 			Summary:     "Delete a registry credential",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 	}
 }
@@ -104,15 +112,18 @@ func (r *Router) gitRepositoryRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.gitRepo.List,
 			Summary:     "List git repositories",
+			Response:    &dto.Response[[]models.GitRepository]{},
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        base,
-			Group:       g,
-			Middlewares: scoped(models.WorkspaceRoleDeveloper),
-			Handler:     okapi.H(r.h.gitRepo.Create),
-			Summary:     "Add a git repository credential",
-			Request:     &handlers.CreateGitRepoRequest{},
+			Method:        http.MethodPost,
+			Path:          base,
+			Group:         g,
+			Middlewares:   scoped(models.WorkspaceRoleDeveloper),
+			Handler:       okapi.H(r.h.gitRepo.Create),
+			Summary:       "Add a git repository credential",
+			Request:       &handlers.CreateGitRepoRequest{},
+			Response:      &dto.Response[models.GitRepository]{},
+			DefaultStatus: http.StatusCreated,
 		},
 		{
 			Method:      http.MethodGet,
@@ -121,6 +132,7 @@ func (r *Router) gitRepositoryRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.gitRepo.Get,
 			Summary:     "Get a git repository",
+			Response:    &dto.Response[models.GitRepository]{},
 		},
 		{
 			Method:      http.MethodPatch,
@@ -130,6 +142,7 @@ func (r *Router) gitRepositoryRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.gitRepo.Update),
 			Summary:     "Update a git repository credential",
 			Request:     &handlers.UpdateGitRepoRequest{},
+			Response:    &dto.Response[models.GitRepository]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -138,6 +151,10 @@ func (r *Router) gitRepositoryRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleDeveloper),
 			Handler:     r.h.gitRepo.Test,
 			Summary:     "Test git connection",
+			Response:    &dto.Response[models.GitRepository]{},
+			Options: []okapi.RouteOption{
+				okapi.DocResponseDescription(200, "The repository with its recorded test outcome; {message} if it could not be reloaded"),
+			},
 		},
 		{
 			Method:      http.MethodDelete,
@@ -146,6 +163,7 @@ func (r *Router) gitRepositoryRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleAdmin),
 			Handler:     r.h.gitRepo.Delete,
 			Summary:     "Delete a git repository credential",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
 			// Asked before an app exists to hang the question off.
@@ -156,6 +174,7 @@ func (r *Router) gitRepositoryRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.gitInspect.Inspect),
 			Summary:     "Inspect a repository for a Dockerfile and pipeline-as-code",
 			Request:     &handlers.InspectGitRequest{},
+			Response:    &dto.Response[handlers.InspectGitResponse]{},
 		},
 	}
 }

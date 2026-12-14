@@ -48,44 +48,52 @@ func NewStackHandler(svc *stack.Service, auditLog *audit.Logger) *StackHandler {
 func (h *StackHandler) SetPlacer(p *Placer) { h.placer = p }
 
 type CreateStackRequest struct {
-	Body struct {
-		Name        string `json:"name" required:"true"` // desired unique slug handle
-		DisplayName string `json:"display_name"`         // free-text label (defaults to name)
-		Description string `json:"description"`
-		// Location is where the stack's members run; empty uses the workspace's default location.
-		Location string `json:"location"`
-	} `json:"body"`
+	Body CreateStackRequestBody `json:"body"`
+}
+
+type CreateStackRequestBody struct {
+	Name        string `json:"name" required:"true"` // desired unique slug handle
+	DisplayName string `json:"display_name"`         // free-text label (defaults to name)
+	Description string `json:"description"`
+	// Location is where the stack's members run; empty uses the workspace's default location.
+	Location string `json:"location"`
 }
 
 type UpdateStackRequest struct {
-	Body struct {
-		// Accepted so whole-object PATCHes keep working; a different name is refused with 409, not ignored.
-		Name        *string `json:"name"`
-		DisplayName *string `json:"display_name"`
-		Description *string `json:"description"`
-	} `json:"body"`
+	Body UpdateStackRequestBody `json:"body"`
+}
+
+type UpdateStackRequestBody struct {
+	// Accepted so whole-object PATCHes keep working; a different name is refused with 409, not ignored.
+	Name        *string `json:"name"`
+	DisplayName *string `json:"display_name"`
+	Description *string `json:"description"`
 }
 
 type SetStackEnvVarRequest struct {
-	Body struct {
-		Key      string `json:"key" required:"true"`
-		Value    string `json:"value"`
-		IsSecret bool   `json:"is_secret"`
-	} `json:"body"`
+	Body SetStackEnvVarRequestBody `json:"body"`
+}
+
+type SetStackEnvVarRequestBody struct {
+	Key      string `json:"key" required:"true"`
+	Value    string `json:"value"`
+	IsSecret bool   `json:"is_secret"`
 }
 
 type ImportStackRequest struct {
-	Body struct {
-		Name    string `json:"name" required:"true"`
-		Compose string `json:"compose" required:"true"`
-		// Env is the .env beside the Compose file: it fills ${VAR} references and env_file: .env.
-		Env string `json:"env"`
-		// Location is where the stack and everything it imports run; empty uses the workspace's default.
-		Location string `json:"location"`
-	} `json:"body"`
+	Body ImportStackRequestBody `json:"body"`
 }
 
-type stackListItem struct {
+type ImportStackRequestBody struct {
+	Name    string `json:"name" required:"true"`
+	Compose string `json:"compose" required:"true"`
+	// Env is the .env beside the Compose file: it fills ${VAR} references and env_file: .env.
+	Env string `json:"env"`
+	// Location is where the stack and everything it imports run; empty uses the workspace's default.
+	Location string `json:"location"`
+}
+
+type StackListItem struct {
 	models.Stack
 	AppCount int64              `json:"app_count"`
 	Status   stack.StatusCounts `json:"status"`
@@ -116,11 +124,11 @@ func (h *StackHandler) List(c *okapi.Context) error {
 	if err != nil {
 		return c.AbortInternalServerError("failed to list stacks", err)
 	}
-	items := make([]stackListItem, 0, len(stacks))
+	items := make([]StackListItem, 0, len(stacks))
 	for i := range stacks {
 		count, _ := h.svc.AppCount(stacks[i].ID)
 		status, _ := h.svc.AggregateStatus(stacks[i].ID)
-		items = append(items, stackListItem{Stack: stacks[i], AppCount: count, Status: status})
+		items = append(items, StackListItem{Stack: stacks[i], AppCount: count, Status: status})
 	}
 	return ok(c, items)
 }
@@ -155,13 +163,26 @@ func (h *StackHandler) Update(c *okapi.Context, req *UpdateStackRequest) error {
 	return ok(c, st)
 }
 
-func (h *StackHandler) Delete(c *okapi.Context) error {
+type StackDeleteRequest struct {
+	WithApps bool `query:"with_apps" description:"Also delete the stack's applications; by default they are detached and kept"`
+}
+
+type StackRestartRequest struct {
+	Rolling bool `query:"rolling" description:"Restart one application at a time, waiting for each to become ready"`
+}
+
+type StackImportEnvVarsResponse struct {
+	Imported            int `json:"imported"`
+	AppsPendingRedeploy int `json:"apps_pending_redeploy"`
+}
+
+func (h *StackHandler) Delete(c *okapi.Context, req *StackDeleteRequest) error {
 	id, err := h.id(c)
 	if err != nil {
 		return c.AbortBadRequest("invalid stack id")
 	}
 	wsID := middlewares.WorkspaceID(c)
-	withApps := c.Query("with_apps") == "true"
+	withApps := req.WithApps
 	if err := h.svc.Delete(c.Request().Context(), wsID, id, withApps); err != nil {
 		return h.mapErr(c, err)
 	}
@@ -201,18 +222,18 @@ func (h *StackHandler) RemoveApp(c *okapi.Context) error {
 	return ok(c, st)
 }
 
-func (h *StackHandler) Start(c *okapi.Context) error   { return h.lifecycle(c, stack.ActionStart) }
-func (h *StackHandler) Stop(c *okapi.Context) error    { return h.lifecycle(c, stack.ActionStop) }
-func (h *StackHandler) Restart(c *okapi.Context) error { return h.lifecycle(c, stack.ActionRestart) }
+func (h *StackHandler) Start(c *okapi.Context) error { return h.lifecycle(c, stack.ActionStart, false) }
+func (h *StackHandler) Stop(c *okapi.Context) error  { return h.lifecycle(c, stack.ActionStop, false) }
+func (h *StackHandler) Restart(c *okapi.Context, req *StackRestartRequest) error {
+	return h.lifecycle(c, stack.ActionRestart, req.Rolling)
+}
 
-// Restart honors ?rolling=true: one app at a time with a readiness gate.
-func (h *StackHandler) lifecycle(c *okapi.Context, action stack.Action) error {
+func (h *StackHandler) lifecycle(c *okapi.Context, action stack.Action, rolling bool) error {
 	id, err := h.id(c)
 	if err != nil {
 		return c.AbortBadRequest("invalid stack id")
 	}
 	wsID := middlewares.WorkspaceID(c)
-	rolling := action == stack.ActionRestart && c.Query("rolling") == "true"
 	results, err := h.svc.Lifecycle(c.Request().Context(), wsID, id, action, rolling)
 	if err != nil {
 		return h.mapErr(c, err)
@@ -321,7 +342,7 @@ func (h *StackHandler) ImportEnvVars(c *okapi.Context, req *ImportEnvVarsRequest
 		return h.mapErr(c, err)
 	}
 	h.record(c, wsID, "stack.env_import", id)
-	return ok(c, map[string]any{"imported": n, "apps_pending_redeploy": stale})
+	return ok(c, StackImportEnvVarsResponse{Imported: n, AppsPendingRedeploy: stale})
 }
 
 // Admin-only and audited: a secret that can never be read back is write-only storage, not a secret store.
@@ -340,7 +361,7 @@ func (h *StackHandler) RevealEnvVar(c *okapi.Context) error {
 		return h.mapErr(c, err)
 	}
 	h.record(c, wsID, "stack.env_reveal", id)
-	return ok(c, map[string]string{"key": key, "value": val})
+	return ok(c, RevealedEnvVar{Key: key, Value: val})
 }
 
 // DeleteEnvVar removes a shared environment variable from the stack.

@@ -43,19 +43,23 @@ func NewServiceAccountHandler(svc *serviceaccount.Service, auditLog *audit.Logge
 }
 
 type CreateServiceAccountRequest struct {
-	Body struct {
-		Name string               `json:"name" required:"true" maxLength:"64"`
-		Role models.WorkspaceRole `json:"role" enum:"viewer,developer,admin" default:"developer"`
-	} `json:"body"`
+	Body CreateServiceAccountRequestBody `json:"body"`
+}
+
+type CreateServiceAccountRequestBody struct {
+	Name string               `json:"name" required:"true" maxLength:"64"`
+	Role models.WorkspaceRole `json:"role" enum:"viewer,developer,admin" default:"developer"`
 }
 
 type CreateServiceAccountKeyRequest struct {
-	Body struct {
-		Name          string   `json:"name" required:"true"`
-		Scopes        []string `json:"scopes" enum:"read,write,deploy,admin,*,registry_read,registry_write" default:"read"`
-		AllowedIPs    []string `json:"allowed_ips"`
-		ExpiresInDays *int     `json:"expires_in_days" min:"0"`
-	} `json:"body"`
+	Body CreateServiceAccountKeyRequestBody `json:"body"`
+}
+
+type CreateServiceAccountKeyRequestBody struct {
+	Name          string   `json:"name" required:"true"`
+	Scopes        []string `json:"scopes" enum:"read,write,deploy,admin,*,registry_read,registry_write" default:"read"`
+	AllowedIPs    []string `json:"allowed_ips"`
+	ExpiresInDays *int     `json:"expires_in_days" min:"0"`
 }
 
 func (h *ServiceAccountHandler) record(c *okapi.Context, action, targetType string, targetID uint, meta map[string]any) {

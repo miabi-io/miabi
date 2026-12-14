@@ -23,6 +23,7 @@ import (
 	"net/http"
 
 	"github.com/jkaninda/okapi"
+	"github.com/miabi-io/miabi/internal/dto"
 	"github.com/miabi-io/miabi/internal/handlers"
 	"github.com/miabi-io/miabi/internal/middlewares"
 	"github.com/miabi-io/miabi/internal/models"
@@ -42,17 +43,21 @@ func (r *Router) secretRoutes() []okapi.RouteDefinition {
 			Path:        base,
 			Group:       g,
 			Middlewares: scoped(models.WorkspaceRoleViewer),
-			Handler:     r.h.secret.List,
+			Handler:     okapi.H(r.h.secret.List),
+			Request:     &handlers.SecretListRequest{},
+			Response:    &dto.PageableResponse[models.Secret]{},
 			Summary:     "List secrets (no values)",
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        base,
-			Group:       g,
-			Middlewares: scoped(models.WorkspaceRoleDeveloper),
-			Handler:     okapi.H(r.h.secret.Create),
-			Summary:     "Create a secret",
-			Request:     &handlers.CreateSecretRequest{},
+			Method:        http.MethodPost,
+			Path:          base,
+			Group:         g,
+			Middlewares:   scoped(models.WorkspaceRoleDeveloper),
+			Handler:       okapi.H(r.h.secret.Create),
+			Summary:       "Create a secret",
+			Request:       &handlers.CreateSecretRequest{},
+			Response:      &dto.Response[models.Secret]{},
+			DefaultStatus: http.StatusCreated,
 		},
 		{
 			Method:      http.MethodPut,
@@ -62,6 +67,7 @@ func (r *Router) secretRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.secret.Update),
 			Summary:     "Update a secret (rotate value)",
 			Request:     &handlers.UpdateSecretRequest{},
+			Response:    &dto.Response[models.Secret]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -70,6 +76,7 @@ func (r *Router) secretRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleAdmin),
 			Handler:     r.h.secret.Reveal,
 			Summary:     "Reveal a secret's value (admin)",
+			Response:    &dto.Response[handlers.SecretRevealResponse]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -78,6 +85,7 @@ func (r *Router) secretRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.secret.Usage,
 			Summary:     "List apps referencing a secret",
+			Response:    &dto.Response[[]handlers.SecretUsageApp]{},
 		},
 		{
 			Method:      http.MethodDelete,
@@ -86,6 +94,7 @@ func (r *Router) secretRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleDeveloper),
 			Handler:     r.h.secret.Delete,
 			Summary:     "Delete a secret",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 	}
 }

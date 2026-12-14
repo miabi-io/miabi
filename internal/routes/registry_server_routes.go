@@ -44,6 +44,7 @@ func (r *Router) registryServerRoutes() []okapi.RouteDefinition {
 			Middlewares: adminMw,
 			Handler:     r.h.adminRegistry.GetSettings,
 			Summary:     "Get internal registry settings",
+			Response:    &dto.Response[handlers.RegistrySettingsView]{},
 		},
 		{
 			Method:      http.MethodPut,
@@ -53,6 +54,7 @@ func (r *Router) registryServerRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.adminRegistry.UpdateSettings),
 			Summary:     "Update internal registry settings",
 			Request:     &handlers.UpdateRegistrySettingsRequest{},
+			Response:    &dto.Response[handlers.RegistrySettingsView]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -61,6 +63,7 @@ func (r *Router) registryServerRoutes() []okapi.RouteDefinition {
 			Middlewares: adminMw,
 			Handler:     r.h.adminRegistry.Runtime,
 			Summary:     "Get the registry container's live state and resource usage",
+			Response:    &dto.Response[registryserver.Runtime]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -142,8 +145,10 @@ func (r *Router) registryServerRoutes() []okapi.RouteDefinition {
 			Path:        "/{workspace}/registry/repositories",
 			Group:       ws,
 			Middlewares: scoped,
-			Handler:     r.h.registryServer.Repositories,
+			Handler:     okapi.H(r.h.registryServer.Repositories),
 			Summary:     "List workspace registry repositories (paged)",
+			Request:     &handlers.RegistryRepositoriesRequest{},
+			Response:    &dto.PageableResponse[registryserver.RepositorySummary]{},
 		},
 		{
 			// ?name= rather than a path segment: an image name may contain slashes.
@@ -151,16 +156,20 @@ func (r *Router) registryServerRoutes() []okapi.RouteDefinition {
 			Path:        "/{workspace}/registry/repository",
 			Group:       ws,
 			Middlewares: scoped,
-			Handler:     r.h.registryServer.RepositoryOverview,
+			Handler:     okapi.H(r.h.registryServer.RepositoryOverview),
 			Summary:     "Get a registry repository's overview",
+			Request:     &handlers.RegistryRepositoryRequest{},
+			Response:    &dto.Response[registryserver.RepositoryOverview]{},
 		},
 		{
 			Method:      http.MethodGet,
 			Path:        "/{workspace}/registry/repository/tags",
 			Group:       ws,
 			Middlewares: scoped,
-			Handler:     r.h.registryServer.RepositoryTags,
+			Handler:     okapi.H(r.h.registryServer.RepositoryTags),
 			Summary:     "List a registry repository's tags (paged)",
+			Request:     &handlers.RegistryRepositoryTagsRequest{},
+			Response:    &dto.PageableResponse[registryserver.TagInfo]{},
 		},
 		{
 			Method:      http.MethodDelete,
@@ -186,7 +195,8 @@ func (r *Router) registryServerRoutes() []okapi.RouteDefinition {
 			Path:        "/{workspace}/registry/repository",
 			Group:       ws,
 			Middlewares: []okapi.Middleware{r.authenticate, r.scope, middlewares.RequireRole(models.WorkspaceRoleAdmin)},
-			Handler:     r.h.registryServer.DeleteRepository,
+			Handler:     okapi.H(r.h.registryServer.DeleteRepository),
+			Request:     &handlers.RegistryRepositoryRequest{},
 			Summary:     "Delete every image in a repository; refused if any is in use",
 			Response:    &dto.Response[registryserver.DeleteResult]{},
 		},
@@ -246,6 +256,11 @@ func (r *Router) registryServerRoutes() []okapi.RouteDefinition {
 			Handler: r.h.registryServer.Authenticate,
 			Tags:    []string{"Internal"},
 			Summary: "Registry forwardAuth (gateway-only)",
+			Options: []okapi.RouteOption{
+				okapi.DocResponseDescription(200, "Plain-text \"ok\": access allowed; X-Miabi-Registry-Namespace, X-Miabi-Workspace, X-Miabi-Workspace-Id and X-Miabi-User-Id headers carry the identity"),
+				okapi.DocResponseDescription(401, "Credentials missing or rejected; WWW-Authenticate carries the registry Basic challenge"),
+				okapi.DocResponseDescription(403, "Authenticated but not allowed to access this repository or action"),
+			},
 		},
 		{
 			// docker login's /v2/ probe is a GET and some forwardAuth setups replay the original method.
@@ -254,6 +269,11 @@ func (r *Router) registryServerRoutes() []okapi.RouteDefinition {
 			Handler: r.h.registryServer.Authenticate,
 			Tags:    []string{"Internal"},
 			Summary: "Registry forwardAuth (gateway-only)",
+			Options: []okapi.RouteOption{
+				okapi.DocResponseDescription(200, "Plain-text \"ok\": access allowed; X-Miabi-Registry-Namespace, X-Miabi-Workspace, X-Miabi-Workspace-Id and X-Miabi-User-Id headers carry the identity"),
+				okapi.DocResponseDescription(401, "Credentials missing or rejected; WWW-Authenticate carries the registry Basic challenge"),
+				okapi.DocResponseDescription(403, "Authenticated but not allowed to access this repository or action"),
+			},
 		},
 	}
 }

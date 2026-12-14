@@ -96,13 +96,15 @@ func (h *AdminWorkspaceOpsHandler) record(c *okapi.Context, wsID uint, action st
 
 // AdminCreateWorkspaceRequest creates a workspace for a user.
 type AdminCreateWorkspaceRequest struct {
-	Body struct {
-		Name        string `json:"name" required:"true" doc:"Workspace handle, used exactly"`
-		DisplayName string `json:"display_name"`
-		OwnerEmail  string `json:"owner_email" required:"true" format:"email"`
-		OwnerName   string `json:"owner_name"`
-		PlanID      *uint  `json:"plan_id"`
-	} `json:"body"`
+	Body AdminCreateWorkspaceRequestBody `json:"body"`
+}
+
+type AdminCreateWorkspaceRequestBody struct {
+	Name        string `json:"name" required:"true" doc:"Workspace handle, used exactly"`
+	DisplayName string `json:"display_name"`
+	OwnerEmail  string `json:"owner_email" required:"true" format:"email"`
+	OwnerName   string `json:"owner_name"`
+	PlanID      *uint  `json:"plan_id"`
 }
 
 // AdminCreateWorkspaceResponse is the new workspace and whether its owner account was created.

@@ -53,7 +53,11 @@ func (h *RouteHandler) WithStats(r RouteStatsReader, enabled bool) *RouteHandler
 
 const maxRouteStatsWindow = 24 * time.Hour
 
-func (h *RouteHandler) Stats(c *okapi.Context) error {
+type RouteStatsRequest struct {
+	Range string `query:"range" default:"15m" description:"Window ending at the last complete minute: a Go duration (15m, 1h) or days (1d); capped at 24h, unparsable values fall back to 15m"`
+}
+
+func (h *RouteHandler) Stats(c *okapi.Context, req *RouteStatsRequest) error {
 	id, err := h.id(c)
 	if err != nil {
 		return c.AbortBadRequest("invalid route id")
@@ -63,7 +67,7 @@ func (h *RouteHandler) Stats(c *okapi.Context) error {
 	if err != nil {
 		return c.AbortNotFound("route not found")
 	}
-	window := parseRange(c.Query("range"), 15*time.Minute)
+	window := parseRange(req.Range, 15*time.Minute)
 	if window > maxRouteStatsWindow {
 		window = maxRouteStatsWindow
 	}
@@ -85,41 +89,45 @@ func NewRouteHandler(svc *route.Service, auditLog *audit.Logger) *RouteHandler {
 }
 
 type CreateRouteRequest struct {
-	Body struct {
-		Name              string                   `json:"name" required:"true"` // unique slug handle (Goma route name)
-		DisplayName       string                   `json:"display_name"`         // free-text label (defaults to name)
-		ApplicationID     uint                     `json:"application_id" required:"true"`
-		Path              string                   `json:"path"`
-		Hosts             []string                 `json:"hosts"`
-		Methods           []string                 `json:"methods"`
-		Middlewares       []string                 `json:"middlewares"`
-		Rewrite           string                   `json:"rewrite"`
-		TargetPort        int                      `json:"target_port"`
-		TLSMode           string                   `json:"tls_mode" enum:"none,acme,custom"`
-		AdvancedConfig    string                   `json:"advanced_config"`
-		CertificateID     *uint                    `json:"certificate_id"`
-		Enabled           *bool                    `json:"enabled"`
-		ExploitProtection *bool                    `json:"exploit_protection"`
-		Maintenance       *models.RouteMaintenance `json:"maintenance"`
-	} `json:"body"`
+	Body CreateRouteRequestBody `json:"body"`
+}
+
+type CreateRouteRequestBody struct {
+	Name              string                   `json:"name" required:"true"` // unique slug handle (Goma route name)
+	DisplayName       string                   `json:"display_name"`         // free-text label (defaults to name)
+	ApplicationID     uint                     `json:"application_id" required:"true"`
+	Path              string                   `json:"path"`
+	Hosts             []string                 `json:"hosts"`
+	Methods           []string                 `json:"methods"`
+	Middlewares       []string                 `json:"middlewares"`
+	Rewrite           string                   `json:"rewrite"`
+	TargetPort        int                      `json:"target_port"`
+	TLSMode           string                   `json:"tls_mode" enum:"none,acme,custom"`
+	AdvancedConfig    string                   `json:"advanced_config"`
+	CertificateID     *uint                    `json:"certificate_id"`
+	Enabled           *bool                    `json:"enabled"`
+	ExploitProtection *bool                    `json:"exploit_protection"`
+	Maintenance       *models.RouteMaintenance `json:"maintenance"`
 }
 
 type UpdateRouteRequest struct {
-	Body struct {
-		Name              string                   `json:"name"`
-		Path              string                   `json:"path"`
-		Hosts             []string                 `json:"hosts"`
-		Methods           []string                 `json:"methods"`
-		Middlewares       []string                 `json:"middlewares"`
-		Rewrite           string                   `json:"rewrite"`
-		TargetPort        int                      `json:"target_port"`
-		TLSMode           string                   `json:"tls_mode" enum:"none,acme,custom"`
-		AdvancedConfig    string                   `json:"advanced_config"`
-		CertificateID     *uint                    `json:"certificate_id"`
-		Enabled           *bool                    `json:"enabled"`
-		ExploitProtection *bool                    `json:"exploit_protection"`
-		Maintenance       *models.RouteMaintenance `json:"maintenance"`
-	} `json:"body"`
+	Body UpdateRouteRequestBody `json:"body"`
+}
+
+type UpdateRouteRequestBody struct {
+	Name              string                   `json:"name"`
+	Path              string                   `json:"path"`
+	Hosts             []string                 `json:"hosts"`
+	Methods           []string                 `json:"methods"`
+	Middlewares       []string                 `json:"middlewares"`
+	Rewrite           string                   `json:"rewrite"`
+	TargetPort        int                      `json:"target_port"`
+	TLSMode           string                   `json:"tls_mode" enum:"none,acme,custom"`
+	AdvancedConfig    string                   `json:"advanced_config"`
+	CertificateID     *uint                    `json:"certificate_id"`
+	Enabled           *bool                    `json:"enabled"`
+	ExploitProtection *bool                    `json:"exploit_protection"`
+	Maintenance       *models.RouteMaintenance `json:"maintenance"`
 }
 
 func (h *RouteHandler) Create(c *okapi.Context, req *CreateRouteRequest) error {
@@ -139,11 +147,14 @@ func (h *RouteHandler) Create(c *okapi.Context, req *CreateRouteRequest) error {
 	return created(c, rt)
 }
 
-func (h *RouteHandler) List(c *okapi.Context) error {
+type RouteListRequest struct {
+	ApplicationID uint `query:"application_id" description:"Only routes of this application; omit or 0 for every route in the workspace"`
+}
+
+func (h *RouteHandler) List(c *okapi.Context, req *RouteListRequest) error {
 	wsID := middlewares.WorkspaceID(c)
-	if appQ := c.Query("application_id"); appQ != "" {
-		appID, _ := strconv.Atoi(appQ)
-		routes, err := h.svc.ListByApp(wsID, uint(appID))
+	if req.ApplicationID != 0 {
+		routes, err := h.svc.ListByApp(wsID, req.ApplicationID)
 		if err != nil {
 			return c.AbortInternalServerError("failed to list routes", err)
 		}
@@ -225,9 +236,11 @@ func (h *RouteHandler) Update(c *okapi.Context, req *UpdateRouteRequest) error {
 }
 
 type SetRouteEnabledRequest struct {
-	Body struct {
-		Enabled bool `json:"enabled"`
-	} `json:"body"`
+	Body SetRouteEnabledRequestBody `json:"body"`
+}
+
+type SetRouteEnabledRequestBody struct {
+	Enabled bool `json:"enabled"`
 }
 
 func (h *RouteHandler) SetEnabled(c *okapi.Context, req *SetRouteEnabledRequest) error {
@@ -248,9 +261,11 @@ func (h *RouteHandler) SetEnabled(c *okapi.Context, req *SetRouteEnabledRequest)
 }
 
 type SetRouteSecurityRequest struct {
-	Body struct {
-		ExploitProtection *bool `json:"exploit_protection"`
-	} `json:"body"`
+	Body SetRouteSecurityRequestBody `json:"body"`
+}
+
+type SetRouteSecurityRequestBody struct {
+	ExploitProtection *bool `json:"exploit_protection"`
 }
 
 func (h *RouteHandler) SetSecurity(c *okapi.Context, req *SetRouteSecurityRequest) error {
@@ -268,12 +283,14 @@ func (h *RouteHandler) SetSecurity(c *okapi.Context, req *SetRouteSecurityReques
 }
 
 type SetRouteMaintenanceRequest struct {
-	Body struct {
-		Enabled    bool   `json:"enabled"`
-		StatusCode int    `json:"status_code"`
-		Message    string `json:"message"`
-		HTML       string `json:"html"`
-	} `json:"body"`
+	Body SetRouteMaintenanceRequestBody `json:"body"`
+}
+
+type SetRouteMaintenanceRequestBody struct {
+	Enabled    bool   `json:"enabled"`
+	StatusCode int    `json:"status_code"`
+	Message    string `json:"message"`
+	HTML       string `json:"html"`
 }
 
 func (h *RouteHandler) SetMaintenance(c *okapi.Context, req *SetRouteMaintenanceRequest) error {
@@ -298,9 +315,11 @@ func (h *RouteHandler) SetMaintenance(c *okapi.Context, req *SetRouteMaintenance
 
 // AttachRouteMiddlewareRequest names a workspace middleware to attach to a route.
 type AttachRouteMiddlewareRequest struct {
-	Body struct {
-		Name string `json:"name" required:"true"`
-	} `json:"body"`
+	Body AttachRouteMiddlewareRequestBody `json:"body"`
+}
+
+type AttachRouteMiddlewareRequestBody struct {
+	Name string `json:"name" required:"true"`
 }
 
 // Unlike Update it allows generated routes, so users can secure auto-generated routes without editing them.
@@ -320,9 +339,11 @@ func (h *RouteHandler) AttachMiddleware(c *okapi.Context, req *AttachRouteMiddle
 
 // SetRouteMiddlewaresRequest carries the whole chain, in execution order.
 type SetRouteMiddlewaresRequest struct {
-	Body struct {
-		Middlewares []string `json:"middlewares"`
-	} `json:"body"`
+	Body SetRouteMiddlewaresRequestBody `json:"body"`
+}
+
+type SetRouteMiddlewaresRequestBody struct {
+	Middlewares []string `json:"middlewares"`
 }
 
 // The gateway runs middlewares in array order, so this is the ordering control.
@@ -413,9 +434,11 @@ func (h *RouteHandler) ExternalAccess(c *okapi.Context) error {
 
 // SetExternalAccessRequest selects which container ports to expose externally.
 type SetExternalAccessRequest struct {
-	Body struct {
-		Ports []int `json:"ports"`
-	} `json:"body"`
+	Body SetExternalAccessRequestBody `json:"body"`
+}
+
+type SetExternalAccessRequestBody struct {
+	Ports []int `json:"ports"`
 }
 
 func (h *RouteHandler) SetExternalAccess(c *okapi.Context, req *SetExternalAccessRequest) error {

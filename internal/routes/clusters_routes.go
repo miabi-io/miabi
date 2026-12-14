@@ -25,6 +25,8 @@ import (
 	"github.com/jkaninda/okapi"
 	"github.com/miabi-io/miabi/internal/dto"
 	"github.com/miabi-io/miabi/internal/handlers"
+	"github.com/miabi-io/miabi/internal/models"
+	"github.com/miabi-io/miabi/internal/services/cluster"
 )
 
 func (r *Router) clustersRoutes() []okapi.RouteDefinition {
@@ -39,6 +41,7 @@ func (r *Router) clustersRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.cluster.Status,
 			Summary:     "A cluster's swarm status",
+			Response:    &dto.Response[cluster.Status]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -48,6 +51,7 @@ func (r *Router) clustersRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.cluster.Enable),
 			Summary:     "Initialize or adopt a swarm on the cluster's node",
 			Request:     &handlers.EnableClusterRequest{},
+			Response:    &dto.Response[cluster.Status]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -56,6 +60,7 @@ func (r *Router) clustersRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.cluster.Disable,
 			Summary:     "Take the cluster out of swarm mode",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 	}
 	return append(defs, append(r.swarmRoutes(g, "/{clusterID}", admin), []okapi.RouteDefinition{
@@ -66,6 +71,7 @@ func (r *Router) clustersRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.cluster.ListClusters,
 			Summary:     "List clusters with their node counts",
+			Response:    &dto.Response[[]models.Cluster]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -74,6 +80,7 @@ func (r *Router) clustersRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.cluster.GetCluster,
 			Summary:     "Get a cluster",
+			Response:    &dto.Response[models.Cluster]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -118,6 +125,7 @@ func (r *Router) clustersRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.cluster.Dedication,
 			Summary:     "What a change of owning organization would affect in this location",
+			Response:    &dto.Response[cluster.DedicationImpact]{},
 		},
 		{
 			Method:      http.MethodPatch,
@@ -127,6 +135,7 @@ func (r *Router) clustersRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.cluster.UpdateCluster),
 			Summary:     "Rename a cluster, set its location code, visibility or cordon",
 			Request:     &handlers.UpdateClusterRequest{},
+			Response:    &dto.Response[models.Cluster]{},
 		},
 		{
 			Method:      http.MethodPut,
@@ -136,6 +145,7 @@ func (r *Router) clustersRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.cluster.SetClusterGateway),
 			Summary:     "Pick the node that serves a swarm cluster's routes",
 			Request:     &handlers.SetClusterGatewayRequest{},
+			Response:    &dto.Response[models.Cluster]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -145,6 +155,7 @@ func (r *Router) clustersRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.cluster.ConvertIngress),
 			Summary:     "Give a standalone cluster's node a gateway: its own, or a swarm's",
 			Request:     &handlers.ConvertIngressRequest{},
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 	}...)...)
 }

@@ -40,21 +40,30 @@ func NewReleaseHandler(svc *release.Service, auditLog *audit.Logger) *ReleaseHan
 }
 
 type ApproveReleaseRequest struct {
-	Body struct {
-		EnvironmentID *uint  `json:"environment_id"`
-		Approved      bool   `json:"approved" default:"true"`
-		Comment       string `json:"comment"`
-	} `json:"body"`
+	Body ApproveReleaseRequestBody `json:"body"`
+}
+
+type ApproveReleaseRequestBody struct {
+	EnvironmentID *uint  `json:"environment_id"`
+	Approved      bool   `json:"approved" default:"true"`
+	Comment       string `json:"comment"`
 }
 
 type PromoteReleaseRequest struct {
-	Body struct {
-		EnvironmentID uint `json:"environment_id" required:"true"`
-	} `json:"body"`
+	Body PromoteReleaseRequestBody `json:"body"`
 }
 
-func (h *ReleaseHandler) List(c *okapi.Context) error {
-	page, size, offset := normalizePageParams(queryInt(c, "page", 0), queryInt(c, "size", 20))
+type PromoteReleaseRequestBody struct {
+	EnvironmentID uint `json:"environment_id" required:"true"`
+}
+
+type ReleaseListRequest struct {
+	Page int `query:"page" default:"0" description:"Zero-based page index"`
+	Size int `query:"size" default:"20" description:"Page size; values outside 1-100 fall back to 20"`
+}
+
+func (h *ReleaseHandler) List(c *okapi.Context, req *ReleaseListRequest) error {
+	page, size, offset := normalizePageParams(req.Page, req.Size)
 	out, total, err := h.svc.ListPaged(middlewares.WorkspaceID(c), size, offset)
 	if err != nil {
 		return c.AbortInternalServerError("failed to list releases", err)

@@ -57,21 +57,23 @@ func (h *JobHandler) LogsDownload(c *okapi.Context) error {
 }
 
 type RunJobRequest struct {
-	Body struct {
-		ApplicationID uint     `json:"application_id" required:"true"`
-		Name          string   `json:"name"`
-		Command       []string `json:"command" required:"true"`
-		Entrypoint    []string `json:"entrypoint"`
-		Image         string   `json:"image"`
-		RegistryID    *uint    `json:"registry_id"`
-		// Empty inherits the app's; a restricted-profile workspace must give a non-root numeric uid.
-		RunAsUser   string `json:"run_as_user"`
-		TimeoutSecs int    `json:"timeout_secs"`
-		// Env is the run's own variables, on top of the app's; a secret value is stored encrypted.
-		Env []models.JobEnvVar `json:"env"`
-		// InheritEnv false runs without the app's and stack's variables; omitted is true.
-		InheritEnv *bool `json:"inherit_env"`
-	} `json:"body"`
+	Body RunJobRequestBody `json:"body"`
+}
+
+type RunJobRequestBody struct {
+	ApplicationID uint     `json:"application_id" required:"true"`
+	Name          string   `json:"name"`
+	Command       []string `json:"command" required:"true"`
+	Entrypoint    []string `json:"entrypoint"`
+	Image         string   `json:"image"`
+	RegistryID    *uint    `json:"registry_id"`
+	// Empty inherits the app's; a restricted-profile workspace must give a non-root numeric uid.
+	RunAsUser   string `json:"run_as_user"`
+	TimeoutSecs int    `json:"timeout_secs"`
+	// Env is the run's own variables, on top of the app's; a secret value is stored encrypted.
+	Env []models.JobEnvVar `json:"env"`
+	// InheritEnv false runs without the app's and stack's variables; omitted is true.
+	InheritEnv *bool `json:"inherit_env"`
 }
 
 // Run creates and enqueues a one-off job in the target app's runtime context.
@@ -102,17 +104,27 @@ func (h *JobHandler) Run(c *okapi.Context, req *RunJobRequest) error {
 	return created(c, j)
 }
 
-// List returns the workspace's job history, filtered by ?app_id, ?status and ?source, or the runs that gated ?deployment_id.
-func (h *JobHandler) List(c *okapi.Context) error {
-	if dep := queryUint(c, "deployment_id"); dep > 0 {
-		jobs, err := h.svc.ListForDeployment(middlewares.WorkspaceID(c), dep)
+type ListJobsRequest struct {
+	AppID        uint   `query:"app_id" description:"Only jobs of this application"`
+	Status       string `query:"status" enum:"pending,running,succeeded,failed,canceled,skipped"`
+	Source       string `query:"source" enum:"manual,api,scheduled,gitops,apply,release,beforeRelease"`
+	DeploymentID uint   `query:"deployment_id" description:"The pre-release runs that gated this deployment; the other filters are ignored"`
+}
+
+type AppFilterRequest struct {
+	AppID uint `query:"app_id" description:"Only those of this application"`
+}
+
+func (h *JobHandler) List(c *okapi.Context, req *ListJobsRequest) error {
+	if req.DeploymentID > 0 {
+		jobs, err := h.svc.ListForDeployment(middlewares.WorkspaceID(c), req.DeploymentID)
 		if err != nil {
 			return c.AbortInternalServerError("failed to list jobs", err)
 		}
 		return ok(c, jobs)
 	}
 	jobs, err := h.svc.List(middlewares.WorkspaceID(c), repositories.JobFilter{
-		AppID: queryUint(c, "app_id"), Status: models.JobStatus(c.Query("status")), Source: c.Query("source"),
+		AppID: req.AppID, Status: models.JobStatus(req.Status), Source: req.Source,
 	}, 200)
 	if err != nil {
 		return c.AbortInternalServerError("failed to list jobs", err)
@@ -147,25 +159,27 @@ func (h *JobHandler) Delete(c *okapi.Context) error {
 }
 
 type CronJobRequest struct {
-	Body struct {
-		ApplicationID uint     `json:"application_id"`
-		Name          string   `json:"name"`
-		DisplayName   string   `json:"display_name"`
-		Schedule      string   `json:"schedule" required:"true"`
-		Command       []string `json:"command" required:"true"`
-		Entrypoint    []string `json:"entrypoint"`
-		Image         string   `json:"image"`
-		RegistryID    *uint    `json:"registry_id"`
-		// Empty inherits the app's when each run fires.
-		RunAsUser         string `json:"run_as_user"`
-		TimeoutSecs       int    `json:"timeout_secs"`
-		Enabled           bool   `json:"enabled"`
-		ConcurrencyPolicy string `json:"concurrency_policy" enum:"allow,forbid,replace"`
-		HistoryLimit      int    `json:"history_limit"`
-		// Env replaces the schedule's variables; a secret sent back as the mask keeps its stored value.
-		Env        []models.JobEnvVar `json:"env"`
-		InheritEnv *bool              `json:"inherit_env"`
-	} `json:"body"`
+	Body CronJobRequestBody `json:"body"`
+}
+
+type CronJobRequestBody struct {
+	ApplicationID uint     `json:"application_id"`
+	Name          string   `json:"name"`
+	DisplayName   string   `json:"display_name"`
+	Schedule      string   `json:"schedule" required:"true"`
+	Command       []string `json:"command" required:"true"`
+	Entrypoint    []string `json:"entrypoint"`
+	Image         string   `json:"image"`
+	RegistryID    *uint    `json:"registry_id"`
+	// Empty inherits the app's when each run fires.
+	RunAsUser         string `json:"run_as_user"`
+	TimeoutSecs       int    `json:"timeout_secs"`
+	Enabled           bool   `json:"enabled"`
+	ConcurrencyPolicy string `json:"concurrency_policy" enum:"allow,forbid,replace"`
+	HistoryLimit      int    `json:"history_limit"`
+	// Env replaces the schedule's variables; a secret sent back as the mask keeps its stored value.
+	Env        []models.JobEnvVar `json:"env"`
+	InheritEnv *bool              `json:"inherit_env"`
 }
 
 func (r *CronJobRequest) input() job.CronJobInput {
@@ -187,8 +201,8 @@ func (r *CronJobRequest) input() job.CronJobInput {
 	}
 }
 
-func (h *JobHandler) ListCronJobs(c *okapi.Context) error {
-	list, err := h.svc.ListCronJobs(middlewares.WorkspaceID(c), queryUint(c, "app_id"))
+func (h *JobHandler) ListCronJobs(c *okapi.Context, req *AppFilterRequest) error {
+	list, err := h.svc.ListCronJobs(middlewares.WorkspaceID(c), req.AppID)
 	if err != nil {
 		return c.AbortInternalServerError("failed to list cronjobs", err)
 	}
@@ -264,8 +278,8 @@ func ownedErr(kind, owner string) error {
 	return fmt.Errorf("this %s is managed by %s; change it in its manifest (run now, pause and resume stay available here)", kind, owner)
 }
 
-func (h *JobHandler) ListJobDefinitions(c *okapi.Context) error {
-	list, err := h.svc.ListDefinitions(middlewares.WorkspaceID(c), queryUint(c, "app_id"))
+func (h *JobHandler) ListJobDefinitions(c *okapi.Context, req *AppFilterRequest) error {
+	list, err := h.svc.ListDefinitions(middlewares.WorkspaceID(c), req.AppID)
 	if err != nil {
 		return c.AbortInternalServerError("failed to list job definitions", err)
 	}
@@ -361,14 +375,6 @@ func (h *JobHandler) jobID(c *okapi.Context) uint {
 
 func (h *JobHandler) cronJobID(c *okapi.Context) uint {
 	id, _ := strconv.Atoi(c.Param("cronJobID"))
-	return uint(id)
-}
-
-func queryUint(c *okapi.Context, key string) uint {
-	id, _ := strconv.Atoi(c.Query(key))
-	if id < 0 {
-		return 0
-	}
 	return uint(id)
 }
 

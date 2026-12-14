@@ -56,10 +56,12 @@ func (h *SSOAdminHandler) GetOrganization(c *okapi.Context) error {
 }
 
 type UpdateOrganizationRequest struct {
-	Body struct {
-		DisplayName *string `json:"display_name" maxLength:"120"`
-		EnforceSSO  *bool   `json:"enforce_sso"`
-	} `json:"body"`
+	Body UpdateOrganizationRequestBody `json:"body"`
+}
+
+type UpdateOrganizationRequestBody struct {
+	DisplayName *string `json:"display_name" maxLength:"120"`
+	EnforceSSO  *bool   `json:"enforce_sso"`
 }
 
 // Turning enforced SSO off is always allowed as a lock-out safety valve.
@@ -88,16 +90,18 @@ func (h *SSOAdminHandler) UpdateOrganization(c *okapi.Context, req *UpdateOrgani
 }
 
 type SAMLConfigRequest struct {
-	Body struct {
-		DisplayName    string `json:"display_name" required:"true"`
-		Name           string `json:"name"`
-		IDPMetadataURL string `json:"idp_metadata_url"`
-		IDPMetadataXML string `json:"idp_metadata_xml"`
-		SPEntityID     string `json:"sp_entity_id"`
-		AttrEmail      string `json:"attr_email"`
-		AttrName       string `json:"attr_name"`
-		Enabled        *bool  `json:"enabled"`
-	} `json:"body"`
+	Body SAMLConfigRequestBody `json:"body"`
+}
+
+type SAMLConfigRequestBody struct {
+	DisplayName    string `json:"display_name" required:"true"`
+	Name           string `json:"name"`
+	IDPMetadataURL string `json:"idp_metadata_url"`
+	IDPMetadataXML string `json:"idp_metadata_xml"`
+	SPEntityID     string `json:"sp_entity_id"`
+	AttrEmail      string `json:"attr_email"`
+	AttrName       string `json:"attr_name"`
+	Enabled        *bool  `json:"enabled"`
 }
 
 func (h *SSOAdminHandler) ListSAML(c *okapi.Context) error {
@@ -201,9 +205,11 @@ func (h *SSOAdminHandler) ListSCIMTokens(c *okapi.Context) error {
 }
 
 type CreateSCIMTokenRequest struct {
-	Body struct {
-		Name string `json:"name" required:"true"`
-	} `json:"body"`
+	Body CreateSCIMTokenRequestBody `json:"body"`
+}
+
+type CreateSCIMTokenRequestBody struct {
+	Name string `json:"name" required:"true"`
 }
 
 // Stores only the hash and returns the plaintext once.
@@ -222,7 +228,13 @@ func (h *SSOAdminHandler) CreateSCIMToken(c *okapi.Context, req *CreateSCIMToken
 	}
 	actor := middlewares.UserID(c)
 	h.audit.Record(audit.Entry{ActorID: &actor, Action: "admin.scim.token.create", TargetType: "scim_token", IP: c.RealIP(), Metadata: map[string]any{"name": name}})
-	return created(c, map[string]any{"id": tok.ID, "name": tok.Name, "token": raw})
+	return created(c, SCIMTokenCreated{ID: tok.ID, Name: tok.Name, Token: raw})
+}
+
+type SCIMTokenCreated struct {
+	ID    uint   `json:"id"`
+	Name  string `json:"name"`
+	Token string `json:"token" description:"Plaintext bearer token, shown only once"`
 }
 
 func (h *SSOAdminHandler) DeleteSCIMToken(c *okapi.Context) error {
@@ -252,4 +264,9 @@ func randomHex(n int) string {
 	b := make([]byte, n)
 	_, _ = rand.Read(b)
 	return hex.EncodeToString(b)
+}
+
+// SCIMUsersListRequest only documents the query; the Enterprise SCIM provider reads it itself.
+type SCIMUsersListRequest struct {
+	Filter string `query:"filter" description:"SCIM filter; only userName eq \"<email>\" is supported. Omit to list up to 200 users"`
 }

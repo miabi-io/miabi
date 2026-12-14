@@ -23,6 +23,7 @@ import (
 	"net/http"
 
 	"github.com/jkaninda/okapi"
+	"github.com/miabi-io/miabi/internal/dto"
 	"github.com/miabi-io/miabi/internal/handlers"
 	"github.com/miabi-io/miabi/internal/middlewares"
 	"github.com/miabi-io/miabi/internal/models"
@@ -44,15 +45,18 @@ func (r *Router) notificationRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.notification.List,
 			Summary:     "List notification channels",
+			Response:    &dto.Response[[]models.NotificationChannel]{},
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        base,
-			Group:       g,
-			Middlewares: scoped(models.WorkspaceRoleAdmin),
-			Handler:     okapi.H(r.h.notification.Create),
-			Summary:     "Create a notification channel",
-			Request:     &handlers.CreateChannelRequest{},
+			Method:        http.MethodPost,
+			Path:          base,
+			Group:         g,
+			Middlewares:   scoped(models.WorkspaceRoleAdmin),
+			Handler:       okapi.H(r.h.notification.Create),
+			Summary:       "Create a notification channel",
+			Request:       &handlers.CreateChannelRequest{},
+			Response:      &dto.Response[models.NotificationChannel]{},
+			DefaultStatus: http.StatusCreated,
 		},
 		{
 			Method:      http.MethodGet,
@@ -61,6 +65,7 @@ func (r *Router) notificationRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.notification.Get,
 			Summary:     "Get a notification channel",
+			Response:    &dto.Response[models.NotificationChannel]{},
 		},
 		{
 			Method:      http.MethodPatch,
@@ -70,6 +75,7 @@ func (r *Router) notificationRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.notification.Update),
 			Summary:     "Update a notification channel",
 			Request:     &handlers.UpdateChannelRequest{},
+			Response:    &dto.Response[models.NotificationChannel]{},
 		},
 		{
 			Method:      http.MethodDelete,
@@ -78,6 +84,7 @@ func (r *Router) notificationRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleAdmin),
 			Handler:     r.h.notification.Delete,
 			Summary:     "Delete a notification channel",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -86,6 +93,7 @@ func (r *Router) notificationRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleAdmin),
 			Handler:     r.h.notification.Test,
 			Summary:     "Send a test notification",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 	}
 }

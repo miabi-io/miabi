@@ -23,9 +23,11 @@ import (
 	"net/http"
 
 	"github.com/jkaninda/okapi"
+	"github.com/miabi-io/miabi/internal/dto"
 	"github.com/miabi-io/miabi/internal/handlers"
 	"github.com/miabi-io/miabi/internal/middlewares"
 	"github.com/miabi-io/miabi/internal/models"
+	"github.com/miabi-io/miabi/internal/services/backup"
 )
 
 func (r *Router) volumeBackupRoutes() []okapi.RouteDefinition {
@@ -44,6 +46,7 @@ func (r *Router) volumeBackupRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.volumeBackup.Restores,
 			Summary:     "List the volume's recent restores, newest first",
+			Response:    &dto.Response[[]models.Restore]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -52,6 +55,7 @@ func (r *Router) volumeBackupRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.volumeBackup.Status,
 			Summary:     "Whether volume backups are configured (S3)",
+			Response:    &dto.Response[handlers.VolumeBackupStatus]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -60,6 +64,7 @@ func (r *Router) volumeBackupRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.volumeBackup.List,
 			Summary:     "List volume backups",
+			Response:    &dto.Response[[]models.VolumeBackup]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -68,14 +73,17 @@ func (r *Router) volumeBackupRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleDeveloper),
 			Handler:     r.h.volumeBackup.Run,
 			Summary:     "Back up a volume to S3",
+			Response:    &dto.Response[models.VolumeBackup]{},
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        base + "/{backupID}/restore",
-			Group:       g,
-			Middlewares: scoped(models.WorkspaceRoleDeveloper),
-			Handler:     r.h.volumeBackup.Restore,
-			Summary:     "Restore a volume from a backup",
+			Method:        http.MethodPost,
+			Path:          base + "/{backupID}/restore",
+			Group:         g,
+			Middlewares:   scoped(models.WorkspaceRoleDeveloper),
+			Handler:       r.h.volumeBackup.Restore,
+			Summary:       "Restore a volume from a backup",
+			Response:      &dto.Response[models.Restore]{},
+			DefaultStatus: http.StatusAccepted,
 		},
 		{
 			Method:      http.MethodGet,
@@ -84,6 +92,7 @@ func (r *Router) volumeBackupRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.volumeBackup.LogsDownload,
 			Summary:     "Download a volume-backup run's full logs",
+			Options:     []okapi.RouteOption{okapi.DocResponseDescription(200, "Plain-text log file download (may be gzip Content-Encoded)")},
 		},
 		{
 			Method:      http.MethodPost,
@@ -92,6 +101,7 @@ func (r *Router) volumeBackupRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleDeveloper),
 			Handler:     r.h.volumeBackup.Verify,
 			Summary:     "Verify a volume backup against the bucket",
+			Response:    &dto.Response[backup.VerifyResult]{},
 		},
 		{
 			Method:      http.MethodPatch,
@@ -101,6 +111,7 @@ func (r *Router) volumeBackupRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.volumeBackup.Update),
 			Request:     &handlers.UpdateVolumeBackupRequest{},
 			Summary:     "Pin or unpin a volume recovery point",
+			Response:    &dto.Response[models.VolumeBackup]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -109,6 +120,7 @@ func (r *Router) volumeBackupRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.volumeBackup.ListSchedules,
 			Summary:     "List a volume's recovery-point schedules",
+			Response:    &dto.Response[[]models.VolumeBackupSchedule]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -118,6 +130,7 @@ func (r *Router) volumeBackupRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.volumeBackup.CreateSchedule),
 			Request:     &handlers.VolumeBackupScheduleRequest{},
 			Summary:     "Schedule volume recovery points (Enterprise)",
+			Response:    &dto.Response[models.VolumeBackupSchedule]{},
 		},
 		{
 			Method:      http.MethodPut,
@@ -127,6 +140,7 @@ func (r *Router) volumeBackupRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.volumeBackup.UpdateSchedule),
 			Request:     &handlers.VolumeBackupScheduleRequest{},
 			Summary:     "Update a volume recovery-point schedule (Enterprise)",
+			Response:    &dto.Response[models.VolumeBackupSchedule]{},
 		},
 		{
 			Method:      http.MethodDelete,
@@ -135,6 +149,7 @@ func (r *Router) volumeBackupRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleDeveloper),
 			Handler:     r.h.volumeBackup.DeleteSchedule,
 			Summary:     "Delete a volume recovery-point schedule",
+			Response:    &dto.Response[handlers.BackupDeleteResult]{},
 		},
 		{
 			Method:      http.MethodDelete,
@@ -143,6 +158,7 @@ func (r *Router) volumeBackupRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleDeveloper),
 			Handler:     r.h.volumeBackup.Delete,
 			Summary:     "Delete a volume backup",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 	}
 }

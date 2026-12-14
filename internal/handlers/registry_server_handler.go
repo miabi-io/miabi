@@ -133,12 +133,19 @@ func (h *RegistryServerHandler) Info(c *okapi.Context) error {
 	return ok(c, info)
 }
 
+type RegistryRepositoriesRequest struct {
+	Q        string `query:"q" description:"Case-insensitive substring match on the repository name"`
+	TagLimit int    `query:"tag_limit" default:"4" description:"Tags previewed per repository; values outside 1-25 fall back to 4"`
+	Page     int    `query:"page" default:"0" description:"Zero-based page index"`
+	Size     int    `query:"size" default:"20" description:"Page size; values outside 1-100 fall back to 20"`
+}
+
 // Only the page's repositories have tags read, so cost is bounded by page size.
-func (h *RegistryServerHandler) Repositories(c *okapi.Context) error {
-	page, size, offset := normalizePageParams(queryInt(c, "page", 0), queryInt(c, "size", 20))
+func (h *RegistryServerHandler) Repositories(c *okapi.Context, req *RegistryRepositoriesRequest) error {
+	page, size, offset := normalizePageParams(req.Page, req.Size)
 	repos, total, err := h.svc.ListRepositoriesPage(
 		c.Request().Context(), middlewares.WorkspaceID(c),
-		c.Query("q"), offset, size, queryInt(c, "tag_limit", registryserver.DefaultTagPreview),
+		req.Q, offset, size, req.TagLimit,
 	)
 	if err != nil {
 		return c.AbortInternalServerError("failed to list repositories", err)
@@ -147,13 +154,24 @@ func (h *RegistryServerHandler) Repositories(c *okapi.Context) error {
 }
 
 // A query param because an image name may contain slashes ("team/api").
-func repoParam(c *okapi.Context) (string, bool) {
-	name := strings.TrimSpace(c.Query("name"))
+type RegistryRepositoryRequest struct {
+	Name string `query:"name" required:"true" description:"Repository name within the workspace, e.g. team/api"`
+}
+
+func repoParam(name string) (string, bool) {
+	name = strings.TrimSpace(name)
 	return name, name != ""
 }
 
-func (h *RegistryServerHandler) RepositoryOverview(c *okapi.Context) error {
-	name, okName := repoParam(c)
+type RegistryRepositoryTagsRequest struct {
+	Name string `query:"name" required:"true" description:"Repository name within the workspace, e.g. team/api"`
+	Q    string `query:"q" description:"Case-insensitive substring match on the tag"`
+	Page int    `query:"page" default:"0" description:"Zero-based page index"`
+	Size int    `query:"size" default:"20" description:"Page size; values outside 1-100 fall back to 20"`
+}
+
+func (h *RegistryServerHandler) RepositoryOverview(c *okapi.Context, req *RegistryRepositoryRequest) error {
+	name, okName := repoParam(req.Name)
 	if !okName {
 		return c.AbortBadRequest("a repository name is required")
 	}
@@ -170,14 +188,14 @@ func (h *RegistryServerHandler) RepositoryOverview(c *okapi.Context) error {
 	return ok(c, ov)
 }
 
-func (h *RegistryServerHandler) RepositoryTags(c *okapi.Context) error {
-	name, okName := repoParam(c)
+func (h *RegistryServerHandler) RepositoryTags(c *okapi.Context, req *RegistryRepositoryTagsRequest) error {
+	name, okName := repoParam(req.Name)
 	if !okName {
 		return c.AbortBadRequest("a repository name is required")
 	}
-	page, size, offset := normalizePageParams(queryInt(c, "page", 0), queryInt(c, "size", 20))
+	page, size, offset := normalizePageParams(req.Page, req.Size)
 	tags, total, err := h.svc.ListTagsPage(
-		c.Request().Context(), middlewares.WorkspaceID(c), name, c.Query("q"), offset, size,
+		c.Request().Context(), middlewares.WorkspaceID(c), name, req.Q, offset, size,
 	)
 	if err != nil {
 		if errors.Is(err, registryserver.ErrInvalidRepository) {
@@ -221,12 +239,14 @@ func (h *RegistryServerHandler) DeleteTag(c *okapi.Context) error {
 }
 
 type DeleteTagsRequest struct {
-	Body struct {
-		Repository string   `json:"repository" required:"true"`
-		Tags       []string `json:"tags" required:"true"`
-		// DryRun reports what would go, siblings included, without deleting anything.
-		DryRun bool `json:"dry_run"`
-	} `json:"body"`
+	Body DeleteTagsRequestBody `json:"body"`
+}
+
+type DeleteTagsRequestBody struct {
+	Repository string   `json:"repository" required:"true"`
+	Tags       []string `json:"tags" required:"true"`
+	// DryRun reports what would go, siblings included, without deleting anything.
+	DryRun bool `json:"dry_run"`
 }
 
 // A partial success is still a 200: each tag carries its own outcome.
@@ -244,13 +264,15 @@ func (h *RegistryServerHandler) DeleteTags(c *okapi.Context, req *DeleteTagsRequ
 }
 
 type SelectTagsRequest struct {
-	Body struct {
-		Repository string `json:"repository" required:"true"`
-		// KeepNewest keeps this many of the newest images; their tags are never picked.
-		KeepNewest int `json:"keep_newest" min:"0"`
-		// OlderThanDays picks images created more than this many days ago.
-		OlderThanDays int `json:"older_than_days" min:"0"`
-	} `json:"body"`
+	Body SelectTagsRequestBody `json:"body"`
+}
+
+type SelectTagsRequestBody struct {
+	Repository string `json:"repository" required:"true"`
+	// KeepNewest keeps this many of the newest images; their tags are never picked.
+	KeepNewest int `json:"keep_newest" min:"0"`
+	// OlderThanDays picks images created more than this many days ago.
+	OlderThanDays int `json:"older_than_days" min:"0"`
 }
 
 // SelectTags only picks; deleting is a separate, previewed request.
@@ -271,8 +293,8 @@ func (h *RegistryServerHandler) SelectTags(c *okapi.Context, req *SelectTagsRequ
 }
 
 // DeleteRepository is all or nothing: one image in use keeps every tag.
-func (h *RegistryServerHandler) DeleteRepository(c *okapi.Context) error {
-	name, okName := repoParam(c)
+func (h *RegistryServerHandler) DeleteRepository(c *okapi.Context, req *RegistryRepositoryRequest) error {
+	name, okName := repoParam(req.Name)
 	if !okName {
 		return c.AbortBadRequest("a repository name is required")
 	}

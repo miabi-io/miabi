@@ -23,9 +23,11 @@ import (
 	"net/http"
 
 	"github.com/jkaninda/okapi"
+	"github.com/miabi-io/miabi/internal/dto"
 	"github.com/miabi-io/miabi/internal/handlers"
 	"github.com/miabi-io/miabi/internal/middlewares"
 	"github.com/miabi-io/miabi/internal/models"
+	"github.com/miabi-io/miabi/internal/wsbundle"
 )
 
 // Admin-only including reads: listings name every resource and restores can add members.
@@ -47,6 +49,7 @@ func (r *Router) workspaceBundleRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleAdmin),
 			Handler:     r.h.workspaceBundle.Status,
 			Summary:     "Whether portable backup is configured (S3 + passphrase)",
+			Response:    &dto.Response[handlers.WorkspaceBundleStatus]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -55,6 +58,7 @@ func (r *Router) workspaceBundleRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleAdmin),
 			Handler:     r.h.workspaceBundle.Runs,
 			Summary:     "List export & restore runs",
+			Response:    &dto.Response[[]models.WorkspaceBundle]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -63,6 +67,7 @@ func (r *Router) workspaceBundleRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleAdmin),
 			Handler:     r.h.workspaceBundle.Run,
 			Summary:     "Get one run and its report",
+			Response:    &dto.Response[models.WorkspaceBundle]{},
 		},
 		{
 			Method:      http.MethodDelete,
@@ -71,6 +76,7 @@ func (r *Router) workspaceBundleRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleAdmin),
 			Handler:     r.h.workspaceBundle.DeleteRun,
 			Summary:     "Delete a run record (the bundle is kept)",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -79,6 +85,7 @@ func (r *Router) workspaceBundleRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleAdmin),
 			Handler:     r.h.workspaceBundle.Bundles,
 			Summary:     "List the bundles in the bucket",
+			Response:    &dto.Response[[]wsbundle.Info]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -87,6 +94,7 @@ func (r *Router) workspaceBundleRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleAdmin),
 			Handler:     r.h.workspaceBundle.Bundle,
 			Summary:     "Read one bundle's index",
+			Response:    &dto.Response[wsbundle.Info]{},
 		},
 		{
 			Method:      http.MethodDelete,
@@ -95,6 +103,7 @@ func (r *Router) workspaceBundleRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleAdmin),
 			Handler:     r.h.workspaceBundle.DeleteBundle,
 			Summary:     "Delete a bundle from the bucket",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -103,6 +112,7 @@ func (r *Router) workspaceBundleRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleAdmin),
 			Handler:     r.h.workspaceBundle.Export,
 			Summary:     "Export this workspace to a bundle",
+			Response:    &dto.Response[models.WorkspaceBundle]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -112,6 +122,7 @@ func (r *Router) workspaceBundleRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.workspaceBundle.Restore),
 			Summary:     "Restore a bundle into this or a new workspace",
 			Request:     &handlers.RestoreBundleRequest{},
+			Response:    &dto.Response[models.WorkspaceBundle]{},
 		},
 	}
 }

@@ -49,21 +49,29 @@ func (h *DeploymentConfigHandler) mirrorEditable() bool {
 	return h.ee != nil && h.ee.Mutable(enterprise.FlagPrivateRegistry)
 }
 
+type DeploymentConfigView struct {
+	Images         []platformimage.CatalogItem `json:"images"`
+	Mirror         string                      `json:"mirror"`
+	MirrorEditable bool                        `json:"mirror_editable"`
+}
+
 func (h *DeploymentConfigHandler) Get(c *okapi.Context) error {
-	return ok(c, map[string]any{
-		"images":          h.resolver.Catalog(),
-		"mirror":          h.resolver.Mirror(),
-		"mirror_editable": h.mirrorEditable(),
+	return ok(c, DeploymentConfigView{
+		Images:         h.resolver.Catalog(),
+		Mirror:         h.resolver.Mirror(),
+		MirrorEditable: h.mirrorEditable(),
 	})
 }
 
 type UpdateDeploymentConfigRequest struct {
-	Body struct {
-		// Mirror is the global registry mirror/prefix (empty = none).
-		Mirror string `json:"mirror"`
-		// Images maps catalog keys to override refs ("" clears the override).
-		Images map[string]string `json:"images"`
-	} `json:"body"`
+	Body UpdateDeploymentConfigRequestBody `json:"body"`
+}
+
+type UpdateDeploymentConfigRequestBody struct {
+	// Mirror is the global registry mirror/prefix (empty = none).
+	Mirror string `json:"mirror"`
+	// Images maps catalog keys to override refs ("" clears the override).
+	Images map[string]string `json:"images"`
 }
 
 // A mirror set under a licence keeps working after it lapses, or an air-gapped install could not start anything.

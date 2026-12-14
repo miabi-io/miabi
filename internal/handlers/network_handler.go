@@ -39,12 +39,14 @@ func NewNetworkHandler(svc *network.Service, auditLog *audit.Logger) *NetworkHan
 }
 
 type CreateNetworkRequest struct {
-	Body struct {
-		Name        string `json:"name" required:"true"` // desired unique slug handle
-		DisplayName string `json:"display_name"`         // free-text label (defaults to name)
-		Driver      string `json:"driver" enum:"bridge,overlay,macvlan,ipvlan"`
-		Internal    bool   `json:"internal"`
-	} `json:"body"`
+	Body CreateNetworkRequestBody `json:"body"`
+}
+
+type CreateNetworkRequestBody struct {
+	Name        string `json:"name" required:"true"` // desired unique slug handle
+	DisplayName string `json:"display_name"`         // free-text label (defaults to name)
+	Driver      string `json:"driver" enum:"bridge,overlay,macvlan,ipvlan"`
+	Internal    bool   `json:"internal"`
 }
 
 func (h *NetworkHandler) Create(c *okapi.Context, req *CreateNetworkRequest) error {

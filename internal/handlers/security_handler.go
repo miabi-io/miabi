@@ -80,15 +80,17 @@ func (h *SecurityHandler) ListPolicies(c *okapi.Context) error {
 
 // SavePolicyRequest upserts the rule for one kind at one scope.
 type SavePolicyRequest struct {
-	Body struct {
-		Kind            string `json:"kind" required:"true" enum:"ports,admin_access"`
-		ScopeType       string `json:"scope_type" required:"true" enum:"platform,plan,organization,workspace"`
-		ScopeID         uint   `json:"scope_id"`
-		Mode            string `json:"mode" required:"true" enum:"off,audit,enforce"`
-		AllowExceptions bool   `json:"allow_exceptions"`
-		// Spec is the kind's JSON spec, e.g. {"v":1,"mode":"reject_all"} for ports.
-		Spec string `json:"spec"`
-	} `json:"body"`
+	Body SavePolicyRequestBody `json:"body"`
+}
+
+type SavePolicyRequestBody struct {
+	Kind            string `json:"kind" required:"true" enum:"ports,admin_access"`
+	ScopeType       string `json:"scope_type" required:"true" enum:"platform,plan,organization,workspace"`
+	ScopeID         uint   `json:"scope_id"`
+	Mode            string `json:"mode" required:"true" enum:"off,audit,enforce"`
+	AllowExceptions bool   `json:"allow_exceptions"`
+	// Spec is the kind's JSON spec, e.g. {"v":1,"mode":"reject_all"} for ports.
+	Spec string `json:"spec"`
 }
 
 // SavePolicy creates or replaces a rule (Enterprise; security_policies).
@@ -140,7 +142,11 @@ func (h *SecurityHandler) DeletePolicy(c *okapi.Context) error {
 		}
 		return c.AbortInternalServerError("failed to delete the security policy", err)
 	}
-	return ok(c, okapi.M{"deleted": true})
+	return ok(c, SecurityPolicyDeleted{Deleted: true})
+}
+
+type SecurityPolicyDeleted struct {
+	Deleted bool `json:"deleted"`
 }
 
 // SecurityOverview is the posture summary on the Overview tab.
@@ -204,9 +210,11 @@ func (h *SecurityHandler) Overview(c *okapi.Context) error {
 
 // DryRun lists affected bindings and changes nothing.
 type RevokePortsRequest struct {
-	Body struct {
-		DryRun bool `json:"dry_run"`
-	} `json:"body"`
+	Body RevokePortsRequestBody `json:"body"`
+}
+
+type RevokePortsRequestBody struct {
+	DryRun bool `json:"dry_run"`
 }
 
 // Only offered while the platform rule rejects host ports and revokes existing bindings.
@@ -222,26 +230,40 @@ func (h *SecurityHandler) RevokePorts(c *okapi.Context, req *RevokePortsRequest)
 	if err != nil {
 		return c.AbortInternalServerError("failed to revoke host ports", err)
 	}
-	return ok(c, okapi.M{"dry_run": req.Body.DryRun, "bindings": list})
+	return ok(c, SecurityPortsRevokeResult{DryRun: req.Body.DryRun, Bindings: list})
 }
 
-func (h *SecurityHandler) eventFilter(c *okapi.Context) repositories.EventFilter {
-	f := repositories.EventFilter{Kind: c.Query("kind"), Decision: c.Query("decision"), Limit: 100}
-	if n, err := strconv.Atoi(c.Query("limit")); err == nil && n > 0 && n <= 1000 {
-		f.Limit = n
-	}
-	if n, err := strconv.Atoi(c.Query("before")); err == nil && n > 0 {
-		f.BeforeID = uint(n)
-	}
-	if n, err := strconv.Atoi(c.Query("workspace_id")); err == nil && n > 0 {
-		f.WorkspaceID = uint(n)
+type SecurityPortsRevokeResult struct {
+	DryRun   bool                          `json:"dry_run"`
+	Bindings []portbinding.ApprovedBinding `json:"bindings"`
+}
+
+type SecurityEventsRequest struct {
+	Kind        string `query:"kind" description:"Only decisions of this policy kind"`
+	Decision    string `query:"decision" description:"Only decisions with this outcome"`
+	WorkspaceID uint   `query:"workspace_id" description:"Only decisions in this workspace"`
+	Before      uint   `query:"before" description:"Cursor: return decisions older than this event id"`
+	Limit       int    `query:"limit" default:"100" description:"Decisions to return, 1 to 1000; other values give 100"`
+}
+
+type SecurityEventsExportRequest struct {
+	Kind        string `query:"kind" description:"Only decisions of this policy kind"`
+	Decision    string `query:"decision" description:"Only decisions with this outcome"`
+	WorkspaceID uint   `query:"workspace_id" description:"Only decisions in this workspace"`
+	Before      uint   `query:"before" description:"Cursor: export decisions older than this event id"`
+	Limit       int    `query:"limit" description:"Decisions to export: absent or non-positive exports up to 10000, 1 to 1000 exports that many, above 1000 gives 100"`
+}
+
+func securityEventFilter(kind, decision string, workspaceID, before uint, limit int) repositories.EventFilter {
+	f := repositories.EventFilter{Kind: kind, Decision: decision, WorkspaceID: workspaceID, BeforeID: before, Limit: 100}
+	if limit > 0 && limit <= 1000 {
+		f.Limit = limit
 	}
 	return f
 }
 
-// Events lists recorded decisions, newest first. Query: kind, decision, workspace_id, before, limit.
-func (h *SecurityHandler) Events(c *okapi.Context) error {
-	list, err := h.svc.Events(h.eventFilter(c))
+func (h *SecurityHandler) Events(c *okapi.Context, req *SecurityEventsRequest) error {
+	list, err := h.svc.Events(securityEventFilter(req.Kind, req.Decision, req.WorkspaceID, req.Before, req.Limit))
 	if err != nil {
 		return c.AbortInternalServerError("failed to list security events", err)
 	}
@@ -249,9 +271,9 @@ func (h *SecurityHandler) Events(c *okapi.Context) error {
 }
 
 // ExportEvents downloads the filtered decisions as CSV.
-func (h *SecurityHandler) ExportEvents(c *okapi.Context) error {
-	f := h.eventFilter(c)
-	if n, err := strconv.Atoi(c.Query("limit")); err != nil || n <= 0 {
+func (h *SecurityHandler) ExportEvents(c *okapi.Context, req *SecurityEventsExportRequest) error {
+	f := securityEventFilter(req.Kind, req.Decision, req.WorkspaceID, req.Before, req.Limit)
+	if req.Limit <= 0 {
 		f.Limit = 10000
 	}
 	list, err := h.svc.Events(f)

@@ -23,12 +23,17 @@ import (
 	"net/http"
 
 	"github.com/jkaninda/okapi"
+	"github.com/miabi-io/miabi/internal/cron"
 	"github.com/miabi-io/miabi/internal/dto"
 	"github.com/miabi-io/miabi/internal/handlers"
 	"github.com/miabi-io/miabi/internal/models"
+	"github.com/miabi-io/miabi/internal/services/account"
 	"github.com/miabi-io/miabi/internal/services/billing"
 	"github.com/miabi-io/miabi/internal/services/controlmanager"
 	"github.com/miabi-io/miabi/internal/services/netfabric"
+	"github.com/miabi-io/miabi/internal/services/platformbackup"
+	"github.com/miabi-io/miabi/internal/services/recovery"
+	"github.com/miabi-io/miabi/internal/services/storageclass"
 )
 
 // adminRoutes registers platform-admin endpoints under /admin; every route requires a super-admin.
@@ -83,6 +88,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.adminBranding.Get,
 			Summary:     "Read the platform branding",
+			Response:    &dto.Response[handlers.BrandingResponse]{},
 		},
 		{
 			Method:      http.MethodPut,
@@ -92,6 +98,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.adminBranding.Update),
 			Summary:     "Set the platform branding: name, logos, accent policy and sign-in links",
 			Request:     &handlers.UpdateBrandingRequest{},
+			Response:    &dto.Response[handlers.BrandingResponse]{},
 		},
 		{
 			Method:      http.MethodPut,
@@ -100,6 +107,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.adminBranding.UploadAsset,
 			Summary:     "Upload a brand image (multipart file): logo, logo_dark or favicon",
+			Response:    &dto.Response[handlers.BrandingResponse]{},
 		},
 		{
 			Method:      http.MethodDelete,
@@ -108,6 +116,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.adminBranding.DeleteAsset,
 			Summary:     "Remove an uploaded brand image",
+			Response:    &dto.Response[handlers.BrandingResponse]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -120,14 +129,15 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Response:    &dto.PageableResponse[models.User]{},
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        "/users",
-			Group:       g,
-			Middlewares: admin,
-			Handler:     okapi.H(r.h.adminUser.Create),
-			Summary:     "Create a user (password omitted: one is generated and returned once)",
-			Request:     &handlers.AdminCreateUserRequest{},
-			Response:    &dto.Response[handlers.AdminCreateUserResponse]{},
+			Method:        http.MethodPost,
+			Path:          "/users",
+			Group:         g,
+			Middlewares:   admin,
+			Handler:       okapi.H(r.h.adminUser.Create),
+			Summary:       "Create a user (password omitted: one is generated and returned once)",
+			Request:       &handlers.AdminCreateUserRequest{},
+			Response:      &dto.Response[handlers.AdminCreateUserResponse]{},
+			DefaultStatus: http.StatusCreated,
 		},
 		{
 			Method:      http.MethodGet,
@@ -136,6 +146,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.adminUser.Get,
 			Summary:     "Get a user with resource counts",
+			Response:    &dto.Response[handlers.AdminUserDetail]{},
 		},
 		{
 			Method:      http.MethodPut,
@@ -145,6 +156,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.adminUser.Update),
 			Summary:     "Update a user",
 			Request:     &handlers.AdminUpdateUserRequest{},
+			Response:    &dto.Response[models.User]{},
 		},
 		{
 			Method:      http.MethodPut,
@@ -154,6 +166,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.adminUser.SetWorkspaceLimit),
 			Summary:     "Set/clear a user's workspace-count limit (Enterprise)",
 			Request:     &handlers.AdminSetWorkspaceLimitRequest{},
+			Response:    &dto.Response[models.User]{},
 		},
 		{
 			Method:      http.MethodPut,
@@ -163,6 +176,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.adminUser.SetWorkspaceCreation),
 			Summary:     "Allow, deny or inherit a user's workspace creation (Enterprise)",
 			Request:     &handlers.AdminSetWorkspaceCreationRequest{},
+			Response:    &dto.Response[models.User]{},
 		},
 		{
 			Method:      http.MethodPut,
@@ -172,6 +186,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.adminUser.SetWorkspaceMembershipLimit),
 			Summary:     "Set/clear a user's workspace-membership limit (Enterprise)",
 			Request:     &handlers.AdminSetWorkspaceMembershipLimitRequest{},
+			Response:    &dto.Response[models.User]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -181,6 +196,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.adminUser.ScheduleDeletion),
 			Summary:     "Schedule a disabled user for deletion after the grace period (with optional workspace ownership transfers)",
 			Request:     &handlers.AdminScheduleDeletionRequest{},
+			Response:    &dto.Response[models.User]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -189,6 +205,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.adminUser.CancelDeletion,
 			Summary:     "Cancel a pending account deletion",
+			Response:    &dto.Response[models.User]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -206,6 +223,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.adminUser.VerifyEmail,
 			Summary:     "Mark a user's email as verified",
+			Response:    &dto.Response[models.User]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -268,8 +286,10 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Path:        "/workspaces",
 			Group:       g,
 			Middlewares: admin,
-			Handler:     r.h.adminWorkspace.List,
+			Handler:     okapi.H(r.h.adminWorkspace.List),
 			Summary:     "List all workspaces with counts",
+			Request:     &handlers.AdminListWorkspacesRequest{},
+			Response:    &dto.PageableResponse[handlers.AdminWorkspace]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -278,16 +298,18 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.adminWorkspace.Get,
 			Summary:     "Get a workspace with members and counts",
+			Response:    &dto.Response[handlers.AdminWorkspaceDetail]{},
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        "/workspaces",
-			Group:       g,
-			Middlewares: admin,
-			Handler:     okapi.H(r.h.adminWorkspaceOps.Create),
-			Summary:     "Create a workspace for a user, creating the owner account if needed",
-			Request:     &handlers.AdminCreateWorkspaceRequest{},
-			Response:    &dto.Response[handlers.AdminCreateWorkspaceResponse]{},
+			Method:        http.MethodPost,
+			Path:          "/workspaces",
+			Group:         g,
+			Middlewares:   admin,
+			Handler:       okapi.H(r.h.adminWorkspaceOps.Create),
+			Summary:       "Create a workspace for a user, creating the owner account if needed",
+			Request:       &handlers.AdminCreateWorkspaceRequest{},
+			Response:      &dto.Response[handlers.AdminCreateWorkspaceResponse]{},
+			DefaultStatus: http.StatusCreated,
 		},
 		{
 			Method:      http.MethodDelete,
@@ -296,6 +318,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.adminWorkspaceOps.Delete,
 			Summary:     "Delete a workspace and every resource it holds",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -323,6 +346,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.adminWorkspaceOps.Stop,
 			Summary:     "Stop every running app and database of a workspace",
+			Response:    &dto.Response[account.StopResult]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -331,6 +355,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.adminWorkspaceOps.Start,
 			Summary:     "Start every stopped app and database of a workspace",
+			Response:    &dto.Response[account.StartResult]{},
 		},
 		{
 			Method:      http.MethodPatch,
@@ -340,6 +365,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.adminWorkspace.SetPrivileged),
 			Summary:     "Set a workspace privileged flag",
 			Request:     &handlers.SetWorkspacePrivilegedRequest{},
+			Response:    &dto.Response[models.Workspace]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -385,6 +411,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     handlers.NewEncryptionInfo(r.cfg.KeyAutoRotate, r.cfg.KeyRotateMonths, r.cfg.GomaConfigEncryptionKey != ""),
 			Summary:     "Encryption posture (per-workspace keys, auto-rotation, gateway config encryption)",
+			Response:    &dto.Response[handlers.EncryptionInfo]{},
 		},
 
 		{
@@ -392,8 +419,10 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Path:        "/domains",
 			Group:       g,
 			Middlewares: admin,
-			Handler:     r.h.adminDomain.List,
+			Handler:     okapi.H(r.h.adminDomain.List),
 			Summary:     "List all domains with verification status",
+			Request:     &handlers.AdminListDomainsRequest{},
+			Response:    &dto.PageableResponse[handlers.AdminDomain]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -402,6 +431,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.adminDomain.Get,
 			Summary:     "Get a domain with its dependent routes",
+			Response:    &dto.Response[handlers.AdminDomainDetail]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -410,6 +440,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.adminDomain.Verify,
 			Summary:     "Validate a domain's ownership via DNS",
+			Response:    &dto.Response[models.Domain]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -418,6 +449,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.adminDomain.ForceVerify,
 			Summary:     "Force-mark a domain verified without a DNS check (override)",
+			Response:    &dto.Response[models.Domain]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -427,6 +459,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.adminDomain.Ban),
 			Summary:     "Ban a domain platform-wide (forces its routes offline)",
 			Request:     &handlers.BanDomainRequest{},
+			Response:    &dto.Response[models.Domain]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -435,6 +468,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.adminDomain.Unban,
 			Summary:     "Lift a domain ban",
+			Response:    &dto.Response[models.Domain]{},
 		},
 
 		{
@@ -442,8 +476,10 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Path:        "/routes",
 			Group:       g,
 			Middlewares: admin,
-			Handler:     r.h.adminRoute.List,
+			Handler:     okapi.H(r.h.adminRoute.List),
 			Summary:     "List all routes with gateway sync status",
+			Request:     &handlers.AdminListRoutesRequest{},
+			Response:    &dto.PageableResponse[handlers.AdminRoute]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -471,6 +507,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.adminMetrics.Stream,
 			Summary:     "Platform metrics stream (SSE)",
+			Options:     []okapi.RouteOption{okapi.DocResponseDescription(200, "Server-sent events stream: a PlatformMetrics snapshot on connect, then every 5 seconds")},
 		},
 
 		// Audit log export (streamed JSON/CSV; gated audit_export → 402 in CE).
@@ -479,8 +516,10 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Path:        "/audit/export",
 			Group:       g,
 			Middlewares: admin,
-			Handler:     r.h.auditExport.AdminExport,
+			Handler:     okapi.H(r.h.auditExport.AdminExport),
 			Summary:     "Export the platform audit log (JSON/CSV)",
+			Request:     &handlers.AdminAuditExportRequest{},
+			Options:     []okapi.RouteOption{okapi.DocResponseDescription(200, "Attachment download: the matching audit entries, oldest first, as a JSON array or CSV")},
 		},
 
 		{
@@ -488,8 +527,10 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Path:        "/events",
 			Group:       g,
 			Middlewares: admin,
-			Handler:     r.h.adminEvent.List,
+			Handler:     okapi.H(r.h.adminEvent.List),
 			Summary:     "List platform events",
+			Request:     &handlers.AdminListEventsRequest{},
+			Response:    &dto.PageableResponse[handlers.AuditEntry]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -498,6 +539,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.adminEvent.Stream,
 			Summary:     "Platform events stream (SSE)",
+			Options:     []okapi.RouteOption{okapi.DocResponseDescription(200, "Server-sent events stream: each platform audit entry as it is recorded")},
 		},
 		{
 			Method:      http.MethodGet,
@@ -506,6 +548,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.adminEvent.Get,
 			Summary:     "Get a platform event",
+			Response:    &dto.Response[handlers.AuditEntry]{},
 		},
 
 		// Reads the daily cron's cache; a request never calls GitHub, so refreshes cannot burn the API budget.
@@ -536,6 +579,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.adminSetting.List,
 			Summary:     "List platform settings",
+			Response:    &dto.Response[[]models.Setting]{},
 		},
 		{
 			Method:      http.MethodPut,
@@ -545,6 +589,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.adminSetting.Update),
 			Summary:     "Update platform settings",
 			Request:     &handlers.UpdateSettingsRequest{},
+			Response:    &dto.Response[[]models.Setting]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -576,16 +621,15 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Response:    &dto.Response[[]models.DatabaseSize]{},
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        "/database-sizes",
-			Group:       g,
-			Middlewares: admin,
-			Handler:     okapi.H(r.h.adminDatabaseSize.Create),
-			Summary:     "Create a database size",
-			Request:     &handlers.CreateDatabaseSizeRequest{},
-			Options: []okapi.RouteOption{
-				okapi.DocResponse(201, &dto.Response[models.DatabaseSize]{}),
-			},
+			Method:        http.MethodPost,
+			Path:          "/database-sizes",
+			Group:         g,
+			Middlewares:   admin,
+			Handler:       okapi.H(r.h.adminDatabaseSize.Create),
+			Summary:       "Create a database size",
+			Request:       &handlers.CreateDatabaseSizeRequest{},
+			Response:      &dto.Response[models.DatabaseSize]{},
+			DefaultStatus: http.StatusCreated,
 		},
 		{
 			Method:      http.MethodPut,
@@ -614,15 +658,18 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.adminStorageClass.List,
 			Summary:     "List storage classes",
+			Response:    &dto.Response[[]models.StorageClass]{},
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        "/storage-classes",
-			Group:       g,
-			Middlewares: admin,
-			Handler:     okapi.H(r.h.adminStorageClass.Create),
-			Summary:     "Register a storage class (a directory volumes are created in)",
-			Request:     &handlers.CreateStorageClassRequest{},
+			Method:        http.MethodPost,
+			Path:          "/storage-classes",
+			Group:         g,
+			Middlewares:   admin,
+			Handler:       okapi.H(r.h.adminStorageClass.Create),
+			Summary:       "Register a storage class (a directory volumes are created in)",
+			Request:       &handlers.CreateStorageClassRequest{},
+			Response:      &dto.Response[models.StorageClass]{},
+			DefaultStatus: http.StatusCreated,
 		},
 		{
 			Method:      http.MethodGet,
@@ -631,6 +678,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.adminStorageClass.Get,
 			Summary:     "Get a storage class",
+			Response:    &dto.Response[storageclass.Detail]{},
 		},
 		{
 			Method:      http.MethodPut,
@@ -640,6 +688,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.adminStorageClass.Update),
 			Summary:     "Update a storage class (its key and path are immutable)",
 			Request:     &handlers.UpdateStorageClassRequest{},
+			Response:    &dto.Response[models.StorageClass]{},
 		},
 		{
 			Method:      http.MethodDelete,
@@ -648,23 +697,28 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.adminStorageClass.Delete,
 			Summary:     "Delete a storage class no volume uses",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
 			Method:      http.MethodGet,
 			Path:        "/plans",
 			Group:       g,
 			Middlewares: admin,
-			Handler:     r.h.adminPlan.List,
+			Handler:     okapi.H(r.h.adminPlan.List),
 			Summary:     "List plans",
+			Request:     &handlers.PlanListRequest{},
+			Response:    &dto.PageableResponse[models.Plan]{},
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        "/plans",
-			Group:       g,
-			Middlewares: admin,
-			Handler:     okapi.H(r.h.adminPlan.Create),
-			Summary:     "Create a plan",
-			Request:     &handlers.CreatePlanRequest{},
+			Method:        http.MethodPost,
+			Path:          "/plans",
+			Group:         g,
+			Middlewares:   admin,
+			Handler:       okapi.H(r.h.adminPlan.Create),
+			Summary:       "Create a plan",
+			Request:       &handlers.CreatePlanRequest{},
+			Response:      &dto.Response[models.Plan]{},
+			DefaultStatus: http.StatusCreated,
 		},
 		{
 			Method:      http.MethodGet,
@@ -673,6 +727,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.adminPlan.Get,
 			Summary:     "Get a plan",
+			Response:    &dto.Response[models.Plan]{},
 		},
 		{
 			Method:      http.MethodPut,
@@ -682,14 +737,17 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.adminPlan.Update),
 			Summary:     "Update a plan",
 			Request:     &handlers.UpdatePlanRequest{},
+			Response:    &dto.Response[models.Plan]{},
 		},
 		{
 			Method:      http.MethodDelete,
 			Path:        "/plans/{id}",
 			Group:       g,
 			Middlewares: admin,
-			Handler:     r.h.adminPlan.Delete,
+			Handler:     okapi.H(r.h.adminPlan.Delete),
 			Summary:     "Delete a plan",
+			Request:     &handlers.PlanDeleteRequest{},
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -698,6 +756,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.adminPlan.SetDefault,
 			Summary:     "Set the default plan",
+			Response:    &dto.Response[models.Plan]{},
 		},
 		{
 			Method:      http.MethodPut,
@@ -707,6 +766,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.adminPlan.AssignWorkspace),
 			Summary:     "Assign a plan to a workspace",
 			Request:     &handlers.AssignWorkspacePlanRequest{},
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -715,6 +775,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.adminPlan.GetWorkspaceQuota,
 			Summary:     "Get a workspace's quota overrides",
+			Response:    &dto.Response[models.WorkspaceQuota]{},
 		},
 		{
 			Method:      http.MethodPut,
@@ -724,6 +785,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.adminPlan.SetWorkspaceQuota),
 			Summary:     "Set a workspace's quota overrides",
 			Request:     &handlers.SetWorkspaceQuotaRequest{},
+			Response:    &dto.Response[models.WorkspaceQuota]{},
 		},
 		{
 			Method:      http.MethodDelete,
@@ -732,6 +794,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.adminPlan.DeleteWorkspaceQuota,
 			Summary:     "Clear a workspace's quota overrides",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 
 		{
@@ -741,6 +804,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.deploymentCfg.Get,
 			Summary:     "Get platform image catalog",
+			Response:    &dto.Response[handlers.DeploymentConfigView]{},
 		},
 		{
 			Method:      http.MethodPut,
@@ -750,6 +814,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.deploymentCfg.Update),
 			Summary:     "Update platform image catalog",
 			Request:     &handlers.UpdateDeploymentConfigRequest{},
+			Response:    &dto.Response[handlers.DeploymentConfigView]{},
 		},
 
 		{
@@ -757,8 +822,10 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Path:        "/jobs",
 			Group:       g,
 			Middlewares: admin,
-			Handler:     r.h.adminJob.List,
+			Handler:     okapi.H(r.h.adminJob.List),
 			Summary:     "List scheduled jobs (paginated)",
+			Request:     &handlers.AdminJobListRequest{},
+			Response:    &dto.PageableResponse[cron.JobStatus]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -787,6 +854,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.adminPlatformBackup.GetSettings,
 			Summary:     "Get platform backup settings",
+			Response:    &dto.Response[models.PlatformBackupSettings]{},
 		},
 		{
 			Method:      http.MethodPut,
@@ -796,6 +864,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.adminPlatformBackup.UpdateSettings),
 			Summary:     "Update platform backup settings",
 			Request:     &handlers.UpdatePlatformBackupSettingsRequest{},
+			Response:    &dto.Response[models.PlatformBackupSettings]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -805,23 +874,28 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.adminPlatformBackup.TestSettings),
 			Summary:     "Validate the platform backup S3 target",
 			Request:     &handlers.UpdatePlatformBackupSettingsRequest{},
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
 			Method:      http.MethodGet,
 			Path:        "/platform-backup/backups",
 			Group:       g,
 			Middlewares: admin,
-			Handler:     r.h.adminPlatformBackup.ListBackups,
+			Handler:     okapi.H(r.h.adminPlatformBackup.ListBackups),
 			Summary:     "List platform backups (history)",
+			Request:     &handlers.PlatformBackupPageRequest{},
+			Response:    &dto.PageableResponse[models.PlatformBackup]{},
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        "/platform-backup/backups",
-			Group:       g,
-			Middlewares: admin,
-			Handler:     okapi.H(r.h.adminPlatformBackup.CreateBackup),
-			Summary:     "Back up the control-plane database and/or selected platform volumes now",
-			Request:     &handlers.CreatePlatformBackupRequest{},
+			Method:        http.MethodPost,
+			Path:          "/platform-backup/backups",
+			Group:         g,
+			Middlewares:   admin,
+			Handler:       okapi.H(r.h.adminPlatformBackup.CreateBackup),
+			Summary:       "Back up the control-plane database and/or selected platform volumes now",
+			Request:       &handlers.CreatePlatformBackupRequest{},
+			Response:      &dto.Response[[]models.PlatformBackup]{},
+			DefaultStatus: http.StatusCreated,
 		},
 		{
 			Method:      http.MethodPost,
@@ -831,6 +905,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.adminPlatformBackup.Restore),
 			Summary:     "Restore a platform backup (destructive; requires confirmation)",
 			Request:     &handlers.RestorePlatformBackupRequest{},
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -839,6 +914,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.adminPlatformBackup.Download,
 			Summary:     "Download a local platform backup artifact",
+			Options:     []okapi.RouteOption{okapi.DocResponseDescription(200, "Attachment download: the gzip backup artifact")},
 		},
 		{
 			Method:      http.MethodGet,
@@ -847,6 +923,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.adminPlatformBackup.LogsDownload,
 			Summary:     "Download a platform backup run's full logs",
+			Options:     []okapi.RouteOption{okapi.DocResponseDescription(200, "Attachment download: the run logs as plain text")},
 		},
 		{
 			Method:      http.MethodDelete,
@@ -855,6 +932,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.adminPlatformBackup.Delete,
 			Summary:     "Delete a platform backup",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -863,6 +941,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.adminPlatformBackup.Volumes,
 			Summary:     "Discover candidate platform volumes",
+			Response:    &dto.Response[[]platformbackup.PlatformVolume]{},
 		},
 
 		// Recovery points: the artifact sets `miabi restore` consumes to rebuild on a fresh host.
@@ -871,17 +950,21 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Path:        "/platform-backup/sets",
 			Group:       g,
 			Middlewares: admin,
-			Handler:     r.h.adminPlatformBackup.ListSets,
+			Handler:     okapi.H(r.h.adminPlatformBackup.ListSets),
 			Summary:     "List platform recovery points",
+			Request:     &handlers.PlatformBackupPageRequest{},
+			Response:    &dto.PageableResponse[models.PlatformBackupSet]{},
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        "/platform-backup/sets",
-			Group:       g,
-			Middlewares: admin,
-			Handler:     okapi.H(r.h.adminPlatformBackup.CreateSet),
-			Summary:     "Take a full platform recovery point now",
-			Request:     &handlers.CreatePlatformBackupSetRequest{},
+			Method:        http.MethodPost,
+			Path:          "/platform-backup/sets",
+			Group:         g,
+			Middlewares:   admin,
+			Handler:       okapi.H(r.h.adminPlatformBackup.CreateSet),
+			Summary:       "Take a full platform recovery point now",
+			Request:       &handlers.CreatePlatformBackupSetRequest{},
+			Response:      &dto.Response[models.PlatformBackupSet]{},
+			DefaultStatus: http.StatusCreated,
 		},
 		{
 			Method:      http.MethodGet,
@@ -890,6 +973,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.adminPlatformBackup.GetSet,
 			Summary:     "Get a platform recovery point",
+			Response:    &dto.Response[models.PlatformBackupSet]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -899,6 +983,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.adminPlatformBackup.VerifySet),
 			Summary:     "Verify a recovery point without restoring (artifacts present, identity envelope opens)",
 			Request:     &handlers.VerifyPlatformBackupSetRequest{},
+			Response:    &dto.Response[platformbackup.VerifyReport]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -907,6 +992,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.adminPlatformBackup.Discover,
 			Summary:     "List the recovery points in the backup target, including ones this platform has no record of",
+			Response:    &dto.Response[[]platformbackup.DiscoveredSet]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -916,6 +1002,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.adminPlatformBackup.Import),
 			Summary:     "Adopt a discovered recovery point into this platform",
 			Request:     &handlers.ImportRecoveryPointRequest{},
+			Response:    &dto.Response[models.PlatformBackupSet]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -925,6 +1012,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.adminPlatformBackup.RestoreSelected),
 			Summary:     "Restore selected artifacts of a recovery point into this platform (destructive)",
 			Request:     &handlers.RestoreSelectedRequest{},
+			Response:    &dto.Response[platformbackup.SelectiveRestoreReport]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -933,6 +1021,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.adminPlatformBackup.RetrySet,
 			Summary:     "Re-run the failed artifacts of a recovery point",
+			Response:    &dto.Response[models.PlatformBackupSet]{},
 		},
 		{
 			Method:      http.MethodDelete,
@@ -941,6 +1030,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.adminPlatformBackup.DeleteSet,
 			Summary:     "Delete a platform recovery point and its artifacts",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 
 		// Not entitlement-gated: a platform recovered onto fresh hardware must finish before reaching a license server.
@@ -951,6 +1041,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.adminRecovery.Status,
 			Summary:     "Whether this platform is recovering from a restore, and the last report",
+			Response:    &dto.Response[recovery.Status]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -959,6 +1050,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.adminRecovery.Reconcile,
 			Summary:     "Converge restored state onto this host and report what could not be recovered",
+			Response:    &dto.Response[recovery.Report]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -968,6 +1060,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.adminRecovery.Complete),
 			Summary:     "Finish recovery: resume schedules and certificate issuance",
 			Request:     &handlers.CompleteRecoveryRequest{},
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 
 		{
@@ -996,6 +1089,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.license.Install),
 			Summary:     "Install a license token",
 			Request:     &handlers.InstallLicenseRequest{},
+			Response:    &dto.Response[handlers.LicenseView]{},
 		},
 		{
 			Method:      http.MethodDelete,
@@ -1013,6 +1107,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.license.Health,
 			Summary:     "License warnings for the admin banner",
+			Response:    &dto.Response[handlers.LicenseHealth]{},
 		},
 
 		{
@@ -1022,15 +1117,18 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.oauthAdmin.List,
 			Summary:     "List OAuth providers",
+			Response:    &dto.Response[[]models.OAuthProvider]{},
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        "/oauth/providers",
-			Group:       g,
-			Middlewares: admin,
-			Handler:     okapi.H(r.h.oauthAdmin.Create),
-			Summary:     "Create an OAuth provider",
-			Request:     &handlers.CreateOAuthProviderRequest{},
+			Method:        http.MethodPost,
+			Path:          "/oauth/providers",
+			Group:         g,
+			Middlewares:   admin,
+			Handler:       okapi.H(r.h.oauthAdmin.Create),
+			Summary:       "Create an OAuth provider",
+			Request:       &handlers.CreateOAuthProviderRequest{},
+			Response:      &dto.Response[models.OAuthProvider]{},
+			DefaultStatus: http.StatusCreated,
 		},
 		{
 			Method:      http.MethodPut,
@@ -1040,6 +1138,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.oauthAdmin.Update),
 			Summary:     "Update an OAuth provider",
 			Request:     &handlers.UpdateOAuthProviderRequest{},
+			Response:    &dto.Response[models.OAuthProvider]{},
 		},
 		{
 			Method:      http.MethodDelete,
@@ -1078,15 +1177,18 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.siemAdmin.List,
 			Summary:     "List SIEM streaming targets",
+			Response:    &dto.Response[[]models.SIEMConfig]{},
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        "/siem",
-			Group:       g,
-			Middlewares: admin,
-			Handler:     okapi.H(r.h.siemAdmin.Create),
-			Summary:     "Create a SIEM target",
-			Request:     &handlers.SIEMConfigRequest{},
+			Method:        http.MethodPost,
+			Path:          "/siem",
+			Group:         g,
+			Middlewares:   admin,
+			Handler:       okapi.H(r.h.siemAdmin.Create),
+			Summary:       "Create a SIEM target",
+			Request:       &handlers.SIEMConfigRequest{},
+			Response:      &dto.Response[models.SIEMConfig]{},
+			DefaultStatus: http.StatusCreated,
 		},
 		{
 			Method:      http.MethodPut,
@@ -1096,6 +1198,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.siemAdmin.Update),
 			Summary:     "Update a SIEM target",
 			Request:     &handlers.SIEMConfigRequest{},
+			Response:    &dto.Response[models.SIEMConfig]{},
 		},
 		{
 			Method:      http.MethodDelete,
@@ -1104,6 +1207,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.siemAdmin.Delete,
 			Summary:     "Delete a SIEM target",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -1112,6 +1216,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.siemAdmin.Test,
 			Summary:     "Send a synthetic event to a SIEM target",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 
 		// Reading is always allowed since one org always exists; multi-org changes are gated on `organizations`.
@@ -1131,18 +1236,18 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.adminOrganization.Get,
 			Summary:     "Get an organization and the clusters dedicated to it",
+			Response:    &dto.Response[handlers.AdminOrganizationView]{},
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        "/organizations",
-			Group:       g,
-			Middlewares: admin,
-			Handler:     okapi.H(r.h.adminOrganization.Create),
-			Summary:     "Create an organization",
-			Request:     &handlers.AdminCreateOrganizationRequest{},
-			Options: []okapi.RouteOption{
-				okapi.DocResponse(201, &dto.Response[models.Organization]{}),
-			},
+			Method:        http.MethodPost,
+			Path:          "/organizations",
+			Group:         g,
+			Middlewares:   admin,
+			Handler:       okapi.H(r.h.adminOrganization.Create),
+			Summary:       "Create an organization",
+			Request:       &handlers.AdminCreateOrganizationRequest{},
+			Response:      &dto.Response[models.Organization]{},
+			DefaultStatus: http.StatusCreated,
 		},
 		{
 			Method:      http.MethodPut,
@@ -1161,6 +1266,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.adminOrganization.SetDefault,
 			Summary:     "Make this the default organization",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
 			Method:      http.MethodDelete,
@@ -1169,6 +1275,7 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Middlewares: sensitive,
 			Handler:     r.h.adminOrganization.Delete,
 			Summary:     "Delete an empty organization",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 
 		// Platform announcements (Enterprise; gated announcements → 402 in CE).
@@ -1193,16 +1300,15 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Response:    &dto.Response[handlers.AudiencePreview]{},
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        "/announcements",
-			Group:       g,
-			Middlewares: admin,
-			Handler:     okapi.H(r.h.adminAnnouncement.Create),
-			Summary:     "Broadcast or schedule an announcement",
-			Request:     &handlers.CreateAnnouncementRequest{},
-			Options: []okapi.RouteOption{
-				okapi.DocResponse(201, &dto.Response[models.Announcement]{}),
-			},
+			Method:        http.MethodPost,
+			Path:          "/announcements",
+			Group:         g,
+			Middlewares:   admin,
+			Handler:       okapi.H(r.h.adminAnnouncement.Create),
+			Summary:       "Broadcast or schedule an announcement",
+			Request:       &handlers.CreateAnnouncementRequest{},
+			Response:      &dto.Response[models.Announcement]{},
+			DefaultStatus: http.StatusCreated,
 		},
 		{
 			Method:      http.MethodPut,
@@ -1240,33 +1346,39 @@ func (r *Router) oauthPublicRoutes() []okapi.RouteDefinition {
 
 	return []okapi.RouteDefinition{
 		{
-			Method:  http.MethodGet,
-			Path:    "/providers",
-			Group:   g,
-			Handler: r.h.oauthPublic.ListProviders,
-			Summary: "List enabled OAuth providers",
+			Method:   http.MethodGet,
+			Path:     "/providers",
+			Group:    g,
+			Handler:  r.h.oauthPublic.ListProviders,
+			Summary:  "List enabled OAuth providers",
+			Response: &dto.Response[handlers.ProvidersResponse]{},
 		},
 		{
-			Method:  http.MethodPost,
-			Path:    "/discover",
-			Group:   g,
-			Handler: okapi.H(r.h.oauthPublic.DiscoverSSO),
-			Summary: "Discover the SSO provider for an email domain",
-			Request: &handlers.DiscoverSSORequest{},
+			Method:   http.MethodPost,
+			Path:     "/discover",
+			Group:    g,
+			Handler:  okapi.H(r.h.oauthPublic.DiscoverSSO),
+			Summary:  "Discover the SSO provider for an email domain",
+			Request:  &handlers.DiscoverSSORequest{},
+			Response: &dto.Response[handlers.DiscoverSSOResponse]{},
 		},
 		{
 			Method:  http.MethodGet,
 			Path:    "/{slug}/authorize",
 			Group:   g,
-			Handler: r.h.oauthPublic.Authorize,
+			Handler: okapi.H(r.h.oauthPublic.Authorize),
 			Summary: "Begin OAuth authorization",
+			Request: &handlers.OAuthAuthorizeRequest{},
+			Options: []okapi.RouteOption{okapi.DocResponseDescription(http.StatusFound, "Redirect to the identity provider's authorization URL; sets the OAuth state cookie")},
 		},
 		{
 			Method:  http.MethodGet,
 			Path:    "/{slug}/callback",
 			Group:   g,
-			Handler: r.h.oauthPublic.Callback,
+			Handler: okapi.H(r.h.oauthPublic.Callback),
 			Summary: "OAuth callback",
+			Request: &handlers.OAuthCallbackRequest{},
+			Options: []okapi.RouteOption{okapi.DocResponseDescription(http.StatusFound, "Redirect to the web app: signed in, to the two-factor step, or to /login?error=<code>")},
 		},
 		{
 			Method:      http.MethodPost,
@@ -1275,6 +1387,11 @@ func (r *Router) oauthPublicRoutes() []okapi.RouteDefinition {
 			Handler:     r.h.oauthPublic.BackchannelLogout,
 			Summary:     "OpenID Connect Back-Channel Logout",
 			Description: "Takes a logout_token form field signed by the provider. Re-applies the groups it carries and ends the user's sessions.",
+			Options: []okapi.RouteOption{
+				okapi.DocResponseDescription(200, "Empty body: the user's sessions were ended"),
+				okapi.DocResponse(400, &handlers.OAuthBackchannelLogoutError{}),
+				okapi.DocResponseDescription(400, "Unknown provider, or an invalid or unsupported logout token"),
+			},
 		},
 		{
 			Method:      http.MethodPost,

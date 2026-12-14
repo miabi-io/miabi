@@ -192,44 +192,7 @@ func validateUsername(users *repositories.UserRepository, desired string, exclud
 	return handle, nil
 }
 
-func pageParams(c *okapi.Context) (limit, offset int) {
-	limit, _ = strconv.Atoi(c.Query("limit"))
-	if limit <= 0 || limit > 200 {
-		limit = 50
-	}
-	offset, _ = strconv.Atoi(c.Query("offset"))
-	if offset < 0 {
-		offset = 0
-	}
-	return limit, offset
-}
-
-func queryInt(c *okapi.Context, key string, def int) int {
-	if v, err := strconv.Atoi(c.Query(key)); err == nil {
-		return v
-	}
-	return def
-}
-
-// Absent or unknown means no filter, so omitting the parameter cannot narrow the result.
-func queryBool(c *okapi.Context, key string) *bool {
-	switch strings.ToLower(strings.TrimSpace(c.Query(key))) {
-	case "true":
-		v := true
-		return &v
-	case "false":
-		v := false
-		return &v
-	default:
-		return nil
-	}
-}
-
 // A date-only to is advanced to the next midnight so the whole day is included.
-func timeRange(c *okapi.Context) (from, to time.Time) {
-	return parseTimeParam(c.Query("from"), false), parseTimeParam(c.Query("to"), true)
-}
-
 func parseTimeParam(s string, endExclusive bool) time.Time {
 	s = strings.TrimSpace(s)
 	if s == "" {

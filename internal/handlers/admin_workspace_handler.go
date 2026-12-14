@@ -71,9 +71,11 @@ type AdminWorkspace struct {
 }
 
 type SetWorkspacePrivilegedRequest struct {
-	Body struct {
-		Privileged bool `json:"privileged"`
-	} `json:"body"`
+	Body SetWorkspacePrivilegedRequestBody `json:"body"`
+}
+
+type SetWorkspacePrivilegedRequestBody struct {
+	Privileged bool `json:"privileged"`
 }
 
 type AdminWorkspaceDetail struct {
@@ -150,10 +152,16 @@ func (h *AdminWorkspaceHandler) countWhere(model any, workspaceID uint) int64 {
 	return n
 }
 
+type AdminListWorkspacesRequest struct {
+	Search string `query:"search" description:"Matches name or display name"`
+	Page   int    `query:"page" default:"0" description:"Zero-based page index"`
+	Size   int    `query:"size" default:"20" description:"Page size; values outside 1-100 fall back to 20"`
+}
+
 // List returns every workspace with its owner and resource counts.
-func (h *AdminWorkspaceHandler) List(c *okapi.Context) error {
-	page, size, offset := normalizePageParams(queryInt(c, "page", 0), queryInt(c, "size", 20))
-	workspaces, total, err := h.workspaces.ListPaged(c.Query("search"), size, offset)
+func (h *AdminWorkspaceHandler) List(c *okapi.Context, req *AdminListWorkspacesRequest) error {
+	page, size, offset := normalizePageParams(req.Page, req.Size)
+	workspaces, total, err := h.workspaces.ListPaged(req.Search, size, offset)
 	if err != nil {
 		return c.AbortInternalServerError("failed to list workspaces", err)
 	}

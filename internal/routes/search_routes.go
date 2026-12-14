@@ -23,8 +23,11 @@ import (
 	"net/http"
 
 	"github.com/jkaninda/okapi"
+	"github.com/miabi-io/miabi/internal/dto"
+	"github.com/miabi-io/miabi/internal/handlers"
 	"github.com/miabi-io/miabi/internal/middlewares"
 	"github.com/miabi-io/miabi/internal/models"
+	"github.com/miabi-io/miabi/internal/services/search"
 )
 
 func (r *Router) searchRoutes() []okapi.RouteDefinition {
@@ -38,7 +41,9 @@ func (r *Router) searchRoutes() []okapi.RouteDefinition {
 			Path:        "/{workspace}/search",
 			Group:       g,
 			Middlewares: []okapi.Middleware{r.authenticate, r.scope, middlewares.RequireRole(models.WorkspaceRoleViewer)},
-			Handler:     r.h.search.Search,
+			Handler:     okapi.H(r.h.search.Search),
+			Request:     &handlers.SearchRequest{},
+			Response:    &dto.Response[search.Response]{},
 			Summary:     "Search applications, databases, routes and other resources in a workspace",
 		},
 	}
