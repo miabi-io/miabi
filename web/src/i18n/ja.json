@@ -3157,7 +3157,9 @@
     "notOnAnyNode": "このネットワークを持つノードはまだないため、表示するアドレスはありません。",
     "back": "ネットワークに戻る",
     "addressing": "アドレス",
-    "detachBeforeDelete": "先にすべてのアプリケーションとデータベースを切り離してください。"
+    "detachBeforeDelete": "先にすべてのアプリケーションとデータベースを切り離してください。",
+    "usedBy": "使用元",
+    "usedByCounts": "アプリケーション {apps} 件 · データベース {databases} 件"
   },
   "notifications": {
     "addAChannel": "チャネルを追加",

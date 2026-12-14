@@ -3157,7 +3157,9 @@
     "notOnAnyNode": "尚無節點擁有此網路，因此沒有可顯示的位址。",
     "back": "返回網路",
     "addressing": "位址",
-    "detachBeforeDelete": "請先中斷所有應用程式和資料庫。"
+    "detachBeforeDelete": "請先中斷所有應用程式和資料庫。",
+    "usedBy": "使用者",
+    "usedByCounts": "{apps} 個應用程式 · {databases} 個資料庫"
   },
   "notifications": {
     "addAChannel": "新增頻道",

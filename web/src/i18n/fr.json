@@ -3157,7 +3157,9 @@
     "notOnAnyNode": "Aucun nœud n'a encore ce réseau, il n'y a donc pas d'adressage à afficher.",
     "back": "Retour aux réseaux",
     "addressing": "Adressage",
-    "detachBeforeDelete": "Détachez d'abord chaque application et base de données."
+    "detachBeforeDelete": "Détachez d'abord chaque application et base de données.",
+    "usedBy": "Utilisé par",
+    "usedByCounts": "{apps} applications · {databases} bases de données"
   },
   "notifications": {
     "addAChannel": "Ajouter un canal",

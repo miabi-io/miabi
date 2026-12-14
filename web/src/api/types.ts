@@ -1723,6 +1723,8 @@ export interface NetworkDetail extends Network {
   nodes: NetworkNodePresence[]
   /** An app or database is attached, so Delete is refused. */
   in_use: boolean
+  app_count: number
+  database_count: number
 }
 
 // ipv6_enabled is what the operator asked for; ipv6_active is what Miabi could actually apply.

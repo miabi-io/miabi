@@ -3157,7 +3157,9 @@
     "notOnAnyNode": "Ningún nodo tiene esta red todavía, así que no hay direccionamiento que mostrar.",
     "back": "Volver a redes",
     "addressing": "Direccionamiento",
-    "detachBeforeDelete": "Desconecte primero cada aplicación y base de datos."
+    "detachBeforeDelete": "Desconecte primero cada aplicación y base de datos.",
+    "usedBy": "Usada por",
+    "usedByCounts": "{apps} aplicaciones · {databases} bases de datos"
   },
   "notifications": {
     "addAChannel": "Añadir un canal",

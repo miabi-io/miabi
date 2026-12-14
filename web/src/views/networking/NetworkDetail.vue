@@ -101,6 +101,8 @@ async function confirmDelete() {
                 <span class="text-muted">{{ $t('networks.ipv4Gateway') }}</span>
                 <span class="mono text-sm">{{ detail.gateway || '—' }}</span>
               </template>
+              <span class="text-muted">{{ $t('networks.usedBy') }}</span>
+              <span class="text-sm">{{ $t('networks.usedByCounts', { apps: detail.app_count, databases: detail.database_count }) }}</span>
               <template v-if="detail.exists">
                 <span class="text-muted">{{ $t('networks.ipv6') }}</span>
                 <span>

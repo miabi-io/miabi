@@ -3157,7 +3157,9 @@
     "notOnAnyNode": "Nessun nodo ha ancora questa rete, quindi non ci sono indirizzi da mostrare.",
     "back": "Torna alle reti",
     "addressing": "Indirizzamento",
-    "detachBeforeDelete": "Scollega prima ogni applicazione e database."
+    "detachBeforeDelete": "Scollega prima ogni applicazione e database.",
+    "usedBy": "Usata da",
+    "usedByCounts": "{apps} applicazioni · {databases} database"
   },
   "notifications": {
     "addAChannel": "Aggiungi un canale",

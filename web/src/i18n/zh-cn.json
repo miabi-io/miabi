@@ -3157,7 +3157,9 @@
     "notOnAnyNode": "尚无节点拥有此网络，因此没有可显示的地址。",
     "back": "返回网络",
     "addressing": "地址",
-    "detachBeforeDelete": "请先断开所有应用和数据库。"
+    "detachBeforeDelete": "请先断开所有应用和数据库。",
+    "usedBy": "使用者",
+    "usedByCounts": "{apps} 个应用 · {databases} 个数据库"
   },
   "notifications": {
     "addAChannel": "添加渠道",
