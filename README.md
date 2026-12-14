@@ -367,24 +367,12 @@ Coolify, Dokploy, and CapRover are self-hosted, open-source tools for deploying 
 
 ## Architecture
 
-```
-Browser / CLI / API clients
-        │
-        ▼
-Goma Gateway (routing, TLS/ACME)
-        │
-        ▼
-Miabi control plane (single Go binary: REST API + embedded Vue console)
-        │
-        ├─ asynq worker ── deploys, provisioning, backups
-        ├─ PostgreSQL (GORM) · Redis (cache/queue)
-        │
-        ▼
-Locations ── clusters on Docker Engine, optional Swarm per cluster
-        ├─ default cluster ── local socket, plus its Swarm members
-        ├─ standalone nodes ── outbound agent tunnel, own edge gateway
-        └─ remote Swarm clusters ── managers via agent tunnel, own ingress gateway
-```
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/miabi-io/miabi/main/docs/architecture/architecture-dark.svg" />
+    <img src="https://raw.githubusercontent.com/miabi-io/miabi/main/docs/architecture/architecture-light.svg" alt="Miabi architecture: your team drives one control plane; each location runs its own workloads behind its own gateway and reaches the control plane through an outbound agent tunnel; end users reach each location directly" width="900" />
+  </picture>
+</p>
 
 The control plane holds the desired state and the API. Each location runs its own workloads and serves its own traffic through its own gateway. Remote nodes and clusters reach the control plane through an outbound agent tunnel, so a site needs no inbound connection from it.
 
