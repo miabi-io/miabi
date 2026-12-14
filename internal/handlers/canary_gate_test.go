@@ -23,31 +23,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/miabi-io/miabi/internal/models"
 	"github.com/miabi-io/miabi/internal/services/application"
 )
-
-func TestAdvancedCanaryRequested(t *testing.T) {
-	rule := models.CanaryMatchRule{Source: "header", Name: "X-Canary", Operator: "equals", Value: "true"}
-	cases := []struct {
-		name string
-		in   application.CanaryRouting
-		want bool
-	}{
-		{"the automatic ramp", application.CanaryRouting{Mode: models.CanaryModeAuto}, false},
-		{"manual mode", application.CanaryRouting{Mode: models.CanaryModeManual}, true},
-		{"match rules", application.CanaryRouting{Mode: models.CanaryModeManual, Match: []models.CanaryMatchRule{rule}}, true},
-		{"exclusive", application.CanaryRouting{Mode: models.CanaryModeAuto, Exclusive: true}, true},
-		{"priority", application.CanaryRouting{Mode: models.CanaryModeAuto, Priority: 3}, true},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			if got := advancedCanaryRequested(c.in); got != c.want {
-				t.Errorf("advancedCanaryRequested = %v, want %v", got, c.want)
-			}
-		})
-	}
-}
 
 func TestIsCanaryConfigErr(t *testing.T) {
 	refusals := []error{

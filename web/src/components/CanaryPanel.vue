@@ -11,7 +11,6 @@ import type {
   CanaryPreview,
 } from '@/api/types'
 import { useNotificationStore } from '@/stores/notification'
-import { useEntitlement } from '@/composables/useEntitlement'
 
 const props = defineProps<{ app: Application; wsId: number; canEdit: boolean }>()
 const emit = defineEmits<{ (e: 'changed'): void }>()
@@ -19,7 +18,6 @@ const emit = defineEmits<{ (e: 'changed'): void }>()
 const { t } = useI18n()
 const notify = useNotificationStore()
 // Gate the edit, not the traffic: `has` keeps configured rules serving, `mutable` is what a change needs.
-const advanced = useEntitlement('advanced_canary')
 
 const SOURCES: { value: CanaryMatchSource; label: string }[] = [
   { value: 'header', label: 'canary.src.header' },
@@ -49,9 +47,7 @@ const canaryActive = computed(() => !!props.app.canary_release_id)
 const weight = computed(() => props.app.canary_weight ?? 0)
 // The live share, or the share the next rollout starts at when none is running.
 const projectedWeight = computed(() => (canaryActive.value ? weight.value : (props.app.canary_initial_weight ?? 10)))
-const editable = computed(() => props.canEdit && advanced.mutable.value)
-// A configured-but-lapsed licence: keep showing what is serving, refuse changes.
-const readOnlyNotice = computed(() => advanced.has.value && !advanced.mutable.value)
+const editable = computed(() => props.canEdit)
 
 // Serialized for by-value comparison: a live rollout refetches the app every few seconds as a new object.
 const storedRouting = computed(() =>
@@ -224,25 +220,9 @@ const previewLabel = computed(() => {
   <div class="card">
     <div class="card-header">
       <h2>{{ $t('canary.canaryRouting') }}</h2>
-      <span v-if="!advanced.has.value" class="badge badge-muted">{{ $t('canary.enterprise') }}</span>
     </div>
 
-    <!-- Community / unlicensed: the automatic ramp still works, this is the upsell. -->
-    <div v-if="!advanced.has.value" class="card-body locked">
-      <span class="mdi mdi-lock-outline"></span>
-      <div>
-        <p>{{ $t('canary.manualHint') }}</p>
-        <router-link to="/admin/license" class="btn btn-secondary btn-sm">{{ $t('canary.upgrade') }}</router-link>
-      </div>
-    </div>
-
-    <div v-else class="card-body">
-      <!-- A lapsed licence must never move production traffic: the configuration keeps serving, only changes are refused. -->
-      <div v-if="readOnlyNotice" class="banner banner-warning">
-        <span class="mdi mdi-lock-clock"></span>
-        <i18n-t keypath="canary.readOnlyNotice" tag="span"><template #link><router-link to="/admin/license">{{ $t('canary.renew') }}</router-link></template></i18n-t>
-      </div>
-
+    <div class="card-body">
       <!-- Mode -->
       <div class="field">
         <label class="form-label">{{ $t('canary.mode') }}</label>
@@ -424,9 +404,6 @@ const previewLabel = computed(() => {
 
 <style scoped>
 .card-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.locked { display: flex; align-items: center; gap: 14px; }
-.locked .mdi { font-size: 28px; color: var(--text-muted); }
-.locked p { margin: 0 0 8px; color: var(--text-secondary, var(--text-muted)); max-width: 60ch; }
 
 .field { margin-bottom: 18px; }
 .hint { margin: 4px 0 10px; font-size: 12px; color: var(--text-muted); max-width: 70ch; }

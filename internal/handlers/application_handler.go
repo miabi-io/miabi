@@ -1364,21 +1364,12 @@ func (h *ApplicationHandler) SetCanaryRouting(c *okapi.Context, req *CanaryRouti
 		in.Match = append(in.Match, models.CanaryMatchRule{Source: r.Source, Name: r.Name, Operator: r.Operator, Value: r.Value})
 	}
 
-	if advancedCanaryRequested(in) {
-		if err := h.ee.RequireMutable(enterprise.FlagAdvancedCanary); err != nil {
-			return entitlementAbort(c, err)
-		}
-	}
 	warnings, err := h.svc.SetCanaryRouting(c.Request().Context(), app, in)
 	if err != nil {
 		return h.mapCanaryErr(c, err)
 	}
 	h.record(c, app.WorkspaceID, "app.canary.routing", app.ID)
 	return ok(c, CanaryRoutingResponse{Message: "canary routing updated", Warnings: warnings})
-}
-
-func advancedCanaryRequested(in application.CanaryRouting) bool {
-	return in.Mode == models.CanaryModeManual || len(in.Match) > 0 || in.Exclusive || in.Priority != 0
 }
 
 func (h *ApplicationHandler) PreviewCanaryRouting(c *okapi.Context, req *CanaryPreviewRequest) error {

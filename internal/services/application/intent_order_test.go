@@ -49,6 +49,10 @@ func (e *recordingEngine) StatsOnce(context.Context, string) (docker.StatsSample
 	return docker.StatsSample{}, errors.New("no stats")
 }
 
+func (e *recordingEngine) ListContainers(context.Context, bool) ([]docker.Container, error) {
+	return nil, nil
+}
+
 func (e *recordingEngine) StopContainer(context.Context, string, int) error {
 	e.calls["stop"] = e.status()
 	return nil

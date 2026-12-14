@@ -355,3 +355,30 @@ func assertCount(t *testing.T, db *gorm.DB, model any, where string, want int64,
 		t.Errorf("%T count where %q = %d, want %d", model, where, n, want)
 	}
 }
+
+// The wait must come before volumes are removed, or a deploy still running recreates a container on them.
+func TestTeardownWaitsForDeploysBeforeVolumes(t *testing.T) {
+	db := newTestDB(t)
+	svc, _, _, _, _ := newService(db)
+	ws := mk(t, db, &wsRow{OwnerID: 1})
+	app := mk(t, db, &appRow{WorkspaceID: ws.ID, Status: string(models.AppStatusDeploying)})
+	vol := mk(t, db, &volRow{WorkspaceID: ws.ID})
+
+	var waited []uint
+	volumesLeftDuringWait := int64(-1)
+	svc.SetDeployWaiter(func(_ context.Context, ids []uint) bool {
+		waited = ids
+		db.Model(&volRow{}).Where("id = ?", vol.ID).Count(&volumesLeftDuringWait)
+		return true
+	})
+
+	svc.teardownResources(context.Background(), ws.ID, nil)
+
+	if len(waited) != 1 || waited[0] != app.ID {
+		t.Fatalf("waited on %v, want [%d]", waited, app.ID)
+	}
+	if volumesLeftDuringWait != 1 {
+		t.Fatalf("the volume was gone before the wait (count %d)", volumesLeftDuringWait)
+	}
+	assertCount(t, db, &volRow{}, "id = ?", 0, vol.ID)
+}

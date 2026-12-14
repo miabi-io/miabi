@@ -553,7 +553,7 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Group:       apps,
 			Middlewares: appOp(models.PermAppDeploy),
 			Handler:     okapi.H(r.h.app.SetCanaryRouting),
-			Summary:     "Set canary mode and match rules (Enterprise beyond the automatic ramp)",
+			Summary:     "Set canary mode and match rules",
 			Request:     &handlers.CanaryRoutingRequest{},
 			Response:    &dto.Response[handlers.CanaryRoutingResponse]{},
 		},

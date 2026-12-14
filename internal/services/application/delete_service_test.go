@@ -21,11 +21,16 @@ package application
 
 import (
 	"context"
+	"sort"
+	"strings"
 	"testing"
 
 	"github.com/miabi-io/miabi/internal/docker"
 	"github.com/miabi-io/miabi/internal/models"
 	"github.com/miabi-io/miabi/internal/services/node"
+	"github.com/miabi-io/miabi/internal/storage/repositories"
+	"gorm.io/driver/sqlite"
+	"gorm.io/gorm"
 )
 
 type removeFake struct {
@@ -64,5 +69,49 @@ func TestRemoveServiceToleratesAnAlreadyRemovedService(t *testing.T) {
 	s.removeService(context.Background(), &models.Application{ID: 1, RuntimeKind: models.RuntimeService})
 	if len(removed) != 1 {
 		t.Fatalf("removed %v", removed)
+	}
+}
+
+type sweepFake struct {
+	docker.Client
+	list    []docker.Container
+	removed *[]string
+}
+
+func (f sweepFake) ListContainers(context.Context, bool) ([]docker.Container, error) {
+	return f.list, nil
+}
+func (f sweepFake) StopContainer(context.Context, string, int) error { return nil }
+func (f sweepFake) RemoveContainer(_ context.Context, id string, _ bool) error {
+	*f.removed = append(*f.removed, id)
+	return nil
+}
+
+// A deploy still in flight when the delete starts has a container no release points at yet.
+func TestRemoveAppContainersSweepsUnreleasedContainers(t *testing.T) {
+	db, err := gorm.Open(sqlite.Open("file:"+t.Name()+"?mode=memory&cache=shared"), &gorm.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.AutoMigrate(&models.Release{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Create(&models.Release{ApplicationID: 7, Active: true, ContainerID: "active"}).Error; err != nil {
+		t.Fatal(err)
+	}
+	var removed []string
+	fake := sweepFake{removed: &removed, list: []docker.Container{
+		{ID: "active", Labels: map[string]string{docker.LabelApp: "7"}},
+		{ID: "inflight", Labels: map[string]string{docker.LabelApp: "7"}},
+		{ID: "other-app", Labels: map[string]string{docker.LabelApp: "70"}},
+		{ID: "unlabelled"},
+	}}
+	s := &Service{clients: removeClients{c: fake}, releases: repositories.NewReleaseRepository(db)}
+
+	s.removeAppContainers(context.Background(), &models.Application{ID: 7, Name: "web"})
+
+	sort.Strings(removed)
+	if strings.Join(removed, ",") != "active,inflight" {
+		t.Fatalf("removed %v, want [active inflight]", removed)
 	}
 }

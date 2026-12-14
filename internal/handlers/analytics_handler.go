@@ -51,7 +51,7 @@ func NewAnalyticsHandler(repo *repositories.AnalyticsRepository, ee enterprise.E
 
 const maxAnalyticsRange = 90 * 24 * time.Hour
 
-// Retention beyond the Community window is an EE entitlement.
+// -1 unless a licence sets an explicit analytics_retention_days limit.
 func (h *AnalyticsHandler) retentionCap() int {
 	return h.ee.Entitlements().AnalyticsRetentionDays()
 }

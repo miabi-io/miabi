@@ -702,6 +702,9 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 	accountService.SetWorkspaceDeletedHook(billingService.WorkspaceDeleted)
 	accountService.SetEventBus(bus)                        // live workspace-deletion progress SSE
 	accountService.SetWorkspaceFinalizer(workspaceService) // row delete + crypto-shred after teardown
+	accountService.SetDeployWaiter(func(ctx context.Context, appIDs []uint) bool {
+		return worker.WaitDeploysIdle(ctx, redisClient, appIDs, 2*time.Minute)
+	})
 	restrictionService := restriction.NewService(workspaceRepo, accountService)
 	restrictedWrite := func(wsID uint) error { return restrictionService.Allowed(wsID, restriction.ActionWrite) }
 	restrictedDeploy := func(wsID uint) error { return restrictionService.Allowed(wsID, restriction.ActionDeploy) }
