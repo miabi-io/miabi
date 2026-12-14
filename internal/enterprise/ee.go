@@ -51,9 +51,9 @@ const (
 	FlagUserWorkspaceMembershipLimit = "user_workspace_membership_limit"
 	FlagSSOLDAP                      = "sso_ldap"          // LDAP / Active Directory authentication
 	FlagSSOGroupMapping              = "sso_group_mapping" // workspace roles from OIDC group claims
-	FlagAnalyticsExport              = "analytics_export"  // workspace analytics export (CSV) + extended retention
-	FlagAdvancedCanary               = "advanced_canary"
-	FlagAnnouncements                = "announcements" // platform-wide announcements to user inboxes
+	FlagAnalyticsExport              = "analytics_export"  // workspace analytics export (CSV)
+	FlagAdvancedCanary               = "advanced_canary"   // retired, grants nothing; kept because flag order is signed into tokens
+	FlagAnnouncements                = "announcements"     // platform-wide announcements to user inboxes
 	FlagDatabaseSizes                = "database_sizes"
 	FlagStorageClasses               = "storage_classes"   // retired, grants nothing; kept because flag order is signed into tokens
 	FlagRecoveryPoints               = "recovery_points"   // recovery points over a database instance or a volume
@@ -100,8 +100,8 @@ var AllFlags = []FlagInfo{
 	{FlagUserWorkspaceMembershipLimit, "per-user workspace-membership override"},
 	{FlagSSOLDAP, "LDAP / Active Directory authentication"},
 	{FlagSSOGroupMapping, "workspace roles from OIDC group claims"},
-	{FlagAnalyticsExport, "workspace analytics export (CSV) + extended retention"},
-	{FlagAdvancedCanary, "manual canary control + attribute-based canary routing"},
+	{FlagAnalyticsExport, "workspace analytics export (CSV)"},
+	{FlagAdvancedCanary, "retired: manual canary control and canary routing are available in every edition"},
 	{FlagAnnouncements, "platform announcements broadcast to user inboxes"},
 	{FlagDatabaseSizes, "named database sizes (CPU and memory), offered per plan"},
 	{FlagStorageClasses, "retired: storage classes are available in every edition"},
@@ -213,8 +213,6 @@ const LimitPlanLimit = "plan_limit"
 
 const LimitAnalyticsRetentionDays = "analytics_retention_days"
 
-const CommunityAnalyticsRetentionDays = 30
-
 const CommunityPlanLimit = 3
 
 // State is one of "valid" | "grace" | "degraded" | "none" (community).
@@ -253,12 +251,6 @@ func (e Entitlements) AnalyticsRetentionDays() int {
 		if v, ok := e.Limits[LimitAnalyticsRetentionDays]; ok {
 			return v
 		}
-	}
-	if e.Flags[FlagAnalyticsExport] {
-		return -1
-	}
-	if e.Edition == "" || e.Edition == EditionCommunity {
-		return CommunityAnalyticsRetentionDays
 	}
 	return -1
 }

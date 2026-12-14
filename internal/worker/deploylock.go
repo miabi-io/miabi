@@ -48,6 +48,36 @@ func NewRedisDeployLock(rdb *redis.Client) DeployLock {
 
 func deployLockKey(appID uint) string { return fmt.Sprintf("miabi:deploylock:app:%d", appID) }
 
+// WaitDeploysIdle blocks until no deploy holds the lock of any of appIDs, or until timeout.
+func WaitDeploysIdle(ctx context.Context, rdb *redis.Client, appIDs []uint, timeout time.Duration) bool {
+	if rdb == nil || len(appIDs) == 0 {
+		return true
+	}
+	keys := make([]string, len(appIDs))
+	for i, id := range appIDs {
+		keys[i] = deployLockKey(id)
+	}
+	deadline := time.Now().Add(timeout)
+	for {
+		n, err := rdb.Exists(ctx, keys...).Result()
+		if err != nil {
+			logger.Warn("deploy lock: could not check for in-flight deploys", "error", err)
+			return false
+		}
+		if n == 0 {
+			return true
+		}
+		if time.Now().After(deadline) {
+			return false
+		}
+		select {
+		case <-ctx.Done():
+			return false
+		case <-time.After(time.Second):
+		}
+	}
+}
+
 func (l *redisDeployLock) Acquire(ctx context.Context, appID uint) (bool, func(), error) {
 	lease := leader.NewLease(l.rdb, deployLockKey(appID), l.ttl)
 	ok, err := lease.Acquire(ctx)

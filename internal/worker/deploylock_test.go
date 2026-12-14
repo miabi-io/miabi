@@ -124,3 +124,26 @@ func TestDeployLockRefreshRenewsItsOwnLock(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 }
+
+func TestWaitDeploysIdle(t *testing.T) {
+	l, _ := newTestLock(t, time.Minute)
+	ctx := context.Background()
+
+	if !WaitDeploysIdle(ctx, l.rdb, []uint{7, 8}, time.Second) {
+		t.Fatal("no lock held, so the apps are idle")
+	}
+	_, release, err := l.Acquire(ctx, 8)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if WaitDeploysIdle(ctx, l.rdb, []uint{7, 8}, 10*time.Millisecond) {
+		t.Fatal("app 8 holds its lock, so the wait must time out")
+	}
+	go func() {
+		time.Sleep(200 * time.Millisecond)
+		release()
+	}()
+	if !WaitDeploysIdle(ctx, l.rdb, []uint{7, 8}, 5*time.Second) {
+		t.Fatal("the wait must end once the deploy releases its lock")
+	}
+}

@@ -53,6 +53,7 @@ import (
 	storagesvc "github.com/miabi-io/miabi/internal/services/storage"
 	"github.com/miabi-io/miabi/internal/storage/repositories"
 	"github.com/miabi-io/runner/proto"
+	"gorm.io/gorm"
 )
 
 // DeployTopic is the eventbus topic carrying a deployment's live events.
@@ -328,7 +329,7 @@ func (h *DeployHandler) ProcessTask(ctx context.Context, task *asynq.Task) error
 	}
 	// Queued before the delete started; running it would recreate what the delete is removing.
 	if app.Status == models.AppStatusDeleting {
-		return h.fail(dep, errors.New("the application is being deleted"))
+		return h.fail(dep, errAppDeleting)
 	}
 
 	if h.clusterSlots != nil {
@@ -354,9 +355,24 @@ func (h *DeployHandler) ProcessTask(ctx context.Context, task *asynq.Task) error
 			defer release()
 		}
 	}
+	// Teardown waits on this lock, so a deploy that took it after the delete began must stop here.
+	if h.deletedMeanwhile(app.ID) {
+		return h.fail(dep, errAppDeleting)
+	}
 
 	h.run(ctx, app, dep)
 	return nil
+}
+
+var errAppDeleting = errors.New("the application is being deleted")
+
+// Delete marks the app before it sweeps, so whatever this deploy created after the sweep is caught here.
+func (h *DeployHandler) deletedMeanwhile(appID uint) bool {
+	cur, err := h.apps.FindByID(appID)
+	if err != nil {
+		return errors.Is(err, gorm.ErrRecordNotFound)
+	}
+	return cur.Status == models.AppStatusDeleting
 }
 
 func (h *DeployHandler) run(ctx context.Context, app *models.Application, dep *models.Deployment) {
@@ -674,6 +690,11 @@ func (h *DeployHandler) run(ctx context.Context, app *models.Application, dep *m
 		_ = h.fail(dep, fmt.Errorf("run container: %w", err))
 		return
 	}
+	if h.deletedMeanwhile(app.ID) {
+		_ = h.eng(app).RemoveContainer(context.Background(), containerID, true)
+		_ = h.fail(dep, errAppDeleting)
+		return
+	}
 	dep.ContainerID = containerID
 	_ = h.deployments.Update(dep)
 	h.log(dep, "container created "+shortID(containerID))
@@ -928,6 +949,11 @@ func (h *DeployHandler) deployService(ctx context.Context, app *models.Applicati
 			_ = h.fail(dep, fmt.Errorf("create service: %w", err))
 			return
 		}
+	}
+	if h.deletedMeanwhile(app.ID) {
+		_ = mgr.ServiceRemove(context.Background(), alias)
+		_ = h.fail(dep, errAppDeleting)
+		return
 	}
 
 	h.log(dep, "waiting for service tasks to converge")

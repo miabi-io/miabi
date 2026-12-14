@@ -80,6 +80,8 @@ type Service struct {
 	deletionGuard func(ws *models.Workspace) error
 	// onWorkspaceDeleted runs after a workspace row is gone, whatever started the delete.
 	onWorkspaceDeleted func(ws *models.Workspace)
+	// waitDeploys blocks until the given apps have no deploy in flight; nil skips the wait.
+	waitDeploys func(ctx context.Context, appIDs []uint) bool
 	// bus may be nil in tests or when unwired.
 	bus       *eventbus.Bus
 	delJobsMu sync.Mutex
@@ -90,6 +92,10 @@ type Service struct {
 func (s *Service) SetEventBus(b *eventbus.Bus) { s.bus = b }
 
 func (s *Service) SetWorkspaceFinalizer(f WorkspaceFinalizer) { s.finalizer = f }
+
+func (s *Service) SetDeployWaiter(fn func(ctx context.Context, appIDs []uint) bool) {
+	s.waitDeploys = fn
+}
 
 // SetDeletionGuard wires the check GuardDeletion runs for deletes started from Miabi's own API.
 func (s *Service) SetDeletionGuard(fn func(ws *models.Workspace) error) { s.deletionGuard = fn }
@@ -330,6 +336,16 @@ func (s *Service) teardownResources(ctx context.Context, wsID uint, rep *delRepo
 				continue
 			}
 			res.Apps++
+		}
+		// A deploy still running would recreate a container on the volumes removed below.
+		if s.waitDeploys != nil {
+			ids := make([]uint, len(apps))
+			for i := range apps {
+				ids[i] = apps[i].ID
+			}
+			if !s.waitDeploys(ctx, ids) {
+				logger.Warn("workspace teardown: deploys still running; continuing", "workspace", wsID)
+			}
 		}
 		rep.phase(PhaseApps, PhaseDone)
 	}

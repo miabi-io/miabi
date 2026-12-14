@@ -2019,6 +2019,28 @@ func (s *Service) removeService(ctx context.Context, app *models.Application) {
 
 // Refuses while running to avoid yanking a live workload.
 // A delete already under way resumes even if its container still runs: the user asked for it before the interruption.
+// By label, not just the active release: an in-flight deploy may have created one the release table doesn't know yet.
+func (s *Service) removeAppContainers(ctx context.Context, app *models.Application) {
+	ids := map[string]bool{}
+	if rel, err := s.releases.FindActive(app.ID); err == nil && rel.ContainerID != "" {
+		ids[rel.ContainerID] = true
+	}
+	if list, err := s.eng(app).ListContainers(ctx, true); err == nil {
+		appLabel := strconv.FormatUint(uint64(app.ID), 10)
+		for _, c := range list {
+			if c.Labels[docker.LabelApp] == appLabel {
+				ids[c.ID] = true
+			}
+		}
+	} else {
+		logger.Warn("could not list the app's containers; only the active release is removed", "app", app.Name, "error", err)
+	}
+	for id := range ids {
+		_ = s.eng(app).StopContainer(ctx, id, 10)
+		_ = s.eng(app).RemoveContainer(ctx, id, true)
+	}
+}
+
 func (s *Service) Delete(ctx context.Context, app *models.Application) error {
 	if app.Status != models.AppStatusDeleting && s.LiveStatus(ctx, app).Running {
 		return ErrAppRunning
@@ -2032,9 +2054,8 @@ func (s *Service) Delete(ctx context.Context, app *models.Application) error {
 	s.emit(app, models.EventAppDeleted, "Application deleted")
 	if app.RuntimeKind == models.RuntimeService {
 		s.removeService(ctx, app)
-	} else if rel, err := s.releases.FindActive(app.ID); err == nil && rel.ContainerID != "" {
-		_ = s.eng(app).StopContainer(ctx, rel.ContainerID, 10)
-		_ = s.eng(app).RemoveContainer(ctx, rel.ContainerID, true)
+	} else {
+		s.removeAppContainers(ctx, app)
 	}
 	if s.routeSync != nil {
 		_ = s.routeSync.RemoveAppRoutes(ctx, app.ID)
