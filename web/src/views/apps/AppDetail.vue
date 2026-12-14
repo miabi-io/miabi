@@ -1885,6 +1885,11 @@ const hostMount = ref({ preset: '', path: '', read_only: false })
 const canHostMount = computed(() => !!ws.currentWorkspace?.privileged && ws.isWorkspaceAdmin)
 // Config mounts must be excluded explicitly or they render as a volume row and detach calls detachVolume(0).
 const volumeMounts = computed(() => (app.value?.mounts ?? []).filter((m) => !m.host_preset && !m.config_id))
+// A mount records the Docker volume name; people know the volume by its workspace name.
+function volumeLabel(m: { volume_id: number; docker_name: string }): string {
+  const v = volumes.value.find((x) => x.id === m.volume_id)
+  return v ? v.display_name || v.name : m.docker_name
+}
 const hostMounts = computed(() => (app.value?.mounts ?? []).filter((m) => m.host_preset))
 const configMounts = computed(() => (app.value?.mounts ?? []).filter((m) => !!m.config_id))
 const selectedPreset = computed(() => hostPresets.value.find((p) => p.key === hostMount.value.preset) || null)
@@ -3203,7 +3208,7 @@ async function detachDatabase(d: AppDatabase) {
           <thead><tr><th>{{ $t('appDetail.volume') }}</th><th>{{ $t('volumes.mountPath') }}</th><th></th></tr></thead>
           <tbody>
             <tr v-for="m in volumeMounts" :key="m.volume_id">
-              <td class="cell-title">{{ m.docker_name }}</td>
+              <td class="cell-title" :title="m.docker_name">{{ volumeLabel(m) }}</td>
               <td class="text-muted">{{ m.path }}</td>
               <td class="text-right"><button v-if="ws.canEdit" class="btn-icon btn-icon-danger" :title="$t('appDetail.detach')" :aria-label="$t('appDetail.detach')" @click="detachVolume(m.volume_id)"><span class="mdi mdi-delete-outline"></span></button></td>
             </tr>

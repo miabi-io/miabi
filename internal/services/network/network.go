@@ -296,9 +296,12 @@ type Detail struct {
 	EnableIPv6  bool   `json:"enable_ipv6"`
 	Scope       string `json:"scope,omitempty"`
 	// Nodes are the control plane and every node one of the network's apps or databases runs on.
-	Nodes     []NodePresence             `json:"nodes"`
-	Apps      []repositories.NetworkUser `json:"apps"`
-	Databases []repositories.NetworkUser `json:"databases"`
+	Nodes []NodePresence `json:"nodes"`
+	// InUse mirrors Delete's refusal, so the console can disable Delete without listing what is attached.
+	InUse bool `json:"in_use"`
+	// Apps and Databases only decide which nodes to check.
+	Apps      []repositories.NetworkUser `json:"-"`
+	Databases []repositories.NetworkUser `json:"-"`
 }
 
 type NodePresence struct {
@@ -331,6 +334,7 @@ func (s *Service) Detail(ctx context.Context, workspaceID, id uint) (*Detail, er
 	if subnet, gateway, ok := s.alloc.Lookup(n.DockerName); ok {
 		out.Subnet, out.Gateway, out.PoolManaged = subnet, gateway, true
 	}
+	out.InUse = len(out.Apps)+len(out.Databases) > 0
 	out.Nodes = s.presence(ctx, n.DockerName, out)
 	for _, p := range out.Nodes {
 		out.Exists = out.Exists || p.Exists

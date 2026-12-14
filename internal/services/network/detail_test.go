@@ -21,6 +21,7 @@ package network
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 
 	"github.com/miabi-io/miabi/internal/docker"
@@ -92,6 +93,12 @@ func TestDetailReportsEveryNodeTheNetworksResourcesRunOn(t *testing.T) {
 	}
 	if len(d.Apps) != 2 || d.Apps[0].Label != "API" || len(d.Databases) != 1 || d.Databases[0].Label != "pg" {
 		t.Errorf("attached = apps %+v, databases %+v", d.Apps, d.Databases)
+	}
+	raw, _ := json.Marshal(d)
+	var body map[string]any
+	_ = json.Unmarshal(raw, &body)
+	if _, ok := body["apps"]; ok || body["databases"] != nil || body["in_use"] != true {
+		t.Errorf("response = %s, want in_use and no attached lists", raw)
 	}
 	got := map[string]NodePresence{}
 	for _, p := range d.Nodes {
