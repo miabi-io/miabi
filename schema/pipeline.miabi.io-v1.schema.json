@@ -1,0 +1,264 @@
+{
+  "$defs": {
+    "BranchSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "others": {
+          "enum": [
+            "prerelease",
+            "run-tag"
+          ],
+          "type": "string"
+        },
+        "release": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "series": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "PushTrigger": {
+      "additionalProperties": false,
+      "description": "PushTrigger fires on a push to one of the named branches (empty = any).",
+      "properties": {
+        "branches": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "Settings": {
+      "additionalProperties": false,
+      "properties": {
+        "branches": {
+          "$ref": "#/$defs/BranchSettings"
+        },
+        "bump": {
+          "enum": [
+            "patch",
+            "minor",
+            "major"
+          ],
+          "type": "string"
+        },
+        "bump_from_commits": {
+          "type": "boolean"
+        },
+        "calver_format": {
+          "type": "string"
+        },
+        "floating_tags": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "scheme": {
+          "enum": [
+            "semver",
+            "calver",
+            "run"
+          ],
+          "type": "string"
+        },
+        "series": {
+          "type": "string"
+        },
+        "start": {
+          "type": "string"
+        },
+        "template": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "SpecMeta": {
+      "additionalProperties": false,
+      "description": "SpecMeta is the pipeline's identity block.",
+      "properties": {
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "Step": {
+      "additionalProperties": false,
+      "description": "Step is one unit of work in a pipeline.",
+      "if": {
+        "not": {
+          "required": [
+            "uses"
+          ]
+        }
+      },
+      "properties": {
+        "app": {
+          "description": "App overrides the deploy target for a `uses: deploy` step.",
+          "type": "string"
+        },
+        "build-args": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Not for secrets: build args are baked into image history; use the step's env for credentials.",
+          "type": "object"
+        },
+        "cache": {
+          "type": "boolean"
+        },
+        "context": {
+          "description": "Independent of Dockerfile, like `docker build -f \u003cdockerfile\u003e \u003ccontext\u003e`; empty is the source root.",
+          "type": "string"
+        },
+        "continue-on-error": {
+          "description": "The step is still marked failed but the run can succeed, like GitHub Actions' continue-on-error.",
+          "type": "boolean"
+        },
+        "dockerfile": {
+          "description": "Relative to the source root; empty defaults to \"Dockerfile\".",
+          "type": "string"
+        },
+        "env": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "propertyNames": {
+            "not": {
+              "pattern": "^[Mm][Ii][Aa][Bb][Ii]_"
+            },
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+          },
+          "type": "object"
+        },
+        "image": {
+          "description": "Image + Run execute a command in an isolated container.",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "platforms": {
+          "description": "Pushed as one multi-arch image; empty builds for the runner's platform.",
+          "items": {
+            "enum": [
+              "linux/386",
+              "linux/amd64",
+              "linux/arm/v6",
+              "linux/arm/v7",
+              "linux/arm64",
+              "linux/arm64/v8",
+              "linux/ppc64le",
+              "linux/riscv64",
+              "linux/s390x"
+            ],
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "run": {
+          "type": "string"
+        },
+        "uses": {
+          "description": "Uses selects a built-in step (\"build\" | \"deploy\") instead of a container.",
+          "enum": [
+            "build",
+            "deploy"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "then": {
+        "required": [
+          "image"
+        ]
+      },
+      "type": "object"
+    },
+    "Triggers": {
+      "additionalProperties": false,
+      "description": "Triggers declares how a pipeline starts.",
+      "properties": {
+        "manual": {
+          "type": "boolean"
+        },
+        "push": {
+          "$ref": "#/$defs/PushTrigger"
+        },
+        "schedule": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  "$id": "https://docs.miabi.io/schema/pipeline.miabi.io-v1.schema.json",
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "additionalProperties": false,
+  "description": "A pipeline-as-code file. Strictly parsed: an unknown key is an error, not a silently ignored typo.",
+  "properties": {
+    "apiVersion": {
+      "const": "miabi.io/v1",
+      "description": "The only accepted API version."
+    },
+    "env": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "A step's own env wins on collision; values may reference ${{ secrets.NAME }}.",
+      "propertyNames": {
+        "not": {
+          "pattern": "^[Mm][Ii][Aa][Bb][Ii]_"
+        },
+        "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+      },
+      "type": "object"
+    },
+    "kind": {
+      "const": "Pipeline"
+    },
+    "metadata": {
+      "$ref": "#/$defs/SpecMeta"
+    },
+    "on": {
+      "$ref": "#/$defs/Triggers"
+    },
+    "steps": {
+      "items": {
+        "$ref": "#/$defs/Step"
+      },
+      "minItems": 1,
+      "type": "array"
+    },
+    "versioning": {
+      "$ref": "#/$defs/Settings",
+      "description": "Miabi still holds the counter: a repository carries only the rules, not state."
+    }
+  },
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "steps"
+  ],
+  "title": "Miabi pipeline (miabi.io/v1)",
+  "type": "object"
+}

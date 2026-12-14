@@ -26,6 +26,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"maps"
 	"reflect"
 	"sort"
 	"strings"
@@ -322,10 +323,22 @@ func sortedKeys(m map[string]bool) []string {
 	return out
 }
 
-func fieldDocs() map[string]string {
+// ObjectSchema reflects any strictly parsed struct with this generator's rules, so other documents cannot diverge.
+func ObjectSchema(root reflect.Type, docSources ...string) (ref, defs map[string]any) {
+	docs := map[string]string{}
+	for _, src := range docSources {
+		maps.Copy(docs, docsFrom(src))
+	}
+	g := &schemaGen{defs: map[string]any{}, docs: docs}
+	return g.define(root), g.defs
+}
+
+func fieldDocs() map[string]string { return docsFrom(schemaSource) }
+
+func docsFrom(src string) map[string]string {
 	out := map[string]string{}
 	fset := token.NewFileSet()
-	file, err := parser.ParseFile(fset, "schema.go", schemaSource, parser.ParseComments)
+	file, err := parser.ParseFile(fset, "src.go", src, parser.ParseComments)
 	if err != nil {
 		return out
 	}
