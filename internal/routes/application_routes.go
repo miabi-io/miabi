@@ -50,6 +50,9 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.app.List,
 			Summary:     "List applications",
+			Options: []okapi.RouteOption{
+				okapi.DocQueryParam("live", "boolean", "Attach each app's observed state (status, ready/desired, restarts, uptime) as `live`", false),
+			},
 		},
 		{
 			Method:      http.MethodGet,

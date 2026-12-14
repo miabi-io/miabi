@@ -541,12 +541,26 @@ func (h *ApplicationHandler) Create(c *okapi.Context, req *CreateAppRequest) err
 	return created(c, app)
 }
 
+type AppListItem struct {
+	models.Application
+	Live *application.LiveSummary `json:"live,omitempty"`
+}
+
 func (h *ApplicationHandler) List(c *okapi.Context) error {
 	apps, err := h.svc.List(middlewares.WorkspaceID(c))
 	if err != nil {
 		return c.AbortInternalServerError("failed to list applications", err)
 	}
-	return ok(c, apps)
+	if live, _ := strconv.ParseBool(c.Query("live")); !live {
+		return ok(c, apps)
+	}
+	sums := h.svc.LiveSummaries(c.Request().Context(), apps)
+	items := make([]AppListItem, len(apps))
+	for i := range apps {
+		sum := sums[apps[i].ID]
+		items[i] = AppListItem{Application: apps[i], Live: &sum}
+	}
+	return ok(c, items)
 }
 
 // ResourceLimitsResponse advertises the platform per-app CPU/memory caps.
