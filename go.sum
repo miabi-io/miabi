@@ -255,8 +255,8 @@ github.com/jkaninda/logger v0.0.5 h1:fTHKgDsHtuN8rkSBvwe6QStfi8yIdm8O3r0g99dRDTY
 github.com/jkaninda/logger v0.0.5/go.mod h1:ZUXJ2BdxDPG6e8t6mbKhc2ZFaFi2Iuy/4ukquFrPkFE=
 github.com/jkaninda/njia v0.0.4 h1:q6m7RyAlCwPx5VooHHA71FO5KNQ8GfcMzx5YDyfmr6M=
 github.com/jkaninda/njia v0.0.4/go.mod h1:YZe9FDA9bqnvKJ/PC3nT8LDOOa6a29KQtLF6XVSRODg=
-github.com/jkaninda/okapi v1.2.1 h1:cTvfDwO4dknew4QEqebHAEbryZcAtzpdfFOpXEgyQu8=
-github.com/jkaninda/okapi v1.2.1/go.mod h1:RTX7E5LMWFLezxYp1im/L50PQSmrxOKiXo6f3C/Xk/Q=
+github.com/jkaninda/okapi v1.2.2 h1:5o1H7VsLThlvOJSQ/7urHqEixlYYAKm/yCnbw44/ZyI=
+github.com/jkaninda/okapi v1.2.2/go.mod h1:eVE0ESCbDl9RD9RFFDR7AHhFR2fjbqKUTrmUDVIWELQ=
 github.com/jkaninda/wstunnel v0.0.2 h1:ljsi8z3OWdWhHN1/1x+rFWYCcN0kgv8LdP57KgVOWfI=
 github.com/jkaninda/wstunnel v0.0.2/go.mod h1:BTwnAUbTEMP0pZCE3VaN9YU+ALLvtNKSYKhXoD/gfkY=
 github.com/joho/godotenv v1.5.1 h1:7eLL/+HRGLY0ldzfGMeQkb7vMd0as4CfYvUVzLqw0N0=
