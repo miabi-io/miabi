@@ -823,7 +823,11 @@ type LiveStatus struct {
 
 // LiveStatus falls back to the stored status when there is no running container.
 func (s *Service) LiveStatus(ctx context.Context, app *models.Application) LiveStatus {
-	ls := s.liveStatus(ctx, app)
+	return s.observedStatus(ctx, app, true)
+}
+
+func (s *Service) observedStatus(ctx context.Context, app *models.Application, withStats bool) LiveStatus {
+	ls := s.liveStatus(ctx, app, withStats)
 	// The container's state lags a stop or delete in progress; the operation is what the user should see.
 	if app.Status == models.AppStatusStopping || app.Status == models.AppStatusDeleting {
 		ls.Status = string(app.Status)
@@ -831,10 +835,10 @@ func (s *Service) LiveStatus(ctx context.Context, app *models.Application) LiveS
 	return ls
 }
 
-func (s *Service) liveStatus(ctx context.Context, app *models.Application) LiveStatus {
+func (s *Service) liveStatus(ctx context.Context, app *models.Application, withStats bool) LiveStatus {
 	ls := LiveStatus{Status: string(app.Status), StoredStatus: app.Status}
 	if app.RuntimeKind == models.RuntimeService {
-		return s.serviceLiveStatus(ctx, app, ls)
+		return s.serviceLiveStatus(ctx, app, ls, withStats)
 	}
 	cid, err := s.activeContainerID(app.ID)
 	if err != nil {
@@ -861,7 +865,7 @@ func (s *Service) liveStatus(ctx context.Context, app *models.Application) LiveS
 			ls.UptimeSeconds = int64(time.Since(t).Seconds())
 		}
 	}
-	if ls.Running {
+	if ls.Running && withStats {
 		if st, serr := s.eng(app).StatsOnce(ctx, cid); serr == nil {
 			ls.Stats = &st
 		}
@@ -870,7 +874,7 @@ func (s *Service) liveStatus(ctx context.Context, app *models.Application) LiveS
 }
 
 // A service has no single container to inspect, so status is derived from task convergence.
-func (s *Service) serviceLiveStatus(ctx context.Context, app *models.Application, ls LiveStatus) LiveStatus {
+func (s *Service) serviceLiveStatus(ctx context.Context, app *models.Application, ls LiveStatus, withStats bool) LiveStatus {
 	mgr, err := s.swarmManager(ctx, app)
 	if err != nil {
 		return ls // manager unreachable — report the stored status
@@ -901,7 +905,7 @@ func (s *Service) serviceLiveStatus(ctx context.Context, app *models.Application
 		}
 	}
 	// There is no manager-side service stats, so this only works on nodes Miabi has a client for.
-	if ls.Running {
+	if ls.Running && withStats {
 		if dc, cid, cerr := s.clients.ForServiceTask(ctx, app.ClusterID, node.AppAlias(app)); cerr == nil {
 			if sample, serr := dc.StatsOnce(ctx, cid); serr == nil {
 				ls.Stats = &sample

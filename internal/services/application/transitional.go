@@ -32,7 +32,7 @@ func (s *Service) SettleTransitional(ctx context.Context, app *models.Applicatio
 	case models.AppStatusStopping:
 		next := models.AppStatusStopped
 		// The stop never reached Docker, so the app is still what it was before.
-		if s.liveStatus(ctx, app).Running {
+		if s.liveStatus(ctx, app, false).Running {
 			next = models.AppStatusRunning
 		}
 		logger.Info("settling an interrupted stop", "app", app.Name, "app_id", app.ID, "status", next)
