@@ -20,7 +20,6 @@ const networkId = computed(() => Number(route.params.id))
 const detail = ref<NetworkDetail | null>(null)
 const loading = ref(false)
 const anyDrifted = computed(() => detail.value?.nodes.some((n) => n.drifted) ?? false)
-const attachedCount = computed(() => (detail.value ? detail.value.apps.length + detail.value.databases.length : 0))
 
 // Presence is read from each node's engine, so this is fetched on open rather than carried in the list.
 async function load() {
@@ -74,8 +73,8 @@ async function confirmDelete() {
         <button
           v-if="ws.canEdit && detail && !detail.is_default"
           class="btn btn-danger"
-          :disabled="attachedCount > 0"
-          :title="attachedCount > 0 ? $t('networks.detachBeforeDelete') : ''"
+          :disabled="detail.in_use"
+          :title="detail.in_use ? $t('networks.detachBeforeDelete') : ''"
           @click="showDelete = true"
         ><span class="mdi mdi-delete-outline"></span>{{ $t('action.delete') }}</button>
       </div>
@@ -138,25 +137,6 @@ async function confirmDelete() {
             </ul>
             <p v-if="anyDrifted" class="form-hint text-warning" style="margin-top: 10px">{{ $t('networks.driftedHint') }}</p>
           </div>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-header"><h3>{{ $t('networks.attached') }}</h3></div>
-        <div v-if="!attachedCount" class="card-body cell-sub">{{ $t('networks.noneAttached') }}</div>
-        <div v-else class="table-wrapper">
-          <table>
-            <tbody>
-              <tr v-for="a in detail.apps" :key="'a' + a.id" class="row-clickable" @click="router.push(`/apps/${a.id}`)">
-                <td><span class="mdi mdi-application-outline"></span> {{ a.label }}</td>
-                <td class="cell-sub">{{ $t('networks.attachedApps') }}</td>
-              </tr>
-              <tr v-for="d in detail.databases" :key="'d' + d.id" class="row-clickable" @click="router.push(`/databases/${d.id}`)">
-                <td><span class="mdi mdi-database-outline"></span> {{ d.label }}</td>
-                <td class="cell-sub">{{ $t('networks.attachedDatabases') }}</td>
-              </tr>
-            </tbody>
-          </table>
         </div>
       </div>
     </template>

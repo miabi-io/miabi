@@ -1708,13 +1708,6 @@ export interface NetworkNodePresence {
   drifted?: boolean
 }
 
-export interface NetworkUser {
-  id: number
-  name: string
-  label: string
-  server_id: number
-}
-
 export interface NetworkDetail extends Network {
   /** True when any node checked has the network; an overlay appears on a node only once something attaches. */
   exists: boolean
@@ -1728,8 +1721,8 @@ export interface NetworkDetail extends Network {
   scope?: string
   /** The control plane and every node one of the network's apps or databases runs on. */
   nodes: NetworkNodePresence[]
-  apps: NetworkUser[]
-  databases: NetworkUser[]
+  /** An app or database is attached, so Delete is refused. */
+  in_use: boolean
 }
 
 // ipv6_enabled is what the operator asked for; ipv6_active is what Miabi could actually apply.
