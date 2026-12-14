@@ -3157,7 +3157,9 @@
     "notOnAnyNode": "No node has this network yet, so it has no addressing to show.",
     "back": "Back to networks",
     "addressing": "Addressing",
-    "detachBeforeDelete": "Detach every application and database first."
+    "detachBeforeDelete": "Detach every application and database first.",
+    "usedBy": "Used by",
+    "usedByCounts": "{apps} applications · {databases} databases"
   },
   "notifications": {
     "addAChannel": "Add a channel",

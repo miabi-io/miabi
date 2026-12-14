@@ -97,8 +97,8 @@ func TestDetailReportsEveryNodeTheNetworksResourcesRunOn(t *testing.T) {
 	raw, _ := json.Marshal(d)
 	var body map[string]any
 	_ = json.Unmarshal(raw, &body)
-	if _, ok := body["apps"]; ok || body["databases"] != nil || body["in_use"] != true {
-		t.Errorf("response = %s, want in_use and no attached lists", raw)
+	if _, ok := body["apps"]; ok || body["databases"] != nil || body["in_use"] != true || body["app_count"] != 2.0 || body["database_count"] != 1.0 {
+		t.Errorf("response = %s, want in_use, counts and no attached lists", raw)
 	}
 	got := map[string]NodePresence{}
 	for _, p := range d.Nodes {

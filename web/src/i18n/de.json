@@ -3157,7 +3157,9 @@
     "notOnAnyNode": "Noch kein Node hat dieses Netzwerk, daher gibt es keine Adressierung anzuzeigen.",
     "back": "Zurück zu den Netzwerken",
     "addressing": "Adressierung",
-    "detachBeforeDelete": "Lösen Sie zuerst jede Anwendung und Datenbank."
+    "detachBeforeDelete": "Lösen Sie zuerst jede Anwendung und Datenbank.",
+    "usedBy": "Verwendet von",
+    "usedByCounts": "{apps} Anwendungen · {databases} Datenbanken"
   },
   "notifications": {
     "addAChannel": "Kanal hinzufügen",
