@@ -64,6 +64,22 @@ func TestRefuseImmutableAllowsAResize(t *testing.T) {
 	}
 }
 
+// Plans carry sizes as quantities, so the resize must parse "32Mi", not a byte count.
+func TestResizeVolumeParsesThePlanQuantity(t *testing.T) {
+	s := &Service{}
+	ch := declarative.Change{
+		Action: declarative.ActionUpdate, Kind: declarative.KindVolume, Name: "git-data",
+		Fields: []declarative.FieldDiff{{Field: "size", From: "64Mi", To: "32Mi"}},
+	}
+	if err := s.resizeVolume(1, ch); err == nil || strings.Contains(err.Error(), "invalid size") {
+		t.Fatalf("32Mi must parse and reach the volume lookup, got %v", err)
+	}
+	ch.Fields[0].To = "lots"
+	if err := s.resizeVolume(1, ch); !errors.Is(err, ErrInvalidManifest) {
+		t.Fatalf("an unparsable size must be refused, got %v", err)
+	}
+}
+
 func TestRefuseImmutableRefusesANodeMove(t *testing.T) {
 	ch := declarative.Change{
 		Action: declarative.ActionUpdate, Kind: declarative.KindVolume, Name: "pgdata",

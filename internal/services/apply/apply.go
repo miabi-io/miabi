@@ -552,8 +552,8 @@ func (s *Service) resizeVolume(workspaceID uint, ch declarative.Change) error {
 		if f.Field != "size" {
 			continue
 		}
-		size, err := strconv.ParseInt(f.To, 10, 64)
-		if err != nil {
+		size, err := (&declarative.VolumeSpec{Size: f.To}).SizeBytes()
+		if err != nil || size <= 0 {
 			return fmt.Errorf("%w: volume %q: invalid size %q", ErrInvalidManifest, ch.Name, f.To)
 		}
 		v, err := s.findVolume(workspaceID, ch.Name)
