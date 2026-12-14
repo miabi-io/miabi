@@ -7,7 +7,7 @@ import AuthShell from './AuthShell.vue'
 import { useI18n } from 'vue-i18n'
 import type { Brand } from '@/api/types'
 import { useThemeStore } from '@/stores/theme'
-import { useBrandStore } from '@/stores/brand'
+import { themedLogo, useBrandStore } from '@/stores/brand'
 
 const router = useRouter()
 const { t } = useI18n()
@@ -16,7 +16,7 @@ const brandStore = useBrandStore()
 
 const brand = ref<Brand>({})
 const brandName = computed(() => brand.value.name?.trim() || 'Miabi')
-const brandLogo = computed(() => (theme.isDark && brand.value.logo_dark_url?.trim()) || brand.value.logo_url?.trim() || '/brand/miabi-mark.svg')
+const brandLogo = computed(() => themedLogo(brand.value, theme.isDark))
 
 const email = ref('')
 const error = ref('')

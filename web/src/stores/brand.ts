@@ -4,6 +4,11 @@ import { authApi } from '@/api/auth'
 import type { Brand } from '@/api/types'
 import { i18n, label } from '@/i18n'
 
+// A dark background hides the coloured mark's navy nodes, so Miabi's own fallback turns white there.
+export function themedLogo(b: Brand, dark: boolean): string {
+  return (dark && b.logo_dark_url?.trim()) || b.logo_url?.trim() || (dark ? '/brand/miabi-mark-white.svg' : '/brand/miabi-mark.svg')
+}
+
 // The public auth status carries a brand only under a white_label licence.
 export const useBrandStore = defineStore('brand', () => {
   const brand = ref<Brand>({})

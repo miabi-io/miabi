@@ -4,7 +4,7 @@
     "apiReference": "Riferimento API",
     "build": "Build",
     "buildDate": "Data della build",
-    "capabilities": "Distribuisci applicazioni, gestisci domini e TLS, crea database, configura lo storage, monitora i servizi, gestisci i team e scala su più nodi, tutto da un’unica piattaforma.",
+    "capabilities": "Distribuisci da immagini o Git con pipeline, GitOps, distribuzioni canary e rollback istantaneo. Esegui database gestiti con backup, ottieni domini e TLS automaticamente e dai a ogni team il proprio spazio di lavoro con accesso basato sui ruoli, tutto su Docker, senza Kubernetes.",
     "commit": "Commit",
     "eco": {
       "goma": "Reverse proxy e terminazione TLS",
@@ -16,7 +16,7 @@
     },
     "ecosystem": "Ecosistema",
     "edition": "Edizione",
-    "intro": "Miabi è una PaaS open source e self-hosted per distribuire e gestire applicazioni containerizzate.",
+    "intro": "Miabi trasforma i server che scegli, in qualsiasi regione e con qualsiasi provider, nel tuo cloud: app, database e team, gestiti da un unico piano di controllo.",
     "licenseTitle": "Licenza e diritti",
     "link": {
       "documentation": "Documentazione",
@@ -26,7 +26,7 @@
     },
     "miabi": "Miabi",
     "resources": "Risorse",
-    "tagline": "La PaaS open source e self-hosted per rilasciare applicazioni, non infrastruttura.",
+    "tagline": "La piattaforma open source per costruire e gestire il tuo cloud.",
     "version": "Versione",
     "components": "Componenti",
     "componentsHint": "Parti di Miabi con un proprio versionamento.",

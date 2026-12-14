@@ -5,7 +5,7 @@ import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { safeNext } from '@/utils/safeNext'
 import { useThemeStore } from '@/stores/theme'
-import { useBrandStore } from '@/stores/brand'
+import { themedLogo, useBrandStore } from '@/stores/brand'
 import type { Brand } from '@/api/types'
 import AuthHero from './AuthHero.vue'
 import AuthOptionsMenu from '@/components/AuthOptionsMenu.vue'
@@ -66,7 +66,7 @@ const passkeyLoading = ref(false)
 const brand = ref<Brand>({})
 // Empty fields fall back to Miabi's own identity, so Community and an unbranded Enterprise look identical.
 const brandName = computed(() => brand.value.name?.trim() || 'Miabi')
-const brandLogo = computed(() => (theme.isDark && brand.value.logo_dark_url?.trim()) || brand.value.logo_url?.trim() || '/brand/miabi-mark.svg')
+const brandLogo = computed(() => themedLogo(brand.value, theme.isDark))
 const brandLinks = computed(() => brand.value.links ?? [])
 
 // Friendly messages for error codes handed back by the OAuth callback redirect.

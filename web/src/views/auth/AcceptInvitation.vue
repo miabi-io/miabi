@@ -11,7 +11,7 @@ import type { Brand, InvitationPreview } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
 import { useWorkspaceStore } from '@/stores/workspace'
 import { useThemeStore } from '@/stores/theme'
-import { useBrandStore } from '@/stores/brand'
+import { themedLogo, useBrandStore } from '@/stores/brand'
 import { savePendingInvite, pendingInvite, clearPendingInvite } from '@/utils/pendingInvite'
 
 const route = useRoute()
@@ -24,7 +24,7 @@ const brandStore = useBrandStore()
 
 const brand = ref<Brand>({})
 const brandName = computed(() => brand.value.name?.trim() || 'Miabi')
-const brandLogo = computed(() => (theme.isDark && brand.value.logo_dark_url?.trim()) || brand.value.logo_url?.trim() || '/brand/miabi-mark.svg')
+const brandLogo = computed(() => themedLogo(brand.value, theme.isDark))
 
 const token = ref('')
 const preview = ref<InvitationPreview | null>(null)
