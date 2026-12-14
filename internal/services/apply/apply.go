@@ -1690,25 +1690,7 @@ func (s *Service) ExportApplication(ctx context.Context, workspaceID uint, name 
 	out := declarative.NewResourceSet()
 	// A location the bundle would land in anyway is left out, so the export applies to another install.
 	defaultLocation := s.defaultLocation(workspaceID)
-	// Volumes first: the bundle reads top-down, and a mount reads better after the thing it mounts.
-	for _, mt := range app.Application.Mounts {
-		if mt.Volume == "" {
-			continue
-		}
-		if v, found := set.Get(string(declarative.KindVolume) + "/" + mt.Volume); found {
-			// A node name is specific to this install, so an export never carries one.
-			if v.Volume != nil {
-				v.Volume.Size = shortQuantity(v.Volume.Size)
-			}
-			if v.Volume != nil && v.Volume.Placement != nil {
-				v.Volume.Placement.Node = ""
-				if v.Volume.Location() == defaultLocation {
-					v.Volume.Placement = nil
-				}
-			}
-			out.Add(v)
-		}
-	}
+	withheld := exportMounted(set, out, app.Application, defaultLocation)
 	trimDefaults(app.Application, defaultLocation)
 	// Uids are per-install and would bind this document to a different resource elsewhere.
 	app.Metadata = declarative.Meta{Name: app.Metadata.Name, Annotations: app.Metadata.Annotations}
@@ -1716,24 +1698,65 @@ func (s *Service) ExportApplication(ctx context.Context, workspaceID uint, name 
 	if includeJobs {
 		exportJobs(set, out, name)
 	}
-	return declarative.Marshal(out)
+	bundle, err := declarative.Marshal(out)
+	if err != nil || len(withheld) == 0 {
+		return bundle, err
+	}
+	note := "# Sensitive configs are not exported, so declare them before applying this bundle: " + strings.Join(withheld, ", ") + "\n"
+	return append([]byte(note), bundle...), nil
 }
 
-// shortQuantity writes a byte count the way people write it ("1Gi"), using only units it divides exactly so a re-apply parses back the same size.
+// exportMounted adds what the app mounts, volumes before configs, and returns the sensitive configs it withholds.
+func exportMounted(set, out *declarative.ResourceSet, app *declarative.ApplicationSpec, defaultLocation string) []string {
+	// Volumes first: the bundle reads top-down, and a mount reads better after the thing it mounts.
+	for _, mt := range app.Mounts {
+		if mt.Volume == "" {
+			continue
+		}
+		if v, found := set.Get(string(declarative.KindVolume) + "/" + mt.Volume); found {
+			if v.Volume != nil {
+				v.Volume.Size = shortQuantity(v.Volume.Size)
+			}
+			// A node name is specific to this install, so an export never carries one.
+			if v.Volume != nil && v.Volume.Placement != nil {
+				v.Volume.Placement.Node = ""
+				if v.Volume.Location() == defaultLocation {
+					v.Volume.Placement = nil
+				}
+			}
+			v.Metadata.UID = ""
+			out.Add(v)
+		}
+	}
+	var withheld []string
+	for _, mt := range app.Mounts {
+		if mt.Config == "" {
+			continue
+		}
+		c, found := set.Get(string(declarative.KindConfig) + "/" + mt.Config)
+		if !found || c.Config == nil {
+			continue
+		}
+		// The snapshot holds no content for a sensitive config, and applying it empty would wipe its files.
+		if c.Config.Sensitive {
+			if !slices.Contains(withheld, mt.Config) {
+				withheld = append(withheld, mt.Config)
+			}
+			continue
+		}
+		c.Metadata.UID = ""
+		out.Add(c)
+	}
+	return withheld
+}
+
+// shortQuantity rewrites a snapshot's byte count; anything else (empty, "0", already "5Gi") is kept.
 func shortQuantity(v string) string {
 	n, err := strconv.ParseInt(v, 10, 64)
 	if err != nil || n <= 0 {
 		return v
 	}
-	for _, u := range []struct {
-		size   int64
-		suffix string
-	}{{1 << 30, "Gi"}, {1 << 20, "Mi"}, {1 << 10, "Ki"}} {
-		if n%u.size == 0 {
-			return strconv.FormatInt(n/u.size, 10) + u.suffix
-		}
-	}
-	return v
+	return declarative.FormatBytes(n)
 }
 
 // trimDefaults drops what an apply elsewhere would choose anyway, and the blocks that leaves empty.

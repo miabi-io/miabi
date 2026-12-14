@@ -56,3 +56,36 @@ func TestExportWritesShortMemory(t *testing.T) {
 		t.Fatalf("resources = %+v", spec.Resources)
 	}
 }
+
+func TestExportMountedAddsConfigsAndWithholdsSensitiveOnes(t *testing.T) {
+	set := declarative.NewResourceSet()
+	add := func(r declarative.Resource) { r.APIVersion = declarative.APIVersion; set.Add(r) }
+	add(declarative.Resource{Kind: declarative.KindVolume, Metadata: declarative.Meta{Name: "data", UID: "u1"}, Volume: &declarative.VolumeSpec{Size: "1073741824"}})
+	add(declarative.Resource{Kind: declarative.KindConfig, Metadata: declarative.Meta{Name: "banner", UID: "u2"}, Config: &declarative.ConfigSpec{Data: map[string]string{"motd": "hi"}}})
+	add(declarative.Resource{Kind: declarative.KindConfig, Metadata: declarative.Meta{Name: "tls", UID: "u3"}, Config: &declarative.ConfigSpec{Sensitive: true}})
+	add(declarative.Resource{Kind: declarative.KindConfig, Metadata: declarative.Meta{Name: "unused"}, Config: &declarative.ConfigSpec{}})
+	app := &declarative.ApplicationSpec{Mounts: []declarative.MountSpec{
+		{Volume: "data", Path: "/data"},
+		{Config: "banner", Path: "/etc/motd", Key: "motd"},
+		{Config: "banner", Path: "/etc/banner"},
+		{Config: "tls", Path: "/etc/tls"},
+	}}
+	out := declarative.NewResourceSet()
+	withheld := exportMounted(set, out, app, "")
+	var keys []string
+	for _, r := range out.All() {
+		keys = append(keys, r.Key())
+		if r.Metadata.UID != "" {
+			t.Errorf("%s keeps its uid", r.Key())
+		}
+	}
+	if len(keys) != 2 || keys[0] != "Volume/data" || keys[1] != "Config/banner" {
+		t.Fatalf("exported %v, want the volume then the config, once", keys)
+	}
+	if v, _ := out.Get("Volume/data"); v.Volume.Size != "1Gi" {
+		t.Errorf("size = %q", v.Volume.Size)
+	}
+	if len(withheld) != 1 || withheld[0] != "tls" {
+		t.Errorf("withheld = %v", withheld)
+	}
+}

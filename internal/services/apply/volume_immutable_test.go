@@ -57,7 +57,7 @@ func TestRefuseImmutableStillRefusesAMove(t *testing.T) {
 func TestRefuseImmutableAllowsAResize(t *testing.T) {
 	ch := declarative.Change{
 		Action: declarative.ActionUpdate, Kind: declarative.KindVolume, Name: "pgdata",
-		Fields: []declarative.FieldDiff{{Field: "size", From: "5368709120", To: "10737418240"}},
+		Fields: []declarative.FieldDiff{{Field: "size", From: "5Gi", To: "10Gi"}},
 	}
 	if err := refuseImmutable(ch); err != nil {
 		t.Fatalf("a resize must be allowed, got %v", err)

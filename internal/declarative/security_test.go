@@ -201,7 +201,7 @@ func TestDatabaseResourcesConvergeOnlyWhenStated(t *testing.T) {
 	for _, f := range dbFields(&d.DatabaseResourcesSpec{Memory: "2Gi", CPU: "0"}, live) {
 		got[f.Field] = f.To
 	}
-	if len(got) != 2 || got["resources.memory"] != "2147483648" || got["resources.cpu"] != "0" {
+	if len(got) != 2 || got["resources.memory"] != "2Gi" || got["resources.cpu"] != "0" {
 		t.Errorf("fields = %v, want memory raised and the CPU limit removed", got)
 	}
 	// A named size compares by name alone; the limits it carries are the instance's.
