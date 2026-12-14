@@ -1,7 +1,7 @@
 {
   "name": "Miabi",
   "short_name": "Miabi",
-  "description": "Open-source, self-hosted Platform-as-a-Service for Docker.",
+  "description": "The open-source platform for building and operating your own cloud.",
   "theme_color": "#9333ea",
   "background_color": "#0D1424",
   "display": "standalone",

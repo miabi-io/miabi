@@ -905,10 +905,14 @@ func (c *Config) Initialize(app *okapi.Okapi) error {
 		app.WithOpenAPIDocs(okapi.OpenAPI{
 			Title:       "Miabi API",
 			Version:     Version,
-			Description: "The open-source, self-hosted Platform-as-a-Service (PaaS) for Docker.",
+			Description: "The open-source platform for building and operating your own cloud.",
 			License: okapi.License{
 				Name: "AGPL-3.0-or-later",
 				URL:  "https://www.gnu.org/licenses/agpl-3.0.html",
+			},
+			Contact: okapi.Contact{
+				Name:  "Say Hello",
+				Email: "hello@miabi.io",
 			},
 			Servers:         apiServers,
 			SecuritySchemes: c.securitySchemes,
