@@ -41,27 +41,31 @@ func NewGitRepositoryHandler(svc *gitrepo.Service, auditLog *audit.Logger) *GitR
 }
 
 type CreateGitRepoRequest struct {
-	Body struct {
-		Name        string `json:"name" required:"true"` // desired unique slug handle
-		DisplayName string `json:"display_name"`         // free-text label (defaults to name)
-		URL         string `json:"url" required:"true"`
-		AuthType    string `json:"auth_type" enum:"public,token,ssh"`
-		Username    string `json:"username"`
-		// Secret is optional — leave blank for a public repository.
-		Secret string `json:"secret"`
-	} `json:"body"`
+	Body CreateGitRepoRequestBody `json:"body"`
+}
+
+type CreateGitRepoRequestBody struct {
+	Name        string `json:"name" required:"true"` // desired unique slug handle
+	DisplayName string `json:"display_name"`         // free-text label (defaults to name)
+	URL         string `json:"url" required:"true"`
+	AuthType    string `json:"auth_type" enum:"public,token,ssh"`
+	Username    string `json:"username"`
+	// Secret is optional — leave blank for a public repository.
+	Secret string `json:"secret"`
 }
 
 type UpdateGitRepoRequest struct {
-	Body struct {
-		// Accepted so whole-object PATCHes keep working; a different name is refused with 409, not ignored.
-		Name        string `json:"name"`
-		DisplayName string `json:"display_name"`
-		URL         string `json:"url"`
-		AuthType    string `json:"auth_type" enum:"public,token,ssh"`
-		Username    string `json:"username"`
-		Secret      string `json:"secret"`
-	} `json:"body"`
+	Body UpdateGitRepoRequestBody `json:"body"`
+}
+
+type UpdateGitRepoRequestBody struct {
+	// Accepted so whole-object PATCHes keep working; a different name is refused with 409, not ignored.
+	Name        string `json:"name"`
+	DisplayName string `json:"display_name"`
+	URL         string `json:"url"`
+	AuthType    string `json:"auth_type" enum:"public,token,ssh"`
+	Username    string `json:"username"`
+	Secret      string `json:"secret"`
 }
 
 func (h *GitRepositoryHandler) Create(c *okapi.Context, req *CreateGitRepoRequest) error {

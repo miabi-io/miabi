@@ -35,9 +35,14 @@ func NewAdminJobHandler(cron *cronpkg.Manager) *AdminJobHandler {
 	return &AdminJobHandler{cron: cron}
 }
 
+type AdminJobListRequest struct {
+	Page int `query:"page" default:"0" description:"Zero-based page index"`
+	Size int `query:"size" default:"20" description:"Page size; values outside 1-100 fall back to 20"`
+}
+
 // The cron snapshot is an unordered map, so sort for deterministic pagination.
-func (h *AdminJobHandler) List(c *okapi.Context) error {
-	page, size, offset := normalizePageParams(queryInt(c, "page", 0), queryInt(c, "size", 20))
+func (h *AdminJobHandler) List(c *okapi.Context, req *AdminJobListRequest) error {
+	page, size, offset := normalizePageParams(req.Page, req.Size)
 	if h.cron == nil {
 		return paginated(c, []cronpkg.JobStatus{}, 0, page, size)
 	}

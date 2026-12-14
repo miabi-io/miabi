@@ -36,10 +36,12 @@ import (
 )
 
 type RunBackupSetRequest struct {
-	Body struct {
-		Comment     string `json:"comment"`
-		Concurrency int    `json:"concurrency"`
-	} `json:"body"`
+	Body RunBackupSetRequestBody `json:"body"`
+}
+
+type RunBackupSetRequestBody struct {
+	Comment     string `json:"comment"`
+	Concurrency int    `json:"concurrency"`
 }
 
 // The capability rides along because a developer may not be able to read the backup settings.
@@ -47,6 +49,10 @@ type BackupSetsResponse struct {
 	Sets         []models.DatabaseBackupSet `json:"sets"`
 	S3Configured bool                       `json:"s3_configured"`
 	Entitled     bool                       `json:"entitled"`
+}
+
+type BackupDeleteResult struct {
+	Deleted bool `json:"deleted"`
 }
 
 // ListSets returns an instance's recovery points, newest first.
@@ -123,7 +129,7 @@ func (h *BackupHandler) DeleteSet(c *okapi.Context) error {
 		return c.AbortInternalServerError("failed to delete the backup set", err)
 	}
 	h.record(c, wsID, "database.backup_set_delete", set.ID)
-	return ok(c, okapi.M{"deleted": true})
+	return ok(c, BackupDeleteResult{Deleted: true})
 }
 
 // Same target as per-database backups, so a set is encrypted on exactly the same terms.
@@ -175,9 +181,11 @@ func (h *BackupHandler) DiscoverSets(c *okapi.Context) error {
 
 // AdoptSetRequest names the recovery point to pull into this workspace's history.
 type AdoptSetRequest struct {
-	Body struct {
-		Ref string `json:"ref" required:"true"`
-	} `json:"body"`
+	Body AdoptSetRequestBody `json:"body"`
+}
+
+type AdoptSetRequestBody struct {
+	Ref string `json:"ref" required:"true"`
 }
 
 // Creates rows only and touches no data.
@@ -208,13 +216,15 @@ func (h *BackupHandler) AdoptSet(c *okapi.Context, req *AdoptSetRequest) error {
 
 // RestoreSetRequest carries the restore method for a whole recovery point.
 type RestoreSetRequest struct {
-	Body struct {
-		Method string `json:"method" enum:"normal,force"`
-		// AllowVersionMismatch loads dumps taken from a newer engine anyway.
-		AllowVersionMismatch bool `json:"allow_version_mismatch"`
-		// AgeIdentity reads age-encrypted artifacts when the workspace stores no identity.
-		AgeIdentity string `json:"age_identity"`
-	} `json:"body"`
+	Body RestoreSetRequestBody `json:"body"`
+}
+
+type RestoreSetRequestBody struct {
+	Method string `json:"method" enum:"normal,force"`
+	// AllowVersionMismatch loads dumps taken from a newer engine anyway.
+	AllowVersionMismatch bool `json:"allow_version_mismatch"`
+	// AgeIdentity reads age-encrypted artifacts when the workspace stores no identity.
+	AgeIdentity string `json:"age_identity"`
 }
 
 // RestoreSet restores every database in a recovery point.
@@ -325,13 +335,15 @@ func (h *BackupHandler) RecoveryKit(c *okapi.Context) error {
 
 // SetScheduleRequest creates or replaces an instance's recovery-point schedule.
 type SetScheduleRequest struct {
-	Body struct {
-		Cron          string `json:"cron" required:"true"`
-		MaxSets       int    `json:"max_sets"`
-		RetentionDays int    `json:"retention_days"`
-		Concurrency   int    `json:"concurrency"`
-		Enabled       bool   `json:"enabled"`
-	} `json:"body"`
+	Body SetScheduleRequestBody `json:"body"`
+}
+
+type SetScheduleRequestBody struct {
+	Cron          string `json:"cron" required:"true"`
+	MaxSets       int    `json:"max_sets"`
+	RetentionDays int    `json:"retention_days"`
+	Concurrency   int    `json:"concurrency"`
+	Enabled       bool   `json:"enabled"`
 }
 
 // ListSetSchedules returns an instance's recovery-point schedules.
@@ -400,7 +412,7 @@ func (h *BackupHandler) DeleteSetSchedule(c *okapi.Context) error {
 		h.cron.UnregisterSet(sched.ID)
 	}
 	h.record(c, wsID, "database.backup_set_schedule_delete", sched.ID)
-	return ok(c, okapi.M{"deleted": true})
+	return ok(c, BackupDeleteResult{Deleted: true})
 }
 
 // Restores lists the instance's recent restores, so the console can show one still running.

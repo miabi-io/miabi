@@ -21,7 +21,6 @@ package handlers
 
 import (
 	"errors"
-	"strconv"
 	"time"
 
 	"github.com/jkaninda/okapi"
@@ -67,22 +66,20 @@ func (h *MonitoringHandler) AppMetrics(c *okapi.Context) error {
 	return ok(c, sample)
 }
 
-func (h *MonitoringHandler) AppMetricsHistory(c *okapi.Context) error {
+type MonitoringAppHistoryRequest struct {
+	Since string `query:"since" default:"1h" description:"Look-back window as a Go duration (e.g. 15m, 6h); invalid or non-positive values give 1h"`
+	Limit int    `query:"limit" default:"1000" description:"Samples to return, 1 to 5000; other values give 1000"`
+}
+
+func (h *MonitoringHandler) AppMetricsHistory(c *okapi.Context, req *MonitoringAppHistoryRequest) error {
 	appID, err := appIDParam(c)
 	if err != nil {
 		return c.AbortBadRequest("invalid app id")
 	}
-	window := time.Hour
-	if q := c.Query("since"); q != "" {
-		if d, err := time.ParseDuration(q); err == nil && d > 0 {
-			window = d
-		}
-	}
-	limit := 1000
-	if q := c.Query("limit"); q != "" {
-		if n, err := strconv.Atoi(q); err == nil && n > 0 && n <= 5000 {
-			limit = n
-		}
+	window := positiveDuration(req.Since, time.Hour)
+	limit := req.Limit
+	if limit <= 0 || limit > 5000 {
+		limit = 1000
 	}
 	samples, err := h.svc.History(middlewares.WorkspaceID(c), appID, time.Now().Add(-window), limit)
 	if err != nil {
@@ -99,12 +96,14 @@ func (h *MonitoringHandler) WorkspaceUsageLive(c *okapi.Context) error {
 	return ok(c, sample)
 }
 
-func (h *MonitoringHandler) WorkspaceUsageStream(c *okapi.Context) error {
+type MonitoringUsageStreamRequest struct {
+	Interval string `query:"interval" default:"3s" description:"Sample interval as a Go duration, clamped to 1s..30s; invalid values give 3s"`
+}
+
+func (h *MonitoringHandler) WorkspaceUsageStream(c *okapi.Context, req *MonitoringUsageStreamRequest) error {
 	interval := 3 * time.Second
-	if q := c.Query("interval"); q != "" {
-		if d, err := time.ParseDuration(q); err == nil {
-			interval = d
-		}
+	if d, err := time.ParseDuration(req.Interval); err == nil {
+		interval = d
 	}
 	if interval < time.Second {
 		interval = time.Second
@@ -117,19 +116,14 @@ func (h *MonitoringHandler) WorkspaceUsageStream(c *okapi.Context) error {
 	})
 }
 
-func (h *MonitoringHandler) WorkspaceUsageHistory(c *okapi.Context) error {
-	window := time.Hour
-	if q := c.Query("since"); q != "" {
-		if d, err := time.ParseDuration(q); err == nil && d > 0 {
-			window = d
-		}
-	}
-	bucket := time.Minute
-	if q := c.Query("bucket"); q != "" {
-		if d, err := time.ParseDuration(q); err == nil && d > 0 {
-			bucket = d
-		}
-	}
+type MonitoringUsageHistoryRequest struct {
+	Since  string `query:"since" default:"1h" description:"Look-back window as a Go duration (e.g. 15m, 6h); invalid or non-positive values give 1h"`
+	Bucket string `query:"bucket" default:"1m" description:"Aggregation bucket as a Go duration; invalid or non-positive values give 1m"`
+}
+
+func (h *MonitoringHandler) WorkspaceUsageHistory(c *okapi.Context, req *MonitoringUsageHistoryRequest) error {
+	window := positiveDuration(req.Since, time.Hour)
+	bucket := positiveDuration(req.Bucket, time.Minute)
 	points, err := h.svc.WorkspaceUsageHistory(middlewares.WorkspaceID(c), time.Now().Add(-window), bucket)
 	if err != nil {
 		return c.AbortInternalServerError("failed to read usage history", err)
@@ -150,4 +144,11 @@ func (h *MonitoringHandler) AppMetricsStream(c *okapi.Context) error {
 		return c.AbortWithError(409, err)
 	}
 	return err
+}
+
+func positiveDuration(raw string, def time.Duration) time.Duration {
+	if d, err := time.ParseDuration(raw); err == nil && d > 0 {
+		return d
+	}
+	return def
 }

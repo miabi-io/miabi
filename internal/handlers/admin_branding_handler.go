@@ -77,15 +77,17 @@ func (h *AdminBrandingHandler) Get(c *okapi.Context) error {
 
 // UpdateBrandingRequest is the admin form's body.
 type UpdateBrandingRequest struct {
-	Body struct {
-		Name         string          `json:"name"`
-		LogoURL      string          `json:"logo_url"`
-		LogoDarkURL  string          `json:"logo_dark_url"`
-		Accent       string          `json:"accent"`
-		AccentPolicy string          `json:"accent_policy"`
-		SigninNotice string          `json:"signin_notice"`
-		Links        []branding.Link `json:"links"`
-	} `json:"body"`
+	Body UpdateBrandingRequestBody `json:"body"`
+}
+
+type UpdateBrandingRequestBody struct {
+	Name         string          `json:"name"`
+	LogoURL      string          `json:"logo_url"`
+	LogoDarkURL  string          `json:"logo_dark_url"`
+	Accent       string          `json:"accent"`
+	AccentPolicy string          `json:"accent_policy"`
+	SigninNotice string          `json:"signin_notice"`
+	Links        []branding.Link `json:"links"`
 }
 
 // Update gates on Mutable, not Has, so an expired licence freezes branding rather than blanking the sign-in page.
@@ -168,8 +170,12 @@ func (h *AdminBrandingHandler) DeleteAsset(c *okapi.Context) error {
 	return ok(c, h.response(true))
 }
 
+type BrandingAssetRequest struct {
+	V string `query:"v" description:"Image version from the branding response; a matching version lets the image be cached for a year"`
+}
+
 // ServeAsset is public because the sign-in page has no session; gated on Has so expiry keeps it.
-func (h *AdminBrandingHandler) ServeAsset(c *okapi.Context) error {
+func (h *AdminBrandingHandler) ServeAsset(c *okapi.Context, req *BrandingAssetRequest) error {
 	slot, err := branding.ParseAssetSlot(c.Param("slot"))
 	if err != nil || !h.ee.Has(enterprise.FlagWhiteLabel) {
 		return c.AbortNotFound("image not found")
@@ -183,7 +189,7 @@ func (h *AdminBrandingHandler) ServeAsset(c *okapi.Context) error {
 	}
 	etag := `"` + a.SHA256 + `"`
 	c.SetHeader("ETag", etag)
-	c.SetHeader("Cache-Control", branding.AssetCacheControl(c.Query("v"), a.SHA256))
+	c.SetHeader("Cache-Control", branding.AssetCacheControl(req.V, a.SHA256))
 	c.SetHeader("X-Content-Type-Options", "nosniff")
 	// An SVG opened directly would run scripts on this origin; the sandbox stops that.
 	c.SetHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox")

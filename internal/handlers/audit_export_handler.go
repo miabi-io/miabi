@@ -44,32 +44,45 @@ func NewAuditExportHandler(repo *repositories.AuditLogRepository, ee enterprise.
 	return &AuditExportHandler{repo: repo, ee: ee}
 }
 
+type AuditExportRequest struct {
+	Format string `query:"format" default:"json" description:"csv for CSV; any other value gives a JSON array"`
+	From   string `query:"from" description:"Earliest event time, RFC 3339 or YYYY-MM-DD"`
+	To     string `query:"to" description:"Latest event time, RFC 3339 or YYYY-MM-DD (a date includes the whole day)"`
+}
+
+type AdminAuditExportRequest struct {
+	Format string `query:"format" default:"json" description:"csv for CSV; any other value gives a JSON array"`
+	From   string `query:"from" description:"Earliest event time, RFC 3339 or YYYY-MM-DD"`
+	To     string `query:"to" description:"Latest event time, RFC 3339 or YYYY-MM-DD (a date includes the whole day)"`
+	Search string `query:"search" description:"Matches action, target type or target ID"`
+	Action string `query:"action" description:"Only events with exactly this action"`
+}
+
 // AdminExport streams the platform-wide audit log (system admin).
-func (h *AuditExportHandler) AdminExport(c *okapi.Context) error {
+func (h *AuditExportHandler) AdminExport(c *okapi.Context, req *AdminAuditExportRequest) error {
 	if err := h.ee.Require(enterprise.FlagAuditExport); err != nil {
 		return entitlementAbort(c, err)
 	}
-	from, to := timeRange(c)
-	action, search := c.Query("action"), c.Query("search")
+	from, to := parseTimeParam(req.From, false), parseTimeParam(req.To, true)
 	fetch := func(offset, limit int) ([]models.AuditLog, error) {
-		rows, _, err := h.repo.FindAll(search, action, "asc", from, to, limit, offset)
+		rows, _, err := h.repo.FindAll(req.Search, req.Action, "asc", from, to, limit, offset)
 		return rows, err
 	}
-	return streamAudit(c, c.Query("format"), "audit-platform", fetch)
+	return streamAudit(c, req.Format, "audit-platform", fetch)
 }
 
 // WorkspaceExport streams a single workspace's audit log (workspace admin).
-func (h *AuditExportHandler) WorkspaceExport(c *okapi.Context) error {
+func (h *AuditExportHandler) WorkspaceExport(c *okapi.Context, req *AuditExportRequest) error {
 	if err := h.ee.Require(enterprise.FlagAuditExport); err != nil {
 		return entitlementAbort(c, err)
 	}
 	wsID := middlewares.WorkspaceID(c)
-	from, to := timeRange(c)
+	from, to := parseTimeParam(req.From, false), parseTimeParam(req.To, true)
 	fetch := func(offset, limit int) ([]models.AuditLog, error) {
 		rows, _, err := h.repo.ListByWorkspace(wsID, "asc", from, to, limit, offset)
 		return rows, err
 	}
-	return streamAudit(c, c.Query("format"), "audit-workspace", fetch)
+	return streamAudit(c, req.Format, "audit-workspace", fetch)
 }
 
 // Once streaming begins, a mid-stream DB error ends the output: the response is already committed.

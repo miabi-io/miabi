@@ -42,36 +42,42 @@ func NewDNSProviderHandler(svc *dnsprovider.Service, auditLog *audit.Logger) *DN
 }
 
 type ConnectDNSProviderRequest struct {
-	Body struct {
-		Name        string            `json:"name" required:"true"` // desired unique slug handle
-		DisplayName string            `json:"display_name"`         // free-text label (defaults to name)
-		Type        string            `json:"type" required:"true"`
-		Credentials map[string]string `json:"credentials"`
-		TestZone    string            `json:"test_zone,omitempty"`
-	} `json:"body"`
+	Body ConnectDNSProviderRequestBody `json:"body"`
+}
+
+type ConnectDNSProviderRequestBody struct {
+	Name        string            `json:"name" required:"true"` // desired unique slug handle
+	DisplayName string            `json:"display_name"`         // free-text label (defaults to name)
+	Type        string            `json:"type" required:"true"`
+	Credentials map[string]string `json:"credentials"`
+	TestZone    string            `json:"test_zone,omitempty"`
 }
 
 type UpdateDNSProviderRequest struct {
-	Body struct {
-		DisplayName *string           `json:"display_name,omitempty"`
-		Credentials map[string]string `json:"credentials,omitempty"`
-		TestZone    string            `json:"test_zone,omitempty"`
-	} `json:"body"`
+	Body UpdateDNSProviderRequestBody `json:"body"`
+}
+
+type UpdateDNSProviderRequestBody struct {
+	DisplayName *string           `json:"display_name,omitempty"`
+	Credentials map[string]string `json:"credentials,omitempty"`
+	TestZone    string            `json:"test_zone,omitempty"`
 }
 
 type TestDNSProviderRequest struct {
-	Body struct {
-		Zone string `json:"zone" required:"true"` // a domain on the provider to probe
-	} `json:"body"`
+	Body TestDNSProviderRequestBody `json:"body"`
 }
 
-type providerView struct {
+type TestDNSProviderRequestBody struct {
+	Zone string `json:"zone" required:"true"` // a domain on the provider to probe
+}
+
+type DNSProviderView struct {
 	*models.DNSProvider
 	CredentialsPublic map[string]string `json:"credentials_public"`
 }
 
-func (h *DNSProviderHandler) view(p *models.DNSProvider) providerView {
-	return providerView{DNSProvider: p, CredentialsPublic: h.svc.PublicCredentials(p)}
+func (h *DNSProviderHandler) view(p *models.DNSProvider) DNSProviderView {
+	return DNSProviderView{DNSProvider: p, CredentialsPublic: h.svc.PublicCredentials(p)}
 }
 
 func (h *DNSProviderHandler) List(c *okapi.Context) error {
@@ -79,7 +85,7 @@ func (h *DNSProviderHandler) List(c *okapi.Context) error {
 	if err != nil {
 		return c.AbortInternalServerError("failed to list DNS providers", err)
 	}
-	out := make([]providerView, 0, len(items))
+	out := make([]DNSProviderView, 0, len(items))
 	for i := range items {
 		out = append(out, h.view(&items[i]))
 	}

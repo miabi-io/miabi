@@ -53,46 +53,58 @@ func NewWorkspaceHandler(svc *workspace.Service, acct *account.Service, auditRep
 func (h *WorkspaceHandler) SetMailer(m *mailer.Service) { h.mailer = m }
 
 type CreateWorkspaceRequest struct {
-	Body struct {
-		// DisplayName is the free-text label; when omitted it defaults to the handle.
-		DisplayName string `json:"display_name"`
-		// Auto-derived from the display name when blank.
-		Name        string `json:"name"`
-		Description string `json:"description"`
-	} `json:"body"`
+	Body CreateWorkspaceRequestBody `json:"body"`
+}
+
+type CreateWorkspaceRequestBody struct {
+	// DisplayName is the free-text label; when omitted it defaults to the handle.
+	DisplayName string `json:"display_name"`
+	// Auto-derived from the display name when blank.
+	Name        string `json:"name"`
+	Description string `json:"description"`
 }
 
 type UpdateWorkspaceRequest struct {
-	Body struct {
-		// The unique handle is changed only via the rename endpoint.
-		DisplayName string `json:"display_name"`
-		Description string `json:"description"`
-	} `json:"body"`
+	Body UpdateWorkspaceRequestBody `json:"body"`
+}
+
+type UpdateWorkspaceRequestBody struct {
+	// The unique handle is changed only via the rename endpoint.
+	DisplayName string `json:"display_name"`
+	Description string `json:"description"`
 }
 
 type UpdateWorkspaceNameRequest struct {
-	Body struct {
-		Name string `json:"name" required:"true"`
-	} `json:"body"`
+	Body UpdateWorkspaceNameRequestBody `json:"body"`
+}
+
+type UpdateWorkspaceNameRequestBody struct {
+	Name string `json:"name" required:"true"`
 }
 
 type InviteRequest struct {
-	Body struct {
-		Email string `json:"email" required:"true" format:"email"`
-		Role  string `json:"role" required:"true" enum:"owner,admin,developer,viewer"`
-	} `json:"body"`
+	Body InviteRequestBody `json:"body"`
+}
+
+type InviteRequestBody struct {
+	Email string `json:"email" required:"true" format:"email"`
+	Role  string `json:"role" required:"true" enum:"owner,admin,developer,viewer"`
 }
 
 type UpdateMemberRoleRequest struct {
-	Body struct {
-		Role string `json:"role" required:"true" enum:"owner,admin,developer,viewer"`
-	} `json:"body"`
+	Body UpdateMemberRoleRequestBody `json:"body"`
+}
+
+type UpdateMemberRoleRequestBody struct {
+	Role string `json:"role" required:"true" enum:"owner,admin,developer,viewer"`
 }
 
 type AcceptInviteRequest struct {
-	Body struct {
-		Token string `json:"token" required:"true"`
-	} `json:"body"`
+	Body AcceptInviteRequestBody `json:"body"`
+}
+
+type AcceptInviteRequestBody struct {
+	Token string `json:"token" required:"true"`
 }
 
 type InvitationCreated struct {
@@ -382,15 +394,23 @@ func (h *WorkspaceHandler) AcceptMyInvitation(c *okapi.Context) error {
 	return ok(c, ws)
 }
 
+type WorkspaceAuditLogRequest struct {
+	Page  int    `query:"page" default:"0" description:"Zero-based page index"`
+	Size  int    `query:"size" default:"20" description:"Page size; values outside 1-100 fall back to 20"`
+	Order string `query:"order" default:"desc" description:"Sort by time: asc, or anything else for desc"`
+	From  string `query:"from" description:"Only entries at or after this time (RFC 3339 or YYYY-MM-DD); unparseable values are ignored"`
+	To    string `query:"to" description:"Only entries before this time (RFC 3339, or YYYY-MM-DD for the whole day); unparseable values are ignored"`
+}
+
 // AuditLog returns audit entries for the workspace, paginated (page/size).
-func (h *WorkspaceHandler) AuditLog(c *okapi.Context) error {
+func (h *WorkspaceHandler) AuditLog(c *okapi.Context, req *WorkspaceAuditLogRequest) error {
 	if err := h.ee.Require(enterprise.FlagAuditLog); err != nil {
 		return entitlementAbort(c, err)
 	}
 	wsID := middlewares.WorkspaceID(c)
-	page, size, offset := normalizePageParams(queryInt(c, "page", 0), queryInt(c, "size", 20))
-	from, to := timeRange(c)
-	entries, total, err := h.audit.ListByWorkspace(wsID, c.Query("order"), from, to, size, offset)
+	page, size, offset := normalizePageParams(req.Page, req.Size)
+	from, to := parseTimeParam(req.From, false), parseTimeParam(req.To, true)
+	entries, total, err := h.audit.ListByWorkspace(wsID, req.Order, from, to, size, offset)
 	if err != nil {
 		return c.AbortInternalServerError("failed to list audit log", err)
 	}

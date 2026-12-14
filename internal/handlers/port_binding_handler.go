@@ -40,18 +40,22 @@ func NewPortBindingHandler(svc *portbinding.Service, auditLog *audit.Logger) *Po
 }
 
 type RequestPortBindingRequest struct {
-	Body struct {
-		ApplicationID uint   `json:"application_id" required:"true"`
-		ContainerPort int    `json:"container_port" required:"true" min:"1" max:"65535"`
-		Protocol      string `json:"protocol" enum:"tcp,udp"`
-		HostPort      int    `json:"host_port" required:"true" min:"1" max:"65535"`
-	} `json:"body"`
+	Body RequestPortBindingRequestBody `json:"body"`
+}
+
+type RequestPortBindingRequestBody struct {
+	ApplicationID uint   `json:"application_id" required:"true"`
+	ContainerPort int    `json:"container_port" required:"true" min:"1" max:"65535"`
+	Protocol      string `json:"protocol" enum:"tcp,udp"`
+	HostPort      int    `json:"host_port" required:"true" min:"1" max:"65535"`
 }
 
 type ReviewPortBindingRequest struct {
-	Body struct {
-		Note string `json:"note"`
-	} `json:"body"`
+	Body ReviewPortBindingRequestBody `json:"body"`
+}
+
+type ReviewPortBindingRequestBody struct {
+	Note string `json:"note"`
 }
 
 func (h *PortBindingHandler) Request(c *okapi.Context, req *RequestPortBindingRequest) error {
@@ -67,28 +71,43 @@ func (h *PortBindingHandler) Request(c *okapi.Context, req *RequestPortBindingRe
 	return created(c, b)
 }
 
-func (h *PortBindingHandler) Suggest(c *okapi.Context) error {
+type PortBindingSuggestRequest struct {
+	ApplicationID uint   `query:"application_id" required:"true" description:"Application whose node is searched for a free port"`
+	Preferred     int    `query:"preferred" description:"Port to try first; outside the allowed range the scan starts at its lower bound"`
+	Protocol      string `query:"protocol" default:"tcp" description:"udp, or tcp for any other value"`
+}
+
+type PortBindingSuggestion struct {
+	HostPort int `json:"host_port"`
+}
+
+func (h *PortBindingHandler) Suggest(c *okapi.Context, req *PortBindingSuggestRequest) error {
 	wsID := middlewares.WorkspaceID(c)
-	appID, _ := strconv.Atoi(c.Query("application_id"))
-	if appID <= 0 {
+	if req.ApplicationID == 0 {
 		return c.AbortBadRequest("application_id is required")
 	}
-	preferred, _ := strconv.Atoi(c.Query("preferred"))
-	port, err := h.svc.SuggestHostPort(wsID, uint(appID), c.Query("protocol"), preferred)
+	port, err := h.svc.SuggestHostPort(wsID, req.ApplicationID, req.Protocol, req.Preferred)
 	if err != nil {
 		return h.mapErr(c, err)
 	}
 	if port == 0 {
 		return c.AbortWithError(409, errors.New("no free host port available in the allowed range"))
 	}
-	return ok(c, map[string]int{"host_port": port})
+	return ok(c, PortBindingSuggestion{HostPort: port})
 }
 
-func (h *PortBindingHandler) List(c *okapi.Context) error {
+type PortBindingListRequest struct {
+	ApplicationID uint `query:"application_id" description:"Only bindings of this application; omit or 0 for every binding in the workspace"`
+}
+
+type PortBindingAdminListRequest struct {
+	Status models.PortBindingStatus `query:"status" default:"pending" description:"Review state to list: pending, approved or rejected"`
+}
+
+func (h *PortBindingHandler) List(c *okapi.Context, req *PortBindingListRequest) error {
 	wsID := middlewares.WorkspaceID(c)
-	if appQ := c.Query("application_id"); appQ != "" {
-		appID, _ := strconv.Atoi(appQ)
-		list, err := h.svc.ListByApp(wsID, uint(appID))
+	if req.ApplicationID != 0 {
+		list, err := h.svc.ListByApp(wsID, req.ApplicationID)
 		if err != nil {
 			return c.AbortInternalServerError("failed to list port bindings", err)
 		}
@@ -114,8 +133,8 @@ func (h *PortBindingHandler) Cancel(c *okapi.Context) error {
 	return message(c, "port binding cancelled")
 }
 
-func (h *PortBindingHandler) AdminList(c *okapi.Context) error {
-	status := models.PortBindingStatus(c.Query("status"))
+func (h *PortBindingHandler) AdminList(c *okapi.Context, req *PortBindingAdminListRequest) error {
+	status := req.Status
 	if status == "" {
 		status = models.PortBindingPending
 	}

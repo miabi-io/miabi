@@ -48,15 +48,18 @@ func NewEventsHandler(ev *events.Service, bus *eventbus.Bus, apps *application.S
 	return &EventsHandler{events: ev, bus: bus, apps: apps, databases: dbs, monitoring: mon}
 }
 
+type ListEventsRequest struct {
+	Limit  int  `query:"limit" default:"50" description:"Events to return, 1 to 200; other values give 50"`
+	Before uint `query:"before" description:"Cursor: return events older than this event id"`
+}
+
 // List returns an application's events (newest first, cursor via ?before=).
-func (h *EventsHandler) List(c *okapi.Context) error {
+func (h *EventsHandler) List(c *okapi.Context, req *ListEventsRequest) error {
 	app, err := h.load(c)
 	if err != nil {
 		return c.AbortNotFound("application not found")
 	}
-	limit, _ := strconv.Atoi(c.Query("limit"))
-	before, _ := strconv.ParseUint(c.Query("before"), 10, 64)
-	list, err := h.events.List(app.ID, limit, uint(before))
+	list, err := h.events.List(app.ID, req.Limit, req.Before)
 	if err != nil {
 		return c.AbortInternalServerError("failed to list events", err)
 	}
@@ -64,14 +67,12 @@ func (h *EventsHandler) List(c *okapi.Context) error {
 }
 
 // DatabaseList returns a database instance's events (newest first, cursor via ?before=).
-func (h *EventsHandler) DatabaseList(c *okapi.Context) error {
+func (h *EventsHandler) DatabaseList(c *okapi.Context, req *ListEventsRequest) error {
 	inst, err := h.loadDatabase(c)
 	if err != nil {
 		return c.AbortNotFound("database instance not found")
 	}
-	limit, _ := strconv.Atoi(c.Query("limit"))
-	before, _ := strconv.ParseUint(c.Query("before"), 10, 64)
-	list, err := h.events.ListByDatabase(inst.ID, limit, uint(before))
+	list, err := h.events.ListByDatabase(inst.ID, req.Limit, req.Before)
 	if err != nil {
 		return c.AbortInternalServerError("failed to list events", err)
 	}
@@ -111,10 +112,17 @@ type WorkspaceEvent struct {
 	AppDisplayName string `json:"app_display_name"` // free-text label
 }
 
-func (h *EventsHandler) WorkspaceList(c *okapi.Context) error {
+type WorkspaceEventsRequest struct {
+	Page     int    `query:"page" default:"0" description:"Zero-based page index"`
+	Size     int    `query:"size" default:"20" description:"Page size; values outside 1-100 fall back to 20"`
+	Order    string `query:"order" default:"desc" description:"Sort by event id: asc, or anything else for desc"`
+	Severity string `query:"severity" description:"Only events of this severity (info, warning, error); empty for all"`
+}
+
+func (h *EventsHandler) WorkspaceList(c *okapi.Context, req *WorkspaceEventsRequest) error {
 	wsID := middlewares.WorkspaceID(c)
-	page, size, offset := normalizePageParams(queryInt(c, "page", 0), queryInt(c, "size", 20))
-	list, total, err := h.events.ListByWorkspace(wsID, c.Query("order"), c.Query("severity"), size, offset)
+	page, size, offset := normalizePageParams(req.Page, req.Size)
+	list, total, err := h.events.ListByWorkspace(wsID, req.Order, req.Severity, size, offset)
 	if err != nil {
 		return c.AbortInternalServerError("failed to list events", err)
 	}
@@ -198,14 +206,18 @@ func (h *EventsHandler) Stream(c *okapi.Context) error {
 	}
 }
 
+type LogsStreamRequest struct {
+	Follow bool   `query:"follow" default:"true" description:"Keep the stream open for new lines"`
+	Tail   string `query:"tail" default:"200" description:"Lines of history to send first: a number or all"`
+}
+
 // LogsStream streams the active container's runtime logs over SSE.
-func (h *EventsHandler) LogsStream(c *okapi.Context) error {
+func (h *EventsHandler) LogsStream(c *okapi.Context, req *LogsStreamRequest) error {
 	app, err := h.load(c)
 	if err != nil {
 		return c.AbortNotFound("application not found")
 	}
-	follow := c.Query("follow") != "false"
-	err = h.monitoring.StreamAppLogs(c.Request().Context(), app.WorkspaceID, app.ID, follow, c.Query("tail"), func(l docker.LogLine) error {
+	err = h.monitoring.StreamAppLogs(c.Request().Context(), app.WorkspaceID, app.ID, req.Follow, req.Tail, func(l docker.LogLine) error {
 		return c.SSESendJSON(l)
 	})
 	if errors.Is(err, monitoring.ErrNoActiveContainer) {

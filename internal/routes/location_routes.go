@@ -23,9 +23,11 @@ import (
 	"net/http"
 
 	"github.com/jkaninda/okapi"
+	"github.com/miabi-io/miabi/internal/dto"
 	"github.com/miabi-io/miabi/internal/handlers"
 	"github.com/miabi-io/miabi/internal/middlewares"
 	"github.com/miabi-io/miabi/internal/models"
+	"github.com/miabi-io/miabi/internal/services/placement"
 )
 
 func (r *Router) locationRoutes() []okapi.RouteDefinition {
@@ -42,14 +44,17 @@ func (r *Router) locationRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.location.List,
 			Summary:     "List the locations this workspace can place resources in",
+			Response:    &dto.Response[placement.LocationSet]{},
 		},
 		{
 			Method:      http.MethodGet,
 			Path:        "/{workspace}/location-nodes",
 			Group:       ws,
 			Middlewares: scoped(models.WorkspaceRoleViewer),
-			Handler:     r.h.location.Nodes,
-			Summary:     "List the nodes of a location (query: location; empty = where a create would land)",
+			Handler:     okapi.H(r.h.location.Nodes),
+			Summary:     "List the nodes of a location",
+			Request:     &handlers.LocationNodesRequest{},
+			Response:    &dto.Response[[]placement.Node]{},
 		},
 		{
 			Method:      http.MethodPut,
@@ -59,6 +64,7 @@ func (r *Router) locationRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.location.SetDefault),
 			Summary:     "Set the location new resources land in when none is named",
 			Request:     &handlers.SetDefaultLocationRequest{},
+			Response:    &dto.Response[placement.LocationSet]{},
 		},
 	}
 }

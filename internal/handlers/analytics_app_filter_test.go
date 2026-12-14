@@ -45,7 +45,7 @@ func TestAnalyticsAppFilterAcceptsIDUIDOrName(t *testing.T) {
 	h := &AnalyticsHandler{apps: fakeAppRefs{"gitea": 110, uid: 110}}
 	app := okapi.New()
 	app.Get("/analytics", func(c *okapi.Context) error {
-		id, err := h.appFilterParam(c)
+		id, err := h.appFilterParam(c, c.Query("app"))
 		if err != nil {
 			return c.AbortNotFound("application not found")
 		}

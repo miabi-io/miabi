@@ -96,13 +96,15 @@ func (h *AdminSettingHandler) AuthAccess(c *okapi.Context) error {
 }
 
 type UpdateSettingsRequest struct {
-	Body struct {
-		Settings []struct {
-			Key   string `json:"key" required:"true"`
-			Value string `json:"value"`
-			Type  string `json:"type" enum:"string,int,bool,json"`
-		} `json:"settings" required:"true"`
-	} `json:"body"`
+	Body UpdateSettingsRequestBody `json:"body"`
+}
+
+type UpdateSettingsRequestBody struct {
+	Settings []struct {
+		Key   string `json:"key" required:"true"`
+		Value string `json:"value"`
+		Type  string `json:"type" enum:"string,int,bool,json"`
+	} `json:"settings" required:"true"`
 }
 
 // List returns all non-reserved settings.

@@ -40,14 +40,16 @@ func NewEnvironmentHandler(svc *environment.Service, auditLog *audit.Logger) *En
 }
 
 type EnvironmentRequest struct {
-	Body struct {
-		Name              string `json:"name" required:"true"`
-		DisplayName       string `json:"display_name"`
-		Description       string `json:"description"`
-		Rank              int    `json:"rank"`
-		RequiredApprovals int    `json:"required_approvals"`
-		GitSourceID       *uint  `json:"git_source_id"`
-	} `json:"body"`
+	Body EnvironmentRequestBody `json:"body"`
+}
+
+type EnvironmentRequestBody struct {
+	Name              string `json:"name" required:"true"`
+	DisplayName       string `json:"display_name"`
+	Description       string `json:"description"`
+	Rank              int    `json:"rank"`
+	RequiredApprovals int    `json:"required_approvals"`
+	GitSourceID       *uint  `json:"git_source_id"`
 }
 
 func (h *EnvironmentHandler) toInput(req *EnvironmentRequest) environment.Input {

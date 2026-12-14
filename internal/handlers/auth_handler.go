@@ -106,28 +106,32 @@ func NewAuthHandler(a *auth.Service, users *repositories.UserRepository, session
 func (h *AuthHandler) SetUserSettings(s *usersettings.Service) { h.userSettings = s }
 
 type LoginRequest struct {
-	Body struct {
-		// Username is the login handle — a username or an email address.
-		Username      string `json:"username" required:"true"`
-		Password      string `json:"password" required:"true"`
-		TwoFactorCode string `json:"two_factor_code"`
-	} `json:"body"`
+	Body LoginRequestBody `json:"body"`
+}
+
+type LoginRequestBody struct {
+	// Username is the login handle — a username or an email address.
+	Username      string `json:"username" required:"true"`
+	Password      string `json:"password" required:"true"`
+	TwoFactorCode string `json:"two_factor_code"`
 }
 
 // Takes credentials in the body: the token is never issued off an ambient session.
 type LoginTokenRequest struct {
-	Body struct {
-		Username      string `json:"username" required:"true"`
-		Password      string `json:"password" required:"true"`
-		TwoFactorCode string `json:"two_factor_code"`
-		// Switches to the loopback flow; must be a loopback URI, and State is echoed as the CLI's CSRF check.
-		RedirectURI string `json:"redirect_uri"`
-		State       string `json:"state"`
-		// admin and "*" are rejected; empty defaults to read/write/deploy.
-		Scopes []string `json:"scopes"`
-		// ExpiresInHours optionally overrides the default lifetime, capped server-side.
-		ExpiresInHours *int `json:"expires_in_hours"`
-	} `json:"body"`
+	Body LoginTokenRequestBody `json:"body"`
+}
+
+type LoginTokenRequestBody struct {
+	Username      string `json:"username" required:"true"`
+	Password      string `json:"password" required:"true"`
+	TwoFactorCode string `json:"two_factor_code"`
+	// Switches to the loopback flow; must be a loopback URI, and State is echoed as the CLI's CSRF check.
+	RedirectURI string `json:"redirect_uri"`
+	State       string `json:"state"`
+	// admin and "*" are rejected; empty defaults to read/write/deploy.
+	Scopes []string `json:"scopes"`
+	// ExpiresInHours optionally overrides the default lifetime, capped server-side.
+	ExpiresInHours *int `json:"expires_in_hours"`
 }
 
 type LoginTokenResponse struct {
@@ -152,31 +156,39 @@ func tokenPayload(t *logintoken.Token) LoginTokenResponse {
 }
 
 type ForgotPasswordRequest struct {
-	Body struct {
-		Email string `json:"email" required:"true" format:"email"`
-	} `json:"body"`
+	Body ForgotPasswordRequestBody `json:"body"`
+}
+
+type ForgotPasswordRequestBody struct {
+	Email string `json:"email" required:"true" format:"email"`
 }
 
 type ResetPasswordRequest struct {
-	Body struct {
-		Token    string `json:"token" required:"true"`
-		Password string `json:"password" required:"true" minLength:"12"`
-	} `json:"body"`
+	Body ResetPasswordRequestBody `json:"body"`
+}
+
+type ResetPasswordRequestBody struct {
+	Token    string `json:"token" required:"true"`
+	Password string `json:"password" required:"true" minLength:"12"`
 }
 
 type ChangePasswordRequest struct {
-	Body struct {
-		CurrentPassword string `json:"current_password" required:"true"`
-		NewPassword     string `json:"new_password" required:"true" minLength:"12"`
-	} `json:"body"`
+	Body ChangePasswordRequestBody `json:"body"`
+}
+
+type ChangePasswordRequestBody struct {
+	CurrentPassword string `json:"current_password" required:"true"`
+	NewPassword     string `json:"new_password" required:"true" minLength:"12"`
 }
 
 // UpdateProfileRequest carries the editable fields of a user's own profile.
 type UpdateProfileRequest struct {
-	Body struct {
-		Name     string `json:"name" required:"true" minLength:"1" maxLength:"100"`
-		Username string `json:"username"`
-	} `json:"body"`
+	Body UpdateProfileRequestBody `json:"body"`
+}
+
+type UpdateProfileRequestBody struct {
+	Name     string `json:"name" required:"true" minLength:"1" maxLength:"100"`
+	Username string `json:"username"`
 }
 
 type SessionInfo struct {
@@ -241,22 +253,28 @@ type RecoveryCodesResponse struct {
 }
 
 type Verify2FARequest struct {
-	Body struct {
-		Code string `json:"code" required:"true" minLength:"6" maxLength:"6"`
-	} `json:"body"`
+	Body Verify2FARequestBody `json:"body"`
+}
+
+type Verify2FARequestBody struct {
+	Code string `json:"code" required:"true" minLength:"6" maxLength:"6"`
 }
 
 // Accepts a TOTP or a recovery code, so the field is not length-constrained.
 type Disable2FARequest struct {
-	Body struct {
-		Code string `json:"code" required:"true"`
-	} `json:"body"`
+	Body Disable2FARequestBody `json:"body"`
+}
+
+type Disable2FARequestBody struct {
+	Code string `json:"code" required:"true"`
 }
 
 type RegenerateCodesRequest struct {
-	Body struct {
-		Code string `json:"code" required:"true" minLength:"6" maxLength:"6"`
-	} `json:"body"`
+	Body RegenerateCodesRequestBody `json:"body"`
+}
+
+type RegenerateCodesRequestBody struct {
+	Code string `json:"code" required:"true" minLength:"6" maxLength:"6"`
 }
 
 type AuthStatus struct {
@@ -388,10 +406,12 @@ func (h *AuthHandler) Login(c *okapi.Context, req *LoginRequest) error {
 }
 
 type CompletePasswordResetRequest struct {
-	Body struct {
-		ResetToken  string `json:"reset_token" required:"true"`
-		NewPassword string `json:"new_password" required:"true" minLength:"12"`
-	} `json:"body"`
+	Body CompletePasswordResetRequestBody `json:"body"`
+}
+
+type CompletePasswordResetRequestBody struct {
+	ResetToken  string `json:"reset_token" required:"true"`
+	NewPassword string `json:"new_password" required:"true" minLength:"12"`
 }
 
 func (h *AuthHandler) CompletePasswordReset(c *okapi.Context, req *CompletePasswordResetRequest) error {
@@ -462,12 +482,14 @@ func (h *AuthHandler) LoginToken(c *okapi.Context, req *LoginTokenRequest) error
 
 // AuthorizeCLIRequest asks to sign `miabi login` in with the browser's current session.
 type AuthorizeCLIRequest struct {
-	Body struct {
-		// RedirectURI is the CLI's loopback callback; State is echoed back as its CSRF check.
-		RedirectURI string   `json:"redirect_uri" required:"true"`
-		State       string   `json:"state"`
-		Scopes      []string `json:"scopes"`
-	} `json:"body"`
+	Body AuthorizeCLIRequestBody `json:"body"`
+}
+
+type AuthorizeCLIRequestBody struct {
+	// RedirectURI is the CLI's loopback callback; State is echoed back as its CSRF check.
+	RedirectURI string   `json:"redirect_uri" required:"true"`
+	State       string   `json:"state"`
+	Scopes      []string `json:"scopes"`
 }
 
 // Session-only: an API key must not be able to mint itself more tokens.
@@ -538,9 +560,11 @@ func redirectVia(redirectURI string) string {
 
 // The OAuth callback stashes the token in Redis and redirects with the reference, never the token.
 type ClaimLoginTokenRequest struct {
-	Body struct {
-		Handoff string `json:"handoff" required:"true"`
-	} `json:"body"`
+	Body ClaimLoginTokenRequestBody `json:"body"`
+}
+
+type ClaimLoginTokenRequestBody struct {
+	Handoff string `json:"handoff" required:"true"`
 }
 
 // Public because the one-time reference is the credential, but rate-limited like other auth endpoints.
@@ -625,13 +649,15 @@ func (h *AuthHandler) Me(c *okapi.Context) error {
 }
 
 type UpdatePreferencesRequest struct {
-	Body struct {
-		Theme       *string `json:"theme,omitempty"`
-		Timezone    *string `json:"timezone,omitempty" format:"timezone" minLength:"1" example:"Africa/Kinshasa" description:"IANA time zone name"`
-		Accent      *string `json:"accent,omitempty"`
-		Locale      *string `json:"locale,omitempty" example:"fr" description:"Display language code, or auto to follow each browser"`
-		LandingView *string `json:"landing_view,omitempty"`
-	} `json:"body"`
+	Body UpdatePreferencesRequestBody `json:"body"`
+}
+
+type UpdatePreferencesRequestBody struct {
+	Theme       *string `json:"theme,omitempty"`
+	Timezone    *string `json:"timezone,omitempty" format:"timezone" minLength:"1" example:"Africa/Kinshasa" description:"IANA time zone name"`
+	Accent      *string `json:"accent,omitempty"`
+	Locale      *string `json:"locale,omitempty" example:"fr" description:"Display language code, or auto to follow each browser"`
+	LandingView *string `json:"landing_view,omitempty"`
 }
 
 // UpdatePreferences saves the caller's console preferences.
@@ -658,9 +684,15 @@ func (h *AuthHandler) UpdatePreferences(c *okapi.Context, req *UpdatePreferences
 }
 
 type SetDefaultWorkspaceRequest struct {
-	Body struct {
-		WorkspaceID *uint `json:"workspace_id"`
-	} `json:"body"`
+	Body SetDefaultWorkspaceRequestBody `json:"body"`
+}
+
+type SetDefaultWorkspaceRequestBody struct {
+	WorkspaceID *uint `json:"workspace_id"`
+}
+
+type DefaultWorkspaceResponse struct {
+	WorkspaceID *uint `json:"workspace_id"`
 }
 
 // SetDefaultWorkspace records the caller's landing workspace.
@@ -682,7 +714,7 @@ func (h *AuthHandler) SetDefaultWorkspace(c *okapi.Context, req *SetDefaultWorks
 	if err != nil {
 		return c.AbortInternalServerError("failed to resolve the default workspace", err)
 	}
-	out := SetDefaultWorkspaceRequest{}.Body
+	out := DefaultWorkspaceResponse{}
 	if ws != nil {
 		id := ws.ID
 		out.WorkspaceID = &id

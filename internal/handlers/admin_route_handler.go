@@ -62,14 +62,22 @@ type AdminRoute struct {
 	CreatedAt     time.Time           `json:"created_at"`
 }
 
-func (h *AdminRouteHandler) List(c *okapi.Context) error {
-	page, size, offset := normalizePageParams(queryInt(c, "page", 0), queryInt(c, "size", 20))
+type AdminListRoutesRequest struct {
+	Search    string `query:"search" description:"Filter routes by name or host"`
+	Status    string `query:"status" description:"Gateway sync status: pending, live, offline or error"`
+	Workspace int    `query:"workspace" description:"Only routes of this workspace ID"`
+	Page      int    `query:"page" default:"0" description:"Zero-based page index"`
+	Size      int    `query:"size" default:"20" description:"Page size; values outside 1-100 fall back to 20"`
+}
+
+func (h *AdminRouteHandler) List(c *okapi.Context, req *AdminListRoutesRequest) error {
+	page, size, offset := normalizePageParams(req.Page, req.Size)
 	var wsFilter *uint
-	if v := queryInt(c, "workspace", 0); v > 0 {
-		w := uint(v)
+	if req.Workspace > 0 {
+		w := uint(req.Workspace)
 		wsFilter = &w
 	}
-	routes, total, err := h.routes.ListPagedAll(c.Query("search"), c.Query("status"), wsFilter, size, offset)
+	routes, total, err := h.routes.ListPagedAll(req.Search, req.Status, wsFilter, size, offset)
 	if err != nil {
 		return c.AbortInternalServerError("failed to list routes", err)
 	}

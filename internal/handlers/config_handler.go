@@ -23,6 +23,7 @@ import (
 	"errors"
 	"sort"
 	"strconv"
+	"strings"
 
 	"github.com/jkaninda/okapi"
 	"github.com/miabi-io/miabi/internal/middlewares"
@@ -42,41 +43,45 @@ func NewConfigHandler(svc *config.Service, auditLog *audit.Logger) *ConfigHandle
 }
 
 type CreateConfigRequest struct {
-	Body struct {
-		Name        string            `json:"name" required:"true"`
-		DisplayName string            `json:"display_name"`
-		Description string            `json:"description"`
-		Data        map[string]string `json:"data" required:"true"`
-		Mode        string            `json:"mode"`
-		Sensitive   bool              `json:"sensitive"`
-		Delimiters  []string          `json:"delimiters"`
-	} `json:"body"`
+	Body CreateConfigRequestBody `json:"body"`
+}
+
+type CreateConfigRequestBody struct {
+	Name        string            `json:"name" required:"true"`
+	DisplayName string            `json:"display_name"`
+	Description string            `json:"description"`
+	Data        map[string]string `json:"data" required:"true"`
+	Mode        string            `json:"mode"`
+	Sensitive   bool              `json:"sensitive"`
+	Delimiters  []string          `json:"delimiters"`
 }
 
 type UpdateConfigRequest struct {
-	Body struct {
-		// Omitting Data keeps the stored files; sending it replaces them wholesale.
-		Data        map[string]string `json:"data"`
-		DisplayName string            `json:"display_name"`
-		Description string            `json:"description"`
-		Mode        string            `json:"mode"`
-		Delimiters  []string          `json:"delimiters"`
-	} `json:"body"`
+	Body UpdateConfigRequestBody `json:"body"`
+}
+
+type UpdateConfigRequestBody struct {
+	// Omitting Data keeps the stored files; sending it replaces them wholesale.
+	Data        map[string]string `json:"data"`
+	DisplayName string            `json:"display_name"`
+	Description string            `json:"description"`
+	Mode        string            `json:"mode"`
+	Delimiters  []string          `json:"delimiters"`
 }
 
 // Never content, always file keys and sizes so the UI can render without a reveal.
-type configView struct {
+type ConfigView struct {
 	*models.Config
 	Keys  []string       `json:"keys"`
 	Sizes map[string]int `json:"sizes"`
 }
 
-func (h *ConfigHandler) view(cfg *models.Config) (*configView, error) {
+func (h *ConfigHandler) view(cfg *models.Config) (*ConfigView, error) {
 	data, err := h.svc.Data(cfg)
 	if err != nil {
 		return nil, err
 	}
-	v := &configView{Config: cfg, Keys: make([]string, 0, len(data)), Sizes: map[string]int{}}
+	v := &ConfigView{Config: cfg, Keys: make([]string, 0, len(data)), Sizes: map[string]int{}}
 	for k, content := range data {
 		v.Keys = append(v.Keys, k)
 		v.Sizes[k] = len(content)
@@ -85,13 +90,33 @@ func (h *ConfigHandler) view(cfg *models.Config) (*configView, error) {
 	return v, nil
 }
 
-func (h *ConfigHandler) List(c *okapi.Context) error {
-	page, size, offset := normalizePageParams(queryInt(c, "page", 0), queryInt(c, "size", 20))
-	configs, total, err := h.svc.ListPaged(middlewares.WorkspaceID(c), c.Query("search"), queryBool(c, "managed"), size, offset)
+type ConfigListRequest struct {
+	Search  string `query:"search" description:"Case-insensitive substring match on name or description"`
+	Managed string `query:"managed" description:"true for platform-managed configs only, false for user configs only; absent or any other value means no filter"`
+	Page    int    `query:"page" default:"0" description:"Zero-based page index"`
+	Size    int    `query:"size" default:"20" description:"Page size; values outside 1-100 fall back to 20"`
+}
+
+// Unknown values mean no filter, so a typo cannot silently narrow the list.
+func managedFilter(v string) *bool {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "true":
+		b := true
+		return &b
+	case "false":
+		b := false
+		return &b
+	}
+	return nil
+}
+
+func (h *ConfigHandler) List(c *okapi.Context, req *ConfigListRequest) error {
+	page, size, offset := normalizePageParams(req.Page, req.Size)
+	configs, total, err := h.svc.ListPaged(middlewares.WorkspaceID(c), req.Search, managedFilter(req.Managed), size, offset)
 	if err != nil {
 		return c.AbortInternalServerError("failed to list configs", err)
 	}
-	views := make([]*configView, 0, len(configs))
+	views := make([]*ConfigView, 0, len(configs))
 	for i := range configs {
 		v, verr := h.view(&configs[i])
 		if verr != nil {
@@ -150,6 +175,10 @@ func (h *ConfigHandler) Update(c *okapi.Context, req *UpdateConfigRequest) error
 	return ok(c, v)
 }
 
+type ConfigRevealResponse struct {
+	Data map[string]string `json:"data"`
+}
+
 // Audited, and gated on app:admin like a secret reveal.
 func (h *ConfigHandler) Reveal(c *okapi.Context) error {
 	wsID := middlewares.WorkspaceID(c)
@@ -162,7 +191,12 @@ func (h *ConfigHandler) Reveal(c *okapi.Context) error {
 		return c.AbortInternalServerError("failed to decrypt config", err)
 	}
 	h.record(c, wsID, "config.reveal", cfg.ID)
-	return ok(c, map[string]any{"data": data})
+	return ok(c, ConfigRevealResponse{Data: data})
+}
+
+type ConfigUsageApp struct {
+	ID   uint   `json:"id"`
+	Name string `json:"name"`
 }
 
 func (h *ConfigHandler) Usage(c *okapi.Context) error {
@@ -170,9 +204,9 @@ func (h *ConfigHandler) Usage(c *okapi.Context) error {
 	if err != nil {
 		return h.mapErr(c, err)
 	}
-	out := make([]map[string]any, 0, len(apps))
+	out := make([]ConfigUsageApp, 0, len(apps))
 	for i := range apps {
-		out = append(out, map[string]any{"id": apps[i].ID, "name": apps[i].Name})
+		out = append(out, ConfigUsageApp{ID: apps[i].ID, Name: apps[i].Name})
 	}
 	return ok(c, out)
 }

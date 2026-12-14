@@ -47,40 +47,50 @@ type PasskeyBegin struct {
 
 // PasskeyLoginRequest answers a sign-in ceremony with the browser's assertion.
 type PasskeyLoginRequest struct {
-	Body struct {
-		Token      string          `json:"token" required:"true" maxLength:"64"`
-		Credential json.RawMessage `json:"credential"`
-	} `json:"body"`
+	Body PasskeyLoginRequestBody `json:"body"`
+}
+
+type PasskeyLoginRequestBody struct {
+	Token      string          `json:"token" required:"true" maxLength:"64"`
+	Credential json.RawMessage `json:"credential"`
 }
 
 type PasskeyRegisterBeginRequest struct {
-	Body struct {
-		Password      string `json:"password" required:"true"`
-		TwoFactorCode string `json:"two_factor_code,omitempty" maxLength:"64"`
-	} `json:"body"`
+	Body PasskeyRegisterBeginRequestBody `json:"body"`
+}
+
+type PasskeyRegisterBeginRequestBody struct {
+	Password      string `json:"password" required:"true"`
+	TwoFactorCode string `json:"two_factor_code,omitempty" maxLength:"64"`
 }
 
 // PasskeyRegisterRequest answers a registration ceremony with the new credential.
 type PasskeyRegisterRequest struct {
-	Body struct {
-		Token      string          `json:"token" required:"true" maxLength:"64"`
-		Name       string          `json:"name,omitempty" maxLength:"64"`
-		Credential json.RawMessage `json:"credential"`
-	} `json:"body"`
+	Body PasskeyRegisterRequestBody `json:"body"`
+}
+
+type PasskeyRegisterRequestBody struct {
+	Token      string          `json:"token" required:"true" maxLength:"64"`
+	Name       string          `json:"name,omitempty" maxLength:"64"`
+	Credential json.RawMessage `json:"credential"`
 }
 
 // PasskeyRenameRequest relabels a passkey.
 type PasskeyRenameRequest struct {
-	Body struct {
-		Name string `json:"name" required:"true" minLength:"1" maxLength:"64"`
-	} `json:"body"`
+	Body PasskeyRenameRequestBody `json:"body"`
+}
+
+type PasskeyRenameRequestBody struct {
+	Name string `json:"name" required:"true" minLength:"1" maxLength:"64"`
 }
 
 // PasskeyRemoveRequest confirms the password before a passkey is removed.
 type PasskeyRemoveRequest struct {
-	Body struct {
-		Password string `json:"password" required:"true"`
-	} `json:"body"`
+	Body PasskeyRemoveRequestBody `json:"body"`
+}
+
+type PasskeyRemoveRequestBody struct {
+	Password string `json:"password" required:"true"`
 }
 
 var errPasskeyNeedsPassword = errors.New("passkeys are available to accounts that sign in with a password")

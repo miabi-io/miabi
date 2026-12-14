@@ -87,10 +87,12 @@ func (h *ElevationHandler) State(c *okapi.Context) error { return ok(c, h.state(
 
 // ElevateRequest carries the second factor: a TOTP code or a recovery code.
 type ElevateRequest struct {
-	Body struct {
-		Factor string `json:"factor" enum:"totp"`
-		Code   string `json:"code" required:"true" maxLength:"64"`
-	} `json:"body"`
+	Body ElevateRequestBody `json:"body"`
+}
+
+type ElevateRequestBody struct {
+	Factor string `json:"factor" enum:"totp"`
+	Code   string `json:"code" required:"true" maxLength:"64"`
 }
 
 // Elevate unlocks the admin console for this session. Every attempt is audited.

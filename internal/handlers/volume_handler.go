@@ -63,21 +63,23 @@ func NewVolumeHandler(svc *storage.Service, users *repositories.UserRepository, 
 
 // VolumeCreateRequest is the body for creating a managed volume.
 type VolumeCreateRequest struct {
-	Body struct {
-		Name string `json:"name" required:"true"`
-		// Location is where the volume lives; empty uses the workspace's default location.
-		Location string `json:"location"`
-		// ServerID pins a node; platform admins only.
-		ServerID uint `json:"server_id"`
-		// Node pins a node by its fixed name; fixed once created.
-		Node   string `json:"node"`
-		SizeMB int    `json:"size_mb"` // declared capacity in MB (0 = unspecified)
-		// "host" is privileged-only; DriverOpts are encrypted at rest and never returned.
-		Driver     string            `json:"driver" enum:"local,nfs,cifs,host"`
-		DriverOpts map[string]string `json:"driver_opts"`
-		// Empty takes the workspace plan's default, then the node's.
-		StorageClass string `json:"storage_class"`
-	} `json:"body"`
+	Body VolumeCreateRequestBody `json:"body"`
+}
+
+type VolumeCreateRequestBody struct {
+	Name string `json:"name" required:"true"`
+	// Location is where the volume lives; empty uses the workspace's default location.
+	Location string `json:"location"`
+	// ServerID pins a node; platform admins only.
+	ServerID uint `json:"server_id"`
+	// Node pins a node by its fixed name; fixed once created.
+	Node   string `json:"node"`
+	SizeMB int    `json:"size_mb"` // declared capacity in MB (0 = unspecified)
+	// "host" is privileged-only; DriverOpts are encrypted at rest and never returned.
+	Driver     string            `json:"driver" enum:"local,nfs,cifs,host"`
+	DriverOpts map[string]string `json:"driver_opts"`
+	// Empty takes the workspace plan's default, then the node's.
+	StorageClass string `json:"storage_class"`
 }
 
 func (h *VolumeHandler) Create(c *okapi.Context, req *VolumeCreateRequest) error {
@@ -175,9 +177,11 @@ func (h *VolumeHandler) Delete(c *okapi.Context) error {
 
 // VolumeExpandRequest raises a volume's declared capacity.
 type VolumeExpandRequest struct {
-	Body struct {
-		SizeMB int `json:"size_mb" required:"true" min:"1"`
-	} `json:"body"`
+	Body VolumeExpandRequestBody `json:"body"`
+}
+
+type VolumeExpandRequestBody struct {
+	SizeMB int `json:"size_mb" required:"true" min:"1"`
 }
 
 // A volume without a size is uncapped; giving it one would be a limit, not an expansion.
@@ -222,6 +226,10 @@ func (h *VolumeHandler) ListFiles(c *okapi.Context) error {
 	return ok(c, files)
 }
 
+type VolumeFileUploaded struct {
+	Path string `json:"path"`
+}
+
 // UploadFile lands an uploaded file into a volume (multipart: file, path).
 func (h *VolumeHandler) UploadFile(c *okapi.Context) error {
 	v, err := h.load(c)
@@ -242,16 +250,20 @@ func (h *VolumeHandler) UploadFile(c *okapi.Context) error {
 		return c.AbortInternalServerError("failed to upload file", err)
 	}
 	h.record(c, v.WorkspaceID, "volume.upload_file", v.ID)
-	return created(c, map[string]any{"path": dest})
+	return created(c, VolumeFileUploaded{Path: dest})
 }
 
-// DownloadFile streams a single file out of a volume (query: path).
-func (h *VolumeHandler) DownloadFile(c *okapi.Context) error {
+type VolumeFilePathRequest struct {
+	Path string `query:"path" description:"File path inside the volume"`
+}
+
+// DownloadFile streams a single file out of a volume.
+func (h *VolumeHandler) DownloadFile(c *okapi.Context, req *VolumeFilePathRequest) error {
 	v, err := h.load(c)
 	if err != nil {
 		return c.AbortNotFound("volume not found")
 	}
-	rel := c.Query("path")
+	rel := req.Path
 	rc, size, err := h.svc.DownloadFile(c.Request().Context(), v, rel)
 	if err != nil {
 		if errors.Is(err, storage.ErrFileNotFound) {
@@ -269,13 +281,13 @@ func (h *VolumeHandler) DownloadFile(c *okapi.Context) error {
 	return nil
 }
 
-// DeleteFile removes a file or directory from a volume (query: path).
-func (h *VolumeHandler) DeleteFile(c *okapi.Context) error {
+// DeleteFile removes a file or directory from a volume.
+func (h *VolumeHandler) DeleteFile(c *okapi.Context, req *VolumeFilePathRequest) error {
 	v, err := h.load(c)
 	if err != nil {
 		return c.AbortNotFound("volume not found")
 	}
-	if err := h.svc.DeleteFile(c.Request().Context(), v, c.Query("path")); err != nil {
+	if err := h.svc.DeleteFile(c.Request().Context(), v, req.Path); err != nil {
 		if errors.Is(err, storage.ErrFileNotFound) {
 			return c.AbortNotFound("file not found")
 		}
@@ -307,12 +319,16 @@ type StorageClassOption struct {
 	Shared      bool   `json:"shared"`
 }
 
-func (h *VolumeHandler) StorageClasses(c *okapi.Context) error {
+type StorageClassesRequest struct {
+	Location string `query:"location" description:"Location to list classes for; empty means where a create naming none would land"`
+}
+
+func (h *VolumeHandler) StorageClasses(c *okapi.Context, req *StorageClassesRequest) error {
 	if h.classes == nil {
 		return ok(c, []StorageClassOption{})
 	}
 	wsID := middlewares.WorkspaceID(c)
-	placed, err := h.placer.place(c, placement.Request{Location: c.Query("location")})
+	placed, err := h.placer.place(c, placement.Request{Location: req.Location})
 	if err != nil {
 		if a := placementAbort(c, err); a != nil {
 			return a

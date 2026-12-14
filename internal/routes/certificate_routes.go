@@ -23,6 +23,7 @@ import (
 	"net/http"
 
 	"github.com/jkaninda/okapi"
+	"github.com/miabi-io/miabi/internal/dto"
 	"github.com/miabi-io/miabi/internal/handlers"
 	"github.com/miabi-io/miabi/internal/middlewares"
 	"github.com/miabi-io/miabi/internal/models"
@@ -41,26 +42,32 @@ func (r *Router) certificateRoutes() []okapi.RouteDefinition {
 			Path:        base,
 			Group:       g,
 			Middlewares: scoped(models.WorkspaceRoleViewer),
-			Handler:     r.h.certificate.List,
+			Handler:     okapi.H(r.h.certificate.List),
 			Summary:     "List certificates (metadata; ?host= filters by SAN match)",
+			Request:     &handlers.CertificateListRequest{},
+			Response:    &dto.Response[[]models.Certificate]{},
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        base,
-			Group:       g,
-			Middlewares: scoped(models.WorkspaceRoleDeveloper),
-			Handler:     okapi.H(r.h.certificate.Import),
-			Summary:     "Import a certificate (parsed + validated)",
-			Request:     &handlers.ImportCertificateRequest{},
+			Method:        http.MethodPost,
+			Path:          base,
+			Group:         g,
+			Middlewares:   scoped(models.WorkspaceRoleDeveloper),
+			Handler:       okapi.H(r.h.certificate.Import),
+			Summary:       "Import a certificate (parsed + validated)",
+			Request:       &handlers.ImportCertificateRequest{},
+			Response:      &dto.Response[models.Certificate]{},
+			DefaultStatus: http.StatusCreated,
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        base + "/issue",
-			Group:       g,
-			Middlewares: scoped(models.WorkspaceRoleDeveloper),
-			Handler:     okapi.H(r.h.certificate.Issue),
-			Summary:     "Issue a managed certificate via ACME DNS-01",
-			Request:     &handlers.IssueCertificateRequest{},
+			Method:        http.MethodPost,
+			Path:          base + "/issue",
+			Group:         g,
+			Middlewares:   scoped(models.WorkspaceRoleDeveloper),
+			Handler:       okapi.H(r.h.certificate.Issue),
+			Summary:       "Issue a managed certificate via ACME DNS-01",
+			Request:       &handlers.IssueCertificateRequest{},
+			Response:      &dto.Response[models.Certificate]{},
+			DefaultStatus: http.StatusCreated,
 		},
 		{
 			Method:      http.MethodGet,
@@ -69,6 +76,7 @@ func (r *Router) certificateRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.certificate.Get,
 			Summary:     "Get a certificate (metadata)",
+			Response:    &dto.Response[models.Certificate]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -77,6 +85,7 @@ func (r *Router) certificateRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleDeveloper),
 			Handler:     r.h.certificate.Reissue,
 			Summary:     "Retry or renew a managed certificate through its domain's DNS provider",
+			Response:    &dto.Response[models.Certificate]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -85,6 +94,7 @@ func (r *Router) certificateRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.certificate.Usage,
 			Summary:     "List routes referencing a certificate",
+			Response:    &dto.Response[[]handlers.CertificateUsageRoute]{},
 		},
 		{
 			Method:      http.MethodPut,
@@ -94,6 +104,7 @@ func (r *Router) certificateRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.certificate.Replace),
 			Summary:     "Replace a certificate (renewal)",
 			Request:     &handlers.ReplaceCertificateRequest{},
+			Response:    &dto.Response[models.Certificate]{},
 		},
 		{
 			Method:      http.MethodDelete,
@@ -102,6 +113,7 @@ func (r *Router) certificateRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleDeveloper),
 			Handler:     r.h.certificate.Delete,
 			Summary:     "Delete a certificate",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 	}
 }

@@ -44,11 +44,13 @@ func NewVersioningHandler(svc *versioning.Service, pipelines *pipeline.Service, 
 
 // Attaches to the bound application's repository, or the pipeline's own otherwise.
 type CreateVersionPolicyRequest struct {
-	Body struct {
-		// Pipeline is the pipeline's id, uid or name.
-		Pipeline string              `json:"pipeline" required:"true"`
-		Settings versioning.Settings `json:"settings"`
-	} `json:"body"`
+	Body CreateVersionPolicyRequestBody `json:"body"`
+}
+
+type CreateVersionPolicyRequestBody struct {
+	// Pipeline is the pipeline's id, uid or name.
+	Pipeline string              `json:"pipeline" required:"true"`
+	Settings versioning.Settings `json:"settings"`
 }
 
 type UpdateVersionPolicyRequest struct {
@@ -56,21 +58,25 @@ type UpdateVersionPolicyRequest struct {
 }
 
 type SwitchSeriesRequest struct {
-	Body struct {
-		// Series is the version line to release on next, e.g. 2.x.x or 1.4.x.
-		Series string `json:"series" required:"true"`
-	} `json:"body"`
+	Body SwitchSeriesRequestBody `json:"body"`
+}
+
+type SwitchSeriesRequestBody struct {
+	// Series is the version line to release on next, e.g. 2.x.x or 1.4.x.
+	Series string `json:"series" required:"true"`
 }
 
 // PreviewVersionsRequest previews unsaved settings, on top of an existing policy's history when given.
 type PreviewVersionsRequest struct {
-	Body struct {
-		Policy   string              `json:"policy"`
-		Pipeline string              `json:"pipeline"`
-		Branch   string              `json:"branch"`
-		Count    int                 `json:"count"`
-		Settings versioning.Settings `json:"settings"`
-	} `json:"body"`
+	Body PreviewVersionsRequestBody `json:"body"`
+}
+
+type PreviewVersionsRequestBody struct {
+	Policy   string              `json:"policy"`
+	Pipeline string              `json:"pipeline"`
+	Branch   string              `json:"branch"`
+	Count    int                 `json:"count"`
+	Settings versioning.Settings `json:"settings"`
 }
 
 // maxPreview caps how many upcoming versions a preview lists.
@@ -149,8 +155,18 @@ func (h *VersioningHandler) SwitchSeries(c *okapi.Context, req *SwitchSeriesRequ
 	return ok(c, p)
 }
 
-func (h *VersioningHandler) Allocations(c *okapi.Context) error {
-	page, size, offset := normalizePageParams(queryInt(c, "page", 0), queryInt(c, "size", 20))
+type VersionAllocationsRequest struct {
+	Page int `query:"page" default:"0" description:"Zero-based page number"`
+	Size int `query:"size" default:"20" description:"Page size; values outside 1-100 fall back to 20"`
+}
+
+type VersionPreviewRequest struct {
+	Branch string `query:"branch" description:"Branch whose builds to preview; empty previews release-branch builds"`
+	Count  int    `query:"count" default:"5" description:"How many upcoming versions to list; values below 1 give 5, capped at 20"`
+}
+
+func (h *VersioningHandler) Allocations(c *okapi.Context, req *VersionAllocationsRequest) error {
+	page, size, offset := normalizePageParams(req.Page, req.Size)
 	out, total, err := h.svc.Allocations(middlewares.WorkspaceID(c), c.Param("policyID"), size, offset)
 	if err != nil {
 		return h.mapErr(c, err)
@@ -158,8 +174,8 @@ func (h *VersioningHandler) Allocations(c *okapi.Context) error {
 	return paginated(c, out, total, page, size)
 }
 
-func (h *VersioningHandler) Preview(c *okapi.Context) error {
-	plans, err := h.svc.Preview(middlewares.WorkspaceID(c), c.Param("policyID"), c.Query("branch"), previewCount(queryInt(c, "count", 5)))
+func (h *VersioningHandler) Preview(c *okapi.Context, req *VersionPreviewRequest) error {
+	plans, err := h.svc.Preview(middlewares.WorkspaceID(c), c.Param("policyID"), req.Branch, previewCount(req.Count))
 	if err != nil {
 		return h.mapErr(c, err)
 	}

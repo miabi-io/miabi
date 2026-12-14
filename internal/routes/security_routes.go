@@ -67,6 +67,7 @@ func (r *Router) securityRoutes() []okapi.RouteDefinition {
 			Middlewares: unlock,
 			Handler:     r.h.elevation.Lock,
 			Summary:     "Lock the admin console again",
+			Response:    &dto.Response[handlers.ElevationState]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -75,6 +76,7 @@ func (r *Router) securityRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.security.Status,
 			Summary:     "Security Center entitlement and kill-switch state",
+			Response:    &dto.Response[handlers.SecurityStatus]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -83,6 +85,7 @@ func (r *Router) securityRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.security.Overview,
 			Summary:     "Security posture and the last 24 hours of decisions",
+			Response:    &dto.Response[handlers.SecurityOverview]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -91,6 +94,7 @@ func (r *Router) securityRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.security.ListPolicies,
 			Summary:     "List security policies",
+			Response:    &dto.Response[[]models.SecurityPolicy]{},
 		},
 		{
 			Method:      http.MethodPut,
@@ -100,6 +104,7 @@ func (r *Router) securityRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.security.SavePolicy),
 			Request:     &handlers.SavePolicyRequest{},
 			Summary:     "Create or replace the policy for a kind at a scope (Enterprise)",
+			Response:    &dto.Response[models.SecurityPolicy]{},
 		},
 		{
 			Method:      http.MethodDelete,
@@ -108,6 +113,7 @@ func (r *Router) securityRoutes() []okapi.RouteDefinition {
 			Middlewares: sensitive,
 			Handler:     r.h.security.DeletePolicy,
 			Summary:     "Delete a security policy",
+			Response:    &dto.Response[handlers.SecurityPolicyDeleted]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -117,22 +123,27 @@ func (r *Router) securityRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.security.RevokePorts),
 			Request:     &handlers.RevokePortsRequest{},
 			Summary:     "Revoke every approved host port (Enterprise; dry_run lists them)",
+			Response:    &dto.Response[handlers.SecurityPortsRevokeResult]{},
 		},
 		{
 			Method:      http.MethodGet,
 			Path:        "/events",
 			Group:       g,
 			Middlewares: admin,
-			Handler:     r.h.security.Events,
-			Summary:     "List policy decisions",
+			Handler:     okapi.H(r.h.security.Events),
+			Summary:     "List policy decisions, newest first",
+			Request:     &handlers.SecurityEventsRequest{},
+			Response:    &dto.Response[[]models.SecurityEvent]{},
 		},
 		{
 			Method:      http.MethodGet,
 			Path:        "/events/export",
 			Group:       g,
 			Middlewares: admin,
-			Handler:     r.h.security.ExportEvents,
+			Handler:     okapi.H(r.h.security.ExportEvents),
 			Summary:     "Export policy decisions as CSV",
+			Request:     &handlers.SecurityEventsExportRequest{},
+			Options:     []okapi.RouteOption{okapi.DocResponseDescription(200, "CSV file download (text/csv): one row per policy decision")},
 		},
 		{
 			Method:      http.MethodGet,

@@ -23,6 +23,7 @@ import (
 	"net/http"
 
 	"github.com/jkaninda/okapi"
+	"github.com/miabi-io/miabi/internal/dto"
 	"github.com/miabi-io/miabi/internal/handlers"
 	"github.com/miabi-io/miabi/internal/middlewares"
 	"github.com/miabi-io/miabi/internal/models"
@@ -44,15 +45,18 @@ func (r *Router) runnerRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.runner.List,
 			Summary:     "List the workspace's runners",
+			Response:    &dto.Response[[]models.Runner]{},
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        base,
-			Group:       g,
-			Middlewares: scoped(models.WorkspaceRoleAdmin),
-			Handler:     okapi.H(r.h.runner.Create),
-			Summary:     "Register a runner (returns a one-time registration token)",
-			Request:     &handlers.RunnerRequest{},
+			Method:        http.MethodPost,
+			Path:          base,
+			Group:         g,
+			Middlewares:   scoped(models.WorkspaceRoleAdmin),
+			Handler:       okapi.H(r.h.runner.Create),
+			Summary:       "Register a runner (returns a one-time registration token)",
+			Request:       &handlers.RunnerRequest{},
+			Response:      &dto.Response[handlers.RunnerCreateResponse]{},
+			DefaultStatus: http.StatusCreated,
 		},
 		{
 			Method:      http.MethodGet,
@@ -61,6 +65,7 @@ func (r *Router) runnerRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.runner.StatusEvents,
 			Summary:     "Stream the workspace's runners connecting and disconnecting (SSE)",
+			Options:     []okapi.RouteOption{okapi.DocResponseDescription(200, "Server-sent events stream: a snapshot event with the workspace's runners, then a status event (models.Runner) on each connect or disconnect")},
 		},
 		{
 			Method:      http.MethodGet,
@@ -69,6 +74,7 @@ func (r *Router) runnerRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.runner.ListShared,
 			Summary:     "List the platform-shared runners (read-only)",
+			Response:    &dto.Response[[]models.Runner]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -77,6 +83,7 @@ func (r *Router) runnerRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.runner.Get,
 			Summary:     "Get a runner",
+			Response:    &dto.Response[models.Runner]{},
 		},
 		{
 			Method:      http.MethodPut,
@@ -86,6 +93,7 @@ func (r *Router) runnerRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.runner.Update),
 			Summary:     "Update a runner (labels, concurrency, name)",
 			Request:     &handlers.RunnerRequest{},
+			Response:    &dto.Response[models.Runner]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -95,6 +103,7 @@ func (r *Router) runnerRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.runner.Cordon),
 			Summary:     "Cordon or uncordon a runner (hold out of scheduling)",
 			Request:     &handlers.RunnerCordonRequest{},
+			Response:    &dto.Response[models.Runner]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -103,6 +112,7 @@ func (r *Router) runnerRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleAdmin),
 			Handler:     r.h.runner.RegenerateToken,
 			Summary:     "Regenerate a runner's registration token",
+			Response:    &dto.Response[handlers.RunnerTokenResponse]{},
 		},
 		{
 			Method:      http.MethodDelete,
@@ -111,6 +121,7 @@ func (r *Router) runnerRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleAdmin),
 			Handler:     r.h.runner.Delete,
 			Summary:     "Delete a runner",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 	}
 }
@@ -125,6 +136,7 @@ func (r *Router) runnerGatewayRoutes() []okapi.RouteDefinition {
 			Handler:     r.h.runnerGateway.Connect,
 			Tags:        []string{"Runners"},
 			Summary:     "Runner tunnel (WebSocket; token-authenticated)",
+			Options:     []okapi.RouteOption{okapi.DocResponseDescription(101, "Switching Protocols: WebSocket tunnel for the runner, held open until it disconnects; the registration token goes in the Authorization bearer header or the token query parameter")},
 		},
 	}
 }
@@ -141,15 +153,18 @@ func (r *Router) adminRunnerRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.adminRunner.List,
 			Summary:     "List platform-shared runners",
+			Response:    &dto.Response[[]models.Runner]{},
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        "",
-			Group:       g,
-			Middlewares: admin,
-			Handler:     okapi.H(r.h.adminRunner.Create),
-			Summary:     "Register a shared runner (returns a one-time token)",
-			Request:     &handlers.RunnerRequest{},
+			Method:        http.MethodPost,
+			Path:          "",
+			Group:         g,
+			Middlewares:   admin,
+			Handler:       okapi.H(r.h.adminRunner.Create),
+			Summary:       "Register a shared runner (returns a one-time token)",
+			Request:       &handlers.RunnerRequest{},
+			Response:      &dto.Response[handlers.RunnerCreateResponse]{},
+			DefaultStatus: http.StatusCreated,
 		},
 		{
 			Method:      http.MethodGet,
@@ -158,6 +173,7 @@ func (r *Router) adminRunnerRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.adminRunner.StatusEvents,
 			Summary:     "Stream the shared runners connecting and disconnecting (SSE)",
+			Options:     []okapi.RouteOption{okapi.DocResponseDescription(200, "Server-sent events stream: a snapshot event with the shared runners, then a status event (models.Runner) on each connect or disconnect")},
 		},
 		{
 			Method:      http.MethodGet,
@@ -166,6 +182,7 @@ func (r *Router) adminRunnerRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.adminRunner.Get,
 			Summary:     "Get a shared runner",
+			Response:    &dto.Response[models.Runner]{},
 		},
 		{
 			Method:      http.MethodPut,
@@ -175,6 +192,7 @@ func (r *Router) adminRunnerRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.adminRunner.Update),
 			Summary:     "Update a shared runner",
 			Request:     &handlers.RunnerRequest{},
+			Response:    &dto.Response[models.Runner]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -184,6 +202,7 @@ func (r *Router) adminRunnerRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.adminRunner.Cordon),
 			Summary:     "Cordon or uncordon a shared runner",
 			Request:     &handlers.RunnerCordonRequest{},
+			Response:    &dto.Response[models.Runner]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -192,6 +211,7 @@ func (r *Router) adminRunnerRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.adminRunner.RegenerateToken,
 			Summary:     "Regenerate a shared runner's registration token",
+			Response:    &dto.Response[handlers.RunnerTokenResponse]{},
 		},
 		{
 			Method:      http.MethodDelete,
@@ -200,6 +220,7 @@ func (r *Router) adminRunnerRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.adminRunner.Delete,
 			Summary:     "Delete a shared runner",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 	}
 }

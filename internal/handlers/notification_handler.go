@@ -40,28 +40,32 @@ func NewNotificationHandler(svc *notify.Service, auditLog *audit.Logger) *Notifi
 }
 
 type CreateChannelRequest struct {
-	Body struct {
-		Type    string   `json:"type" required:"true" enum:"telegram,slack,discord"`
-		Name    string   `json:"name" required:"true"`
-		Events  []string `json:"events" required:"true" minItems:"1"`
-		Enabled bool     `json:"enabled"`
-		// Telegram.
-		BotToken string `json:"bot_token"`
-		ChatID   string `json:"chat_id"`
-		// Slack / Discord.
-		WebhookURL string `json:"webhook_url"`
-	} `json:"body"`
+	Body CreateChannelRequestBody `json:"body"`
+}
+
+type CreateChannelRequestBody struct {
+	Type    string   `json:"type" required:"true" enum:"telegram,slack,discord"`
+	Name    string   `json:"name" required:"true"`
+	Events  []string `json:"events" required:"true" minItems:"1"`
+	Enabled bool     `json:"enabled"`
+	// Telegram.
+	BotToken string `json:"bot_token"`
+	ChatID   string `json:"chat_id"`
+	// Slack / Discord.
+	WebhookURL string `json:"webhook_url"`
 }
 
 type UpdateChannelRequest struct {
-	Body struct {
-		Name       string   `json:"name"`
-		Events     []string `json:"events"`
-		Enabled    bool     `json:"enabled"`
-		BotToken   string   `json:"bot_token"`
-		ChatID     string   `json:"chat_id"`
-		WebhookURL string   `json:"webhook_url"`
-	} `json:"body"`
+	Body UpdateChannelRequestBody `json:"body"`
+}
+
+type UpdateChannelRequestBody struct {
+	Name       string   `json:"name"`
+	Events     []string `json:"events"`
+	Enabled    bool     `json:"enabled"`
+	BotToken   string   `json:"bot_token"`
+	ChatID     string   `json:"chat_id"`
+	WebhookURL string   `json:"webhook_url"`
 }
 
 func (h *NotificationHandler) List(c *okapi.Context) error {

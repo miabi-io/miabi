@@ -47,14 +47,16 @@ func NewSIEMAdminHandler(repo *repositories.SIEMConfigRepository, streamer *siem
 }
 
 type SIEMConfigRequest struct {
-	Body struct {
-		Name       string `json:"name" required:"true"`
-		Sink       string `json:"sink" required:"true" enum:"syslog,webhook"`
-		Endpoint   string `json:"endpoint" required:"true"`
-		Format     string `json:"format" enum:"json,cef"`
-		AuthHeader string `json:"auth_header"` // webhook Authorization value; write-only
-		Enabled    *bool  `json:"enabled"`
-	} `json:"body"`
+	Body SIEMConfigRequestBody `json:"body"`
+}
+
+type SIEMConfigRequestBody struct {
+	Name       string `json:"name" required:"true"`
+	Sink       string `json:"sink" required:"true" enum:"syslog,webhook"`
+	Endpoint   string `json:"endpoint" required:"true"`
+	Format     string `json:"format" enum:"json,cef"`
+	AuthHeader string `json:"auth_header"` // webhook Authorization value; write-only
+	Enabled    *bool  `json:"enabled"`
 }
 
 func (h *SIEMAdminHandler) List(c *okapi.Context) error {

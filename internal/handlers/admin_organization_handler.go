@@ -46,7 +46,7 @@ func NewAdminOrganizationHandler(svc *organization.Service, users *repositories.
 	return &AdminOrganizationHandler{svc: svc, users: users, clusters: clusters, workspaces: workspaces, ee: ee, audit: auditLog}
 }
 
-type organizationView struct {
+type AdminOrganizationView struct {
 	*models.Organization
 	Clusters   []clusterRef   `json:"clusters"`
 	Workspaces []workspaceRef `json:"workspaces"`
@@ -83,7 +83,7 @@ func (h *AdminOrganizationHandler) Get(c *okapi.Context) error {
 	if err != nil {
 		return c.AbortNotFound("organization not found")
 	}
-	view := organizationView{Organization: org, Clusters: []clusterRef{}, Workspaces: []workspaceRef{}}
+	view := AdminOrganizationView{Organization: org, Clusters: []clusterRef{}, Workspaces: []workspaceRef{}}
 	if h.clusters != nil {
 		list, err := h.clusters.ListByOrganization(org.ID)
 		if err != nil {
@@ -116,16 +116,18 @@ func (h *AdminOrganizationHandler) Get(c *okapi.Context) error {
 }
 
 type AdminCreateOrganizationRequest struct {
-	Body struct {
-		Name                           string  `json:"name" maxLength:"32"`
-		DisplayName                    string  `json:"display_name" required:"true" maxLength:"120"`
-		OwnerUserID                    uint    `json:"owner_user_id"`
-		MaxWorkspaces                  *int    `json:"max_workspaces" min:"-1"`
-		MaxWorkspacesPerUser           *int    `json:"max_workspaces_per_user" min:"-1"`
-		MaxWorkspaceMembershipsPerUser *int    `json:"max_workspace_memberships_per_user" min:"-1"`
-		MaxWorkspacesPerOwner          *int    `json:"max_workspaces_per_owner" min:"-1"`
-		WorkspaceCreation              *string `json:"workspace_creation" enum:"anyone,except_invited,admins_only"`
-	} `json:"body"`
+	Body AdminCreateOrganizationRequestBody `json:"body"`
+}
+
+type AdminCreateOrganizationRequestBody struct {
+	Name                           string  `json:"name" maxLength:"32"`
+	DisplayName                    string  `json:"display_name" required:"true" maxLength:"120"`
+	OwnerUserID                    uint    `json:"owner_user_id"`
+	MaxWorkspaces                  *int    `json:"max_workspaces" min:"-1"`
+	MaxWorkspacesPerUser           *int    `json:"max_workspaces_per_user" min:"-1"`
+	MaxWorkspaceMembershipsPerUser *int    `json:"max_workspace_memberships_per_user" min:"-1"`
+	MaxWorkspacesPerOwner          *int    `json:"max_workspaces_per_owner" min:"-1"`
+	WorkspaceCreation              *string `json:"workspace_creation" enum:"anyone,except_invited,admins_only"`
 }
 
 // Create is the entitled action; Community keeps its single default org.
@@ -161,23 +163,25 @@ func (h *AdminOrganizationHandler) Create(c *okapi.Context, req *AdminCreateOrga
 }
 
 type AdminUpdateOrganizationRequest struct {
-	Body struct {
-		DisplayName   *string `json:"display_name" maxLength:"120"`
-		OwnerUserID   *uint   `json:"owner_user_id"`
-		MaxWorkspaces *int    `json:"max_workspaces" min:"-1"`
-		// Null leaves a cap as it is; -1 is unlimited, 0 none; Inherit* resets to the platform default.
-		MaxWorkspacesPerUser               *int  `json:"max_workspaces_per_user" min:"-1"`
-		MaxWorkspaceMembershipsPerUser     *int  `json:"max_workspace_memberships_per_user" min:"-1"`
-		InheritWorkspacesPerUser           *bool `json:"inherit_workspaces_per_user"`
-		InheritWorkspaceMembershipsPerUser *bool `json:"inherit_workspace_memberships_per_user"`
-		// OwnerSameAsUsers clears it so the per-user cap applies to the owner again (user_workspace_limit).
-		MaxWorkspacesPerOwner *int  `json:"max_workspaces_per_owner" min:"-1"`
-		OwnerSameAsUsers      *bool `json:"owner_same_as_users"`
-		// WorkspaceCreation null leaves it as it is; inherit falls back to the platform setting.
-		WorkspaceCreation *string `json:"workspace_creation" enum:"anyone,except_invited,admins_only,inherit"`
-		// DefaultClusterID 0 clears it, which null (leave as is) cannot express.
-		DefaultClusterID *uint `json:"default_cluster_id"`
-	} `json:"body"`
+	Body AdminUpdateOrganizationRequestBody `json:"body"`
+}
+
+type AdminUpdateOrganizationRequestBody struct {
+	DisplayName   *string `json:"display_name" maxLength:"120"`
+	OwnerUserID   *uint   `json:"owner_user_id"`
+	MaxWorkspaces *int    `json:"max_workspaces" min:"-1"`
+	// Null leaves a cap as it is; -1 is unlimited, 0 none; Inherit* resets to the platform default.
+	MaxWorkspacesPerUser               *int  `json:"max_workspaces_per_user" min:"-1"`
+	MaxWorkspaceMembershipsPerUser     *int  `json:"max_workspace_memberships_per_user" min:"-1"`
+	InheritWorkspacesPerUser           *bool `json:"inherit_workspaces_per_user"`
+	InheritWorkspaceMembershipsPerUser *bool `json:"inherit_workspace_memberships_per_user"`
+	// OwnerSameAsUsers clears it so the per-user cap applies to the owner again (user_workspace_limit).
+	MaxWorkspacesPerOwner *int  `json:"max_workspaces_per_owner" min:"-1"`
+	OwnerSameAsUsers      *bool `json:"owner_same_as_users"`
+	// WorkspaceCreation null leaves it as it is; inherit falls back to the platform setting.
+	WorkspaceCreation *string `json:"workspace_creation" enum:"anyone,except_invited,admins_only,inherit"`
+	// DefaultClusterID 0 clears it, which null (leave as is) cannot express.
+	DefaultClusterID *uint `json:"default_cluster_id"`
 }
 
 func (h *AdminOrganizationHandler) Update(c *okapi.Context, req *AdminUpdateOrganizationRequest) error {

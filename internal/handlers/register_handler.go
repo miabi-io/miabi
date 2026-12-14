@@ -60,11 +60,13 @@ func NewRegisterHandler(reg *registration.Service, a *auth.Service, users *repos
 
 // RegisterRequest is the sign-up form.
 type RegisterRequest struct {
-	Body struct {
-		Name     string `json:"name" required:"true"`
-		Email    string `json:"email" required:"true"`
-		Password string `json:"password" required:"true"`
-	} `json:"body"`
+	Body RegisterRequestBody `json:"body"`
+}
+
+type RegisterRequestBody struct {
+	Name     string `json:"name" required:"true"`
+	Email    string `json:"email" required:"true"`
+	Password string `json:"password" required:"true"`
 }
 
 // RegisterResponse tells the caller what to do next, which differs by policy.
@@ -173,9 +175,11 @@ func (h *RegisterHandler) VerifyEmail(c *okapi.Context, req *VerifyEmailRequest)
 
 // VerifyEmailRequest carries the token from the emailed link.
 type VerifyEmailRequest struct {
-	Body struct {
-		Token string `json:"token" required:"true"`
-	} `json:"body"`
+	Body VerifyEmailRequestBody `json:"body"`
+}
+
+type VerifyEmailRequestBody struct {
+	Token string `json:"token" required:"true"`
 }
 
 func (h *RegisterHandler) declineQuietly(c *okapi.Context, email string, policy error) error {
@@ -205,9 +209,11 @@ var errInvalidInvitation = errors.New("this invitation is invalid or has expired
 
 // InvitationTokenRequest carries an invitation token in the body, keeping it out of access logs.
 type InvitationTokenRequest struct {
-	Body struct {
-		Token string `json:"token" required:"true"`
-	} `json:"body"`
+	Body InvitationTokenRequestBody `json:"body"`
+}
+
+type InvitationTokenRequestBody struct {
+	Token string `json:"token" required:"true"`
 }
 
 type InvitationPreviewResponse struct {
@@ -248,11 +254,13 @@ func (h *RegisterHandler) invitationSSORequired(orgID uint) bool {
 
 // The email is the invited one and cannot be chosen.
 type RegisterFromInvitationRequest struct {
-	Body struct {
-		Token    string `json:"token" required:"true"`
-		Name     string `json:"name" required:"true"`
-		Password string `json:"password" required:"true"`
-	} `json:"body"`
+	Body RegisterFromInvitationRequestBody `json:"body"`
+}
+
+type RegisterFromInvitationRequestBody struct {
+	Token    string `json:"token" required:"true"`
+	Name     string `json:"name" required:"true"`
+	Password string `json:"password" required:"true"`
 }
 
 // RegisterFromInvitationResponse names the workspace the new account joined.

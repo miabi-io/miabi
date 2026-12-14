@@ -52,7 +52,7 @@ func TestOAuthCallbackRequiresTheBrowsersState(t *testing.T) {
 			rec := httptest.NewRecorder()
 			c := okapi.NewContext(okapi.New(), rec, req)
 
-			if err := h.Callback(c); err != nil {
+			if err := h.Callback(c, &OAuthCallbackRequest{Code: "c", State: "abc"}); err != nil {
 				t.Fatal(err)
 			}
 			if loc := rec.Header().Get("Location"); !strings.HasSuffix(loc, "/login?error=invalid_state") {

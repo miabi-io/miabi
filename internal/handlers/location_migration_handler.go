@@ -49,24 +49,28 @@ func NewLocationMigrationHandler(svc *locationmigration.Service, users *reposito
 
 // MigrationPlanRequest asks what moving an app to a location would do.
 type MigrationPlanRequest struct {
-	Body struct {
-		// Location is the target location's name.
-		Location string `json:"location" required:"true"`
-		// Databases overrides the default strategy per instance: move, new_instance or existing_instance.
-		Databases []locationmigration.DBChoice `json:"databases"`
-	} `json:"body"`
+	Body MigrationPlanRequestBody `json:"body"`
+}
+
+type MigrationPlanRequestBody struct {
+	// Location is the target location's name.
+	Location string `json:"location" required:"true"`
+	// Databases overrides the default strategy per instance: move, new_instance or existing_instance.
+	Databases []locationmigration.DBChoice `json:"databases"`
 }
 
 // StartMigrationRequest starts a move with a confirmed plan.
 type StartMigrationRequest struct {
-	Body struct {
-		Location  string                       `json:"location" required:"true"`
-		Databases []locationmigration.DBChoice `json:"databases"`
-		// CutoverMode is auto (cut over as soon as the data is copied) or manual (wait for a person).
-		CutoverMode string `json:"cutover_mode"`
-		// BandwidthKBps caps the copy; 0 is unlimited.
-		BandwidthKBps int `json:"bandwidth_kbps"`
-	} `json:"body"`
+	Body StartMigrationRequestBody `json:"body"`
+}
+
+type StartMigrationRequestBody struct {
+	Location  string                       `json:"location" required:"true"`
+	Databases []locationmigration.DBChoice `json:"databases"`
+	// CutoverMode is auto (cut over as soon as the data is copied) or manual (wait for a person).
+	CutoverMode string `json:"cutover_mode"`
+	// BandwidthKBps caps the copy; 0 is unlimited.
+	BandwidthKBps int `json:"bandwidth_kbps"`
 }
 
 func (h *LocationMigrationHandler) admin(c *okapi.Context) bool {

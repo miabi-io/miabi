@@ -23,8 +23,11 @@ import (
 	"net/http"
 
 	"github.com/jkaninda/okapi"
+	"github.com/miabi-io/miabi/internal/dto"
+	"github.com/miabi-io/miabi/internal/handlers"
 	"github.com/miabi-io/miabi/internal/middlewares"
 	"github.com/miabi-io/miabi/internal/models"
+	"github.com/miabi-io/miabi/internal/services/workspacekeys"
 )
 
 // Session-only: an API key must not be able to rotate the keys that protect the workspace.
@@ -43,6 +46,7 @@ func (r *Router) workspaceKeysRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.workspaceKeys.SealingKey,
 			Summary:     "Get the public key that secrets are sealed to",
+			Response:    &dto.Response[handlers.SealingKey]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -51,6 +55,7 @@ func (r *Router) workspaceKeysRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleAdmin),
 			Handler:     r.h.workspaceKeys.Status,
 			Summary:     "Get the workspace's key versions, rotation dates and sealing keys",
+			Response:    &dto.Response[workspacekeys.Status]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -59,6 +64,7 @@ func (r *Router) workspaceKeysRoutes() []okapi.RouteDefinition {
 			Middlewares: manage,
 			Handler:     r.h.workspaceKeys.Rotate,
 			Summary:     "Rotate the workspace's data and sealing keys (at most once every 6 months)",
+			Response:    &dto.Response[workspacekeys.RotateResult]{},
 		},
 	}
 }

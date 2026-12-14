@@ -107,22 +107,28 @@ type PlanBody struct {
 }
 
 type CreatePlanRequest struct {
-	Body struct {
-		PlanBody
-		Name string `json:"name" required:"true"`
-	} `json:"body"`
+	Body CreatePlanRequestBody `json:"body"`
+}
+
+type CreatePlanRequestBody struct {
+	PlanBody
+	Name string `json:"name" required:"true"`
 }
 
 type UpdatePlanRequest struct {
-	Body struct {
-		PlanBody
-	} `json:"body"`
+	Body UpdatePlanRequestBody `json:"body"`
+}
+
+type UpdatePlanRequestBody struct {
+	PlanBody
 }
 
 type AssignWorkspacePlanRequest struct {
-	Body struct {
-		PlanID *uint `json:"plan_id"` // null clears the assignment (falls back to default)
-	} `json:"body"`
+	Body AssignWorkspacePlanRequestBody `json:"body"`
+}
+
+type AssignWorkspacePlanRequestBody struct {
+	PlanID *uint `json:"plan_id"` // null clears the assignment (falls back to default)
 }
 
 // 409 rather than 403: the caller is authorized, but this row is not theirs to change that way.
@@ -294,10 +300,16 @@ func (h *PlanHandler) checkPlacement(c *okapi.Context, prev, next models.PlanPla
 	return nil
 }
 
+type PlanListRequest struct {
+	Search string `query:"search" description:"Matches name or description"`
+	Page   int    `query:"page" default:"0" description:"Zero-based page index"`
+	Size   int    `query:"size" default:"20" description:"Page size; values outside 1-100 fall back to 20"`
+}
+
 // List returns a paginated, searchable plan catalog.
-func (h *PlanHandler) List(c *okapi.Context) error {
-	page, size, offset := normalizePageParams(queryInt(c, "page", 0), queryInt(c, "size", 20))
-	plans, total, err := h.repo.ListPaged(c.Query("search"), size, offset)
+func (h *PlanHandler) List(c *okapi.Context, req *PlanListRequest) error {
+	page, size, offset := normalizePageParams(req.Page, req.Size)
+	plans, total, err := h.repo.ListPaged(req.Search, size, offset)
 	if err != nil {
 		return c.AbortInternalServerError("failed to list plans", err)
 	}
@@ -394,7 +406,11 @@ func (h *PlanHandler) Update(c *okapi.Context, req *UpdatePlanRequest) error {
 	return ok(c, p)
 }
 
-func (h *PlanHandler) Delete(c *okapi.Context) error {
+type PlanDeleteRequest struct {
+	Force bool `query:"force" description:"Delete even when workspaces use the plan; they are unassigned first"`
+}
+
+func (h *PlanHandler) Delete(c *okapi.Context, req *PlanDeleteRequest) error {
 	id := h.id(c)
 	// pinUnlimitedPlan fails soft, so a deleted system plan would silently drop onto default limits.
 	if p, err := h.repo.FindByID(id); err == nil && p.System {
@@ -403,7 +419,7 @@ func (h *PlanHandler) Delete(c *okapi.Context) error {
 		return c.AbortWithError(409, errConsoleManaged)
 	}
 	n, _ := h.repo.CountWorkspaces(id)
-	if n > 0 && c.Query("force") != "true" {
+	if n > 0 && !req.Force {
 		return c.AbortWithError(409, fmt.Errorf("plan is assigned to %d workspace(s); pass force=true to delete", n))
 	}
 	if n > 0 {

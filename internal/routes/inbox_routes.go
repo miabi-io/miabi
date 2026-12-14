@@ -23,6 +23,7 @@ import (
 	"net/http"
 
 	"github.com/jkaninda/okapi"
+	"github.com/miabi-io/miabi/internal/dto"
 	"github.com/miabi-io/miabi/internal/handlers"
 	"github.com/miabi-io/miabi/internal/middlewares"
 	"github.com/miabi-io/miabi/internal/models"
@@ -39,8 +40,10 @@ func (r *Router) inboxRoutes() []okapi.RouteDefinition {
 			Path:        "",
 			Group:       g,
 			Middlewares: auth,
-			Handler:     r.h.inbox.List,
-			Summary:     "List my notifications (?workspace=&unread=&before=&limit=)",
+			Handler:     okapi.H(r.h.inbox.List),
+			Summary:     "List my notifications",
+			Request:     &handlers.InboxListRequest{},
+			Response:    &dto.Response[[]models.Notification]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -49,6 +52,7 @@ func (r *Router) inboxRoutes() []okapi.RouteDefinition {
 			Middlewares: auth,
 			Handler:     r.h.inbox.UnreadCount,
 			Summary:     "My unread notification count (bell badge)",
+			Response:    &dto.Response[handlers.InboxUnreadCount]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -57,6 +61,7 @@ func (r *Router) inboxRoutes() []okapi.RouteDefinition {
 			Middlewares: auth,
 			Handler:     r.h.inbox.Stream,
 			Summary:     "Live inbox updates (SSE)",
+			Options:     []okapi.RouteOption{okapi.DocResponseDescription(200, "Server-sent events stream: one event per inbox change, a nudge to refetch")},
 		},
 		{
 			Method:      http.MethodPost,
@@ -66,14 +71,17 @@ func (r *Router) inboxRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.inbox.MarkRead),
 			Request:     &handlers.MarkReadRequest{},
 			Summary:     "Mark notifications read",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
 			Method:      http.MethodPost,
 			Path:        "/read-all",
 			Group:       g,
 			Middlewares: auth,
-			Handler:     r.h.inbox.MarkAllRead,
-			Summary:     "Mark all my notifications read (?workspace=)",
+			Handler:     okapi.H(r.h.inbox.MarkAllRead),
+			Summary:     "Mark all my notifications read",
+			Request:     &handlers.InboxMarkAllReadRequest{},
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -82,6 +90,7 @@ func (r *Router) inboxRoutes() []okapi.RouteDefinition {
 			Middlewares: auth,
 			Handler:     r.h.inbox.Banners,
 			Summary:     "My pinned, undismissed notices (app-wide banner)",
+			Response:    &dto.Response[[]models.Notification]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -91,6 +100,7 @@ func (r *Router) inboxRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.inbox.Dismiss),
 			Request:     &handlers.DismissRequest{},
 			Summary:     "Dismiss notices from the banner",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 	}
 }
@@ -109,8 +119,10 @@ func (r *Router) alertRoutes() []okapi.RouteDefinition {
 			Path:        base,
 			Group:       g,
 			Middlewares: scoped(models.WorkspaceRoleViewer),
-			Handler:     r.h.alerts.List,
-			Summary:     "List workspace alerts (?active=true)",
+			Handler:     okapi.H(r.h.alerts.List),
+			Summary:     "List workspace alerts",
+			Request:     &handlers.AlertListRequest{},
+			Response:    &dto.Response[[]models.Alert]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -119,6 +131,7 @@ func (r *Router) alertRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleDeveloper),
 			Handler:     r.h.alerts.Acknowledge,
 			Summary:     "Acknowledge an alert",
+			Response:    &dto.Response[models.Alert]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -127,6 +140,7 @@ func (r *Router) alertRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleDeveloper),
 			Handler:     r.h.alerts.Resolve,
 			Summary:     "Resolve an alert",
+			Response:    &dto.Response[models.Alert]{},
 		},
 	}
 }

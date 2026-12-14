@@ -39,23 +39,27 @@ func NewWebhookHandler(svc *webhook.Service, auditLog *audit.Logger) *WebhookHan
 }
 
 type CreateWebhookRequest struct {
-	Body struct {
-		Name    string            `json:"name"`
-		URL     string            `json:"url" required:"true" format:"uri"`
-		Events  []string          `json:"events" required:"true" minItems:"1"`
-		Headers map[string]string `json:"headers"`
-		Enabled bool              `json:"enabled"`
-	} `json:"body"`
+	Body CreateWebhookRequestBody `json:"body"`
+}
+
+type CreateWebhookRequestBody struct {
+	Name    string            `json:"name"`
+	URL     string            `json:"url" required:"true" format:"uri"`
+	Events  []string          `json:"events" required:"true" minItems:"1"`
+	Headers map[string]string `json:"headers"`
+	Enabled bool              `json:"enabled"`
 }
 
 type UpdateWebhookRequest struct {
-	Body struct {
-		Name    string            `json:"name"`
-		URL     string            `json:"url"`
-		Events  []string          `json:"events"`
-		Headers map[string]string `json:"headers"`
-		Enabled bool              `json:"enabled"`
-	} `json:"body"`
+	Body UpdateWebhookRequestBody `json:"body"`
+}
+
+type UpdateWebhookRequestBody struct {
+	Name    string            `json:"name"`
+	URL     string            `json:"url"`
+	Events  []string          `json:"events"`
+	Headers map[string]string `json:"headers"`
+	Enabled bool              `json:"enabled"`
 }
 
 func (h *WebhookHandler) List(c *okapi.Context) error {
@@ -135,12 +139,19 @@ func (h *WebhookHandler) Test(c *okapi.Context) error {
 	return message(c, "test delivery succeeded")
 }
 
-func (h *WebhookHandler) Deliveries(c *okapi.Context) error {
+type WebhookDeliveriesRequest struct {
+	Limit int `query:"limit" default:"50" description:"Maximum deliveries returned, newest first; values outside 1-200 fall back to 50"`
+}
+
+func (h *WebhookHandler) Deliveries(c *okapi.Context, req *WebhookDeliveriesRequest) error {
 	id, err := h.id(c)
 	if err != nil {
 		return c.AbortBadRequest("invalid webhook id")
 	}
-	limit, _ := pageParams(c)
+	limit := req.Limit
+	if limit <= 0 || limit > 200 {
+		limit = 50
+	}
 	ds, err := h.svc.Deliveries(middlewares.WorkspaceID(c), id, limit)
 	if err != nil {
 		if errors.Is(err, webhook.ErrNotFound) {

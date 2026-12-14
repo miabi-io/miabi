@@ -38,10 +38,12 @@ func NewAdminRecoveryHandler(svc *recovery.Service, auditLog *audit.Logger) *Adm
 
 // CompleteRecoveryRequest carries the operator's explicit confirmation.
 type CompleteRecoveryRequest struct {
-	Body struct {
-		// Completing recovery resumes schedules and cert issuance, which fail while DNS still points at the old host.
-		Confirm bool `json:"confirm"`
-	} `json:"body"`
+	Body CompleteRecoveryRequestBody `json:"body"`
+}
+
+type CompleteRecoveryRequestBody struct {
+	// Completing recovery resumes schedules and cert issuance, which fail while DNS still points at the old host.
+	Confirm bool `json:"confirm"`
 }
 
 // Status reports whether this platform is recovering, and the last report.

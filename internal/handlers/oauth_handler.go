@@ -92,9 +92,11 @@ func (h *OAuthHandler) ListProviders(c *okapi.Context) error {
 
 // DiscoverSSORequest carries the email whose domain is matched to a provider.
 type DiscoverSSORequest struct {
-	Body struct {
-		Email string `json:"email" required:"true" format:"email"`
-	} `json:"body"`
+	Body DiscoverSSORequestBody `json:"body"`
+}
+
+type DiscoverSSORequestBody struct {
+	Email string `json:"email" required:"true" format:"email"`
 }
 
 type DiscoverSSOResponse struct {
@@ -116,33 +118,41 @@ func (h *OAuthHandler) DiscoverSSO(c *okapi.Context, req *DiscoverSSORequest) er
 	return ok(c, DiscoverSSOResponse{Name: p.Name, DisplayName: p.DisplayName, Type: string(p.Type)})
 }
 
+type OAuthAuthorizeRequest struct {
+	Intent      string `query:"intent" description:"login_token mints a CLI token, cli_login completes a CLI loopback login; other values are a normal browser sign-in"`
+	Next        string `query:"next" description:"Same-origin path to open after a browser sign-in"`
+	CLIRedirect string `query:"cli_redirect" description:"Loopback URL the CLI listens on (cli_login only)"`
+	CLIState    string `query:"cli_state" description:"Opaque CLI state echoed back to cli_redirect (cli_login only)"`
+	CLIScopes   string `query:"cli_scopes" description:"Scopes for the minted CLI token (login_token and cli_login)"`
+}
+
 // login_token forces a fresh IdP login (prompt=login) and the callback mints a CLI token.
-func (h *OAuthHandler) Authorize(c *okapi.Context) error {
+func (h *OAuthHandler) Authorize(c *okapi.Context, req *OAuthAuthorizeRequest) error {
 	p, err := h.oauth.Get(c.Param("slug"))
 	if err != nil {
 		return c.AbortNotFound("provider not found")
 	}
 	intent := ""
-	switch c.Query("intent") {
+	switch req.Intent {
 	case intentLoginToken:
 		if h.loginTokens != nil {
 			intent = intentLoginToken
-			if sc := strings.TrimSpace(c.Query("cli_scopes")); sc != "" {
+			if sc := strings.TrimSpace(req.CLIScopes); sc != "" {
 				intent += intentSep + sc
 			}
 		}
 	case intentCliLogin:
 		// Reject non-loopback targets before ever starting the flow.
-		cliRedirect := strings.TrimSpace(c.Query("cli_redirect"))
+		cliRedirect := strings.TrimSpace(req.CLIRedirect)
 		if h.loginTokens != nil && isLoopbackRedirect(cliRedirect) {
 			intent = strings.Join([]string{
 				intentCliLogin, cliRedirect,
-				strings.TrimSpace(c.Query("cli_state")),
-				strings.TrimSpace(c.Query("cli_scopes")),
+				strings.TrimSpace(req.CLIState),
+				strings.TrimSpace(req.CLIScopes),
 			}, intentSep)
 		}
 	default:
-		if next := SafeNext(c.Query("next")); next != "" {
+		if next := SafeNext(req.Next); next != "" {
 			intent = intentNext + intentSep + next
 		}
 	}
@@ -157,13 +167,19 @@ func (h *OAuthHandler) Authorize(c *okapi.Context) error {
 	return nil
 }
 
-func (h *OAuthHandler) Callback(c *okapi.Context) error {
+type OAuthCallbackRequest struct {
+	Code  string `query:"code" description:"Authorization code issued by the identity provider"`
+	State string `query:"state" description:"State issued by authorize; must match the browser's flow cookie"`
+	Error string `query:"error" description:"Error code returned by the identity provider instead of a code"`
+}
+
+func (h *OAuthHandler) Callback(c *okapi.Context, req *OAuthCallbackRequest) error {
 	slug := c.Param("slug")
-	if e := c.Query("error"); e != "" {
+	if e := req.Error; e != "" {
 		return h.fail(c, e)
 	}
-	code := c.Query("code")
-	state := c.Query("state")
+	code := req.Code
+	state := req.State
 	if code == "" || state == "" {
 		return h.fail(c, "missing_code")
 	}
@@ -208,9 +224,11 @@ func (h *OAuthHandler) Callback(c *okapi.Context) error {
 
 // OAuthTwoFactorRequest carries the second factor for a parked SSO sign-in.
 type OAuthTwoFactorRequest struct {
-	Body struct {
-		Code string `json:"code" required:"true"`
-	} `json:"body"`
+	Body OAuthTwoFactorRequestBody `json:"body"`
+}
+
+type OAuthTwoFactorRequestBody struct {
+	Code string `json:"code" required:"true"`
 }
 
 // OAuthTwoFactorResponse is where the browser goes once the sign-in completes.
@@ -383,17 +401,22 @@ func SafeNext(raw string) string {
 	return raw
 }
 
+type OAuthBackchannelLogoutError struct {
+	Error            string `json:"error"`
+	ErrorDescription string `json:"error_description"`
+}
+
 func (h *OAuthHandler) BackchannelLogout(c *okapi.Context) error {
 	c.SetHeader("Cache-Control", "no-store")
 	p, err := h.oauth.Get(c.Param("slug"))
 	if err != nil {
-		return c.JSON(http.StatusBadRequest, map[string]string{"error": "invalid_request", "error_description": "unknown provider"})
+		return c.JSON(http.StatusBadRequest, OAuthBackchannelLogoutError{Error: "invalid_request", ErrorDescription: "unknown provider"})
 	}
 	ctx := c.Request().Context()
 	user, err := h.oauth.BackchannelLogout(ctx, p, c.FormValue("logout_token"))
 	switch {
 	case errors.Is(err, oauth.ErrInvalidLogoutToken), errors.Is(err, oauth.ErrUnsupportedType):
-		return c.JSON(http.StatusBadRequest, map[string]string{"error": "invalid_request", "error_description": err.Error()})
+		return c.JSON(http.StatusBadRequest, OAuthBackchannelLogoutError{Error: "invalid_request", ErrorDescription: err.Error()})
 	case err != nil:
 		return c.AbortInternalServerError("logout failed", err)
 	}

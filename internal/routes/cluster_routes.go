@@ -23,7 +23,10 @@ import (
 	"net/http"
 
 	"github.com/jkaninda/okapi"
+	"github.com/miabi-io/miabi/internal/docker"
+	"github.com/miabi-io/miabi/internal/dto"
 	"github.com/miabi-io/miabi/internal/handlers"
+	"github.com/miabi-io/miabi/internal/services/cluster"
 )
 
 // Status works on plain Docker too, reporting "not enabled".
@@ -39,6 +42,7 @@ func (r *Router) clusterRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.cluster.Status,
 			Summary:     "Default cluster swarm status and capability",
+			Response:    &dto.Response[cluster.Status]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -48,6 +52,7 @@ func (r *Router) clusterRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.cluster.Enable),
 			Summary:     "Enable or adopt cluster mode (swarm init)",
 			Request:     &handlers.EnableClusterRequest{},
+			Response:    &dto.Response[cluster.Status]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -56,6 +61,7 @@ func (r *Router) clusterRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.cluster.Disable,
 			Summary:     "Disable cluster mode (swarm leave)",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
 			Method:      http.MethodPatch,
@@ -65,6 +71,7 @@ func (r *Router) clusterRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.cluster.Rename),
 			Summary:     "Rename the default cluster",
 			Request:     &handlers.RenameClusterRequest{},
+			Response:    &dto.Response[cluster.Status]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -73,6 +80,7 @@ func (r *Router) clusterRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.cluster.ControlPlaneCert,
 			Summary:     "The certificate the control plane serves, so agents can be pinned to it",
+			Response:    &dto.Response[cluster.ControlPlaneCert]{},
 		},
 	}
 	return append(defs, r.swarmRoutes(g, "", admin)...)
@@ -87,6 +95,7 @@ func (r *Router) swarmRoutes(g *okapi.Group, prefix string, admin []okapi.Middle
 			Middlewares: admin,
 			Handler:     r.h.cluster.Members,
 			Summary:     "List swarm nodes (managed + unmanaged members)",
+			Response:    &dto.Response[[]cluster.Member]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -95,6 +104,7 @@ func (r *Router) swarmRoutes(g *okapi.Group, prefix string, admin []okapi.Middle
 			Middlewares: admin,
 			Handler:     r.h.cluster.JoinToken,
 			Summary:     "Manual swarm join command + worker token",
+			Response:    &dto.Response[cluster.JoinInstructions]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -103,6 +113,7 @@ func (r *Router) swarmRoutes(g *okapi.Group, prefix string, admin []okapi.Middle
 			Middlewares: admin,
 			Handler:     r.h.cluster.ApplyNetworking,
 			Summary:     "Convert workspace networks to cluster overlays (cross-node east-west)",
+			Response:    &dto.Response[cluster.Status]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -112,6 +123,7 @@ func (r *Router) swarmRoutes(g *okapi.Group, prefix string, admin []okapi.Middle
 			Handler:     okapi.H(r.h.cluster.DeployAgents),
 			Summary:     "Install the Miabi agent on every swarm node (global service)",
 			Request:     &handlers.DeployAgentsRequest{},
+			Response:    &dto.Response[cluster.AgentStatus]{},
 		},
 		{
 			Method:      http.MethodDelete,
@@ -120,6 +132,7 @@ func (r *Router) swarmRoutes(g *okapi.Group, prefix string, admin []okapi.Middle
 			Middlewares: admin,
 			Handler:     r.h.cluster.RemoveAgents,
 			Summary:     "Remove the cluster agent service (nodes become unmanaged)",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -128,6 +141,7 @@ func (r *Router) swarmRoutes(g *okapi.Group, prefix string, admin []okapi.Middle
 			Middlewares: admin,
 			Handler:     r.h.cluster.Preflight,
 			Summary:     "Can this cluster's manager run multi-node Swarm, and what must be open?",
+			Response:    &dto.Response[cluster.Preflight]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -136,6 +150,7 @@ func (r *Router) swarmRoutes(g *okapi.Group, prefix string, admin []okapi.Middle
 			Middlewares: admin,
 			Handler:     r.h.cluster.NetCheck,
 			Summary:     "Probe the overlay data plane between every pair of nodes (DNS, TCP, 1400-byte payload)",
+			Response:    &dto.Response[cluster.NetCheck]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -145,6 +160,7 @@ func (r *Router) swarmRoutes(g *okapi.Group, prefix string, admin []okapi.Middle
 			Handler:     okapi.H(r.h.cluster.SetAvailability),
 			Summary:     "Set a swarm node's scheduling availability (active | pause | drain)",
 			Request:     &handlers.SetAvailabilityRequest{},
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -153,6 +169,7 @@ func (r *Router) swarmRoutes(g *okapi.Group, prefix string, admin []okapi.Middle
 			Middlewares: admin,
 			Handler:     r.h.cluster.NodeTasks,
 			Summary:     "List the service tasks the scheduler placed on a swarm node",
+			Response:    &dto.Response[[]docker.SwarmTask]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -161,6 +178,7 @@ func (r *Router) swarmRoutes(g *okapi.Group, prefix string, admin []okapi.Middle
 			Middlewares: admin,
 			Handler:     r.h.cluster.JoinNode,
 			Summary:     "Join a node to the cluster",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -169,6 +187,7 @@ func (r *Router) swarmRoutes(g *okapi.Group, prefix string, admin []okapi.Middle
 			Middlewares: admin,
 			Handler:     r.h.cluster.LeaveNode,
 			Summary:     "Remove a node from the cluster",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 	}
 }

@@ -23,6 +23,7 @@ import (
 	"net/http"
 
 	"github.com/jkaninda/okapi"
+	"github.com/miabi-io/miabi/internal/dto"
 	"github.com/miabi-io/miabi/internal/handlers"
 	"github.com/miabi-io/miabi/internal/middlewares"
 	"github.com/miabi-io/miabi/internal/models"
@@ -44,15 +45,18 @@ func (r *Router) webhookRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.webhook.List,
 			Summary:     "List webhooks",
+			Response:    &dto.Response[[]models.Webhook]{},
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        base,
-			Group:       g,
-			Middlewares: scoped(models.WorkspaceRoleAdmin),
-			Handler:     okapi.H(r.h.webhook.Create),
-			Summary:     "Create a webhook",
-			Request:     &handlers.CreateWebhookRequest{},
+			Method:        http.MethodPost,
+			Path:          base,
+			Group:         g,
+			Middlewares:   scoped(models.WorkspaceRoleAdmin),
+			Handler:       okapi.H(r.h.webhook.Create),
+			Summary:       "Create a webhook",
+			Request:       &handlers.CreateWebhookRequest{},
+			Response:      &dto.Response[models.Webhook]{},
+			DefaultStatus: http.StatusCreated,
 		},
 		{
 			Method:      http.MethodGet,
@@ -61,6 +65,7 @@ func (r *Router) webhookRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.webhook.Get,
 			Summary:     "Get a webhook",
+			Response:    &dto.Response[models.Webhook]{},
 		},
 		{
 			Method:      http.MethodPatch,
@@ -70,6 +75,7 @@ func (r *Router) webhookRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.webhook.Update),
 			Summary:     "Update a webhook",
 			Request:     &handlers.UpdateWebhookRequest{},
+			Response:    &dto.Response[models.Webhook]{},
 		},
 		{
 			Method:      http.MethodDelete,
@@ -78,6 +84,7 @@ func (r *Router) webhookRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleAdmin),
 			Handler:     r.h.webhook.Delete,
 			Summary:     "Delete a webhook",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -86,13 +93,16 @@ func (r *Router) webhookRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleAdmin),
 			Handler:     r.h.webhook.Test,
 			Summary:     "Send a test delivery",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
 			Method:      http.MethodGet,
 			Path:        base + "/{webhookID}/deliveries",
 			Group:       g,
 			Middlewares: scoped(models.WorkspaceRoleViewer),
-			Handler:     r.h.webhook.Deliveries,
+			Handler:     okapi.H(r.h.webhook.Deliveries),
+			Request:     &handlers.WebhookDeliveriesRequest{},
+			Response:    &dto.Response[[]models.WebhookDelivery]{},
 			Summary:     "List recent deliveries",
 		},
 		{
@@ -102,6 +112,7 @@ func (r *Router) webhookRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleAdmin),
 			Handler:     r.h.webhook.Redeliver,
 			Summary:     "Re-send a past delivery",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 	}
 }

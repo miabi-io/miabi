@@ -28,6 +28,7 @@ import (
 	"github.com/miabi-io/miabi/internal/services/audit"
 	"github.com/miabi-io/miabi/internal/services/eventbus"
 	"github.com/miabi-io/miabi/internal/services/marketplace"
+	"github.com/miabi-io/miabi/internal/services/marketplace/manifest"
 )
 
 type MarketplaceHandler struct {
@@ -45,30 +46,54 @@ func (h *MarketplaceHandler) SetPlacer(p *Placer) { h.placer = p }
 
 // Placements pins a database dependency (by manifest db name) to an existing instance id.
 type InstallRequest struct {
-	Body struct {
-		Name           string            `json:"name" required:"true"` // template handle
-		Version        string            `json:"version"`
-		DisplayName    string            `json:"display_name"` // optional display-name override
-		Inputs         map[string]string `json:"inputs"`
-		Placements     map[string]uint   `json:"placements"`
-		PlacementModes map[string]string `json:"placement_modes"`
-		// Location is where the install runs; empty uses the workspace's default location.
-		Location string `json:"location"`
-	} `json:"body"`
+	Body InstallRequestBody `json:"body"`
+}
+
+type InstallRequestBody struct {
+	Name           string            `json:"name" required:"true"` // template handle
+	Version        string            `json:"version"`
+	DisplayName    string            `json:"display_name"` // optional display-name override
+	Inputs         map[string]string `json:"inputs"`
+	Placements     map[string]uint   `json:"placements"`
+	PlacementModes map[string]string `json:"placement_modes"`
+	// Location is where the install runs; empty uses the workspace's default location.
+	Location string `json:"location"`
 }
 
 func (h *MarketplaceHandler) ListTemplates(c *okapi.Context) error {
 	return ok(c, h.svc.ListPublic())
 }
 
-func (h *MarketplaceHandler) GetTemplate(c *okapi.Context) error {
+type MarketplaceTemplateVersionRequest struct {
+	Version string `query:"version" description:"Template version; omit for the latest"`
+}
+
+type MarketplaceTemplateDetail struct {
+	Entry    marketplace.CatalogEntry `json:"entry"`
+	Manifest *manifest.Manifest       `json:"manifest"`
+}
+
+type MarketplaceTemplateYAML struct {
+	Name string `json:"name"`
+	YAML string `json:"yaml"`
+}
+
+type MarketplaceTemplateDeleted struct {
+	Deleted bool `json:"deleted"`
+}
+
+type MarketplaceLocationDatabasesRequest struct {
+	Location string `query:"location" description:"Location (cluster) the install targets; omit for the default"`
+}
+
+func (h *MarketplaceHandler) GetTemplate(c *okapi.Context, req *MarketplaceTemplateVersionRequest) error {
 	name := c.Param("name")
 	entry, found := h.svc.GetPublicEntry(name)
 	if !found {
 		return c.AbortNotFound("template not found")
 	}
-	m, _ := h.svc.GetPublicManifest(name, c.Query("version"))
-	return ok(c, map[string]any{"entry": entry, "manifest": m})
+	m, _ := h.svc.GetPublicManifest(name, req.Version)
+	return ok(c, MarketplaceTemplateDetail{Entry: entry, Manifest: m})
 }
 
 // Install instantiates a template in the workspace (synchronous).
@@ -142,8 +167,8 @@ func (h *MarketplaceHandler) StartInstall(c *okapi.Context, req *InstallRequest)
 	return created(c, job)
 }
 
-func (h *MarketplaceHandler) LocationDatabases(c *okapi.Context) error {
-	list, err := h.svc.LocationDatabases(middlewares.WorkspaceID(c), c.Query("location"), h.placer.admin(c))
+func (h *MarketplaceHandler) LocationDatabases(c *okapi.Context, req *MarketplaceLocationDatabasesRequest) error {
+	list, err := h.svc.LocationDatabases(middlewares.WorkspaceID(c), req.Location, h.placer.admin(c))
 	if err != nil {
 		if a := placementAbort(c, err); a != nil {
 			return a
@@ -175,9 +200,11 @@ func (h *MarketplaceHandler) InstallJobEvents(c *okapi.Context) error {
 
 // ImportRequest imports a user-supplied template manifest into the workspace.
 type ImportRequest struct {
-	Body struct {
-		YAML string `json:"yaml" required:"true"`
-	} `json:"body"`
+	Body ImportRequestBody `json:"body"`
+}
+
+type ImportRequestBody struct {
+	YAML string `json:"yaml" required:"true"`
 }
 
 // ImportTemplate validates and stores a custom template in the workspace.
@@ -197,20 +224,22 @@ func (h *MarketplaceHandler) ImportTemplate(c *okapi.Context, req *ImportRequest
 
 // UpdateTemplateRequest replaces a custom template's manifest in place.
 type UpdateTemplateRequest struct {
-	Body struct {
-		YAML string `json:"yaml" required:"true"`
-	} `json:"body"`
+	Body UpdateTemplateRequestBody `json:"body"`
+}
+
+type UpdateTemplateRequestBody struct {
+	YAML string `json:"yaml" required:"true"`
 }
 
 // Official templates are not editable, so are not exposed here.
-func (h *MarketplaceHandler) GetCustomTemplateYAML(c *okapi.Context) error {
+func (h *MarketplaceHandler) GetCustomTemplateYAML(c *okapi.Context, req *MarketplaceTemplateVersionRequest) error {
 	wsID := middlewares.WorkspaceID(c)
 	name := c.Param("name")
-	raw, found := h.svc.GetCustomYAML(wsID, name, c.Query("version"))
+	raw, found := h.svc.GetCustomYAML(wsID, name, req.Version)
 	if !found {
 		return c.AbortNotFound("custom template not found")
 	}
-	return ok(c, map[string]any{"name": name, "yaml": raw})
+	return ok(c, MarketplaceTemplateYAML{Name: name, YAML: raw})
 }
 
 // UpdateTemplate validates and replaces a custom template's manifest in place.
@@ -245,7 +274,7 @@ func (h *MarketplaceHandler) DeleteTemplate(c *okapi.Context) error {
 	}
 	actor := middlewares.UserID(c)
 	h.audit.Record(audit.Entry{ActorID: &actor, WorkspaceID: &wsID, Action: "marketplace.delete", TargetType: "template:" + name, TargetID: name, IP: c.RealIP()})
-	return ok(c, map[string]any{"deleted": true})
+	return ok(c, MarketplaceTemplateDeleted{Deleted: true})
 }
 
 func (h *MarketplaceHandler) ListWorkspaceTemplates(c *okapi.Context) error {
@@ -258,15 +287,15 @@ func (h *MarketplaceHandler) ListWorkspaceTemplates(c *okapi.Context) error {
 }
 
 // Custom takes precedence over official.
-func (h *MarketplaceHandler) GetWorkspaceTemplate(c *okapi.Context) error {
+func (h *MarketplaceHandler) GetWorkspaceTemplate(c *okapi.Context, req *MarketplaceTemplateVersionRequest) error {
 	wsID := middlewares.WorkspaceID(c)
 	name := c.Param("name")
 	entry, found := h.svc.GetEntryForWorkspace(wsID, name)
 	if !found {
 		return c.AbortNotFound("template not found")
 	}
-	m, _ := h.svc.GetManifestForWorkspace(wsID, name, c.Query("version"))
-	return ok(c, map[string]any{"entry": entry, "manifest": m})
+	m, _ := h.svc.GetManifestForWorkspace(wsID, name, req.Version)
+	return ok(c, MarketplaceTemplateDetail{Entry: entry, Manifest: m})
 }
 
 func (h *MarketplaceHandler) ListInstalls(c *okapi.Context) error {
@@ -278,13 +307,13 @@ func (h *MarketplaceHandler) ListInstalls(c *okapi.Context) error {
 	return ok(c, installs)
 }
 
-func (h *MarketplaceHandler) UpgradePlan(c *okapi.Context) error {
+func (h *MarketplaceHandler) UpgradePlan(c *okapi.Context, req *MarketplaceTemplateVersionRequest) error {
 	wsID := middlewares.WorkspaceID(c)
 	id, err := strconv.Atoi(c.Param("installID"))
 	if err != nil {
 		return c.AbortBadRequest("invalid install id")
 	}
-	plan, err := h.svc.PlanUpgrade(wsID, uint(id), c.Query("version"))
+	plan, err := h.svc.PlanUpgrade(wsID, uint(id), req.Version)
 	if err != nil {
 		return h.mapUpgradeErr(c, err)
 	}
@@ -293,10 +322,12 @@ func (h *MarketplaceHandler) UpgradePlan(c *okapi.Context) error {
 
 // UpgradeRequest is the optional body for applying an upgrade.
 type UpgradeRequest struct {
-	Body struct {
-		Version string            `json:"version"` // target version ("" = latest)
-		Inputs  map[string]string `json:"inputs"`  // answers for inputs new in this version
-	} `json:"body"`
+	Body UpgradeRequestBody `json:"body"`
+}
+
+type UpgradeRequestBody struct {
+	Version string            `json:"version"` // target version ("" = latest)
+	Inputs  map[string]string `json:"inputs"`  // answers for inputs new in this version
 }
 
 // Items that need manual review come back as warnings in the result.

@@ -44,12 +44,14 @@ func NewCertificateHandler(svc *certificate.Service, auditLog *audit.Logger) *Ce
 func (h *CertificateHandler) SetManaged(m *managedcert.Service) { h.managed = m }
 
 type IssueCertificateRequest struct {
-	Body struct {
-		DomainID        uint   `json:"domain_id" required:"true"`
-		Name            string `json:"name,omitempty"` // defaults to the domain name
-		IncludeWildcard bool   `json:"include_wildcard"`
-		AutoRenew       bool   `json:"auto_renew"`
-	} `json:"body"`
+	Body IssueCertificateRequestBody `json:"body"`
+}
+
+type IssueCertificateRequestBody struct {
+	DomainID        uint   `json:"domain_id" required:"true"`
+	Name            string `json:"name,omitempty"` // defaults to the domain name
+	IncludeWildcard bool   `json:"include_wildcard"`
+	AutoRenew       bool   `json:"auto_renew"`
 }
 
 // Issue starts issuing a managed certificate; returns the row in `issuing` state.
@@ -103,26 +105,39 @@ func (h *CertificateHandler) Reissue(c *okapi.Context) error {
 }
 
 type ImportCertificateRequest struct {
-	Body struct {
-		Name        string `json:"name" required:"true"` // desired unique slug handle
-		DisplayName string `json:"display_name"`         // free-text label (defaults to name)
-		CertPEM     string `json:"cert_pem" required:"true"`
-		KeyPEM      string `json:"key_pem" required:"true"`
-	} `json:"body"`
+	Body ImportCertificateRequestBody `json:"body"`
+}
+
+type ImportCertificateRequestBody struct {
+	Name        string `json:"name" required:"true"` // desired unique slug handle
+	DisplayName string `json:"display_name"`         // free-text label (defaults to name)
+	CertPEM     string `json:"cert_pem" required:"true"`
+	KeyPEM      string `json:"key_pem" required:"true"`
 }
 
 type ReplaceCertificateRequest struct {
-	Body struct {
-		Name    string `json:"name"`
-		CertPEM string `json:"cert_pem" required:"true"`
-		KeyPEM  string `json:"key_pem" required:"true"`
-	} `json:"body"`
+	Body ReplaceCertificateRequestBody `json:"body"`
 }
 
-func (h *CertificateHandler) List(c *okapi.Context) error {
+type ReplaceCertificateRequestBody struct {
+	Name    string `json:"name"`
+	CertPEM string `json:"cert_pem" required:"true"`
+	KeyPEM  string `json:"key_pem" required:"true"`
+}
+
+type CertificateListRequest struct {
+	Host string `query:"host" description:"Only certificates whose SANs match this hostname (wildcards included)"`
+}
+
+type CertificateUsageRoute struct {
+	ID   uint   `json:"id"`
+	Name string `json:"name"`
+}
+
+func (h *CertificateHandler) List(c *okapi.Context, req *CertificateListRequest) error {
 	wsID := middlewares.WorkspaceID(c)
-	if host := c.Query("host"); host != "" {
-		certs, err := h.svc.MatchHost(wsID, host)
+	if req.Host != "" {
+		certs, err := h.svc.MatchHost(wsID, req.Host)
 		if err != nil {
 			return c.AbortInternalServerError("failed to match certificates", err)
 		}
@@ -148,9 +163,9 @@ func (h *CertificateHandler) Usage(c *okapi.Context) error {
 	if err != nil {
 		return h.mapErr(c, err)
 	}
-	out := make([]map[string]any, 0, len(routes))
+	out := make([]CertificateUsageRoute, 0, len(routes))
 	for i := range routes {
-		out = append(out, map[string]any{"id": routes[i].ID, "name": routes[i].Name})
+		out = append(out, CertificateUsageRoute{ID: routes[i].ID, Name: routes[i].Name})
 	}
 	return ok(c, out)
 }

@@ -23,6 +23,7 @@ import (
 	"net/http"
 
 	"github.com/jkaninda/okapi"
+	"github.com/miabi-io/miabi/internal/dto"
 	"github.com/miabi-io/miabi/internal/handlers"
 	"github.com/miabi-io/miabi/internal/middlewares"
 	"github.com/miabi-io/miabi/internal/models"
@@ -44,6 +45,7 @@ func (r *Router) workspaceBackupSettingsRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleAdmin),
 			Handler:     r.h.backupSettings.Get,
 			Summary:     "Get workspace backup settings",
+			Response:    &dto.Response[models.WorkspaceBackupSettings]{},
 		},
 		{
 			Method:      http.MethodPut,
@@ -53,6 +55,7 @@ func (r *Router) workspaceBackupSettingsRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.backupSettings.Update),
 			Summary:     "Update workspace backup settings",
 			Request:     &handlers.UpdateBackupSettingsRequest{},
+			Response:    &dto.Response[models.WorkspaceBackupSettings]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -62,6 +65,7 @@ func (r *Router) workspaceBackupSettingsRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.backupSettings.Test),
 			Summary:     "Validate workspace backup settings",
 			Request:     &handlers.UpdateBackupSettingsRequest{},
+			Response:    &dto.Response[handlers.TestBackupSettingsResponse]{},
 		},
 	}
 }

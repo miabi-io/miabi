@@ -91,10 +91,12 @@ func (h *AdminUserHandler) SetOrganizations(svc *organization.Service) { h.orgs 
 
 // AdminSetWorkspaceLimitRequest sets or clears a user's workspace-count override.
 type AdminSetWorkspaceLimitRequest struct {
-	Body struct {
-		// null inherits max_workspaces_per_user; -1 = unlimited; 0 = none; N = at most N.
-		Limit *int `json:"limit" min:"-1"`
-	} `json:"body"`
+	Body AdminSetWorkspaceLimitRequestBody `json:"body"`
+}
+
+type AdminSetWorkspaceLimitRequestBody struct {
+	// null inherits max_workspaces_per_user; -1 = unlimited; 0 = none; N = at most N.
+	Limit *int `json:"limit" min:"-1"`
 }
 
 func (h *AdminUserHandler) SetWorkspaceLimit(c *okapi.Context, req *AdminSetWorkspaceLimitRequest) error {
@@ -124,10 +126,12 @@ func (h *AdminUserHandler) SetWorkspaceLimit(c *okapi.Context, req *AdminSetWork
 
 // AdminSetWorkspaceCreationRequest sets or clears a user's workspace creation override.
 type AdminSetWorkspaceCreationRequest struct {
-	Body struct {
-		// null clears the override (inherit).
-		Allowed *bool `json:"allowed"`
-	} `json:"body"`
+	Body AdminSetWorkspaceCreationRequestBody `json:"body"`
+}
+
+type AdminSetWorkspaceCreationRequestBody struct {
+	// null clears the override (inherit).
+	Allowed *bool `json:"allowed"`
 }
 
 func (h *AdminUserHandler) SetWorkspaceCreation(c *okapi.Context, req *AdminSetWorkspaceCreationRequest) error {
@@ -161,10 +165,12 @@ func (h *AdminUserHandler) requireLimitOverride() error {
 }
 
 type AdminSetWorkspaceMembershipLimitRequest struct {
-	Body struct {
-		// null inherits max_workspace_memberships_per_user; -1 = unlimited; 0 = none; N = at most N.
-		Limit *int `json:"limit" min:"-1"`
-	} `json:"body"`
+	Body AdminSetWorkspaceMembershipLimitRequestBody `json:"body"`
+}
+
+type AdminSetWorkspaceMembershipLimitRequestBody struct {
+	// null inherits max_workspace_memberships_per_user; -1 = unlimited; 0 = none; N = at most N.
+	Limit *int `json:"limit" min:"-1"`
 }
 
 func (h *AdminUserHandler) SetWorkspaceMembershipLimit(c *okapi.Context, req *AdminSetWorkspaceMembershipLimitRequest) error {
@@ -207,28 +213,32 @@ func NewAdminUserHandler(db *gorm.DB, users *repositories.UserRepository, sessio
 }
 
 type AdminCreateUserRequest struct {
-	Body struct {
-		Name string `json:"name" required:"true"`
-		// Optional; auto-derived from the email local-part when omitted.
-		Username string `json:"username"`
-		Email    string `json:"email" required:"true" format:"email"`
-		// Password is the user's temporary password. Omitted, one is generated and returned once.
-		Password string `json:"password"`
-		Role     string `json:"role" enum:"admin,user"`
-		// Requires a configured system SMTP server.
-		Notify bool `json:"notify"`
-		// 0 or omitted leaves the user in the default organization.
-		OrganizationID uint `json:"organization_id"`
-	} `json:"body"`
+	Body AdminCreateUserRequestBody `json:"body"`
+}
+
+type AdminCreateUserRequestBody struct {
+	Name string `json:"name" required:"true"`
+	// Optional; auto-derived from the email local-part when omitted.
+	Username string `json:"username"`
+	Email    string `json:"email" required:"true" format:"email"`
+	// Password is the user's temporary password. Omitted, one is generated and returned once.
+	Password string `json:"password"`
+	Role     string `json:"role" enum:"admin,user"`
+	// Requires a configured system SMTP server.
+	Notify bool `json:"notify"`
+	// 0 or omitted leaves the user in the default organization.
+	OrganizationID uint `json:"organization_id"`
 }
 
 type AdminUpdateUserRequest struct {
-	Body struct {
-		Role   string `json:"role" enum:"admin,user"`
-		Active *bool  `json:"active"`
-		// Username optionally changes the unique handle (an admin action).
-		Username string `json:"username"`
-	} `json:"body"`
+	Body AdminUpdateUserRequestBody `json:"body"`
+}
+
+type AdminUpdateUserRequestBody struct {
+	Role   string `json:"role" enum:"admin,user"`
+	Active *bool  `json:"active"`
+	// Username optionally changes the unique handle (an admin action).
+	Username string `json:"username"`
 }
 
 // AdminListUsersRequest filters and pages the platform user list.
@@ -509,12 +519,14 @@ func (h *AdminUserHandler) Update(c *okapi.Context, req *AdminUpdateUserRequest)
 }
 
 type AdminScheduleDeletionRequest struct {
-	Body struct {
-		Transfers []struct {
-			WorkspaceID uint `json:"workspace_id" required:"true"`
-			NewOwnerID  uint `json:"new_owner_id" required:"true"`
-		} `json:"transfers"`
-	} `json:"body"`
+	Body AdminScheduleDeletionRequestBody `json:"body"`
+}
+
+type AdminScheduleDeletionRequestBody struct {
+	Transfers []struct {
+		WorkspaceID uint `json:"workspace_id" required:"true"`
+		NewOwnerID  uint `json:"new_owner_id" required:"true"`
+	} `json:"transfers"`
 }
 
 // ScheduleDeletion marks a disabled account for deletion; transferred workspaces survive, the rest are purged.
@@ -790,10 +802,12 @@ func (h *AdminUserHandler) record(c *okapi.Context, action string, targetID uint
 
 // AdminSuspendUserRequest suspends a user.
 type AdminSuspendUserRequest struct {
-	Body struct {
-		Reason string     `json:"reason" maxLength:"500"`
-		Until  *time.Time `json:"until"`
-	} `json:"body"`
+	Body AdminSuspendUserRequestBody `json:"body"`
+}
+
+type AdminSuspendUserRequestBody struct {
+	Reason string     `json:"reason" maxLength:"500"`
+	Until  *time.Time `json:"until"`
 }
 
 // Suspend keeps read access but refuses every write until lifted or expired; nothing is deleted.

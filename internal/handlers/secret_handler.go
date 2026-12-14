@@ -40,24 +40,35 @@ func NewSecretHandler(svc *secret.Service, auditLog *audit.Logger) *SecretHandle
 }
 
 type CreateSecretRequest struct {
-	Body struct {
-		Name        string `json:"name" required:"true"`
-		Value       string `json:"value" required:"true"`
-		Description string `json:"description"`
-	} `json:"body"`
+	Body CreateSecretRequestBody `json:"body"`
+}
+
+type CreateSecretRequestBody struct {
+	Name        string `json:"name" required:"true"`
+	Value       string `json:"value" required:"true"`
+	Description string `json:"description"`
 }
 
 type UpdateSecretRequest struct {
-	Body struct {
-		// Blank keeps the stored value; a new value rotates the secret.
-		Value       string `json:"value"`
-		Description string `json:"description"`
-	} `json:"body"`
+	Body UpdateSecretRequestBody `json:"body"`
 }
 
-func (h *SecretHandler) List(c *okapi.Context) error {
-	page, size, offset := normalizePageParams(queryInt(c, "page", 0), queryInt(c, "size", 20))
-	secrets, total, err := h.svc.ListPaged(middlewares.WorkspaceID(c), c.Query("search"), queryBool(c, "managed"), size, offset)
+type UpdateSecretRequestBody struct {
+	// Blank keeps the stored value; a new value rotates the secret.
+	Value       string `json:"value"`
+	Description string `json:"description"`
+}
+
+type SecretListRequest struct {
+	Search  string `query:"search" description:"Case-insensitive substring match on name or description"`
+	Managed string `query:"managed" description:"true for platform-managed secrets only, false for user secrets only; absent or any other value means no filter"`
+	Page    int    `query:"page" default:"0" description:"Zero-based page index"`
+	Size    int    `query:"size" default:"20" description:"Page size; values outside 1-100 fall back to 20"`
+}
+
+func (h *SecretHandler) List(c *okapi.Context, req *SecretListRequest) error {
+	page, size, offset := normalizePageParams(req.Page, req.Size)
+	secrets, total, err := h.svc.ListPaged(middlewares.WorkspaceID(c), req.Search, managedFilter(req.Managed), size, offset)
 	if err != nil {
 		return c.AbortInternalServerError("failed to list secrets", err)
 	}
@@ -86,6 +97,10 @@ func (h *SecretHandler) Update(c *okapi.Context, req *UpdateSecretRequest) error
 	return ok(c, sec)
 }
 
+type SecretRevealResponse struct {
+	Value string `json:"value"`
+}
+
 // Reveal returns a secret's decrypted value (admin only, audited).
 func (h *SecretHandler) Reveal(c *okapi.Context) error {
 	wsID := middlewares.WorkspaceID(c)
@@ -94,7 +109,12 @@ func (h *SecretHandler) Reveal(c *okapi.Context) error {
 		return h.mapErr(c, err)
 	}
 	h.record(c, wsID, "secret.reveal", h.id(c))
-	return ok(c, map[string]string{"value": val})
+	return ok(c, SecretRevealResponse{Value: val})
+}
+
+type SecretUsageApp struct {
+	ID   uint   `json:"id"`
+	Name string `json:"name"`
 }
 
 // Usage lists the apps that reference a secret.
@@ -103,9 +123,9 @@ func (h *SecretHandler) Usage(c *okapi.Context) error {
 	if err != nil {
 		return h.mapErr(c, err)
 	}
-	out := make([]map[string]any, 0, len(apps))
+	out := make([]SecretUsageApp, 0, len(apps))
 	for i := range apps {
-		out = append(out, map[string]any{"id": apps[i].ID, "name": apps[i].Name})
+		out = append(out, SecretUsageApp{ID: apps[i].ID, Name: apps[i].Name})
 	}
 	return ok(c, out)
 }

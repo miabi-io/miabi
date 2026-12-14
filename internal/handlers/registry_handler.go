@@ -39,21 +39,25 @@ func NewRegistryHandler(svc *registry.Service, auditLog *audit.Logger) *Registry
 }
 
 type CreateRegistryRequest struct {
-	Body struct {
-		Name     string `json:"name" required:"true"`
-		Server   string `json:"server"`
-		Username string `json:"username"`
-		Secret   string `json:"secret" required:"true"`
-	} `json:"body"`
+	Body CreateRegistryRequestBody `json:"body"`
+}
+
+type CreateRegistryRequestBody struct {
+	Name     string `json:"name" required:"true"`
+	Server   string `json:"server"`
+	Username string `json:"username"`
+	Secret   string `json:"secret" required:"true"`
 }
 
 type UpdateRegistryRequest struct {
-	Body struct {
-		Name     string `json:"name"`
-		Server   string `json:"server"`
-		Username string `json:"username"`
-		Secret   string `json:"secret"`
-	} `json:"body"`
+	Body UpdateRegistryRequestBody `json:"body"`
+}
+
+type UpdateRegistryRequestBody struct {
+	Name     string `json:"name"`
+	Server   string `json:"server"`
+	Username string `json:"username"`
+	Secret   string `json:"secret"`
 }
 
 func (h *RegistryHandler) Create(c *okapi.Context, req *CreateRegistryRequest) error {

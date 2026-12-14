@@ -73,40 +73,46 @@ func (h *DatabaseHandler) reach(app *models.Application, inst *models.DatabaseIn
 }
 
 type CreateDatabaseRequest struct {
-	Body struct {
-		Name    string `json:"name" required:"true"`
-		Engine  string `json:"engine" required:"true" enum:"postgres,mysql,mariadb,redis,mongodb,libsql"`
-		Version string `json:"version"`
-		// Location is where the database runs; empty uses the workspace's default location.
-		Location string `json:"location"`
-		// ServerID pins a node; platform admins only.
-		ServerID uint `json:"server_id"`
-		// Node pins a node by its fixed name; fixed once created.
-		Node   string `json:"node"`
-		SizeMB int    `json:"size_mb"` // data-volume capacity in MB (0 = unspecified)
-		// Empty uses the workspace's default class; fixed at creation.
-		StorageClass string `json:"storage_class"`
-		// 0 = unlimited, or the engine's default size when the plan caps the database budget.
-		MemoryMB int     `json:"memory_mb" min:"0"`
-		CPUCores float64 `json:"cpu_cores" min:"0"`
-		// Size names a database size (Enterprise) instead of memory and CPU; see GET /database-sizes.
-		Size string `json:"size"`
-	} `json:"body"`
+	Body CreateDatabaseRequestBody `json:"body"`
+}
+
+type CreateDatabaseRequestBody struct {
+	Name    string `json:"name" required:"true"`
+	Engine  string `json:"engine" required:"true" enum:"postgres,mysql,mariadb,redis,mongodb,libsql"`
+	Version string `json:"version"`
+	// Location is where the database runs; empty uses the workspace's default location.
+	Location string `json:"location"`
+	// ServerID pins a node; platform admins only.
+	ServerID uint `json:"server_id"`
+	// Node pins a node by its fixed name; fixed once created.
+	Node   string `json:"node"`
+	SizeMB int    `json:"size_mb"` // data-volume capacity in MB (0 = unspecified)
+	// Empty uses the workspace's default class; fixed at creation.
+	StorageClass string `json:"storage_class"`
+	// 0 = unlimited, or the engine's default size when the plan caps the database budget.
+	MemoryMB int     `json:"memory_mb" min:"0"`
+	CPUCores float64 `json:"cpu_cores" min:"0"`
+	// Size names a database size (Enterprise) instead of memory and CPU; see GET /database-sizes.
+	Size string `json:"size"`
 }
 
 // The instance restarts to apply them.
 type ResizeDatabaseRequest struct {
-	Body struct {
-		MemoryMB int     `json:"memory_mb" min:"0"`
-		CPUCores float64 `json:"cpu_cores" min:"0"`
-		Size     string  `json:"size"`
-	} `json:"body"`
+	Body ResizeDatabaseRequestBody `json:"body"`
+}
+
+type ResizeDatabaseRequestBody struct {
+	MemoryMB int     `json:"memory_mb" min:"0"`
+	CPUCores float64 `json:"cpu_cores" min:"0"`
+	Size     string  `json:"size"`
 }
 
 type SetDatabasePlacementRequest struct {
-	Body struct {
-		Dedicated bool `json:"dedicated"`
-	} `json:"body"`
+	Body SetDatabasePlacementRequestBody `json:"body"`
+}
+
+type SetDatabasePlacementRequestBody struct {
+	Dedicated bool `json:"dedicated"`
 }
 
 func databaseResources(memoryMB int, cpuCores float64, size string) database.Resources {
@@ -398,12 +404,16 @@ func (h *DatabaseHandler) Resize(c *okapi.Context, req *ResizeDatabaseRequest) e
 	return ok(c, updated)
 }
 
-func (h *DatabaseHandler) UpgradeOptions(c *okapi.Context) error {
+type DatabaseUpgradeOptionsRequest struct {
+	Version string `query:"version" description:"Target engine version to preview; the response is then the upgrade plan"`
+}
+
+func (h *DatabaseHandler) UpgradeOptions(c *okapi.Context, req *DatabaseUpgradeOptionsRequest) error {
 	inst, err := h.load(c)
 	if err != nil {
 		return c.AbortNotFound("database not found")
 	}
-	if v := c.Query("version"); v != "" {
+	if v := req.Version; v != "" {
 		plan, perr := h.svc.PlanUpgrade(inst.WorkspaceID, inst.ID, v)
 		if perr != nil {
 			return h.mapUpgradeErr(c, perr)
@@ -419,10 +429,12 @@ func (h *DatabaseHandler) UpgradeOptions(c *okapi.Context) error {
 
 // UpgradeDatabaseRequest is the body for starting a version upgrade.
 type UpgradeDatabaseRequest struct {
-	Body struct {
-		Version  string `json:"version" required:"true"` // target engine version (e.g. "17")
-		StopApps bool   `json:"stop_apps"`               // auto-stop apps using the database during a copy upgrade
-	} `json:"body"`
+	Body UpgradeDatabaseRequestBody `json:"body"`
+}
+
+type UpgradeDatabaseRequestBody struct {
+	Version  string `json:"version" required:"true"` // target engine version (e.g. "17")
+	StopApps bool   `json:"stop_apps"`               // auto-stop apps using the database during a copy upgrade
 }
 
 func (h *DatabaseHandler) Upgrade(c *okapi.Context, req *UpgradeDatabaseRequest) error {
@@ -451,15 +463,18 @@ func (h *DatabaseHandler) mapUpgradeErr(c *okapi.Context, err error) error {
 	}
 }
 
+type DatabaseLogsRequest struct {
+	Follow bool   `query:"follow" default:"true" description:"Keep the stream open for new lines; false sends a one-shot snapshot"`
+	Tail   string `query:"tail" default:"100" description:"Lines of history to send first: a number or all"`
+}
+
 // Logs streams the instance container's logs over SSE.
-func (h *DatabaseHandler) Logs(c *okapi.Context) error {
+func (h *DatabaseHandler) Logs(c *okapi.Context, req *DatabaseLogsRequest) error {
 	inst, err := h.load(c)
 	if err != nil {
 		return c.AbortNotFound("database not found")
 	}
-	// follow defaults to true (live tail); ?follow=false yields a one-shot snapshot.
-	follow := c.Query("follow") != "false"
-	err = h.svc.StreamLogs(c.Request().Context(), inst.WorkspaceID, inst.ID, follow, c.Query("tail"), func(l docker.LogLine) error {
+	err = h.svc.StreamLogs(c.Request().Context(), inst.WorkspaceID, inst.ID, req.Follow, req.Tail, func(l docker.LogLine) error {
 		return c.SSESendJSON(l)
 	})
 	if errors.Is(err, database.ErrNoContainer) {
@@ -484,10 +499,12 @@ func (h *DatabaseHandler) Delete(c *okapi.Context) error {
 }
 
 type CreateLogicalDatabaseRequest struct {
-	Body struct {
-		Name          string `json:"name" required:"true"`
-		ApplicationID *uint  `json:"application_id"`
-	} `json:"body"`
+	Body CreateLogicalDatabaseRequestBody `json:"body"`
+}
+
+type CreateLogicalDatabaseRequestBody struct {
+	Name          string `json:"name" required:"true"`
+	ApplicationID *uint  `json:"application_id"`
 }
 
 func (h *DatabaseHandler) ListDatabases(c *okapi.Context) error {
@@ -500,6 +517,11 @@ func (h *DatabaseHandler) ListDatabases(c *okapi.Context) error {
 		return c.AbortInternalServerError("failed to list databases", err)
 	}
 	return ok(c, dbs)
+}
+
+type LogicalDatabaseCreated struct {
+	Database    *models.Database `json:"database"`
+	EnvInjected bool             `json:"env_injected"`
 }
 
 func (h *DatabaseHandler) CreateDatabase(c *okapi.Context, req *CreateLogicalDatabaseRequest) error {
@@ -537,7 +559,7 @@ func (h *DatabaseHandler) CreateDatabase(c *okapi.Context, req *CreateLogicalDat
 			injected = h.injectIntoApp(app, inst, db, env, nil)
 		}
 	}
-	return created(c, map[string]any{"database": db, "env_injected": injected})
+	return created(c, LogicalDatabaseCreated{Database: db, EnvInjected: injected})
 }
 
 // DatabaseConnection reveals a logical database's connection (admin only).
@@ -644,12 +666,26 @@ func (h *DatabaseHandler) AppDatabaseConnection(c *okapi.Context) error {
 }
 
 type AttachDatabaseRequest struct {
-	Body struct {
-		// Empty means DB_*.
-		EnvPrefix string `json:"env_prefix"`
-		// An empty name skips the field.
-		EnvMap map[string]string `json:"env_map"`
-	} `json:"body"`
+	Body AttachDatabaseRequestBody `json:"body"`
+}
+
+type AttachDatabaseRequestBody struct {
+	// Empty means DB_*.
+	EnvPrefix string `json:"env_prefix"`
+	// An empty name skips the field.
+	EnvMap map[string]string `json:"env_map"`
+}
+
+type AppDatabaseAttachment struct {
+	Database    *models.Database `json:"database"`
+	EnvInjected bool             `json:"env_injected"`
+	EnvVars     []string         `json:"env_vars"`
+}
+
+type AppInstanceLink struct {
+	Link        *models.DatabaseInstanceLink `json:"link"`
+	EnvInjected bool                         `json:"env_injected"`
+	EnvVars     []string                     `json:"env_vars"`
 }
 
 // The database must be on the app's node and not already owned by a different app.
@@ -694,7 +730,7 @@ func (h *DatabaseHandler) AttachToApp(c *okapi.Context, req *AttachDatabaseReque
 	}
 	injected := h.injectIntoApp(app, inst, db, env, previous)
 	h.record(c, wsID, "database.attach_app", db.ID)
-	return ok(c, map[string]any{"database": db, "env_injected": injected, "env_vars": env.Vars})
+	return ok(c, AppDatabaseAttachment{Database: db, EnvInjected: injected, EnvVars: env.Vars})
 }
 
 func (h *DatabaseHandler) DetachFromApp(c *okapi.Context) error {
@@ -759,7 +795,7 @@ func (h *DatabaseHandler) LinkInstanceToApp(c *okapi.Context, req *AttachDatabas
 	}
 	injected := h.injectIntoApp(app, inst, nil, env, previous)
 	h.record(c, wsID, "database.link_app", inst.ID)
-	return ok(c, map[string]any{"link": link, "env_injected": injected, "env_vars": env.Vars})
+	return ok(c, AppInstanceLink{Link: link, EnvInjected: injected, EnvVars: env.Vars})
 }
 
 func (h *DatabaseHandler) UnlinkInstanceFromApp(c *okapi.Context) error {

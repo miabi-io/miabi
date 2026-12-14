@@ -52,12 +52,15 @@ func (h *LocationHandler) List(c *okapi.Context) error {
 	return ok(c, set)
 }
 
-// Empty location means the one a create naming none would land in.
-func (h *LocationHandler) Nodes(c *okapi.Context) error {
+type LocationNodesRequest struct {
+	Location string `query:"location" description:"Location name; empty means the one a create naming none would land in"`
+}
+
+func (h *LocationHandler) Nodes(c *okapi.Context, req *LocationNodesRequest) error {
 	if h.placer == nil || h.placer.svc == nil {
 		return ok(c, []placement.Node{})
 	}
-	nodes, err := h.placer.svc.Nodes(middlewares.WorkspaceID(c), c.Query("location"), h.placer.admin(c))
+	nodes, err := h.placer.svc.Nodes(middlewares.WorkspaceID(c), req.Location, h.placer.admin(c))
 	if err != nil {
 		if a := placementAbort(c, err); a != nil {
 			return a
@@ -69,10 +72,12 @@ func (h *LocationHandler) Nodes(c *okapi.Context) error {
 
 // SetDefaultLocationRequest sets where the workspace's new resources land when a create names no location.
 type SetDefaultLocationRequest struct {
-	Body struct {
-		// Location is a location name; empty clears the default.
-		Location string `json:"location"`
-	} `json:"body"`
+	Body SetDefaultLocationRequestBody `json:"body"`
+}
+
+type SetDefaultLocationRequestBody struct {
+	// Location is a location name; empty clears the default.
+	Location string `json:"location"`
 }
 
 // SetDefault sets the workspace's default location and returns the updated location list.

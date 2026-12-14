@@ -225,9 +225,11 @@ func (h *VolumeBackupHandler) Verify(c *okapi.Context) error {
 
 // UpdateVolumeBackupRequest changes a recovery point's retention exemption.
 type UpdateVolumeBackupRequest struct {
-	Body struct {
-		Pinned bool `json:"pinned"`
-	} `json:"body"`
+	Body UpdateVolumeBackupRequestBody `json:"body"`
+}
+
+type UpdateVolumeBackupRequestBody struct {
+	Pinned bool `json:"pinned"`
 }
 
 // Update pins or unpins a recovery point.
@@ -253,13 +255,15 @@ func (h *VolumeBackupHandler) Update(c *okapi.Context, req *UpdateVolumeBackupRe
 
 // VolumeBackupScheduleRequest creates or replaces a volume's recovery-point schedule.
 type VolumeBackupScheduleRequest struct {
-	Body struct {
-		Cron string `json:"cron" required:"true"`
-		// Zero is unbounded; pinned points and the newest completed one always survive.
-		MaxPoints     int  `json:"max_points" min:"0"`
-		RetentionDays int  `json:"retention_days" min:"0"`
-		Enabled       bool `json:"enabled"`
-	} `json:"body"`
+	Body VolumeBackupScheduleRequestBody `json:"body"`
+}
+
+type VolumeBackupScheduleRequestBody struct {
+	Cron string `json:"cron" required:"true"`
+	// Zero is unbounded; pinned points and the newest completed one always survive.
+	MaxPoints     int  `json:"max_points" min:"0"`
+	RetentionDays int  `json:"retention_days" min:"0"`
+	Enabled       bool `json:"enabled"`
 }
 
 // ListSchedules returns a volume's recovery-point schedules.
@@ -331,7 +335,7 @@ func (h *VolumeBackupHandler) DeleteSchedule(c *okapi.Context) error {
 		h.cron.UnregisterVolumeBackup(sched.ID)
 	}
 	h.record(c, v.WorkspaceID, "volume.backup_schedule_delete", sched.ID)
-	return ok(c, okapi.M{"deleted": true})
+	return ok(c, BackupDeleteResult{Deleted: true})
 }
 
 // pausesOnly reports whether req changes nothing but switching sched off.

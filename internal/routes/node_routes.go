@@ -23,9 +23,13 @@ import (
 	"net/http"
 
 	"github.com/jkaninda/okapi"
+	"github.com/miabi-io/miabi/internal/docker"
 	"github.com/miabi-io/miabi/internal/dto"
 	"github.com/miabi-io/miabi/internal/handlers"
+	"github.com/miabi-io/miabi/internal/models"
 	"github.com/miabi-io/miabi/internal/services/analytics"
+	"github.com/miabi-io/miabi/internal/services/dockerimport"
+	"github.com/miabi-io/miabi/internal/services/housekeeping"
 )
 
 func (r *Router) nodeRoutes() []okapi.RouteDefinition {
@@ -40,6 +44,7 @@ func (r *Router) nodeRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.node.List,
 			Summary:     "List cluster nodes",
+			Response:    &dto.Response[[]models.Server]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -48,6 +53,7 @@ func (r *Router) nodeRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.node.StatusEvents,
 			Summary:     "Stream node connect/disconnect (SSE)",
+			Options:     []okapi.RouteOption{okapi.DocResponseDescription(200, "Server-sent events stream: a snapshot event listing every node's status, then a status event (NodeStatusEvent) on each connect or disconnect")},
 		},
 		{
 			Method:      http.MethodGet,
@@ -56,6 +62,7 @@ func (r *Router) nodeRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.node.Stats,
 			Summary:     "Live engine info + resource counts for a node",
+			Response:    &dto.Response[handlers.NodeStats]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -64,15 +71,18 @@ func (r *Router) nodeRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.node.HostMetrics,
 			Summary:     "Real host CPU & memory usage for the local node (procfs)",
+			Response:    &dto.Response[handlers.HostMetricsResponse]{},
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        "",
-			Group:       g,
-			Middlewares: admin,
-			Handler:     okapi.H(r.h.node.Create),
-			Summary:     "Add a node (returns a one-time join token)",
-			Request:     &handlers.CreateNodeRequest{},
+			Method:        http.MethodPost,
+			Path:          "",
+			Group:         g,
+			Middlewares:   admin,
+			Handler:       okapi.H(r.h.node.Create),
+			Summary:       "Add a node (returns a one-time join token)",
+			Request:       &handlers.CreateNodeRequest{},
+			Response:      &dto.Response[handlers.NodeCreateResponse]{},
+			DefaultStatus: http.StatusCreated,
 		},
 		{
 			Method:      http.MethodPut,
@@ -82,6 +92,7 @@ func (r *Router) nodeRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.node.Update),
 			Summary:     "Update a node's reachability settings",
 			Request:     &handlers.CreateNodeRequest{},
+			Response:    &dto.Response[models.Server]{},
 		},
 		{
 			Method:      http.MethodPut,
@@ -91,6 +102,7 @@ func (r *Router) nodeRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.node.SetPool),
 			Summary:     "Put a node in a pool",
 			Request:     &handlers.SetNodePoolRequest{},
+			Response:    &dto.Response[models.Server]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -99,6 +111,7 @@ func (r *Router) nodeRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.node.Workloads,
 			Summary:     "Count apps and databases placed on a node",
+			Response:    &dto.Response[handlers.NodeWorkloadsResponse]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -107,6 +120,7 @@ func (r *Router) nodeRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.node.ListGPUs,
 			Summary:     "List a node's GPUs",
+			Response:    &dto.Response[handlers.GPUListResponse]{},
 		},
 		{
 			Method:      http.MethodPatch,
@@ -116,6 +130,7 @@ func (r *Router) nodeRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.node.UpdateGPU),
 			Summary:     "Enable/disable or set shared on a node GPU",
 			Request:     &handlers.UpdateGPURequest{},
+			Response:    &dto.Response[models.GPUDevice]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -124,6 +139,7 @@ func (r *Router) nodeRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.node.RescanGPUs,
 			Summary:     "Re-run the GPU inventory probe on a node",
+			Response:    &dto.Response[handlers.GPUListResponse]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -132,6 +148,7 @@ func (r *Router) nodeRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.node.RegenerateToken,
 			Summary:     "Regenerate a node's join token",
+			Response:    &dto.Response[handlers.NodeTokenResponse]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -140,6 +157,7 @@ func (r *Router) nodeRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.node.JoinCommand,
 			Summary:     "Get the agent join command",
+			Response:    &dto.Response[handlers.NodeJoinCommandResponse]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -148,6 +166,7 @@ func (r *Router) nodeRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.node.Cordon,
 			Summary:     "Cordon a node (no new placements)",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -156,6 +175,7 @@ func (r *Router) nodeRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.node.Uncordon,
 			Summary:     "Uncordon a node",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
 			Method:      http.MethodDelete,
@@ -164,6 +184,7 @@ func (r *Router) nodeRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.node.Delete,
 			Summary:     "Remove a node",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 
 		// Removal of platform-managed resources is blocked.
@@ -172,8 +193,10 @@ func (r *Router) nodeRoutes() []okapi.RouteDefinition {
 			Path:        "/{nodeID}/containers",
 			Group:       g,
 			Middlewares: admin,
-			Handler:     r.h.node.ContainersList,
+			Handler:     okapi.H(r.h.node.ContainersList),
 			Summary:     "List containers on a node (?all=false for running only)",
+			Request:     &handlers.NodeContainersListRequest{},
+			Response:    &dto.Response[[]docker.Container]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -182,6 +205,7 @@ func (r *Router) nodeRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.node.ContainersStats,
 			Summary:     "Live resource samples for running containers",
+			Response:    &dto.Response[[]handlers.ContainerStat]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -190,6 +214,7 @@ func (r *Router) nodeRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.node.NodePorts,
 			Summary:     "List host ports published on the node (across all containers)",
+			Response:    &dto.Response[[]handlers.NodePortUsage]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -198,15 +223,18 @@ func (r *Router) nodeRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.node.InspectContainer,
 			Summary:     "Inspect a container",
+			Response:    &dto.Response[docker.Container]{},
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        "/{nodeID}/containers",
-			Group:       g,
-			Middlewares: admin,
-			Handler:     okapi.H(r.h.node.RunContainer),
-			Summary:     "Run a container",
-			Request:     &handlers.RunContainerRequest{},
+			Method:        http.MethodPost,
+			Path:          "/{nodeID}/containers",
+			Group:         g,
+			Middlewares:   admin,
+			Handler:       okapi.H(r.h.node.RunContainer),
+			Summary:       "Run a container",
+			Request:       &handlers.RunContainerRequest{},
+			Response:      &dto.Response[handlers.RunContainerResponse]{},
+			DefaultStatus: http.StatusCreated,
 		},
 		{
 			Method:      http.MethodPost,
@@ -215,6 +243,7 @@ func (r *Router) nodeRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.node.StopContainer,
 			Summary:     "Stop a container",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -223,22 +252,27 @@ func (r *Router) nodeRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.node.RestartContainer,
 			Summary:     "Restart a container",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
 			Method:      http.MethodDelete,
 			Path:        "/{nodeID}/containers/{cid}",
 			Group:       g,
 			Middlewares: admin,
-			Handler:     r.h.node.RemoveContainer,
+			Handler:     okapi.H(r.h.node.RemoveContainer),
 			Summary:     "Remove a container",
+			Request:     &handlers.NodeRemoveContainerRequest{},
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
 			Method:      http.MethodGet,
 			Path:        "/{nodeID}/containers/{cid}/logs",
 			Group:       g,
 			Middlewares: admin,
-			Handler:     r.h.node.ContainerLogs,
+			Handler:     okapi.H(r.h.node.ContainerLogs),
 			Summary:     "Stream container logs (SSE)",
+			Request:     &handlers.NodeLogsRequest{},
+			Options:     []okapi.RouteOption{okapi.DocResponseDescription(200, "Server-sent events stream: one docker.LogLine JSON object per log line")},
 		},
 		{
 			Method:      http.MethodGet,
@@ -247,6 +281,7 @@ func (r *Router) nodeRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.node.ContainerStats,
 			Summary:     "Stream container stats (SSE)",
+			Options:     []okapi.RouteOption{okapi.DocResponseDescription(200, "Server-sent events stream: one docker.StatsSample JSON object per resource sample")},
 		},
 		{
 			Method:      http.MethodPost,
@@ -256,6 +291,7 @@ func (r *Router) nodeRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.node.PullImage),
 			Summary:     "Pull an image",
 			Request:     &handlers.PullImageRequest{},
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -264,6 +300,7 @@ func (r *Router) nodeRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.node.NetworksList,
 			Summary:     "List networks on a node",
+			Response:    &dto.Response[[]docker.Network]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -273,6 +310,7 @@ func (r *Router) nodeRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.node.CreateNetwork),
 			Summary:     "Create a network",
 			Request:     &handlers.CreateDockerNetworkRequest{},
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
 			Method:      http.MethodDelete,
@@ -281,6 +319,7 @@ func (r *Router) nodeRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.node.RemoveNetwork,
 			Summary:     "Remove a network",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -289,23 +328,28 @@ func (r *Router) nodeRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.node.VolumesList,
 			Summary:     "List volumes on a node",
+			Response:    &dto.Response[[]docker.Volume]{},
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        "/{nodeID}/volumes",
-			Group:       g,
-			Middlewares: admin,
-			Handler:     okapi.H(r.h.node.CreateVolume),
-			Summary:     "Create a volume",
-			Request:     &handlers.CreateVolumeRequest{},
+			Method:        http.MethodPost,
+			Path:          "/{nodeID}/volumes",
+			Group:         g,
+			Middlewares:   admin,
+			Handler:       okapi.H(r.h.node.CreateVolume),
+			Summary:       "Create a volume",
+			Request:       &handlers.CreateVolumeRequest{},
+			Response:      &dto.Response[docker.Volume]{},
+			DefaultStatus: http.StatusCreated,
 		},
 		{
 			Method:      http.MethodDelete,
 			Path:        "/{nodeID}/volumes/{name}",
 			Group:       g,
 			Middlewares: admin,
-			Handler:     r.h.node.RemoveVolume,
+			Handler:     okapi.H(r.h.node.RemoveVolume),
 			Summary:     "Remove a volume",
+			Request:     &handlers.NodeRemoveVolumeRequest{},
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 
 		// Import existing (unmanaged) Docker resources into Miabi.
@@ -316,6 +360,7 @@ func (r *Router) nodeRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.node.ImportableResources,
 			Summary:     "List unmanaged resources that can be imported",
+			Response:    &dto.Response[dockerimport.Importable]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -325,6 +370,7 @@ func (r *Router) nodeRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.node.Import),
 			Summary:     "Import a selection of existing Docker resources",
 			Request:     &handlers.ImportResourcesRequest{},
+			Response:    &dto.Response[dockerimport.ImportResult]{},
 		},
 
 		{
@@ -334,6 +380,7 @@ func (r *Router) nodeRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.node.Housekeeping,
 			Summary:     "Node housekeeping analysis (disk usage + reclaimable + drift)",
+			Response:    &dto.Response[housekeeping.Report]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -343,6 +390,7 @@ func (r *Router) nodeRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.node.HousekeepingPlan),
 			Summary:     "Dry-run a housekeeping selection (preview)",
 			Request:     &handlers.HousekeepingSelectionRequest{},
+			Response:    &dto.Response[housekeeping.Plan]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -352,6 +400,7 @@ func (r *Router) nodeRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.node.HousekeepingApply),
 			Summary:     "Apply a housekeeping selection (reclaim and/or remove orphans)",
 			Request:     &handlers.HousekeepingSelectionRequest{},
+			Response:    &dto.Response[housekeeping.Result]{},
 		},
 
 		{
@@ -361,6 +410,7 @@ func (r *Router) nodeRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.node.GatewayState,
 			Summary:     "Node gateway status",
+			Response:    &dto.Response[handlers.GatewayStatus]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -369,6 +419,7 @@ func (r *Router) nodeRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.node.GatewayDeploy,
 			Summary:     "Install / redeploy the node gateway",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -377,6 +428,7 @@ func (r *Router) nodeRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.node.GatewayUpdate,
 			Summary:     "Safely update the node gateway (test, then promote)",
+			Response:    &dto.Response[models.GatewayUpdateProgress]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -385,6 +437,7 @@ func (r *Router) nodeRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.node.GatewayEvents,
 			Summary:     "Stream node gateway update progress (SSE)",
+			Options:     []okapi.RouteOption{okapi.DocResponseDescription(200, "Server-sent events stream: status events carrying the gateway safe-update progress, starting with the current state")},
 		},
 		{
 			Method:      http.MethodGet,
@@ -393,6 +446,7 @@ func (r *Router) nodeRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.node.GatewayCandidates,
 			Summary:     "List existing gateway containers that can be imported",
+			Response:    &dto.Response[[]handlers.NodeGatewayCandidate]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -402,6 +456,7 @@ func (r *Router) nodeRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.node.GatewayImport),
 			Summary:     "Import (adopt) an existing gateway container",
 			Request:     &handlers.ImportGatewayRequest{},
+			Response:    &dto.Response[handlers.GatewayStatus]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -410,14 +465,17 @@ func (r *Router) nodeRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.node.GatewayTeardown,
 			Summary:     "Tear down / stop managing the node gateway",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
 			Method:      http.MethodGet,
 			Path:        "/{nodeID}/gateway/logs",
 			Group:       g,
 			Middlewares: admin,
-			Handler:     r.h.node.GatewayLogs,
+			Handler:     okapi.H(r.h.node.GatewayLogs),
 			Summary:     "Stream node gateway logs (SSE)",
+			Request:     &handlers.NodeLogsRequest{},
+			Options:     []okapi.RouteOption{okapi.DocResponseDescription(200, "Server-sent events stream: one docker.LogLine JSON object per gateway log line")},
 		},
 		{
 			Method:      http.MethodGet,
@@ -426,6 +484,7 @@ func (r *Router) nodeRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.node.GatewayConfig,
 			Summary:     "Get the node gateway config (goma.yml)",
+			Response:    &dto.Response[handlers.NodeGatewayConfigResponse]{},
 		},
 		{
 			Method:      http.MethodPut,
@@ -435,6 +494,7 @@ func (r *Router) nodeRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.node.UpdateGatewayConfig),
 			Summary:     "Update the node gateway config",
 			Request:     &handlers.UpdateNodeGatewayConfigRequest{},
+			Response:    &dto.Response[handlers.NodeGatewayConfigResponse]{},
 		},
 		{
 			Method:      http.MethodPut,
@@ -444,6 +504,7 @@ func (r *Router) nodeRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.node.UpdateGatewayImage),
 			Summary:     "Override the node gateway image/tag",
 			Request:     &handlers.UpdateNodeGatewayImageRequest{},
+			Response:    &dto.Response[handlers.GatewayStatus]{},
 		},
 	}
 }
@@ -458,6 +519,7 @@ func (r *Router) agentRoutes() []okapi.RouteDefinition {
 			Handler:     r.h.node.Connect,
 			Tags:        []string{"Nodes"},
 			Summary:     "Agent tunnel (WebSocket; token-authenticated)",
+			Options:     []okapi.RouteOption{okapi.DocResponseDescription(101, "Switching Protocols: WebSocket tunnel for the node agent, held open until the agent disconnects; the join token goes in the Authorization bearer header or the token query parameter")},
 		},
 		{
 			Method:      http.MethodPost,
@@ -481,6 +543,7 @@ func (r *Router) providerRoutes() []okapi.RouteDefinition {
 			Handler: r.h.provider.Full,
 			Tags:    []string{"Nodes"},
 			Summary: "Node Goma config (routes + middlewares)",
+			Options: []okapi.RouteOption{okapi.DocResponseDescription(200, "Goma provider bundle (routes and middlewares) as YAML, encrypted with the node config key when one is set; ETag-style checksum honoured via If-None-Match"), okapi.DocResponseDescription(304, "Bundle unchanged since the checksum sent in If-None-Match")},
 		},
 		{
 			Method:  http.MethodGet,
@@ -488,6 +551,7 @@ func (r *Router) providerRoutes() []okapi.RouteDefinition {
 			Handler: r.h.provider.Routes,
 			Tags:    []string{"Nodes"},
 			Summary: "Node Goma routes",
+			Options: []okapi.RouteOption{okapi.DocResponseDescription(200, "Goma provider bundle with only this node's routes, as YAML"), okapi.DocResponseDescription(304, "Bundle unchanged since the checksum sent in If-None-Match")},
 		},
 		{
 			Method:  http.MethodGet,
@@ -495,6 +559,7 @@ func (r *Router) providerRoutes() []okapi.RouteDefinition {
 			Handler: r.h.provider.Middlewares,
 			Tags:    []string{"Nodes"},
 			Summary: "Node Goma middlewares",
+			Options: []okapi.RouteOption{okapi.DocResponseDescription(200, "Goma provider bundle with only the middlewares, as YAML"), okapi.DocResponseDescription(304, "Bundle unchanged since the checksum sent in If-None-Match")},
 		},
 		{
 			Method:  http.MethodGet,
@@ -502,6 +567,7 @@ func (r *Router) providerRoutes() []okapi.RouteDefinition {
 			Handler: r.h.provider.ClusterFull,
 			Tags:    []string{"Clusters"},
 			Summary: "Cluster Goma config (routes + middlewares), for the cluster's gateways",
+			Options: []okapi.RouteOption{okapi.DocResponseDescription(200, "Goma provider bundle (routes and middlewares) for the cluster as YAML, encrypted with the cluster config key when one is set"), okapi.DocResponseDescription(304, "Bundle unchanged since the checksum sent in If-None-Match")},
 		},
 		{
 			Method:  http.MethodGet,
@@ -509,6 +575,7 @@ func (r *Router) providerRoutes() []okapi.RouteDefinition {
 			Handler: r.h.provider.ClusterRoutes,
 			Tags:    []string{"Clusters"},
 			Summary: "Cluster Goma routes",
+			Options: []okapi.RouteOption{okapi.DocResponseDescription(200, "Goma provider bundle with only the cluster's routes, as YAML"), okapi.DocResponseDescription(304, "Bundle unchanged since the checksum sent in If-None-Match")},
 		},
 		{
 			Method:  http.MethodGet,
@@ -516,6 +583,7 @@ func (r *Router) providerRoutes() []okapi.RouteDefinition {
 			Handler: r.h.provider.ClusterMiddlewares,
 			Tags:    []string{"Clusters"},
 			Summary: "Cluster Goma middlewares",
+			Options: []okapi.RouteOption{okapi.DocResponseDescription(200, "Goma provider bundle with only the middlewares, as YAML"), okapi.DocResponseDescription(304, "Bundle unchanged since the checksum sent in If-None-Match")},
 		},
 		{
 			Method:   http.MethodGet,

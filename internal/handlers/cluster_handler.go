@@ -135,12 +135,14 @@ func (h *ClusterHandler) clusterStatus(c *okapi.Context, id uint) cluster.Status
 
 // EnableClusterRequest enables (or adopts) Swarm on a cluster.
 type EnableClusterRequest struct {
-	Body struct {
-		// Required when initializing a new swarm; ignored when adopting one.
-		AdvertiseAddr string `json:"advertise_addr"`
-		// Name labels the default cluster. Optional; ignored for other clusters, which are renamed with PATCH.
-		Name string `json:"name"`
-	} `json:"body"`
+	Body EnableClusterRequestBody `json:"body"`
+}
+
+type EnableClusterRequestBody struct {
+	// Required when initializing a new swarm; ignored when adopting one.
+	AdvertiseAddr string `json:"advertise_addr"`
+	// Name labels the default cluster. Optional; ignored for other clusters, which are renamed with PATCH.
+	Name string `json:"name"`
 }
 
 // Enable initializes (or adopts) a swarm on the cluster's manager node.
@@ -190,10 +192,12 @@ func (h *ClusterHandler) ApplyNetworking(c *okapi.Context) error {
 
 // RenameClusterRequest relabels the default cluster.
 type RenameClusterRequest struct {
-	Body struct {
-		// Name is the operator's label. Empty clears it.
-		Name string `json:"name"`
-	} `json:"body"`
+	Body RenameClusterRequestBody `json:"body"`
+}
+
+type RenameClusterRequestBody struct {
+	// Name is the operator's label. Empty clears it.
+	Name string `json:"name"`
 }
 
 // Rename labels the default cluster.
@@ -232,10 +236,12 @@ func (h *ClusterHandler) NetCheck(c *okapi.Context) error {
 
 // SetAvailabilityRequest changes a swarm node's scheduling availability.
 type SetAvailabilityRequest struct {
-	Body struct {
-		// Drain reschedules the node's tasks away, which is what makes it safe to reboot.
-		Availability string `json:"availability"`
-	} `json:"body"`
+	Body SetAvailabilityRequestBody `json:"body"`
+}
+
+type SetAvailabilityRequestBody struct {
+	// Drain reschedules the node's tasks away, which is what makes it safe to reboot.
+	Availability string `json:"availability"`
 }
 
 // Keyed by swarm node id, so an unmanaged member (no Miabi agent) can be drained too.
@@ -269,14 +275,16 @@ func (h *ClusterHandler) NodeTasks(c *okapi.Context) error {
 
 // DeployAgentsRequest configures the global agent service.
 type DeployAgentsRequest struct {
-	Body struct {
-		// A real downgrade: an interceptor could impersonate a control plane that drives Docker on every node.
-		InsecureSkipVerify bool `json:"insecure_skip_verify"`
-		// CACert trusts a specific authority instead: the agents still verify, anchored on this CA.
-		CACert string `json:"ca_cert"`
-		// CACertPath is a CA file that already exists on every node, bind-mounted into each agent.
-		CACertPath string `json:"ca_cert_path"`
-	} `json:"body"`
+	Body DeployAgentsRequestBody `json:"body"`
+}
+
+type DeployAgentsRequestBody struct {
+	// A real downgrade: an interceptor could impersonate a control plane that drives Docker on every node.
+	InsecureSkipVerify bool `json:"insecure_skip_verify"`
+	// CACert trusts a specific authority instead: the agents still verify, anchored on this CA.
+	CACert string `json:"ca_cert"`
+	// CACertPath is a CA file that already exists on every node, bind-mounted into each agent.
+	CACertPath string `json:"ca_cert_path"`
 }
 
 // Explicit because it grants Miabi the Docker socket on every node in the swarm.

@@ -23,9 +23,13 @@ import (
 	"net/http"
 
 	"github.com/jkaninda/okapi"
+	"github.com/miabi-io/miabi/internal/declarative"
+	"github.com/miabi-io/miabi/internal/dto"
 	"github.com/miabi-io/miabi/internal/handlers"
 	"github.com/miabi-io/miabi/internal/middlewares"
 	"github.com/miabi-io/miabi/internal/models"
+	"github.com/miabi-io/miabi/internal/services/apply"
+	"github.com/miabi-io/miabi/internal/services/versioning"
 )
 
 func (r *Router) applyRoutes() []okapi.RouteDefinition {
@@ -42,6 +46,10 @@ func (r *Router) applyRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.apply.Apply),
 			Summary:     "Apply or preview a manifest bundle",
 			Request:     &handlers.ApplyRequest{},
+			Response:    &dto.Response[apply.Result]{},
+			Options: []okapi.RouteOption{
+				okapi.DocResponseDescription(200, "The apply or delete result; with dry_run the plan (declarative.Plan) instead"),
+			},
 		},
 		{
 			Method: http.MethodGet,
@@ -49,8 +57,12 @@ func (r *Router) applyRoutes() []okapi.RouteDefinition {
 			Group:  g,
 			// Viewer is enough: secret env vars are exported by name with an empty value, as the plan engine masks them.
 			Middlewares: scoped(models.WorkspaceRoleViewer),
-			Handler:     r.h.apply.ExportApplication,
+			Handler:     okapi.H(r.h.apply.ExportApplication),
 			Summary:     "Export an application as a miabi.io/v1 manifest bundle",
+			Request:     &handlers.ExportApplicationRequest{},
+			Options: []okapi.RouteOption{
+				okapi.DocResponseDescription(200, "The manifest bundle as an application/yaml file attachment"),
+			},
 		},
 	}
 }
@@ -70,15 +82,18 @@ func (r *Router) gitOpsRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.gitops.List,
 			Summary:     "List git sources",
+			Response:    &dto.Response[[]models.GitSource]{},
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        base,
-			Group:       g,
-			Middlewares: scoped(models.WorkspaceRoleDeveloper),
-			Handler:     okapi.H(r.h.gitops.Create),
-			Summary:     "Create a git source",
-			Request:     &handlers.CreateGitSourceRequest{},
+			Method:        http.MethodPost,
+			Path:          base,
+			Group:         g,
+			Middlewares:   scoped(models.WorkspaceRoleDeveloper),
+			Handler:       okapi.H(r.h.gitops.Create),
+			Summary:       "Create a git source",
+			Request:       &handlers.CreateGitSourceRequest{},
+			Response:      &dto.Response[models.GitSource]{},
+			DefaultStatus: http.StatusCreated,
 		},
 		{
 			Method:      http.MethodGet,
@@ -87,6 +102,7 @@ func (r *Router) gitOpsRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.gitops.Get,
 			Summary:     "Get a git source",
+			Response:    &dto.Response[models.GitSource]{},
 		},
 		{
 			Method:      http.MethodPatch,
@@ -96,14 +112,17 @@ func (r *Router) gitOpsRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.gitops.Update),
 			Summary:     "Update a git source",
 			Request:     &handlers.UpdateGitSourceRequest{},
+			Response:    &dto.Response[models.GitSource]{},
 		},
 		{
 			Method:      http.MethodDelete,
 			Path:        base + "/{gitSourceID}",
 			Group:       g,
 			Middlewares: scoped(models.WorkspaceRoleAdmin),
-			Handler:     r.h.gitops.Delete,
+			Handler:     okapi.H(r.h.gitops.Delete),
 			Summary:     "Delete a git source",
+			Request:     &handlers.GitOpsDeleteRequest{},
+			Response:    &dto.Response[handlers.GitOpsDeleteResult]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -112,6 +131,7 @@ func (r *Router) gitOpsRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleDeveloper),
 			Handler:     r.h.gitops.Sync,
 			Summary:     "Reconcile a git source now",
+			Response:    &dto.Response[models.GitSource]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -120,6 +140,7 @@ func (r *Router) gitOpsRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleDeveloper),
 			Handler:     r.h.gitops.SyncResource,
 			Summary:     "Reconcile a single managed resource",
+			Response:    &dto.Response[apply.Result]{},
 		},
 		{
 			Method:      http.MethodDelete,
@@ -128,6 +149,7 @@ func (r *Router) gitOpsRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleDeveloper),
 			Handler:     r.h.gitops.DeleteResource,
 			Summary:     "Delete a single managed live resource",
+			Response:    &dto.Response[apply.Result]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -136,6 +158,7 @@ func (r *Router) gitOpsRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.gitops.Diff,
 			Summary:     "Desired-vs-live diff",
+			Response:    &dto.Response[declarative.Plan]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -144,6 +167,7 @@ func (r *Router) gitOpsRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.gitops.Topology,
 			Summary:     "Resource topology graph (nodes + edges)",
+			Response:    &dto.Response[apply.Topology]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -152,15 +176,17 @@ func (r *Router) gitOpsRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.gitops.Status,
 			Summary:     "Live runtime status of managed resources",
+			Response:    &dto.Response[handlers.GitOpsStatusResponse]{},
 		},
 		// Public push webhook: authenticated by the source's webhook secret, not a session.
 		{
-			Method:  http.MethodPost,
-			Path:    base + "/{gitSourceID}/webhook",
-			Group:   g,
-			Handler: r.h.gitops.Webhook,
-			Summary: "Provider push webhook",
-			Options: []okapi.RouteOption{okapi.DocHide()},
+			Method:   http.MethodPost,
+			Path:     base + "/{gitSourceID}/webhook",
+			Group:    g,
+			Handler:  r.h.gitops.Webhook,
+			Summary:  "Provider push webhook",
+			Options:  []okapi.RouteOption{okapi.DocHide()},
+			Response: &dto.Response[dto.MessageData]{},
 		},
 	}
 }
@@ -183,15 +209,18 @@ func (r *Router) versioningRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.versioning.List,
 			Summary:     "List version policies",
+			Response:    &dto.Response[[]models.VersionPolicy]{},
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        base,
-			Group:       g,
-			Middlewares: scoped(models.WorkspaceRoleAdmin),
-			Handler:     okapi.H(r.h.versioning.Create),
-			Summary:     "Create a version policy for a pipeline's image repository",
-			Request:     &handlers.CreateVersionPolicyRequest{},
+			Method:        http.MethodPost,
+			Path:          base,
+			Group:         g,
+			Middlewares:   scoped(models.WorkspaceRoleAdmin),
+			Handler:       okapi.H(r.h.versioning.Create),
+			Summary:       "Create a version policy for a pipeline's image repository",
+			Request:       &handlers.CreateVersionPolicyRequest{},
+			Response:      &dto.Response[models.VersionPolicy]{},
+			DefaultStatus: http.StatusCreated,
 		},
 		{
 			Method:      http.MethodPost,
@@ -201,6 +230,7 @@ func (r *Router) versioningRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.versioning.PreviewSettings),
 			Summary:     "Preview the versions unsaved settings would produce",
 			Request:     &handlers.PreviewVersionsRequest{},
+			Response:    &dto.Response[[]versioning.Plan]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -209,6 +239,7 @@ func (r *Router) versioningRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.versioning.Get,
 			Summary:     "Get a version policy",
+			Response:    &dto.Response[models.VersionPolicy]{},
 		},
 		{
 			Method:      http.MethodPut,
@@ -218,6 +249,7 @@ func (r *Router) versioningRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.versioning.Update),
 			Summary:     "Replace a version policy's settings",
 			Request:     &handlers.UpdateVersionPolicyRequest{},
+			Response:    &dto.Response[models.VersionPolicy]{},
 		},
 		{
 			Method:      http.MethodDelete,
@@ -226,6 +258,7 @@ func (r *Router) versioningRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleAdmin),
 			Handler:     r.h.versioning.Delete,
 			Summary:     "Delete a version policy",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -235,22 +268,27 @@ func (r *Router) versioningRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.versioning.SwitchSeries),
 			Summary:     "Switch the series a policy releases on",
 			Request:     &handlers.SwitchSeriesRequest{},
+			Response:    &dto.Response[models.VersionPolicy]{},
 		},
 		{
 			Method:      http.MethodGet,
 			Path:        base + "/{policyID}/allocations",
 			Group:       g,
 			Middlewares: scoped(models.WorkspaceRoleViewer),
-			Handler:     r.h.versioning.Allocations,
+			Handler:     okapi.H(r.h.versioning.Allocations),
 			Summary:     "List the versions a policy handed out",
+			Request:     &handlers.VersionAllocationsRequest{},
+			Response:    &dto.PageableResponse[models.VersionAllocation]{},
 		},
 		{
 			Method:      http.MethodGet,
 			Path:        base + "/{policyID}/preview",
 			Group:       g,
 			Middlewares: scoped(models.WorkspaceRoleViewer),
-			Handler:     r.h.versioning.Preview,
+			Handler:     okapi.H(r.h.versioning.Preview),
 			Summary:     "Preview the next versions a policy will hand out",
+			Request:     &handlers.VersionPreviewRequest{},
+			Response:    &dto.Response[[]versioning.Plan]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -259,6 +297,7 @@ func (r *Router) versioningRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.versioning.ForPipeline,
 			Summary:     "Get the version policy covering a pipeline's image repository",
+			Response:    &dto.Response[models.VersionPolicy]{},
 		},
 	}
 }
@@ -277,17 +316,21 @@ func (r *Router) pipelineRoutes() []okapi.RouteDefinition {
 			Path:        base,
 			Group:       g,
 			Middlewares: scoped(models.WorkspaceRoleViewer),
-			Handler:     r.h.pipeline.List,
+			Handler:     okapi.H(r.h.pipeline.List),
 			Summary:     "List pipelines",
+			Request:     &handlers.PipelinePageRequest{},
+			Response:    &dto.PageableResponse[models.PipelineDefinition]{},
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        base,
-			Group:       g,
-			Middlewares: scoped(models.WorkspaceRoleDeveloper),
-			Handler:     okapi.H(r.h.pipeline.Create),
-			Summary:     "Create a pipeline",
-			Request:     &handlers.CreatePipelineRequest{},
+			Method:        http.MethodPost,
+			Path:          base,
+			Group:         g,
+			Middlewares:   scoped(models.WorkspaceRoleDeveloper),
+			Handler:       okapi.H(r.h.pipeline.Create),
+			Summary:       "Create a pipeline",
+			Request:       &handlers.CreatePipelineRequest{},
+			Response:      &dto.Response[models.PipelineDefinition]{},
+			DefaultStatus: http.StatusCreated,
 		},
 		{
 			Method:      http.MethodGet,
@@ -296,6 +339,7 @@ func (r *Router) pipelineRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.pipeline.Get,
 			Summary:     "Get a pipeline",
+			Response:    &dto.Response[models.PipelineDefinition]{},
 		},
 		{
 			Method:      http.MethodPatch,
@@ -305,6 +349,7 @@ func (r *Router) pipelineRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.pipeline.Update),
 			Summary:     "Update a pipeline",
 			Request:     &handlers.UpdatePipelineRequest{},
+			Response:    &dto.Response[models.PipelineDefinition]{},
 		},
 		{
 			Method:      http.MethodDelete,
@@ -313,15 +358,18 @@ func (r *Router) pipelineRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleAdmin),
 			Handler:     r.h.pipeline.Delete,
 			Summary:     "Delete a pipeline",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        base + "/{pipelineID}/trigger",
-			Group:       g,
-			Middlewares: scoped(models.WorkspaceRoleDeveloper),
-			Handler:     okapi.H(r.h.pipeline.Trigger),
-			Summary:     "Trigger a pipeline run",
-			Request:     &handlers.TriggerPipelineRequest{},
+			Method:        http.MethodPost,
+			Path:          base + "/{pipelineID}/trigger",
+			Group:         g,
+			Middlewares:   scoped(models.WorkspaceRoleDeveloper),
+			Handler:       okapi.H(r.h.pipeline.Trigger),
+			Summary:       "Trigger a pipeline run",
+			Request:       &handlers.TriggerPipelineRequest{},
+			Response:      &dto.Response[models.PipelineRun]{},
+			DefaultStatus: http.StatusCreated,
 		},
 		{
 			Method:      http.MethodGet,
@@ -330,14 +378,19 @@ func (r *Router) pipelineRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.pipeline.StreamWorkspaceRuns,
 			Summary:     "Stream pipeline run transitions (SSE)",
+			Options: []okapi.RouteOption{
+				okapi.DocResponseDescription(200, "Server-sent events stream: pipeline run transitions, with a ping every 25s"),
+			},
 		},
 		{
 			Method:      http.MethodGet,
 			Path:        base + "/{pipelineID}/runs",
 			Group:       g,
 			Middlewares: scoped(models.WorkspaceRoleViewer),
-			Handler:     r.h.pipeline.ListRuns,
+			Handler:     okapi.H(r.h.pipeline.ListRuns),
 			Summary:     "List pipeline runs",
+			Request:     &handlers.PipelinePageRequest{},
+			Response:    &dto.PageableResponse[models.PipelineRun]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -346,15 +399,18 @@ func (r *Router) pipelineRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.pipeline.GetRun,
 			Summary:     "Get a pipeline run",
+			Response:    &dto.Response[models.PipelineRun]{},
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        runs + "/{runID}/rerun",
-			Group:       g,
-			Middlewares: scoped(models.WorkspaceRoleDeveloper),
-			Handler:     okapi.H(r.h.pipeline.Rerun),
-			Summary:     "Re-run a pipeline run",
-			Request:     &handlers.RerunPipelineRequest{},
+			Method:        http.MethodPost,
+			Path:          runs + "/{runID}/rerun",
+			Group:         g,
+			Middlewares:   scoped(models.WorkspaceRoleDeveloper),
+			Handler:       okapi.H(r.h.pipeline.Rerun),
+			Summary:       "Re-run a pipeline run",
+			Request:       &handlers.RerunPipelineRequest{},
+			Response:      &dto.Response[models.PipelineRun]{},
+			DefaultStatus: http.StatusCreated,
 		},
 		{
 			Method:      http.MethodGet,
@@ -363,6 +419,9 @@ func (r *Router) pipelineRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.pipeline.RunLogs,
 			Summary:     "Stream pipeline run logs (SSE)",
+			Options: []okapi.RouteOption{
+				okapi.DocResponseDescription(200, "Server-sent events stream: log events, then a status event once the run finishes"),
+			},
 		},
 		{
 			Method:      http.MethodGet,
@@ -371,6 +430,7 @@ func (r *Router) pipelineRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.pipeline.RunLogsHistory,
 			Summary:     "Get a pipeline run's full stored per-step logs (JSON)",
+			Response:    &dto.Response[handlers.PipelineRunLogHistory]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -379,6 +439,9 @@ func (r *Router) pipelineRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.pipeline.StepLogsDownload,
 			Summary:     "Download a pipeline step's full logs",
+			Options: []okapi.RouteOption{
+				okapi.DocResponseDescription(200, "The step log as a text file attachment"),
+			},
 		},
 		{
 			Method:      http.MethodGet,
@@ -387,15 +450,22 @@ func (r *Router) pipelineRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleDeveloper),
 			Handler:     r.h.pipeline.WebhookInfo,
 			Summary:     "Reveal the push-webhook URL + secret",
+			Response:    &dto.Response[handlers.PipelineWebhookInfo]{},
 		},
 		// Public push webhook: authenticated by the pipeline's webhook secret, not a session.
 		{
-			Method:  http.MethodPost,
-			Path:    base + "/{pipelineID}/webhook",
-			Group:   g,
-			Handler: r.h.pipeline.Webhook,
-			Summary: "Provider push webhook",
-			Options: []okapi.RouteOption{okapi.DocHide()},
+			Method:   http.MethodPost,
+			Path:     base + "/{pipelineID}/webhook",
+			Group:    g,
+			Handler:  r.h.pipeline.Webhook,
+			Summary:  "Provider push webhook",
+			Response: &dto.Response[dto.MessageData]{},
+			Options: []okapi.RouteOption{
+				okapi.DocHide(),
+				okapi.DocResponseDescription(200, "The push does not match the pipeline's trigger and was ignored"),
+				okapi.DocResponse(201, &dto.Response[models.PipelineRun]{}),
+				okapi.DocResponseDescription(201, "The push started a pipeline run"),
+			},
 		},
 	}
 }
@@ -413,8 +483,10 @@ func (r *Router) imageRoutes() []okapi.RouteDefinition {
 			Path:        base,
 			Group:       g,
 			Middlewares: scoped(models.WorkspaceRoleViewer),
-			Handler:     r.h.image.List,
-			Summary:     "List built images (optionally ?app=<id>)",
+			Handler:     okapi.H(r.h.image.List),
+			Summary:     "List built images",
+			Request:     &handlers.ImageListRequest{},
+			Response:    &dto.Response[[]models.Image]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -423,6 +495,7 @@ func (r *Router) imageRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.image.Get,
 			Summary:     "Get a built image",
+			Response:    &dto.Response[models.Image]{},
 		},
 		{
 			Method:      http.MethodDelete,
@@ -431,6 +504,7 @@ func (r *Router) imageRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleAdmin),
 			Handler:     r.h.image.Delete,
 			Summary:     "Delete a built image",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 	}
 }

@@ -88,6 +88,9 @@ func (r *Router) migrationRoutes() []okapi.RouteDefinition {
 			Disabled:    off,
 			Summary:     "The workspace's state document, secrets included",
 			Request:     &handlers.MigrationExportRef{},
+			Options: []okapi.RouteOption{
+				okapi.DocResponseDescription(200, "The workspace's state document (JSON), secrets included; never cached"),
+			},
 		},
 		{
 			Method:      http.MethodGet,
@@ -98,6 +101,10 @@ func (r *Router) migrationRoutes() []okapi.RouteDefinition {
 			Disabled:    off,
 			Summary:     "One staged dump or archive; Range resumes",
 			Request:     &handlers.MigrationArtifactRef{},
+			Options: []okapi.RouteOption{
+				okapi.DocResponseDescription(200, "The staged artifact as application/octet-stream; X-Miabi-SHA256 carries its checksum"),
+				okapi.DocResponseDescription(206, "The rest of the artifact from the requested Range start"),
+			},
 		},
 		{
 			Method:      http.MethodPost,
@@ -141,6 +148,7 @@ func (r *Router) migrationRoutes() []okapi.RouteDefinition {
 			Disabled:    off,
 			Summary:     "Purge an export's staged data",
 			Request:     &handlers.MigrationExportRef{},
+			Response:    &dto.Response[handlers.MigrationExportPurged]{},
 		},
 
 		{
@@ -173,6 +181,7 @@ func (r *Router) migrationRoutes() []okapi.RouteDefinition {
 			Handler:     r.h.wsMigration.CancelWorkspaceMigration,
 			Disabled:    off,
 			Summary:     "Cancel this workspace's migration: its code stops working",
+			Response:    &dto.Response[handlers.MigrationCancelled]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -183,6 +192,7 @@ func (r *Router) migrationRoutes() []okapi.RouteDefinition {
 			Disabled:    off,
 			Summary:     "Unfreeze a workspace a migration froze",
 			Description: "Rolls a migration back on the source: its apps start again and it accepts changes.",
+			Response:    &dto.Response[handlers.MigrationUnfrozen]{},
 		},
 
 		{
@@ -269,6 +279,7 @@ func (r *Router) migrationRoutes() []okapi.RouteDefinition {
 			Handler:     r.h.wsMigration.CancelInstanceMigration,
 			Disabled:    off,
 			Summary:     "Cancel the install's migration",
+			Response:    &dto.Response[handlers.MigrationCancelled]{},
 		},
 		{
 			Method:      http.MethodGet,

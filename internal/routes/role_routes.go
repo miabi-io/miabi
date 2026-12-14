@@ -23,6 +23,7 @@ import (
 	"net/http"
 
 	"github.com/jkaninda/okapi"
+	"github.com/miabi-io/miabi/internal/dto"
 	"github.com/miabi-io/miabi/internal/handlers"
 	"github.com/miabi-io/miabi/internal/middlewares"
 	"github.com/miabi-io/miabi/internal/models"
@@ -43,15 +44,18 @@ func (r *Router) roleRoutes() []okapi.RouteDefinition {
 			Middlewares: read,
 			Handler:     r.h.customRole.List,
 			Summary:     "List custom roles",
+			Response:    &dto.Response[[]models.CustomRole]{},
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        base,
-			Group:       g,
-			Middlewares: write,
-			Handler:     okapi.H(r.h.customRole.Create),
-			Summary:     "Create a custom role",
-			Request:     &handlers.CustomRoleRequest{},
+			Method:        http.MethodPost,
+			Path:          base,
+			Group:         g,
+			Middlewares:   write,
+			Handler:       okapi.H(r.h.customRole.Create),
+			Summary:       "Create a custom role",
+			Request:       &handlers.CustomRoleRequest{},
+			Response:      &dto.Response[models.CustomRole]{},
+			DefaultStatus: http.StatusCreated,
 		},
 		{
 			Method:      http.MethodPut,
@@ -61,6 +65,7 @@ func (r *Router) roleRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.customRole.Update),
 			Summary:     "Update a custom role",
 			Request:     &handlers.CustomRoleRequest{},
+			Response:    &dto.Response[models.CustomRole]{},
 		},
 		{
 			Method:      http.MethodDelete,
@@ -69,6 +74,7 @@ func (r *Router) roleRoutes() []okapi.RouteDefinition {
 			Middlewares: write,
 			Handler:     r.h.customRole.Delete,
 			Summary:     "Delete a custom role",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
 			Method:      http.MethodPut,
@@ -78,6 +84,7 @@ func (r *Router) roleRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.customRole.AssignMember),
 			Summary:     "Assign a custom role to a member",
 			Request:     &handlers.AssignCustomRoleRequest{},
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 
 		// Workspace audit log export (admins; streamed JSON/CSV; gated audit_export).
@@ -86,8 +93,10 @@ func (r *Router) roleRoutes() []okapi.RouteDefinition {
 			Path:        "/{workspace}/audit/export",
 			Group:       g,
 			Middlewares: []okapi.Middleware{r.authenticate, r.scope, middlewares.RequireRole(models.WorkspaceRoleAdmin)},
-			Handler:     r.h.auditExport.WorkspaceExport,
+			Handler:     okapi.H(r.h.auditExport.WorkspaceExport),
 			Summary:     "Export the workspace audit log (JSON/CSV)",
+			Request:     &handlers.AuditExportRequest{},
+			Options:     []okapi.RouteOption{okapi.DocResponseDescription(200, "Attachment download: the workspace audit entries, oldest first, as a JSON array or CSV")},
 		},
 	}
 }

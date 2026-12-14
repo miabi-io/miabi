@@ -46,8 +46,12 @@ func NewApplyHandler(svc *apply.Service, apps *application.Service, placer *Plac
 	return &ApplyHandler{svc: svc, apps: apps, placer: placer, audit: auditLog}
 }
 
+type ExportApplicationRequest struct {
+	IncludeJobs bool `query:"include_jobs" description:"Also export the Job and CronJob manifests bound to the application"`
+}
+
 // Returns raw YAML, not the JSON envelope; refused for marketplace or GitOps-owned apps.
-func (h *ApplyHandler) ExportApplication(c *okapi.Context) error {
+func (h *ApplyHandler) ExportApplication(c *okapi.Context, req *ExportApplicationRequest) error {
 	wsID := middlewares.WorkspaceID(c)
 	id, err := appRef(c, h.apps.IDByUID)
 	if err != nil {
@@ -62,8 +66,7 @@ func (h *ApplyHandler) ExportApplication(c *okapi.Context) error {
 			"this application is managed by %s, so its manifest is owned there — exporting a second copy "+
 				"would leave two documents claiming the same app", owner))
 	}
-	includeJobs := c.Query("include_jobs") == "true"
-	bundle, err := h.svc.ExportApplication(c.Request().Context(), wsID, app.Name, includeJobs)
+	bundle, err := h.svc.ExportApplication(c.Request().Context(), wsID, app.Name, req.IncludeJobs)
 	if err != nil {
 		return h.mapErr(c, err)
 	}
@@ -79,17 +82,19 @@ func ptr[T any](v T) *T { return &v }
 
 // ApplyRequest carries the manifest bundle and apply options.
 type ApplyRequest struct {
-	Body struct {
-		// Manifests is a single- or multi-document miabi.io/v1 YAML bundle.
-		Manifests string `json:"manifests" required:"true"`
-		// Prune deletes managed resources absent from the bundle (opt-in).
-		Prune bool `json:"prune"`
-		// DryRun returns the plan without applying it.
-		DryRun bool `json:"dry_run"`
-		Delete bool `json:"delete"`
-		// Force applies changes to resources a GitOps project owns; its next sync reverts them.
-		Force bool `json:"force"`
-	} `json:"body"`
+	Body ApplyRequestBody `json:"body"`
+}
+
+type ApplyRequestBody struct {
+	// Manifests is a single- or multi-document miabi.io/v1 YAML bundle.
+	Manifests string `json:"manifests" required:"true"`
+	// Prune deletes managed resources absent from the bundle (opt-in).
+	Prune bool `json:"prune"`
+	// DryRun returns the plan without applying it.
+	DryRun bool `json:"dry_run"`
+	Delete bool `json:"delete"`
+	// Force applies changes to resources a GitOps project owns; its next sync reverts them.
+	Force bool `json:"force"`
 }
 
 // Apply previews or executes a declarative bundle.

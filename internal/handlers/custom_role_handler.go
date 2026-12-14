@@ -46,17 +46,21 @@ func NewCustomRoleHandler(svc *customrole.Service, workspaces *workspace.Service
 }
 
 type CustomRoleRequest struct {
-	Body struct {
-		Name        string   `json:"name" required:"true"`
-		BaseRole    string   `json:"base_role" required:"true" enum:"owner,admin,developer,viewer"`
-		Permissions []string `json:"permissions" required:"true"`
-	} `json:"body"`
+	Body CustomRoleRequestBody `json:"body"`
+}
+
+type CustomRoleRequestBody struct {
+	Name        string   `json:"name" required:"true"`
+	BaseRole    string   `json:"base_role" required:"true" enum:"owner,admin,developer,viewer"`
+	Permissions []string `json:"permissions" required:"true"`
 }
 
 type AssignCustomRoleRequest struct {
-	Body struct {
-		CustomRoleID uint `json:"custom_role_id" required:"true"`
-	} `json:"body"`
+	Body AssignCustomRoleRequestBody `json:"body"`
+}
+
+type AssignCustomRoleRequestBody struct {
+	CustomRoleID uint `json:"custom_role_id" required:"true"`
 }
 
 // List returns the workspace's custom roles (any member may read).

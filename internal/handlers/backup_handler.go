@@ -115,38 +115,46 @@ func (b *S3Body) toConfig() *backup.S3Config {
 }
 
 type RunBackupRequest struct {
-	Body struct {
-		Destination string  `json:"destination" enum:"local,s3"`
-		S3          *S3Body `json:"s3"`
-		Comment     string  `json:"comment" maxLength:"200"`
-	} `json:"body"`
+	Body RunBackupRequestBody `json:"body"`
+}
+
+type RunBackupRequestBody struct {
+	Destination string  `json:"destination" enum:"local,s3"`
+	S3          *S3Body `json:"s3"`
+	Comment     string  `json:"comment" maxLength:"200"`
 }
 
 type UpdateBackupRequest struct {
-	Body struct {
-		Comment *string `json:"comment" maxLength:"200"`
-		Pinned  *bool   `json:"pinned"`
-	} `json:"body"`
+	Body UpdateBackupRequestBody `json:"body"`
+}
+
+type UpdateBackupRequestBody struct {
+	Comment *string `json:"comment" maxLength:"200"`
+	Pinned  *bool   `json:"pinned"`
 }
 
 type RestoreRequest struct {
-	Body struct {
-		S3 *S3Body `json:"s3"`
-		// "force" drops and recreates the database first.
-		Method string `json:"method" enum:"normal,force"`
-		// Refused by default: the failure lands mid-restore, over a database a force run may have dropped.
-		AllowVersionMismatch bool `json:"allow_version_mismatch"`
-		// Used for this restore only, never stored.
-		AgeIdentity string `json:"age_identity"`
-	} `json:"body"`
+	Body RestoreRequestBody `json:"body"`
+}
+
+type RestoreRequestBody struct {
+	S3 *S3Body `json:"s3"`
+	// "force" drops and recreates the database first.
+	Method string `json:"method" enum:"normal,force"`
+	// Refused by default: the failure lands mid-restore, over a database a force run may have dropped.
+	AllowVersionMismatch bool `json:"allow_version_mismatch"`
+	// Used for this restore only, never stored.
+	AgeIdentity string `json:"age_identity"`
 }
 
 type CreateScheduleRequest struct {
-	Body struct {
-		Cron          string `json:"cron" required:"true"`
-		MaxBackups    int    `json:"max_backups" min:"0" max:"1000"`
-		RetentionDays int    `json:"retention_days" min:"0" max:"3650"`
-	} `json:"body"`
+	Body CreateScheduleRequestBody `json:"body"`
+}
+
+type CreateScheduleRequestBody struct {
+	Cron          string `json:"cron" required:"true"`
+	MaxBackups    int    `json:"max_backups" min:"0" max:"1000"`
+	RetentionDays int    `json:"retention_days" min:"0" max:"3650"`
 }
 
 func (h *BackupHandler) List(c *okapi.Context) error {

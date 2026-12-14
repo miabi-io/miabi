@@ -23,8 +23,10 @@ import (
 	"net/http"
 
 	"github.com/jkaninda/okapi"
+	"github.com/miabi-io/miabi/internal/dto"
 	"github.com/miabi-io/miabi/internal/enterprise"
 	"github.com/miabi-io/miabi/internal/handlers"
+	"github.com/miabi-io/miabi/internal/models"
 )
 
 // SAML routes are gated on sso_saml inside the handler (402 when unlicensed).
@@ -40,6 +42,7 @@ func (r *Router) ssoAdminRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.ssoAdmin.GetOrganization,
 			Summary:     "Get the default organization",
+			Response:    &dto.Response[models.Organization]{},
 		},
 		{
 			Method:      http.MethodPut,
@@ -49,6 +52,7 @@ func (r *Router) ssoAdminRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.ssoAdmin.UpdateOrganization),
 			Summary:     "Update the organization (enforced SSO)",
 			Request:     &handlers.UpdateOrganizationRequest{},
+			Response:    &dto.Response[models.Organization]{},
 		},
 
 		{
@@ -58,15 +62,18 @@ func (r *Router) ssoAdminRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.ssoAdmin.ListSAML,
 			Summary:     "List SAML connections",
+			Response:    &dto.Response[[]models.SAMLConfig]{},
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        "/sso/saml",
-			Group:       g,
-			Middlewares: admin,
-			Handler:     okapi.H(r.h.ssoAdmin.CreateSAML),
-			Summary:     "Create a SAML connection",
-			Request:     &handlers.SAMLConfigRequest{},
+			Method:        http.MethodPost,
+			Path:          "/sso/saml",
+			Group:         g,
+			Middlewares:   admin,
+			Handler:       okapi.H(r.h.ssoAdmin.CreateSAML),
+			Summary:       "Create a SAML connection",
+			Request:       &handlers.SAMLConfigRequest{},
+			Response:      &dto.Response[models.SAMLConfig]{},
+			DefaultStatus: http.StatusCreated,
 		},
 		{
 			Method:      http.MethodPut,
@@ -76,6 +83,7 @@ func (r *Router) ssoAdminRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.ssoAdmin.UpdateSAML),
 			Summary:     "Update a SAML connection",
 			Request:     &handlers.SAMLConfigRequest{},
+			Response:    &dto.Response[models.SAMLConfig]{},
 		},
 		{
 			Method:      http.MethodDelete,
@@ -84,6 +92,7 @@ func (r *Router) ssoAdminRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.ssoAdmin.DeleteSAML,
 			Summary:     "Delete a SAML connection",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 
 		{
@@ -93,15 +102,18 @@ func (r *Router) ssoAdminRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.ldapAdmin.List,
 			Summary:     "List LDAP/AD connections",
+			Response:    &dto.Response[[]models.LDAPConfig]{},
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        "/sso/ldap",
-			Group:       g,
-			Middlewares: admin,
-			Handler:     okapi.H(r.h.ldapAdmin.Create),
-			Summary:     "Create an LDAP/AD connection",
-			Request:     &handlers.LDAPConfigRequest{},
+			Method:        http.MethodPost,
+			Path:          "/sso/ldap",
+			Group:         g,
+			Middlewares:   admin,
+			Handler:       okapi.H(r.h.ldapAdmin.Create),
+			Summary:       "Create an LDAP/AD connection",
+			Request:       &handlers.LDAPConfigRequest{},
+			Response:      &dto.Response[models.LDAPConfig]{},
+			DefaultStatus: http.StatusCreated,
 		},
 		{
 			Method:      http.MethodPut,
@@ -111,6 +123,7 @@ func (r *Router) ssoAdminRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.ldapAdmin.Update),
 			Summary:     "Update an LDAP/AD connection",
 			Request:     &handlers.LDAPConfigRequest{},
+			Response:    &dto.Response[models.LDAPConfig]{},
 		},
 		{
 			Method:      http.MethodDelete,
@@ -119,6 +132,7 @@ func (r *Router) ssoAdminRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.ldapAdmin.Delete,
 			Summary:     "Delete an LDAP/AD connection",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 		{
 			Method:      http.MethodPost,
@@ -127,15 +141,18 @@ func (r *Router) ssoAdminRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.ldapAdmin.TestConnection,
 			Summary:     "Test an LDAP/AD connection",
+			Response:    &dto.Response[enterprise.LDAPTestResult]{},
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        "/sso/ldap/{id}/mappings",
-			Group:       g,
-			Middlewares: admin,
-			Handler:     okapi.H(r.h.ldapAdmin.CreateMapping),
-			Summary:     "Add an LDAP group→access mapping",
-			Request:     &handlers.LDAPMappingRequest{},
+			Method:        http.MethodPost,
+			Path:          "/sso/ldap/{id}/mappings",
+			Group:         g,
+			Middlewares:   admin,
+			Handler:       okapi.H(r.h.ldapAdmin.CreateMapping),
+			Summary:       "Add an LDAP group→access mapping",
+			Request:       &handlers.LDAPMappingRequest{},
+			Response:      &dto.Response[models.LDAPGroupMapping]{},
+			DefaultStatus: http.StatusCreated,
 		},
 		{
 			Method:      http.MethodDelete,
@@ -144,6 +161,7 @@ func (r *Router) ssoAdminRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.ldapAdmin.DeleteMapping,
 			Summary:     "Delete an LDAP group→access mapping",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 
 		{
@@ -153,15 +171,18 @@ func (r *Router) ssoAdminRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.ssoAdmin.ListSCIMTokens,
 			Summary:     "List SCIM tokens",
+			Response:    &dto.Response[[]models.SCIMToken]{},
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        "/scim/tokens",
-			Group:       g,
-			Middlewares: admin,
-			Handler:     okapi.H(r.h.ssoAdmin.CreateSCIMToken),
-			Summary:     "Mint a SCIM token",
-			Request:     &handlers.CreateSCIMTokenRequest{},
+			Method:        http.MethodPost,
+			Path:          "/scim/tokens",
+			Group:         g,
+			Middlewares:   admin,
+			Handler:       okapi.H(r.h.ssoAdmin.CreateSCIMToken),
+			Summary:       "Mint a SCIM token",
+			Request:       &handlers.CreateSCIMTokenRequest{},
+			Response:      &dto.Response[handlers.SCIMTokenCreated]{},
+			DefaultStatus: http.StatusCreated,
 		},
 		{
 			Method:      http.MethodDelete,
@@ -170,6 +191,7 @@ func (r *Router) ssoAdminRoutes() []okapi.RouteDefinition {
 			Middlewares: admin,
 			Handler:     r.h.ssoAdmin.DeleteSCIMToken,
 			Summary:     "Revoke a SCIM token",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 	}
 }
@@ -184,6 +206,8 @@ func (r *Router) scimRoutes() []okapi.RouteDefinition {
 			Group:   g,
 			Handler: r.scimUsers,
 			Summary: "List/search users",
+			Request: &handlers.SCIMUsersListRequest{},
+			Options: []okapi.RouteOption{okapi.DocResponseDescription(200, "SCIM ListResponse of User resources (application/json)")},
 		},
 		{
 			Method:  http.MethodPost,
@@ -191,6 +215,7 @@ func (r *Router) scimRoutes() []okapi.RouteDefinition {
 			Group:   g,
 			Handler: r.scimUsers,
 			Summary: "Provision a user",
+			Options: []okapi.RouteOption{okapi.DocResponseDescription(201, "SCIM User resource of the provisioned user"), okapi.DocResponseDescription(200, "SCIM User resource when a user with that email already exists")},
 		},
 		{
 			Method:  http.MethodGet,
@@ -198,6 +223,7 @@ func (r *Router) scimRoutes() []okapi.RouteDefinition {
 			Group:   g,
 			Handler: r.scimUsers,
 			Summary: "Get a user",
+			Options: []okapi.RouteOption{okapi.DocResponseDescription(200, "SCIM User resource")},
 		},
 		{
 			Method:  http.MethodPut,
@@ -205,6 +231,7 @@ func (r *Router) scimRoutes() []okapi.RouteDefinition {
 			Group:   g,
 			Handler: r.scimUsers,
 			Summary: "Replace a user",
+			Options: []okapi.RouteOption{okapi.DocResponseDescription(200, "SCIM User resource after the replace")},
 		},
 		{
 			Method:  http.MethodPatch,
@@ -212,6 +239,7 @@ func (r *Router) scimRoutes() []okapi.RouteDefinition {
 			Group:   g,
 			Handler: r.scimUsers,
 			Summary: "Patch a user (deprovision)",
+			Options: []okapi.RouteOption{okapi.DocResponseDescription(200, "SCIM User resource after the patch")},
 		},
 		{
 			Method:  http.MethodDelete,
@@ -219,6 +247,7 @@ func (r *Router) scimRoutes() []okapi.RouteDefinition {
 			Group:   g,
 			Handler: r.scimUsers,
 			Summary: "Deprovision a user",
+			Options: []okapi.RouteOption{okapi.DocResponseDescription(204, "User deprovisioned")},
 		},
 		{
 			Method:  http.MethodGet,
@@ -226,6 +255,7 @@ func (r *Router) scimRoutes() []okapi.RouteDefinition {
 			Group:   g,
 			Handler: r.scimGroups,
 			Summary: "List groups",
+			Options: []okapi.RouteOption{okapi.DocResponseDescription(200, "SCIM ListResponse (always empty: groups are not provisioned)")},
 		},
 		{
 			Method:  http.MethodGet,
@@ -233,6 +263,7 @@ func (r *Router) scimRoutes() []okapi.RouteDefinition {
 			Group:   g,
 			Handler: r.scimGroups,
 			Summary: "Get a group",
+			Options: []okapi.RouteOption{okapi.DocResponseDescription(200, "SCIM ListResponse (always empty: groups are not provisioned)")},
 		},
 	}
 }
@@ -270,6 +301,7 @@ func (r *Router) samlPublicRoutes() []okapi.RouteDefinition {
 			Group:   g,
 			Handler: r.samlMetadata,
 			Summary: "SP metadata XML",
+			Options: []okapi.RouteOption{okapi.DocResponseDescription(200, "Service-provider metadata (application/samlmetadata+xml)")},
 		},
 		{
 			Method:  http.MethodGet,
@@ -277,6 +309,7 @@ func (r *Router) samlPublicRoutes() []okapi.RouteDefinition {
 			Group:   g,
 			Handler: r.samlLogin,
 			Summary: "Begin SAML SSO",
+			Options: []okapi.RouteOption{okapi.DocResponseDescription(302, "Redirect to the identity provider with a SAML AuthnRequest")},
 		},
 		{
 			Method:  http.MethodPost,
@@ -284,6 +317,7 @@ func (r *Router) samlPublicRoutes() []okapi.RouteDefinition {
 			Group:   g,
 			Handler: r.samlACS,
 			Summary: "SAML assertion consumer service",
+			Options: []okapi.RouteOption{okapi.DocResponseDescription(302, "Redirect into the app after the assertion is accepted")},
 		},
 	}
 }

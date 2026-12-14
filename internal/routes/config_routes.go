@@ -23,6 +23,7 @@ import (
 	"net/http"
 
 	"github.com/jkaninda/okapi"
+	"github.com/miabi-io/miabi/internal/dto"
 	"github.com/miabi-io/miabi/internal/handlers"
 	"github.com/miabi-io/miabi/internal/middlewares"
 	"github.com/miabi-io/miabi/internal/models"
@@ -42,17 +43,21 @@ func (r *Router) configRoutes() []okapi.RouteDefinition {
 			Path:        base,
 			Group:       g,
 			Middlewares: scoped(models.WorkspaceRoleViewer),
-			Handler:     r.h.config.List,
+			Handler:     okapi.H(r.h.config.List),
+			Request:     &handlers.ConfigListRequest{},
+			Response:    &dto.PageableResponse[handlers.ConfigView]{},
 			Summary:     "List configs (keys and digests, no content)",
 		},
 		{
-			Method:      http.MethodPost,
-			Path:        base,
-			Group:       g,
-			Middlewares: scoped(models.WorkspaceRoleDeveloper),
-			Handler:     okapi.H(r.h.config.Create),
-			Summary:     "Create a config",
-			Request:     &handlers.CreateConfigRequest{},
+			Method:        http.MethodPost,
+			Path:          base,
+			Group:         g,
+			Middlewares:   scoped(models.WorkspaceRoleDeveloper),
+			Handler:       okapi.H(r.h.config.Create),
+			Summary:       "Create a config",
+			Request:       &handlers.CreateConfigRequest{},
+			Response:      &dto.Response[handlers.ConfigView]{},
+			DefaultStatus: http.StatusCreated,
 		},
 		{
 			Method:      http.MethodGet,
@@ -61,6 +66,7 @@ func (r *Router) configRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.config.Get,
 			Summary:     "Get a config (keys and digests, no content)",
+			Response:    &dto.Response[handlers.ConfigView]{},
 		},
 		{
 			Method:      http.MethodPut,
@@ -70,6 +76,7 @@ func (r *Router) configRoutes() []okapi.RouteDefinition {
 			Handler:     okapi.H(r.h.config.Update),
 			Summary:     "Update a config's files",
 			Request:     &handlers.UpdateConfigRequest{},
+			Response:    &dto.Response[handlers.ConfigView]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -78,6 +85,7 @@ func (r *Router) configRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleAdmin),
 			Handler:     r.h.config.Reveal,
 			Summary:     "Reveal a config's file content (admin)",
+			Response:    &dto.Response[handlers.ConfigRevealResponse]{},
 		},
 		{
 			Method:      http.MethodGet,
@@ -86,6 +94,7 @@ func (r *Router) configRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.config.Usage,
 			Summary:     "List apps mounting a config",
+			Response:    &dto.Response[[]handlers.ConfigUsageApp]{},
 		},
 		{
 			Method:      http.MethodDelete,
@@ -94,6 +103,7 @@ func (r *Router) configRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleDeveloper),
 			Handler:     r.h.config.Delete,
 			Summary:     "Delete a config",
+			Response:    &dto.Response[dto.MessageData]{},
 		},
 	}
 }
