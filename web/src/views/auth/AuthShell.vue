@@ -2,7 +2,11 @@
 import AuthHero from './AuthHero.vue'
 import AuthOptionsMenu from '@/components/AuthOptionsMenu.vue'
 import AuthFooter from '@/components/AuthFooter.vue'
+import { useThemeStore } from '@/stores/theme'
+import { themedLogo } from '@/stores/brand'
 
+
+const theme = useThemeStore()
 
 withDefaults(
   defineProps<{
@@ -26,7 +30,7 @@ withDefaults(
     <div :class="hero ? 'auth-main' : ''">
     <div class="auth-card">
       <div class="auth-head">
-        <img :src="brandLogo || '/brand/miabi-mark.svg'" :alt="brandName || 'Miabi'" class="auth-logo" />
+        <img :src="brandLogo || themedLogo({}, theme.isDark)" :alt="brandName || 'Miabi'" class="auth-logo" />
         <h1 class="auth-title">{{ title }}</h1>
         <p v-if="subtitle" class="auth-subtitle">{{ subtitle }}</p>
       </div>

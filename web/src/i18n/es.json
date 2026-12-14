@@ -4,7 +4,7 @@
     "apiReference": "Referencia de la API",
     "build": "Compilación",
     "buildDate": "Fecha de compilación",
-    "capabilities": "Despliega aplicaciones, gestiona dominios y TLS, aprovisiona bases de datos, configura el almacenamiento, supervisa servicios, gestiona equipos y escala entre nodos, todo desde una única plataforma.",
+    "capabilities": "Despliega desde imágenes o Git con pipelines, GitOps, despliegues canary y reversión instantánea. Ejecuta bases de datos gestionadas con copias de seguridad, obtén dominios y TLS automáticamente y da a cada equipo su propio espacio de trabajo con acceso basado en roles, todo sobre Docker, sin Kubernetes.",
     "commit": "Commit",
     "eco": {
       "goma": "Proxy inverso y terminación TLS",
@@ -16,7 +16,7 @@
     },
     "ecosystem": "Ecosistema",
     "edition": "Edición",
-    "intro": "Miabi es un PaaS de código abierto y autoalojado para desplegar y operar aplicaciones en contenedores.",
+    "intro": "Miabi convierte los servidores que elijas, en cualquier región y con cualquier proveedor, en tu propia nube: aplicaciones, bases de datos y equipos, gestionados desde un único plano de control.",
     "licenseTitle": "Licencia y derechos",
     "link": {
       "documentation": "Documentación",
@@ -26,7 +26,7 @@
     },
     "miabi": "Miabi",
     "resources": "Recursos",
-    "tagline": "El PaaS de código abierto y autoalojado para lanzar aplicaciones, no infraestructura.",
+    "tagline": "La plataforma de código abierto para construir y operar tu propia nube.",
     "version": "Versión",
     "components": "Componentes",
     "componentsHint": "Partes de Miabi que tienen su propia versión.",

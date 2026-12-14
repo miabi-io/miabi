@@ -7,10 +7,13 @@ import { useComponents } from '@/composables/useComponents'
 import { relativeTime } from '@/utils/time'
 import { useAuthStore } from '@/stores/auth'
 import { useLicenseStore } from '@/stores/license'
+import { useThemeStore } from '@/stores/theme'
+import { themedLogo } from '@/stores/brand'
 import MiabiWordmark from '@/components/MiabiWordmark.vue'
 
 const auth = useAuthStore()
 const license = useLicenseStore()
+const theme = useThemeStore()
 
 const info = ref<AppInfo | null>(null)
 const { components } = useComponents()
@@ -87,7 +90,7 @@ function copyVersion() {
   <div class="about">
     <!-- Hero -->
     <section class="hero">
-      <img src="/brand/miabi-mark.svg" :alt="$t('about.miabi')" class="hero-mark" />
+      <img :src="themedLogo({}, theme.isDark)" :alt="$t('about.miabi')" class="hero-mark" />
       <h1 class="hero-title"><MiabiWordmark :height="32" /></h1>
       <p class="hero-tagline">{{ $t('about.tagline') }}</p>
       <div class="hero-badges">

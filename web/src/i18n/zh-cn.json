@@ -4,7 +4,7 @@
     "apiReference": "API 参考",
     "build": "构建",
     "buildDate": "构建日期",
-    "capabilities": "部署应用、管理域名和 TLS、创建数据库、配置存储、监控服务、管理团队，并跨节点扩展，一切尽在一个平台。",
+    "capabilities": "通过流水线、GitOps、金丝雀部署和即时回滚，从镜像或 Git 部署。运行带备份的托管数据库，自动获得域名和 TLS，并为每个团队提供带基于角色访问控制的独立工作区，全部运行在 Docker 上，无需 Kubernetes。",
     "commit": "提交",
     "eco": {
       "goma": "反向代理与 TLS 终止",
@@ -16,7 +16,7 @@
     },
     "ecosystem": "生态系统",
     "edition": "版本类型",
-    "intro": "Miabi 是一个开源、自托管的 PaaS，用于部署和运维容器化应用。",
+    "intro": "Miabi 将您选择的服务器（任意区域、任意提供商）变成您自己的云：应用、数据库和团队，都在一个控制平面中管理。",
     "licenseTitle": "许可证与权益",
     "link": {
       "documentation": "文档",
@@ -26,7 +26,7 @@
     },
     "miabi": "Miabi",
     "resources": "资源",
-    "tagline": "开源、自托管的 PaaS，专注交付应用，而非基础设施。",
+    "tagline": "构建和运营您自己的云的开源平台。",
     "version": "版本",
     "components": "组件",
     "componentsHint": "Miabi 中独立进行版本管理的部分。",
