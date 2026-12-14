@@ -15,6 +15,7 @@ PROBE_DIR := internal/healthprobe/bin
 
 SCHEMA_FILE ?= miabi.io-v1.schema.json
 INSTALL_SCHEMA_FILE ?= install.miabi.io-v1.schema.json
+PIPELINE_SCHEMA_FILE ?= pipeline.miabi.io-v1.schema.json
 
 .PHONY: run worker build build-probe build-ui build-all dev-ui test lint tidy migrate schema docker docker-rootless compose-up compose-down mwdocs
 
@@ -54,11 +55,12 @@ lint: ## Static analysis
 	@command -v golangci-lint >/dev/null 2>&1 && golangci-lint run || echo "golangci-lint not installed, skipping"
 
 schema: ## Generate the JSON Schemas
-	go run ./cmd/schemagen -o schema/$(SCHEMA_FILE) -install-o schema/$(INSTALL_SCHEMA_FILE)
+	go run ./cmd/schemagen -o schema/$(SCHEMA_FILE) -install-o schema/$(INSTALL_SCHEMA_FILE) -pipeline-o schema/$(PIPELINE_SCHEMA_FILE)
 	@for d in ../docs/static/schema ../vscode-miabi/schemas; do \
 		if [ -d "$$(dirname $$d)" ]; then mkdir -p "$$d" && \
 			cp schema/$(SCHEMA_FILE) "$$d/" && echo "  -> $$d/$(SCHEMA_FILE)" && \
-			cp schema/$(INSTALL_SCHEMA_FILE) "$$d/" && echo "  -> $$d/$(INSTALL_SCHEMA_FILE)"; fi; \
+			cp schema/$(INSTALL_SCHEMA_FILE) "$$d/" && echo "  -> $$d/$(INSTALL_SCHEMA_FILE)" && \
+			cp schema/$(PIPELINE_SCHEMA_FILE) "$$d/" && echo "  -> $$d/$(PIPELINE_SCHEMA_FILE)"; fi; \
 	done
 
 mwdocs: ## Generate the middleware reference pages for the docs site

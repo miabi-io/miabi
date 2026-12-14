@@ -26,19 +26,24 @@ import (
 	"os"
 
 	"github.com/miabi-io/miabi/internal/declarative"
+	"github.com/miabi-io/miabi/internal/services/pipeline"
 	"github.com/miabi-io/miabi/pkg/stack"
 )
 
 func main() {
 	out := flag.String("o", "", "write the miabi.io/v1 schema to this file instead of stdout")
 	installOut := flag.String("install-o", "", "write the install.miabi.io/v1 schema to this file")
+	pipelineOut := flag.String("pipeline-o", "", "write the pipeline-as-code schema to this file")
 	flag.Parse()
 
 	// Emitted by the same command because it is published alongside, and two commands would drift.
 	if *installOut != "" {
 		render(stack.JSONSchema, *installOut)
 	}
-	if *installOut != "" && *out == "" {
+	if *pipelineOut != "" {
+		render(pipeline.JSONSchema, *pipelineOut)
+	}
+	if (*installOut != "" || *pipelineOut != "") && *out == "" {
 		return
 	}
 	render(declarative.JSONSchema, *out)
