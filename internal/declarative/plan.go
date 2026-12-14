@@ -634,14 +634,14 @@ func specFields(r Resource) map[string]string {
 			f["containerLabels."+k] = v
 		}
 		if a.Resources != nil {
-			// Compare canonical numeric values so "512Mi" vs bytes or "0.5" vs nano-CPUs don't read as drift.
+			// Canonical forms, so "536870912" vs "512Mi" or "0.50" vs "0.5" don't read as drift.
 			mb, _ := a.Resources.MemoryBytes()
 			nc, _ := a.Resources.NanoCPUs()
 			if mb != 0 {
-				f["resources.memory"] = fmt.Sprintf("%d", mb)
+				f["resources.memory"] = FormatBytes(mb)
 			}
 			if nc != 0 {
-				f["resources.cpu"] = fmt.Sprintf("%d", nc)
+				f["resources.cpu"] = FormatCPU(nc)
 			}
 			if a.Resources.GPU != 0 {
 				f["resources.gpu"] = fmt.Sprintf("%d", a.Resources.GPU)
@@ -740,10 +740,10 @@ func specFields(r Resource) map[string]string {
 		if sc := strings.TrimSpace(r.Volume.StorageClass); sc != "" {
 			f["storage.class"] = sc
 		}
-		// Canonical bytes, so "20Gi" matches the byte count the snapshot reports.
+		// Canonical form, so "20480Mi" matches the "20Gi" of the byte count the snapshot reports.
 		if r.Volume.Size != "" {
 			b, _ := r.Volume.SizeBytes()
-			f["size"] = strconv.FormatInt(b, 10)
+			f["size"] = FormatBytes(b)
 		}
 
 	case r.Route != nil:
@@ -828,11 +828,11 @@ func databaseResourceFields(res *DatabaseResourcesSpec, f map[string]string) {
 	}
 	if res.Memory != "" {
 		mb, _ := res.MemoryBytes()
-		f["resources.memory"] = strconv.FormatInt(mb, 10)
+		f["resources.memory"] = FormatBytes(mb)
 	}
 	if res.CPU != "" {
 		nc, _ := res.NanoCPUs()
-		f["resources.cpu"] = strconv.FormatInt(nc, 10)
+		f["resources.cpu"] = FormatCPU(nc)
 	}
 	if res.Size != "" {
 		f["resources.size"] = res.Size
