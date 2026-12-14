@@ -1697,6 +1697,9 @@ func (s *Service) ExportApplication(ctx context.Context, workspaceID uint, name 
 		}
 		if v, found := set.Get(string(declarative.KindVolume) + "/" + mt.Volume); found {
 			// A node name is specific to this install, so an export never carries one.
+			if v.Volume != nil {
+				v.Volume.Size = shortQuantity(v.Volume.Size)
+			}
 			if v.Volume != nil && v.Volume.Placement != nil {
 				v.Volume.Placement.Node = ""
 				if v.Volume.Location() == defaultLocation {
@@ -1716,8 +1719,28 @@ func (s *Service) ExportApplication(ctx context.Context, workspaceID uint, name 
 	return declarative.Marshal(out)
 }
 
+// shortQuantity writes a byte count the way people write it ("1Gi"), using only units it divides exactly so a re-apply parses back the same size.
+func shortQuantity(v string) string {
+	n, err := strconv.ParseInt(v, 10, 64)
+	if err != nil || n <= 0 {
+		return v
+	}
+	for _, u := range []struct {
+		size   int64
+		suffix string
+	}{{1 << 30, "Gi"}, {1 << 20, "Mi"}, {1 << 10, "Ki"}} {
+		if n%u.size == 0 {
+			return strconv.FormatInt(n/u.size, 10) + u.suffix
+		}
+	}
+	return v
+}
+
 // trimDefaults drops what an apply elsewhere would choose anyway, and the blocks that leaves empty.
 func trimDefaults(a *declarative.ApplicationSpec, defaultLocation string) {
+	if a.Resources != nil {
+		a.Resources.Memory = shortQuantity(a.Resources.Memory)
+	}
 	// The export holds one app, not its Stack, and a manifest may only name a Stack it declares.
 	a.Stack = ""
 	if a.MiabiEnv != nil && *a.MiabiEnv {
