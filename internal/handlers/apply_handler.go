@@ -137,6 +137,23 @@ func (h *ApplyHandler) Apply(c *okapi.Context, req *ApplyRequest) error {
 	return ok(c, res)
 }
 
+type TopologyRequest struct {
+	Body TopologyRequestBody `json:"body"`
+}
+
+type TopologyRequestBody struct {
+	// Manifests is a single- or multi-document miabi.io/v1 YAML bundle.
+	Manifests string `json:"manifests" required:"true"`
+}
+
+func (h *ApplyHandler) Topology(c *okapi.Context, req *TopologyRequest) error {
+	topo, err := h.svc.ManifestTopology(c.Request().Context(), middlewares.WorkspaceID(c), []byte(req.Body.Manifests))
+	if err != nil {
+		return h.mapErr(c, err)
+	}
+	return ok(c, topo)
+}
+
 func (h *ApplyHandler) mapErr(c *okapi.Context, err error) error {
 	switch {
 	case errors.Is(err, apply.ErrInvalidManifest):

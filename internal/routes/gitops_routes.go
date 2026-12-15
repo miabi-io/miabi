@@ -52,6 +52,20 @@ func (r *Router) applyRoutes() []okapi.RouteDefinition {
 			},
 		},
 		{
+			Method: http.MethodPost,
+			Path:   "/{workspace}/apply/topology",
+			Group:  g,
+			// Viewer is enough: nothing is applied, and the graph only shows what the workspace pages already do.
+			Middlewares: scoped(models.WorkspaceRoleViewer),
+			Handler:     okapi.H(r.h.apply.Topology),
+			Summary:     "Graph a manifest bundle against the workspace",
+			Request:     &handlers.TopologyRequest{},
+			Response:    &dto.Response[apply.Topology]{},
+			Options: []okapi.RouteOption{
+				okapi.DocResponseDescription(200, "The bundle's resources with their live status, and the references between them"),
+			},
+		},
+		{
 			Method: http.MethodGet,
 			Path:   "/{workspace}/apps/{appID}/manifest",
 			Group:  g,
