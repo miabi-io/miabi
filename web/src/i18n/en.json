@@ -1278,7 +1278,8 @@
     "verify": "Verify",
     "verifyHint": "Then try {list} to list your applications, or {help} for everything else.",
     "binaryTab": "Binary",
-    "workspaceHint": "{workspace} becomes your active workspace; switch any time with {cmd}."
+    "workspaceHint": "{workspace} becomes your active workspace; switch any time with {cmd}.",
+    "windowsHint": "Run it in PowerShell. It verifies the checksum, installs to %LOCALAPPDATA%\\Programs\\miabi and adds that folder to your PATH. Set {version} to pin a release or {dir} to install elsewhere — see {script}."
   },
   "cliAuthorize": {
     "limitedToScopes": "This sign-in will be limited to the scopes the CLI asked for:",

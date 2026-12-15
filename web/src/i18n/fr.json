@@ -1278,7 +1278,8 @@
     "verify": "Vérifier",
     "verifyHint": "Essayez ensuite {list} pour lister vos applications, ou {help} pour tout le reste.",
     "binaryTab": "Binaire",
-    "workspaceHint": "{workspace} devient votre espace de travail actif ; changez-en à tout moment avec {cmd}."
+    "workspaceHint": "{workspace} devient votre espace de travail actif ; changez-en à tout moment avec {cmd}.",
+    "windowsHint": "À exécuter dans PowerShell. Le script vérifie la somme de contrôle, installe dans %LOCALAPPDATA%\\Programs\\miabi et ajoute ce dossier à votre PATH. Définissez {version} pour fixer une version ou {dir} pour installer ailleurs — voir {script}."
   },
   "cliAuthorize": {
     "limitedToScopes": "Cette connexion sera limitée aux portées demandées par la CLI :",

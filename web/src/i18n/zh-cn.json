@@ -1278,7 +1278,8 @@
     "verify": "验证",
     "verifyHint": "然后试试用 {list} 列出应用，或用 {help} 查看其他所有命令。",
     "binaryTab": "二进制文件",
-    "workspaceHint": "{workspace} 将成为当前工作区；随时可以用 {cmd} 切换。"
+    "workspaceHint": "{workspace} 将成为当前工作区；随时可以用 {cmd} 切换。",
+    "windowsHint": "在 PowerShell 中运行。脚本会校验校验和，安装到 %LOCALAPPDATA%\\Programs\\miabi，并将该文件夹加入 PATH。设置 {version} 可固定版本，设置 {dir} 可安装到其他位置——参见 {script}。"
   },
   "cliAuthorize": {
     "limitedToScopes": "本次登录将仅限于 CLI 请求的权限范围：",

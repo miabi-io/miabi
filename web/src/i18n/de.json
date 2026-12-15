@@ -1278,7 +1278,8 @@
     "verify": "Prüfen",
     "verifyHint": "Versuchen Sie dann {list}, um Ihre Anwendungen aufzulisten, oder {help} für alles Weitere.",
     "binaryTab": "Binärdatei",
-    "workspaceHint": "{workspace} wird Ihr aktiver Arbeitsbereich; wechseln Sie jederzeit mit {cmd}."
+    "workspaceHint": "{workspace} wird Ihr aktiver Arbeitsbereich; wechseln Sie jederzeit mit {cmd}.",
+    "windowsHint": "In PowerShell ausführen. Das Skript prüft die Prüfsumme, installiert nach %LOCALAPPDATA%\\Programs\\miabi und fügt diesen Ordner Ihrem PATH hinzu. Setzen Sie {version}, um eine Version festzulegen, oder {dir}, um woanders zu installieren — siehe {script}."
   },
   "cliAuthorize": {
     "limitedToScopes": "Diese Anmeldung wird auf die Berechtigungen beschränkt, die die CLI angefordert hat:",
