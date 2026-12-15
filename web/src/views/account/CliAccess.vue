@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useNotificationStore } from '@/stores/notification'
+import { useWorkspaceStore } from '@/stores/workspace'
 
 // `miabi login` opens the browser and captures the token itself, so there is nothing to paste.
 const notify = useNotificationStore()
@@ -9,17 +10,19 @@ const notify = useNotificationStore()
 const GITHUB_REPO = 'https://github.com/miabi-io/cli'
 const RELEASES = `${GITHUB_REPO}/releases/latest`
 const TAP_REPO = 'https://github.com/miabi-io/homebrew-tap'
+const RAW_INSTALLER = 'https://raw.githubusercontent.com/miabi-io/cli/main/install.ps1'
 
 // The panel URL the CLI targets — the origin the user actually reached us at.
 const serverUrl = window.location.origin.replace(/\/+$/, '')
 
-type InstallTab = 'brew' | 'go' | 'binary' | 'docker'
-// Homebrew covers macOS and Linux; Windows users get the prebuilt binary.
+type InstallTab = 'brew' | 'windows' | 'go' | 'binary' | 'docker'
+// Homebrew covers macOS and Linux; Windows users get the PowerShell installer.
 const isWindows = /win/i.test(navigator.userAgent)
 const { t } = useI18n()
-const tab = ref<InstallTab>(isWindows ? 'binary' : 'brew')
+const tab = ref<InstallTab>(isWindows ? 'windows' : 'brew')
 const installTabs = computed<{ key: InstallTab; label: string }[]>(() => [
   { key: 'brew', label: 'Homebrew' },
+  { key: 'windows', label: 'Windows' },
   { key: 'go', label: 'Go' },
   { key: 'binary', label: t('cli.binaryTab') },
   { key: 'docker', label: 'Docker' },
@@ -27,6 +30,8 @@ const installTabs = computed<{ key: InstallTab; label: string }[]>(() => [
 
 const installCmd = computed(() => {
   switch (tab.value) {
+    case 'windows':
+      return `irm ${RAW_INSTALLER} | iex`
     case 'go':
       return 'go install github.com/miabi-io/cli@latest'
     case 'binary':
@@ -38,8 +43,18 @@ const installCmd = computed(() => {
   }
 })
 
-const loginCmd = computed(() => `miabi login --server ${serverUrl}`)
-const ciEnv = computed(() => `export MIABI_SERVER=${serverUrl}\nexport MIABI_TOKEN=<your-token>`)
+const ws = useWorkspaceStore()
+const workspace = computed(() => ws.currentWorkspace?.name ?? '')
+
+const loginCmd = computed(() => {
+  const login = `miabi login --server ${serverUrl}`
+  return workspace.value ? `${login} --workspace ${workspace.value}` : login
+})
+// The CLI has no workspace env var, so CI passes the workspace as a flag.
+const ciEnv = computed(() => {
+  const env = `export MIABI_SERVER=${serverUrl}\nexport MIABI_TOKEN=<your-token>`
+  return workspace.value ? `${env}\nmiabi apps ls --workspace ${workspace.value}` : env
+})
 
 // Per-snippet copy feedback (the check swaps in for ~1.5s).
 const copied = ref('')
@@ -88,6 +103,11 @@ async function copy(text: string, key: string) {
           <template #cmd><code class="inline">brew tap miabi-io/tap &amp;&amp; brew trust miabi-io/tap</code></template>
           <template #formula><a :href="TAP_REPO" target="_blank" rel="noopener">miabi-io/homebrew-tap</a></template>
         </i18n-t>
+        <i18n-t v-else-if="tab === 'windows'" keypath="cli.windowsHint" tag="p" class="hint">
+          <template #version><code class="inline">MIABI_CLI_VERSION</code></template>
+          <template #dir><code class="inline">MIABI_INSTALL_DIR</code></template>
+          <template #script><a :href="RAW_INSTALLER" target="_blank" rel="noopener">install.ps1</a></template>
+        </i18n-t>
         <i18n-t v-else-if="tab === 'binary'" keypath="cli.binaryHint" tag="p" class="hint">
           <template #target><code class="inline">linux_amd64</code></template>
           <template #a><code class="inline">linux_arm64</code></template>
@@ -113,6 +133,10 @@ async function copy(text: string, key: string) {
           </button>
         </div>
         <i18n-t keypath="cli.loginHint" tag="p" class="hint"><template #cmd><code class="inline">miabi login --no-browser</code></template></i18n-t>
+        <i18n-t v-if="workspace" keypath="cli.workspaceHint" tag="p" class="hint">
+          <template #workspace><strong>{{ workspace }}</strong></template>
+          <template #cmd><code class="inline">miabi workspace use</code></template>
+        </i18n-t>
       </div>
     </div>
 

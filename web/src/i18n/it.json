@@ -1277,7 +1277,9 @@
     "subtitle": "Installa la CLI di Miabi e accedi a questo pannello dal terminale.",
     "verify": "Verifica",
     "verifyHint": "Poi prova {list} per elencare le tue applicazioni, o {help} per tutto il resto.",
-    "binaryTab": "Binario"
+    "binaryTab": "Binario",
+    "workspaceHint": "{workspace} diventa il tuo spazio di lavoro attivo; puoi cambiarlo in qualsiasi momento con {cmd}.",
+    "windowsHint": "Eseguilo in PowerShell. Verifica il checksum, installa in %LOCALAPPDATA%\\Programs\\miabi e aggiunge la cartella al tuo PATH. Imposta {version} per fissare una versione o {dir} per installare altrove — vedi {script}."
   },
   "cliAuthorize": {
     "limitedToScopes": "Questo accesso sarà limitato ai permessi richiesti dalla CLI:",
@@ -3076,6 +3078,7 @@
     "developers": {
       "apiKeys": "Chiavi API",
       "apiReference": "Riferimento API",
+      "cli": "Accesso CLI",
       "containerRegistry": "Container registry",
       "generator": "Generatore",
       "title": "Sviluppatori",

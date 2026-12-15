@@ -1277,7 +1277,9 @@
     "subtitle": "Miabi CLI를 설치하고 터미널에서 이 패널에 로그인하세요.",
     "verify": "확인",
     "verifyHint": "그런 다음 {list}을(를) 실행하여 애플리케이션 목록을 보거나, 나머지 모든 기능은 {help}을(를) 참조하세요.",
-    "binaryTab": "바이너리"
+    "binaryTab": "바이너리",
+    "workspaceHint": "{workspace}가 활성 워크스페이스가 됩니다. 언제든지 {cmd}로 전환할 수 있습니다.",
+    "windowsHint": "PowerShell에서 실행하세요. 체크섬을 확인하고 %LOCALAPPDATA%\\Programs\\miabi에 설치한 뒤 그 폴더를 PATH에 추가합니다. 버전을 고정하려면 {version}, 다른 위치에 설치하려면 {dir}를 설정하세요. 자세한 내용은 {script}를 참고하세요."
   },
   "cliAuthorize": {
     "limitedToScopes": "이 로그인은 CLI가 요청한 범위로 제한됩니다:",
@@ -3076,6 +3078,7 @@
     "developers": {
       "apiKeys": "API 키",
       "apiReference": "API 참조",
+      "cli": "CLI 접근",
       "containerRegistry": "컨테이너 레지스트리",
       "generator": "생성기",
       "title": "개발자",

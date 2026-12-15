@@ -1277,7 +1277,9 @@
     "subtitle": "安裝 Miabi CLI，並從終端機登入此面板。",
     "verify": "驗證",
     "verifyHint": "接著試試 {list} 列出你的應用程式，或用 {help} 查看其他所有功能。",
-    "binaryTab": "二進位檔"
+    "binaryTab": "二進位檔",
+    "workspaceHint": "{workspace} 將成為目前的工作區；隨時可以用 {cmd} 切換。",
+    "windowsHint": "在 PowerShell 中執行。指令碼會驗證檢查碼，安裝到 %LOCALAPPDATA%\\Programs\\miabi，並將該資料夾加入 PATH。設定 {version} 可固定版本，設定 {dir} 可安裝到其他位置——請參閱 {script}。"
   },
   "cliAuthorize": {
     "limitedToScopes": "此次登入將僅限於 CLI 要求的權限範圍：",
@@ -3076,6 +3078,7 @@
     "developers": {
       "apiKeys": "API 金鑰",
       "apiReference": "API 參考",
+      "cli": "CLI 存取",
       "containerRegistry": "容器映像檔倉庫",
       "generator": "產生器",
       "title": "開發人員",
