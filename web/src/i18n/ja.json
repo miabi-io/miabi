@@ -1277,7 +1277,8 @@
     "subtitle": "Miabi CLI をインストールし、ターミナルからこのパネルにサインインします。",
     "verify": "確認",
     "verifyHint": "次に、{list} でアプリケーションを一覧表示するか、{help} でその他のコマンドを確認してください。",
-    "binaryTab": "バイナリ"
+    "binaryTab": "バイナリ",
+    "workspaceHint": "{workspace} がアクティブなワークスペースになります。切り替えはいつでも {cmd} で行えます。"
   },
   "cliAuthorize": {
     "limitedToScopes": "このサインインは、CLI が要求したスコープに制限されます:",
@@ -3076,6 +3077,7 @@
     "developers": {
       "apiKeys": "API キー",
       "apiReference": "API リファレンス",
+      "cli": "CLI アクセス",
       "containerRegistry": "コンテナーレジストリ",
       "generator": "ジェネレーター",
       "title": "開発者",

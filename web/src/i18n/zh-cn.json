@@ -1277,7 +1277,8 @@
     "subtitle": "安装 Miabi CLI，并从终端登录此控制台。",
     "verify": "验证",
     "verifyHint": "然后试试用 {list} 列出应用，或用 {help} 查看其他所有命令。",
-    "binaryTab": "二进制文件"
+    "binaryTab": "二进制文件",
+    "workspaceHint": "{workspace} 将成为当前工作区；随时可以用 {cmd} 切换。"
   },
   "cliAuthorize": {
     "limitedToScopes": "本次登录将仅限于 CLI 请求的权限范围：",
@@ -3076,6 +3077,7 @@
     "developers": {
       "apiKeys": "API 密钥",
       "apiReference": "API 参考",
+      "cli": "CLI 访问",
       "containerRegistry": "容器镜像仓库",
       "generator": "生成器",
       "title": "开发者",

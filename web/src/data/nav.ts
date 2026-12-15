@@ -93,6 +93,7 @@ export const navSections: NavSection[] = [
     key: 'nav.developers.title', title: 'Developers',
     items: [
       { key: 'nav.developers.apiKeys', name: 'API Keys', path: '/api-keys', icon: 'mdi-key-outline', requiresWorkspace: true },
+      { key: 'nav.developers.cli', name: 'CLI access', path: '/account/cli', icon: 'mdi-console' },
       { key: 'nav.developers.containerRegistry', name: 'Container Registry', path: '/registry', icon: 'mdi-cube-outline', requiresWorkspace: true },
       { key: 'nav.developers.webhooks', name: 'Webhooks', path: '/webhooks', icon: 'mdi-webhook', requiresWorkspace: true },
       { key: 'nav.developers.generator', name: 'Generator', path: '/generator', icon: 'mdi-auto-fix', requiresWorkspace: true },

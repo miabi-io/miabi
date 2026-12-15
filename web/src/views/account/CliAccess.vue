@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useNotificationStore } from '@/stores/notification'
+import { useWorkspaceStore } from '@/stores/workspace'
 
 // `miabi login` opens the browser and captures the token itself, so there is nothing to paste.
 const notify = useNotificationStore()
@@ -38,8 +39,18 @@ const installCmd = computed(() => {
   }
 })
 
-const loginCmd = computed(() => `miabi login --server ${serverUrl}`)
-const ciEnv = computed(() => `export MIABI_SERVER=${serverUrl}\nexport MIABI_TOKEN=<your-token>`)
+const ws = useWorkspaceStore()
+const workspace = computed(() => ws.currentWorkspace?.name ?? '')
+
+const loginCmd = computed(() => {
+  const login = `miabi login --server ${serverUrl}`
+  return workspace.value ? `${login} --workspace ${workspace.value}` : login
+})
+// The CLI has no workspace env var, so CI passes the workspace as a flag.
+const ciEnv = computed(() => {
+  const env = `export MIABI_SERVER=${serverUrl}\nexport MIABI_TOKEN=<your-token>`
+  return workspace.value ? `${env}\nmiabi apps ls --workspace ${workspace.value}` : env
+})
 
 // Per-snippet copy feedback (the check swaps in for ~1.5s).
 const copied = ref('')
@@ -113,6 +124,10 @@ async function copy(text: string, key: string) {
           </button>
         </div>
         <i18n-t keypath="cli.loginHint" tag="p" class="hint"><template #cmd><code class="inline">miabi login --no-browser</code></template></i18n-t>
+        <i18n-t v-if="workspace" keypath="cli.workspaceHint" tag="p" class="hint">
+          <template #workspace><strong>{{ workspace }}</strong></template>
+          <template #cmd><code class="inline">miabi workspace use</code></template>
+        </i18n-t>
       </div>
     </div>
 

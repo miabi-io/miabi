@@ -1277,7 +1277,8 @@
     "subtitle": "Instala la CLI de Miabi e inicia sesión en este panel desde tu terminal.",
     "verify": "Verificar",
     "verifyHint": "Después prueba {list} para listar tus aplicaciones, o {help} para todo lo demás.",
-    "binaryTab": "Binario"
+    "binaryTab": "Binario",
+    "workspaceHint": "{workspace} pasa a ser tu espacio de trabajo activo; cámbialo cuando quieras con {cmd}."
   },
   "cliAuthorize": {
     "limitedToScopes": "Este inicio de sesión se limitará a los permisos que pidió la CLI:",
@@ -3076,6 +3077,7 @@
     "developers": {
       "apiKeys": "Claves de API",
       "apiReference": "Referencia de la API",
+      "cli": "Acceso por CLI",
       "containerRegistry": "Registro de contenedores",
       "generator": "Generador",
       "title": "Desarrolladores",
