@@ -84,6 +84,8 @@ func TestScopeFor_Defaults(t *testing.T) {
 		{"GET", "/api/v1/workspaces/{workspace}/webhooks", models.ScopeRead},
 		// A trace only computes an answer, so a read-only key may run it.
 		{"POST", "/api/v1/workspaces/{workspace}/routes/{routeID}/flow/trace", models.ScopeRead},
+		{"POST", "/api/v1/workspaces/{workspace}/apply/topology", models.ScopeRead},
+		{"POST", "/api/v1/workspaces/{workspace}/apply", models.ScopeWrite},
 		{"POST", "/api/v1/workspaces/{workspace}/routes/{routeID}/middlewares", models.ScopeWrite},
 		// Deployment lifecycle.
 		{"POST", "/api/v1/workspaces/{workspace}/apps/{appID}/deploy", models.ScopeDeploy},

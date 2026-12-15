@@ -26,5 +26,9 @@ import (
 
 // ReadOnlyPost names POST endpoints that only compute an answer from a request body, so write restrictions skip them.
 func ReadOnlyPost(method, path string) bool {
-	return method == http.MethodPost && strings.HasSuffix(strings.TrimRight(path, "/"), "/flow/trace")
+	if method != http.MethodPost {
+		return false
+	}
+	p := strings.TrimRight(path, "/")
+	return strings.HasSuffix(p, "/flow/trace") || strings.HasSuffix(p, "/apply/topology")
 }

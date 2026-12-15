@@ -47,6 +47,8 @@ type TopologyNode struct {
 	// Empty when the kind has no runtime state or is not live yet.
 	Health string `json:"health,omitempty"`
 	URL    string `json:"url,omitempty"`
+	// What an apply would change on an out-of-sync node.
+	Fields []declarative.FieldDiff `json:"fields,omitempty"`
 }
 
 type Topology struct {
@@ -74,22 +76,35 @@ func statusFromAction(a declarative.Action) NodeStatus {
 
 // Orphaned GitOps-owned resources are included so the graph shows prune candidates.
 func (s *Service) Topology(ctx context.Context, workspaceID uint, manifests []byte, opts Options) (*Topology, error) {
-	// Parse for edges before render() rewrites env in place; broken manifests fall back to live state.
+	// Broken manifests fall back to live state.
 	desired, err := declarative.Parse(manifests)
 	if err != nil {
 		return s.LiveTopology(ctx, workspaceID, fmt.Sprintf("%s: %v", ErrInvalidManifest, err))
 	}
-	edges := declarative.Edges(desired)
+	// Prune is restricted to this project so a sibling project's apps aren't shown as orphans.
+	return s.topology(ctx, workspaceID, desired, declarative.PlanOptions{
+		Prune: true, PruneManagedBy: ManagedByGitOps, PruneGitOpsSource: opts.OwnerSource, IncludeNoop: true,
+	})
+}
 
+// ManifestTopology graphs a bundle from an editor: nothing outside it is an orphan, and a parse error is the caller's.
+func (s *Service) ManifestTopology(ctx context.Context, workspaceID uint, manifests []byte) (*Topology, error) {
+	desired, err := declarative.Parse(manifests)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrInvalidManifest, err)
+	}
+	return s.topology(ctx, workspaceID, desired, declarative.PlanOptions{IncludeNoop: true})
+}
+
+func (s *Service) topology(ctx context.Context, workspaceID uint, desired *declarative.ResourceSet, popts declarative.PlanOptions) (*Topology, error) {
+	// Edges come first: render() rewrites env in place and would erase the template links.
+	edges := declarative.Edges(desired)
 	s.render(workspaceID, desired)
 	actual, err := s.snapshot(ctx, workspaceID)
 	if err != nil {
 		return nil, err
 	}
-	// Prune is restricted to this project so a sibling project's apps aren't shown as orphans.
-	plan := declarative.BuildPlan(desired, actual, declarative.PlanOptions{
-		Prune: true, PruneManagedBy: ManagedByGitOps, PruneGitOpsSource: opts.OwnerSource, IncludeNoop: true,
-	})
+	plan := declarative.BuildPlan(desired, actual, popts)
 
 	topo := &Topology{Edges: edges, Counts: map[NodeStatus]int{}}
 	for _, ch := range plan.Changes {
@@ -102,6 +117,7 @@ func (s *Service) Topology(ctx context.Context, workspaceID uint, manifests []by
 			Kind:   string(ch.Kind),
 			Name:   ch.Name,
 			Status: status,
+			Fields: ch.Fields,
 		}
 		if status != NodeMissing {
 			s.resolveLive(workspaceID, ch.Kind, ch.Name, &node)
