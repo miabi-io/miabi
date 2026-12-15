@@ -4,7 +4,7 @@
     "apiReference": "API 參考",
     "build": "組建",
     "buildDate": "組建日期",
-    "capabilities": "透過管線、GitOps、金絲雀部署與即時回復，從映像檔或 Git 部署。執行附備份的受管理資料庫，自動取得網域與 TLS，並為每個團隊提供具角色型存取控制的獨立工作區，全部執行在 Docker 上，無需 Kubernetes。",
+    "capabilities": "透過管線、GitOps、金絲雀部署與即時回復，從映像檔或 Git 部署。執行附備份的受管理資料庫，自動取得網域與 TLS，並為每個團隊提供具角色型存取控制的獨立工作區。",
     "commit": "提交",
     "eco": {
       "goma": "反向代理與 TLS 終止",

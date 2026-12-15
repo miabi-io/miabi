@@ -4,7 +4,7 @@
     "apiReference": "Referencia de la API",
     "build": "Compilación",
     "buildDate": "Fecha de compilación",
-    "capabilities": "Despliega desde imágenes o Git con pipelines, GitOps, despliegues canary y reversión instantánea. Ejecuta bases de datos gestionadas con copias de seguridad, obtén dominios y TLS automáticamente y da a cada equipo su propio espacio de trabajo con acceso basado en roles, todo sobre Docker, sin Kubernetes.",
+    "capabilities": "Despliega desde imágenes o Git con pipelines, GitOps, despliegues canary y reversión instantánea. Ejecuta bases de datos gestionadas con copias de seguridad, obtén dominios y TLS automáticamente y da a cada equipo su propio espacio de trabajo con acceso basado en roles.",
     "commit": "Commit",
     "eco": {
       "goma": "Proxy inverso y terminación TLS",

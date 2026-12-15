@@ -4,7 +4,7 @@
     "apiReference": "Referência da API",
     "build": "Build",
     "buildDate": "Data do build",
-    "capabilities": "Implante a partir de imagens ou Git com pipelines, GitOps, implantações canary e rollback instantâneo. Execute bancos de dados gerenciados com backups, obtenha domínios e TLS automaticamente e dê a cada equipe seu próprio espaço de trabalho com acesso baseado em funções, tudo sobre Docker, sem Kubernetes.",
+    "capabilities": "Implante a partir de imagens ou Git com pipelines, GitOps, implantações canary e rollback instantâneo. Execute bancos de dados gerenciados com backups, obtenha domínios e TLS automaticamente e dê a cada equipe seu próprio espaço de trabalho com acesso baseado em funções.",
     "commit": "Commit",
     "eco": {
       "goma": "Proxy reverso e terminação TLS",
