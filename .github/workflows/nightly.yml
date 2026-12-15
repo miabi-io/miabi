@@ -38,6 +38,9 @@ jobs:
     name: Image
     needs: test
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # keyless cosign signing
     steps:
       - uses: actions/checkout@v7
 
@@ -49,6 +52,7 @@ jobs:
 
       - uses: docker/setup-qemu-action@v4
       - uses: docker/setup-buildx-action@v4
+      - uses: sigstore/cosign-installer@v4
 
       - name: Log in to Docker Hub
         uses: docker/login-action@v4
@@ -57,6 +61,7 @@ jobs:
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Build and push Miabi (rootless)
+        id: build-rootless
         uses: docker/build-push-action@v7
         with:
           context: .
@@ -72,6 +77,7 @@ jobs:
             miabi/miabi:nightly-rootless
 
       - name: Build and push Miabi
+        id: build
         uses: docker/build-push-action@v7
         with:
           context: .
@@ -85,6 +91,14 @@ jobs:
             LICENSE_KEYRING=${{ vars.LICENSE_KEYRING }}
           tags: |
             miabi/miabi:nightly
+
+      # Keyless: signs by digest, so every tag of the push is covered, under this workflow's OIDC identity.
+      - name: Sign image
+        env:
+          DIGEST_ROOTLESS: ${{ steps.build-rootless.outputs.digest }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          cosign sign --yes "miabi/miabi@${DIGEST_ROOTLESS}" "miabi/miabi@${DIGEST}"
 
       - name: Summary
         run: |
