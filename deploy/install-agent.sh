@@ -19,6 +19,8 @@
 #   MIABI_AGENT_NAME    container name                 (default miabi-agent)         (--name)
 #   MIABI_AGENT_INSECURE_SKIP_VERIFY  skip control-plane TLS verification (default false)  (--insecure)
 #   MIABI_CA_CERT_FILE  private CA the control plane's certificate chains to       (--ca-cert)
+#   --env KEY=VALUE     any other agent variable, e.g. MIABI_NODE_NAME=edge-1 (repeatable)
+#   --env-file PATH     file of KEY=VALUE lines for the agent (repeatable)
 #   --upgrade           replace the running agent, reusing its token and settings; rolls back if the new one fails
 #   MIABI_SKIP_DOCKER_INSTALL  1 = never touch the host's packages; Docker must exist
 #   DOCKER_HOST         local Docker endpoint          (default unix:///var/run/docker.sock)
@@ -51,6 +53,38 @@ UPGRADE=0
 # Where a --ca-cert file is kept on the host and mounted, at the same path, into the agent.
 CA_CERT_PATH="/etc/miabi/agent/ca.crt"
 
+is_managed() { # <name>
+  case "$1" in
+    PATH|DOCKER_HOST|MIABI_CONTROL_URL|MIABI_API_URL|MIABI_NODE_TOKEN|MIABI_AGENT_INSECURE_SKIP_VERIFY|MIABI_CA_CERT) return 0 ;;
+  esac
+  return 1
+}
+# Set by --env/--env-file and kept by --upgrade; a later value for the same name wins.
+EXTRA_ENV=()
+has_env() { # <name>
+  local e
+  for e in ${EXTRA_ENV[@]+"${EXTRA_ENV[@]}"}; do [ "${e%%=*}" = "$1" ] && return 0; done
+  return 1
+}
+add_env() { # <KEY=VALUE> <where it came from>
+  local key="${1%%=*}" kept=() e
+  case "$1" in *=*) ;; *) die "$2: '$1' is not KEY=VALUE." 2 ;; esac
+  printf '%s' "$key" | grep -Eq '^[A-Za-z_][A-Za-z0-9_]*$' || die "$2: '${key}' is not a valid variable name." 2
+  is_managed "$key" && die "$2: ${key} is set by this script; use its flag instead (see --help)." 2
+  for e in ${EXTRA_ENV[@]+"${EXTRA_ENV[@]}"}; do [ "${e%%=*}" = "$key" ] || kept+=("$e"); done
+  EXTRA_ENV=(${kept[@]+"${kept[@]}"} "$1")
+}
+add_env_file() { # <path>
+  [ -r "$1" ] || die "cannot read the env file $1." 2
+  local line
+  while IFS= read -r line || [ -n "$line" ]; do
+    line="${line%$'\r'}"
+    line="${line#"${line%%[![:space:]]*}"}"
+    case "$line" in ''|'#'*) continue ;; esac
+    add_env "$line" "$1"
+  done < "$1"
+}
+
 # Without this, `shift 2` with nothing left trips `set -e` and exits silently.
 need_value() { # <flag> <value>
   [ -n "${2:-}" ] || die "$1 needs a value (e.g. $1 <value>)." 2
@@ -70,10 +104,12 @@ while [ $# -gt 0 ]; do
     --token-file) need_value "$1" "${2:-}"; TOKEN_FILE="$2"; shift 2 ;;
     --version) need_value "$1" "${2:-}"; AGENT_VERSION="$2"; shift 2 ;;
     --ca-cert) need_value "$1" "${2:-}"; CA_CERT_FILE="$2"; shift 2 ;;
+    --env) need_value "$1" "${2:-}"; add_env "$2" "--env"; shift 2 ;;
+    --env-file) need_value "$1" "${2:-}"; add_env_file "$2"; shift 2 ;;
     --upgrade) UPGRADE=1; shift ;;
     -h|--help)
       # $0 is "bash" when piped from curl, so there is no header to print.
-      if [ -r "$0" ]; then sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'
+      if [ -r "$0" ]; then sed -n '2,27p' "$0" | sed 's/^# \{0,1\}//'
       else echo "See https://miabi.io/docs — run this script from a file for the full help."; fi
       exit 0 ;;
     *) die "unknown argument: $1 (see --help)" 2 ;;
@@ -110,6 +146,11 @@ if [ "$UPGRADE" = "1" ]; then
       CA_CERT_FILE="$CA_CERT_PATH"; CA_CERT_VALUE=""
     fi
   fi
+  while IFS= read -r _kv; do
+    _k="${_kv%%=*}"
+    [ -n "$_k" ] && ! is_managed "$_k" && ! has_env "$_k" && EXTRA_ENV+=("$_kv")
+  done < <(docker inspect "$AGENT_NAME" --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null)
+  unset _kv _k
   ok "upgrading '${AGENT_NAME}' with its current settings (control plane ${CONTROL_URL})"
 fi
 
@@ -377,6 +418,7 @@ trap 'rm -f "$ENV_FILE"' EXIT
   echo "MIABI_NODE_TOKEN=${NODE_TOKEN}"
   echo "MIABI_AGENT_INSECURE_SKIP_VERIFY=${INSECURE}"
   echo "DOCKER_HOST=${DOCKER_ENDPOINT}"
+  for _kv in ${EXTRA_ENV[@]+"${EXTRA_ENV[@]}"}; do echo "$_kv"; done
 } > "$ENV_FILE"
 CA_MOUNT=()
 if [ -n "$CA_CERT_FILE" ]; then

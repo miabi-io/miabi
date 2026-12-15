@@ -18,6 +18,9 @@
 #   MIABI_RUNNER_NAME    container name             (default miabi-runner)            (--name)
 #   MIABI_RUNNER_BUILDS_DIR  host directory for build workspaces (default /srv/miabi/builds)  (--builds-dir)
 #   MIABI_RUNNER_INSECURE_SKIP_VERIFY  skip control-plane TLS verification (default false)  (--insecure)
+#   MIABI_CA_CERT_FILE   private CA the control plane's certificate chains to      (--ca-cert)
+#   --env KEY=VALUE      any other runner variable, e.g. MIABI_RUNNER_PRUNE_AFTER=72h (repeatable)
+#   --env-file PATH      file of KEY=VALUE lines for the runner (repeatable)
 #   MIABI_SKIP_DOCKER_INSTALL  1 = never touch the host's packages; Docker must exist
 #   --upgrade            replace the running runner, reusing its token and settings; rolls back if the new one fails
 #
@@ -44,7 +47,43 @@ RUNNER_IMAGE="${MIABI_RUNNER_IMAGE:-}"
 RUNNER_NAME="${MIABI_RUNNER_NAME:-miabi-runner}"
 BUILDS_DIR="${MIABI_RUNNER_BUILDS_DIR:-/srv/miabi/builds}"
 INSECURE="${MIABI_RUNNER_INSECURE_SKIP_VERIFY:-false}"
+CA_CERT_FILE="${MIABI_CA_CERT_FILE:-}"
+CA_CERT_VALUE=""
 UPGRADE=0
+# Where a --ca-cert file is kept on the host and mounted, at the same path, into the runner.
+CA_CERT_PATH="/etc/miabi/runner/ca.crt"
+
+is_managed() { # <name>
+  case "$1" in
+    PATH|MIABI_CONTROL_URL|MIABI_API_URL|MIABI_RUNNER_TOKEN|MIABI_RUNNER_BUILDS_DIR|MIABI_RUNNER_INSECURE_SKIP_VERIFY|MIABI_CA_CERT) return 0 ;;
+  esac
+  return 1
+}
+# Set by --env/--env-file and kept by --upgrade; a later value for the same name wins.
+EXTRA_ENV=()
+has_env() { # <name>
+  local e
+  for e in ${EXTRA_ENV[@]+"${EXTRA_ENV[@]}"}; do [ "${e%%=*}" = "$1" ] && return 0; done
+  return 1
+}
+add_env() { # <KEY=VALUE> <where it came from>
+  local key="${1%%=*}" kept=() e
+  case "$1" in *=*) ;; *) die "$2: '$1' is not KEY=VALUE." 2 ;; esac
+  printf '%s' "$key" | grep -Eq '^[A-Za-z_][A-Za-z0-9_]*$' || die "$2: '${key}' is not a valid variable name." 2
+  is_managed "$key" && die "$2: ${key} is set by this script; use its flag instead (see --help)." 2
+  for e in ${EXTRA_ENV[@]+"${EXTRA_ENV[@]}"}; do [ "${e%%=*}" = "$key" ] || kept+=("$e"); done
+  EXTRA_ENV=(${kept[@]+"${kept[@]}"} "$1")
+}
+add_env_file() { # <path>
+  [ -r "$1" ] || die "cannot read the env file $1." 2
+  local line
+  while IFS= read -r line || [ -n "$line" ]; do
+    line="${line%$'\r'}"
+    line="${line#"${line%%[![:space:]]*}"}"
+    case "$line" in ''|'#'*) continue ;; esac
+    add_env "$line" "$1"
+  done < "$1"
+}
 
 need_value() { # <flag> <value>
   [ -n "${2:-}" ] || die "$1 needs a value (e.g. $1 <value>)." 2
@@ -60,9 +99,12 @@ while [ $# -gt 0 ]; do
     --name) need_value "$1" "${2:-}"; RUNNER_NAME="$2"; shift 2 ;;
     --builds-dir) need_value "$1" "${2:-}"; BUILDS_DIR="$2"; shift 2 ;;
     --insecure) INSECURE="true"; shift ;;
+    --ca-cert) need_value "$1" "${2:-}"; CA_CERT_FILE="$2"; shift 2 ;;
+    --env) need_value "$1" "${2:-}"; add_env "$2" "--env"; shift 2 ;;
+    --env-file) need_value "$1" "${2:-}"; add_env_file "$2"; shift 2 ;;
     --upgrade) UPGRADE=1; shift ;;
     -h|--help)
-      if [ -r "$0" ]; then sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'
+      if [ -r "$0" ]; then sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'
       else echo "See https://miabi.io/docs/cicd/runners — run this script from a file for the full help."; fi
       exit 0 ;;
     *) die "unknown argument: $1 (see --help)" 2 ;;
@@ -72,6 +114,10 @@ done
 if [ -n "$TOKEN_FILE" ]; then
   [ -r "$TOKEN_FILE" ] || die "cannot read the token file ${TOKEN_FILE}." 2
   RUNNER_TOKEN="$(tr -d ' \n\r\t' < "$TOKEN_FILE")"
+fi
+if [ -n "$CA_CERT_FILE" ]; then
+  [ -r "$CA_CERT_FILE" ] || die "cannot read the CA certificate ${CA_CERT_FILE}." 2
+  grep -q "BEGIN CERTIFICATE" "$CA_CERT_FILE" || die "${CA_CERT_FILE} is not a PEM certificate." 2
 fi
 
 runner_env() { # <container> <name>
@@ -89,6 +135,18 @@ if [ "$UPGRADE" = "1" ]; then
   _dir="$(runner_env "$RUNNER_NAME" MIABI_RUNNER_BUILDS_DIR)"
   [ -z "$_dir" ] || BUILDS_DIR="$_dir"
   unset _dir
+  if [ -z "$CA_CERT_FILE" ]; then
+    CA_CERT_VALUE="$(runner_env "$RUNNER_NAME" MIABI_CA_CERT)"
+    # A path value only works with its mount, which the new container gets from the same host file.
+    if [ "$CA_CERT_VALUE" = "$CA_CERT_PATH" ] && [ -r "$CA_CERT_PATH" ]; then
+      CA_CERT_FILE="$CA_CERT_PATH"; CA_CERT_VALUE=""
+    fi
+  fi
+  while IFS= read -r _kv; do
+    _k="${_kv%%=*}"
+    [ -n "$_k" ] && ! is_managed "$_k" && ! has_env "$_k" && EXTRA_ENV+=("$_kv")
+  done < <(docker inspect "$RUNNER_NAME" --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null)
+  unset _kv _k
   ok "upgrading '${RUNNER_NAME}' with its current settings (control plane ${CONTROL_URL})"
 fi
 
@@ -329,7 +387,19 @@ trap 'rm -f "$ENV_FILE"' EXIT
   echo "MIABI_RUNNER_TOKEN=${RUNNER_TOKEN}"
   echo "MIABI_RUNNER_BUILDS_DIR=${BUILDS_DIR}"
   echo "MIABI_RUNNER_INSECURE_SKIP_VERIFY=${INSECURE}"
+  for _kv in ${EXTRA_ENV[@]+"${EXTRA_ENV[@]}"}; do echo "$_kv"; done
 } > "$ENV_FILE"
+CA_MOUNT=()
+if [ -n "$CA_CERT_FILE" ]; then
+  if [ "$CA_CERT_FILE" != "$CA_CERT_PATH" ]; then
+    mkdir -p "$(dirname "$CA_CERT_PATH")"
+    install -m 0644 "$CA_CERT_FILE" "$CA_CERT_PATH"
+  fi
+  CA_MOUNT=(-v "${CA_CERT_PATH}:${CA_CERT_PATH}:ro")
+  echo "MIABI_CA_CERT=${CA_CERT_PATH}" >> "$ENV_FILE"
+elif [ -n "$CA_CERT_VALUE" ]; then
+  echo "MIABI_CA_CERT=${CA_CERT_VALUE}" >> "$ENV_FILE"
+fi
 
 HAD_RUNNER=0
 if docker inspect "$RUNNER_NAME" >/dev/null 2>&1; then
@@ -350,6 +420,7 @@ log "starting the runner"
 if ! docker run -d --name "$RUNNER_NAME" --restart unless-stopped \
   -v /var/run/docker.sock:/var/run/docker.sock \
   -v "${BUILDS_DIR}:${BUILDS_DIR}" \
+  ${CA_MOUNT[@]+"${CA_MOUNT[@]}"} \
   --label io.miabi.part-of=miabi \
   --label io.miabi.role=runner \
   --label io.miabi.managed-by=external \
