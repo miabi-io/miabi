@@ -4,7 +4,7 @@
     "apiReference": "API 参考",
     "build": "构建",
     "buildDate": "构建日期",
-    "capabilities": "通过流水线、GitOps、金丝雀部署和即时回滚，从镜像或 Git 部署。运行带备份的托管数据库，自动获得域名和 TLS，并为每个团队提供带基于角色访问控制的独立工作区，全部运行在 Docker 上，无需 Kubernetes。",
+    "capabilities": "通过流水线、GitOps、金丝雀部署和即时回滚，从镜像或 Git 部署。运行带备份的托管数据库，自动获得域名和 TLS，并为每个团队提供带基于角色访问控制的独立工作区。",
     "commit": "提交",
     "eco": {
       "goma": "反向代理与 TLS 终止",

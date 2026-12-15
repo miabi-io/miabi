@@ -4,7 +4,7 @@
     "apiReference": "Référence de l’API",
     "build": "Build",
     "buildDate": "Date du build",
-    "capabilities": "Déployez depuis des images ou Git avec des pipelines, le GitOps, des déploiements canari et un retour arrière instantané. Exploitez des bases de données gérées avec sauvegardes, obtenez domaines et TLS automatiquement, et donnez à chaque équipe son propre espace avec un contrôle d’accès par rôle, le tout sur Docker, sans Kubernetes.",
+    "capabilities": "Déployez depuis des images ou Git avec des pipelines, le GitOps, des déploiements canari et un retour arrière instantané. Exploitez des bases de données gérées avec sauvegardes, obtenez domaines et TLS automatiquement, et donnez à chaque équipe son propre espace avec un contrôle d’accès par rôle.",
     "commit": "Commit",
     "eco": {
       "goma": "Proxy inverse et terminaison TLS",

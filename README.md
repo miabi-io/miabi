@@ -69,7 +69,6 @@ Everything stays on your infrastructure: the control plane, the data, and the ru
 - [Architecture](#architecture)
 - [Live Demo](#live-demo)
 - [Development](#development)
-- [Ecosystem](#ecosystem)
 - [Support & contributing](#support--contributing)
 - [License](#license)
 
@@ -376,16 +375,6 @@ Coolify, Dokploy, and CapRover are self-hosted, open-source tools for deploying 
 
 The control plane holds the desired state and the API. Each location runs its own workloads and serves its own traffic through its own gateway. Remote nodes and clusters reach the control plane through an outbound agent tunnel, so a site needs no inbound connection from it.
 
-| Layer | Technology |
-| --- | --- |
-| Backend | Go 1.27+, [Okapi](https://github.com/jkaninda/okapi) framework, REST + OpenAPI |
-| Frontend | Vue 3 + Pinia + Vite, built and statically served by the binary |
-| Database | PostgreSQL (GORM) |
-| Queue / cache | Redis + Asynq |
-| Runtime | Docker Engine 25+ via the Moby SDK for Go (`moby/moby/client`), optional Swarm |
-| Reverse proxy / TLS | [Goma Gateway](https://github.com/jkaninda/goma-gateway) |
-| Metrics | Prometheus |
-
 The console source lives in [`web/`](./web/) and is embedded into the Go binary, so a deployment is a single image. The node agent is a separate module, [`github.com/miabi-io/agent`](https://github.com/miabi-io/agent): a thin Docker proxy that needs only an outbound connection and the local Docker socket.
 
 ---
@@ -427,25 +416,6 @@ make test       # unit + integration tests
 ```
 
 The OpenAPI spec is generated from code annotations in [`internal/routes/`](./internal/routes/) and served at `/docs` and `/openapi.json` on any running instance.
-
----
-
-## Ecosystem
-
-Miabi is part of a family of self-hosting tools by the same author:
-
-| Project | What it is |
-| --- | --- |
-| [Okapi](https://github.com/jkaninda/okapi) | The Go web framework Miabi is built on |
-| [Goma Gateway](https://github.com/jkaninda/goma-gateway) | Reverse proxy with TLS/ACME |
-| [cli](https://github.com/miabi-io/cli) | The official CLI |
-| [terraform-provider-miabi](https://github.com/miabi-io/terraform-provider-miabi) | Terraform / OpenTofu provider |
-| [agent](https://github.com/miabi-io/agent) | Outbound node agent for multi-node |
-| [runner](https://github.com/miabi-io/runner) | Dedicated build and pipeline runner |
-| [marketplace](https://github.com/miabi-io/marketplace) | Official app template catalog |
-| [examples](https://github.com/miabi-io/examples) | Example apps with complete CI/CD pipelines and GitOps manifests |
-| [Posta](https://github.com/goposta/posta) | Self-hosted email delivery and inbound |
-| [pg-bkup](https://github.com/jkaninda/pg-bkup) · [mysql-bkup](https://github.com/jkaninda/mysql-bkup) · [mongodb-bkup](https://github.com/jkaninda/mongodb-bkup) · [libsql-bkup](https://github.com/jkaninda/libsql-bkup) · [volume-bkup](https://github.com/jkaninda/volume-bkup) | Backup tools for databases and volumes |
 
 ---
 

@@ -4,7 +4,7 @@
     "apiReference": "API-Referenz",
     "build": "Build",
     "buildDate": "Build-Datum",
-    "capabilities": "Deployen Sie aus Images oder Git mit Pipelines, GitOps, Canary-Deployments und sofortigem Rollback. Betreiben Sie verwaltete Datenbanken mit Backups, erhalten Sie Domains und TLS automatisch und geben Sie jedem Team einen eigenen Arbeitsbereich mit rollenbasiertem Zugriff, alles auf Docker, ohne Kubernetes.",
+    "capabilities": "Deployen Sie aus Images oder Git mit Pipelines, GitOps, Canary-Deployments und sofortigem Rollback. Betreiben Sie verwaltete Datenbanken mit Backups, erhalten Sie Domains und TLS automatisch und geben Sie jedem Team einen eigenen Arbeitsbereich mit rollenbasiertem Zugriff.",
     "commit": "Commit",
     "eco": {
       "goma": "Reverse Proxy & TLS-Terminierung",
