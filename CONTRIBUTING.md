@@ -1,39 +1,31 @@
 # Contributing
 
-Thanks for your interest in Miabi!
+Contributions are welcome!
 
-Bug reports, feature requests, questions, and documentation feedback are welcome. We appreciate community involvement and feedback that helps improve Miabi.
+Please open an issue before starting work on anything beyond a small fix, and read the
+[contributing guide](https://docs.miabi.io/docs/development/contributing) for the development
+setup, pull request requirements and conventions. Ask questions in
+[GitHub Discussions](https://github.com/miabi-io/miabi/discussions), and report security issues
+privately, as described in [SECURITY.md](./SECURITY.md).
 
-Read the [contributing guide](https://docs.miabi.io/docs/development/contributing) for instructions on reporting bugs, requesting features, and running Miabi from source.
+## Licensing considerations
 
-## Pull Requests
+Miabi is open-core. The core is licensed under the [AGPL-3.0-or-later](./LICENSE), and Jonas
+Kaninda also offers it under a commercial license. The reusable packages under [`pkg/`](./pkg) are
+licensed under the Apache License 2.0, and files under
+[`internal/enterprise/`](./internal/enterprise) are covered by the Miabi Enterprise License.
+[LICENSING.md](./LICENSING.md) has the details.
 
-**External code contributions are currently not accepted.**
+So that contributions can be distributed under all of these licenses, every pull request must start
+with the following statement:
 
-Pull requests from outside the maintainer team will be closed without review.
+```
+By creating this pull request, I grant Jonas Kaninda and any entity authorized by him, including successors and assigns, a perpetual, worldwide, non-exclusive, irrevocable, royalty-free, transferable and sublicensable license to use, reproduce, modify, create derivative works of, distribute, and otherwise exploit these contributions under any terms, including the AGPL-3.0-or-later, Apache-2.0, commercial, and Miabi Enterprise licenses.
 
-This is a temporary decision. Miabi is evolving quickly, and we currently need to maintain tight control over architectural decisions, code quality, and the separation between Community and Enterprise editions.
+This grant includes a license under any patent claims I own or control that are necessarily infringed by my contributions or their combination with the project.
 
-We may introduce a formal contributor agreement and additional contribution requirements before reopening external pull requests.
+I represent that I have the legal right to grant these rights and that my contributions are original work or appropriately licensed for submission.
+```
 
-If you have identified a bug or have an implementation idea:
-
-- [Open an issue](https://github.com/miabi-io/miabi/issues) describing the problem.
-- Explain your proposed solution or implementation approach.
-- Include a short patch or code snippet if it helps illustrate the solution.
-
-Community feedback and technical discussions are always welcome, even when external code contributions are closed.
-
-## Questions and Security
-
-Ask questions and share ideas in [GitHub Discussions](https://github.com/miabi-io/miabi/discussions).
-
-Report security vulnerabilities privately, as described in [SECURITY.md](./SECURITY.md).
-
-## Licensing
-
-Miabi is an open-core project.
-
-The source code is distributed under the licenses described in [LICENSING.md](./LICENSING.md), including AGPL-3.0-or-later, Apache License 2.0, and the Miabi Enterprise License.
-
-These licenses define the rights and conditions applicable to the different parts of the project.
+Larger contributions may be asked to sign a more formal contributor license agreement. For
+commercial licensing questions, contact the maintainers.
