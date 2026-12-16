@@ -4,7 +4,10 @@
 
 If you discover a security vulnerability, please **do not open a public issue**.
 
-Instead, report it privately by emailing: **[security@miabi.io](mailto:security@miabi.io)**
+Instead, report it privately through one of these channels:
+
+* **GitHub:** open a private report from the repository's **Security** tab ("[Report a vulnerability](https://github.com/miabi-io/miabi/security/advisories/new)")
+* **Email:** [security@miabi.io](mailto:security@miabi.io)
 
 Please include as much detail as possible to help assess and reproduce the issue:
 
