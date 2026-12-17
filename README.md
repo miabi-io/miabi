@@ -187,7 +187,7 @@ What you would expect from a cloud provider, and where it lives in Miabi.
 | CI/CD | Pipelines, build runners, GitOps, Git push deploy |
 | Monitoring and logs | Metrics, traffic and web analytics, logs, alerts, audit log |
 | Marketplace | 50+ versioned templates |
-| Infrastructure as code | `miabi.io/v1` manifests, Terraform / OpenTofu provider, CLI, REST API |
+| Infrastructure as code | `miabi.io/v1` manifests, Terraform / OpenTofu provider, CLI, VS Code extension, REST API |
 
 ---
 
@@ -264,7 +264,7 @@ Pick a topology; any of them pairs with any audience in [Who it's for](#who-its-
 - **GitOps** — pull-based reconciliation from `miabi.io/v1` manifests, or a one-shot `miabi apply` with dry-run, diff and prune; no Argo CD or Flux to run
 - **Git push deploy**, stored Git and registry credentials, signed **webhooks**, and **notifications**
 - **[Examples](https://github.com/miabi-io/examples)** — complete CI/CD and GitOps for Node.js, Go, Python, PHP, Laravel, Java and Spring Boot apps, deployable as-is
-- REST + OpenAPI everywhere, a **CLI**, a [Terraform / OpenTofu provider](https://github.com/miabi-io/terraform-provider-miabi), and **`miabi mcp`**, which exposes the platform to AI agents, read-only by default
+- REST + OpenAPI everywhere, a **CLI**, a [Terraform / OpenTofu provider](https://github.com/miabi-io/terraform-provider-miabi), a [VS Code extension](https://marketplace.visualstudio.com/items?itemName=miabi-io.miabi) that validates manifests and plans, applies and deploys from the editor, and **`miabi mcp`**, which exposes the platform to AI agents, read-only by default
 
 ### Observability & operations
 
