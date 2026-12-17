@@ -21,7 +21,6 @@
 package runners
 
 import (
-	"context"
 	"sync"
 	"time"
 
@@ -118,22 +117,6 @@ func (m *Manager) Session(id uint) (*yamux.Session, bool) {
 	sess, ok := m.sessions[id]
 	m.mu.Unlock()
 	return sess, ok
-}
-
-// WaitSession blocks until the runner has an open tunnel, for a dispatch whose stream broke mid-job.
-func (m *Manager) WaitSession(ctx context.Context, id uint) (*yamux.Session, error) {
-	t := time.NewTicker(250 * time.Millisecond)
-	defer t.Stop()
-	for {
-		if sess, ok := m.Session(id); ok && !sess.IsClosed() {
-			return sess, nil
-		}
-		select {
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		case <-t.C:
-		}
-	}
 }
 
 // Disconnect tears down a runner's tunnel (e.g. when it is deleted or disabled).

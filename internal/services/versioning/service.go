@@ -158,8 +158,15 @@ func (s *Service) Unmanage(def *models.PipelineDefinition) {
 
 // PipelineDeleted removes an unbound pipeline's own policy; an application's policy outlives its pipelines.
 func (s *Service) PipelineDeleted(def *models.PipelineDefinition) {
-	if err := s.repo.DeletePipelinePolicies(def.ID); err != nil {
-		logger.Warn("delete pipeline version policy failed", "pipeline", def.ID, "error", err)
+	p, err := s.repo.FindPolicyFor(owner(def))
+	if err != nil {
+		return
+	}
+	if p.PipelineID != nil && *p.PipelineID == def.ID {
+		if err := s.repo.DeletePolicy(p.ID); err != nil {
+			logger.Warn("delete pipeline version policy failed", "policy", p.ID, "error", err)
+		}
+		return
 	}
 	s.Unmanage(def)
 }

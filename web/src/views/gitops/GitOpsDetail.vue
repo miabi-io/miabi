@@ -80,7 +80,6 @@ const { setNodes, setEdges, fitView, updateNodeData } = useVueFlow()
 
 // A cheap poll (no repo clone) keeps runtime health fresh between full topology loads.
 const LIVE_POLL_MS = 8000
-const SYNC_POLL_MS = 2000
 let liveTimer: ReturnType<typeof setTimeout> | null = null
 const liveOn = ref(true)
 
@@ -93,29 +92,16 @@ function stopLive() {
 function scheduleLive() {
   stopLive()
   if (!liveOn.value) return
-  liveTimer = setTimeout(pollStatus, source.value?.status === 'progressing' ? SYNC_POLL_MS : LIVE_POLL_MS)
-}
-async function pollSource(wid: number, sid: number) {
-  const prev = source.value
-  const next = (await gitopsApi.get(wid, sid)).data.data
-  if (sourceId.value !== sid) return
-  source.value = next
-  const syncLanded = next.status !== 'progressing' &&
-    (prev?.status === 'progressing' || prev?.last_synced_at !== next.last_synced_at)
-  if (syncLanded) await refreshGraph()
+  liveTimer = setTimeout(pollStatus, LIVE_POLL_MS)
 }
 async function pollStatus() {
-  const wid = currentWorkspaceId.value
-  const sid = sourceId.value
-  if (!wid || !sid || document.hidden) {
+  // Skip work when nothing to update or the tab is in the background.
+  if (!currentWorkspaceId.value || !sourceId.value || !topo.value?.nodes?.length || document.hidden) {
     scheduleLive()
     return
   }
   try {
-    await pollSource(wid, sid)
-    liveError.value = false
-    if (!topo.value?.nodes?.length) return
-    const res = await gitopsApi.status(wid, sid)
+    const res = await gitopsApi.status(currentWorkspaceId.value, sourceId.value)
     const map = res.data.data?.statuses ?? {}
     for (const n of topo.value.nodes) {
       const h = map[n.key]
@@ -165,7 +151,6 @@ async function load() {
     notify.apiError(e, t('gitops.err.loadTopology'))
   } finally {
     loading.value = false
-    scheduleLive()
   }
 }
 
