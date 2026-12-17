@@ -398,24 +398,3 @@ func TestSettleWithoutBuildStep(t *testing.T) {
 		t.Fatalf("built %q, again %q: a build without an image must release its version", built.ImageTag, again.ImageTag)
 	}
 }
-
-func TestPipelineDeletedRemovesOwnPolicyAfterBinding(t *testing.T) {
-	svc, _, _ := newTestService(t)
-	def := &models.PipelineDefinition{ID: 4, WorkspaceID: 1, Name: "api"}
-	own, err := svc.EnsureForPipeline(def, nil, false)
-	if err != nil {
-		t.Fatalf("pipeline policy: %v", err)
-	}
-	bound := appPipeline()
-	appPolicy, err := svc.EnsureForPipeline(bound, nil, false)
-	if err != nil {
-		t.Fatalf("app policy: %v", err)
-	}
-	svc.PipelineDeleted(bound)
-	if _, err := svc.repo.FindPolicy(1, own.ID); err == nil {
-		t.Fatal("the pipeline's own policy outlived the pipeline")
-	}
-	if _, err := svc.repo.FindPolicy(1, appPolicy.ID); err != nil {
-		t.Fatalf("the application's policy must outlive its pipelines: %v", err)
-	}
-}

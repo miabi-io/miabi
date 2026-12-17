@@ -21,7 +21,9 @@ package runners
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"io"
 	"time"
 
 	"github.com/jkaninda/logger"
@@ -75,21 +77,29 @@ func (d *Dispatcher) RunBuild(ctx context.Context, in BuildInputs, subjectUserID
 	if !ok {
 		return "", ErrRunnerOffline
 	}
-	if resumable(rn.Features) {
-		spec.JobKey = fmt.Sprintf("build:%d", in.DeploymentID)
-	}
-	js, err := openJobStream(ctx, d.sessions, rn.ID, sess, spec, func(line string) {
-		if onLog != nil {
-			onLog(line)
-		}
-	})
+	stream, err := sess.OpenStream()
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("open runner stream: %w", err)
 	}
-	defer js.Close()
-	logger.Info("dispatched build to runner", "deployment", in.DeploymentID, "app", in.AppID, "runner", rn.Name, "resumable", spec.JobKey != "")
+	defer func() { _ = stream.Close() }()
 
-	return d.processBuildFrames(ctx, js, mask, onLog)
+	// processBuildFrames blocks on Decode, so trip the read deadline on cancel for the timeout to take effect.
+	stopWatch := make(chan struct{})
+	defer close(stopWatch)
+	go func() {
+		select {
+		case <-ctx.Done():
+			_ = stream.SetReadDeadline(time.Now())
+		case <-stopWatch:
+		}
+	}()
+
+	if err := proto.WriteJob(stream, spec); err != nil {
+		return "", fmt.Errorf("send build job: %w", err)
+	}
+	logger.Info("dispatched build to runner", "deployment", in.DeploymentID, "app", in.AppID, "runner", rn.Name)
+
+	return d.processBuildFrames(ctx, stream, mask, onLog)
 }
 
 // RunID carries the per-app deployment number (the image tag); the global deployment id keys lease and credentials.
@@ -135,14 +145,15 @@ func buildOnlyJobSpec(in BuildInputs, creds *JobCredentials, deadline time.Time)
 }
 
 // Persists nothing: the deploy worker owns the deployment.
-func (d *Dispatcher) processBuildFrames(ctx context.Context, frames frameSource, mask []string, onLog func(string)) (string, error) {
+func (d *Dispatcher) processBuildFrames(ctx context.Context, r io.Reader, mask []string, onLog func(string)) (string, error) {
+	dec := json.NewDecoder(r)
 	var digest string
 	for {
 		if err := ctx.Err(); err != nil {
 			return "", err
 		}
-		f, err := frames.Next()
-		if err != nil {
+		var f proto.Frame
+		if err := dec.Decode(&f); err != nil {
 			return "", fmt.Errorf("runner stream ended before completion: %w", err)
 		}
 		switch f.Type {
