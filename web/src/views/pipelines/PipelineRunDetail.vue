@@ -44,6 +44,9 @@ const copied = ref(false)
 const now = ref(Date.now())
 const logBox = ref<HTMLElement | null>(null)
 let es: EventSource | null = null
+let reconnectTimer: ReturnType<typeof setTimeout> | undefined
+let reconnectAttempts = 0
+const TERMINAL = ['succeeded', 'failed', 'canceled']
 let ticker: ReturnType<typeof setInterval> | undefined
 
 const steps = computed(() => run.value?.steps ?? [])
@@ -72,7 +75,7 @@ function stepDuration(s: { started_at?: string | null; finished_at?: string | nu
   return formatDuration(s.started_at, s.finished_at, now.value)
 }
 
-async function loadRun() {
+async function loadRun(quiet = false) {
   const wid = currentWorkspaceId.value
   if (!wid || !runId.value) return
   try {
@@ -82,7 +85,7 @@ async function loadRun() {
     }
     await loadImage()
   } catch (e) {
-    notify.apiError(e)
+    if (!quiet) notify.apiError(e)
   }
 }
 
@@ -116,6 +119,7 @@ function openStream() {
   mode.value = 'live'
   streaming.value = true
   es = new EventSource(pipelineApi.logsUrl(wid, runId.value))
+  es.onopen = () => { reconnectAttempts = 0 }
   es.onmessage = (ev) => {
     try {
       const e = JSON.parse(ev.data) as { type: string; data: unknown }
@@ -129,7 +133,7 @@ function openStream() {
         if (s && status) s.status = status as PipelineRunStatus
       } else if (e.type === 'status') {
         loadRun()
-        if (e.data === 'succeeded' || e.data === 'failed' || e.data === 'canceled') {
+        if (TERMINAL.includes(String(e.data))) {
           es?.close()
           streaming.value = false
           // Swap to stored per-step logs so step filtering works even for a run watched live.
@@ -138,7 +142,34 @@ function openStream() {
       }
     } catch { /* ignore malformed frame */ }
   }
-  es.onerror = () => { es?.close(); streaming.value = false }
+  es.onerror = () => { es?.close(); es = null; scheduleReconnect() }
+}
+
+function stopStream() {
+  es?.close()
+  es = null
+  clearTimeout(reconnectTimer)
+  reconnectTimer = undefined
+  reconnectAttempts = 0
+}
+
+// The stream carries no replay or final status for a live run, so each retry re-reads the run first.
+function scheduleReconnect() {
+  clearTimeout(reconnectTimer)
+  const id = runId.value
+  const delay = Math.min(1000 * 2 ** reconnectAttempts, 15000)
+  reconnectAttempts++
+  reconnectTimer = setTimeout(async () => {
+    reconnectTimer = undefined
+    await loadRun(true)
+    if (runId.value !== id || !run.value) return
+    if (TERMINAL.includes(run.value.status)) {
+      streaming.value = false
+      await loadHistory()
+    } else {
+      openStream()
+    }
+  }, delay)
 }
 
 // loadHistory fetches a finished run's full per-step logs (load-once, no SSE).
@@ -163,7 +194,7 @@ async function init() {
   await loadRun()
   loading.value = false
   if (!run.value) return
-  if (['succeeded', 'failed', 'canceled'].includes(run.value.status)) {
+  if (TERMINAL.includes(run.value.status)) {
     await loadHistory()
   } else {
     openStream()
@@ -229,10 +260,10 @@ async function rerun(noCache = false) {
   }
 }
 
-watch([currentWorkspaceId, runId], () => { es?.close(); init() }, { immediate: true })
+watch([currentWorkspaceId, runId], () => { stopStream(); init() }, { immediate: true })
 // Tick once a second so live durations (run + running step) count up.
 ticker = setInterval(() => { now.value = Date.now() }, 1000)
-onBeforeUnmount(() => { es?.close(); if (ticker) clearInterval(ticker) })
+onBeforeUnmount(() => { stopStream(); if (ticker) clearInterval(ticker) })
 </script>
 
 <template>

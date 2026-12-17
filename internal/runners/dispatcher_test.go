@@ -74,10 +74,10 @@ func (f *fakeDeployer) DeployByDigest(_ *models.PipelineRun, appID uint, imageRe
 	return nil
 }
 
-func frameStream(write func(fw *proto.FrameWriter)) *bytes.Buffer {
+func frameStream(write func(fw *proto.FrameWriter)) frameSource {
 	var buf bytes.Buffer
 	write(proto.NewFrameWriter(&buf))
-	return &buf
+	return newReaderFrames(&buf)
 }
 
 func TestProcessFramesSuccess(t *testing.T) {

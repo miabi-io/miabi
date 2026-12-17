@@ -50,6 +50,17 @@ func (r *VersionRepository) DeletePolicy(id uint) error {
 	})
 }
 
+// Matches on pipeline_id alone, so a policy left behind when its pipeline was later bound to an app goes too.
+func (r *VersionRepository) DeletePipelinePolicies(pipelineID uint) error {
+	return r.db.Transaction(func(tx *gorm.DB) error {
+		ids := tx.Model(&models.VersionPolicy{}).Select("id").Where("pipeline_id = ?", pipelineID)
+		if err := tx.Where("policy_id IN (?)", ids).Delete(&models.VersionAllocation{}).Error; err != nil {
+			return err
+		}
+		return tx.Where("pipeline_id = ?", pipelineID).Delete(&models.VersionPolicy{}).Error
+	})
+}
+
 func (r *VersionRepository) FindPolicy(workspaceID, id uint) (*models.VersionPolicy, error) {
 	var p models.VersionPolicy
 	if err := r.db.Where("id = ? AND workspace_id = ?", id, workspaceID).First(&p).Error; err != nil {
