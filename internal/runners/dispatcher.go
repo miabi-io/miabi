@@ -21,10 +21,8 @@ package runners
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"strings"
 	"time"
 
@@ -165,30 +163,18 @@ func (d *Dispatcher) Dispatch(ctx context.Context, in JobInputs, requiredLabels 
 	if !ok {
 		return ErrRunnerOffline
 	}
-	stream, err := sess.OpenStream()
+	if resumable(rn.Features) {
+		spec.JobKey = fmt.Sprintf("pipeline:%d", run.ID)
+	}
+	js, err := openJobStream(ctx, d.sessions, rn.ID, sess, spec, func(line string) { d.publish(run.ID, "log", line) })
 	if err != nil {
-		return fmt.Errorf("open runner stream: %w", err)
+		return err
 	}
-	defer func() { _ = stream.Close() }()
-
-	// Decode reads have no deadline, so trip the stream's read deadline on cancel or the job never times out.
-	stopWatch := make(chan struct{})
-	defer close(stopWatch)
-	go func() {
-		select {
-		case <-ctx.Done():
-			_ = stream.SetReadDeadline(time.Now())
-		case <-stopWatch:
-		}
-	}()
-
-	if err := proto.WriteJob(stream, spec); err != nil {
-		return fmt.Errorf("send job: %w", err)
-	}
-	logger.Info("dispatched run to runner", "run", run.ID, "runner", rn.Name)
+	defer js.Close()
+	logger.Info("dispatched run to runner", "run", run.ID, "runner", rn.Name, "resumable", spec.JobKey != "")
 
 	meta := dispatchMeta{runnerName: rn.Name, repository: in.Repository, appID: in.AppID, mask: mask}
-	_, err = d.processFrames(ctx, stream, run, in.Steps, meta)
+	_, err = d.processFrames(ctx, js, run, in.Steps, meta)
 	return err
 }
 
@@ -200,20 +186,19 @@ func (d *Dispatcher) deadline() time.Time {
 }
 
 // Returns an error if the stream ended before a terminal frame (a dead runner).
-func (d *Dispatcher) processFrames(ctx context.Context, r io.Reader, run *models.PipelineRun, steps []models.PipelineStepRun, meta dispatchMeta) (models.PipelineRunStatus, error) {
+func (d *Dispatcher) processFrames(ctx context.Context, frames frameSource, run *models.PipelineRun, steps []models.PipelineStepRun, meta dispatchMeta) (models.PipelineRunStatus, error) {
 	byOrdinal := make(map[int]*models.PipelineStepRun, len(steps))
 	for i := range steps {
 		byOrdinal[steps[i].Ordinal] = &steps[i]
 	}
 	// The live publish only feeds SSE, which is gone once the run is terminal, so logs are accumulated here.
 	stepLogs := make(map[int]*strings.Builder)
-	dec := json.NewDecoder(r)
 	for {
 		if err := ctx.Err(); err != nil {
 			return "", err
 		}
-		var f proto.Frame
-		if err := dec.Decode(&f); err != nil {
+		f, err := frames.Next()
+		if err != nil {
 			// Persist logs first or the failed run has nothing to explain why it failed.
 			d.persistStepLogs(run, byOrdinal, stepLogs)
 			return "", fmt.Errorf("runner stream ended before completion: %w", err)
