@@ -75,6 +75,12 @@ func (r *APIKeyRepository) RevokeAllByUser(userID uint) error {
 	return r.db.Model(&models.APIKey{}).Where("user_id = ? AND revoked = ?", userID, false).Update("revoked", true).Error
 }
 
+func (r *APIKeyRepository) RevokeEphemeralByNames(workspaceID uint, names []string) error {
+	return r.db.Model(&models.APIKey{}).
+		Where("workspace_id = ? AND ephemeral = ? AND name IN ? AND revoked = ?", workspaceID, true, names, false).
+		Update("revoked", true).Error
+}
+
 func (r *APIKeyRepository) Revoke(id uint) error {
 	return r.db.Model(&models.APIKey{}).Where("id = ?", id).Update("revoked", true).Error
 }

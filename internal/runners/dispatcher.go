@@ -21,11 +21,10 @@ package runners
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jkaninda/logger"
@@ -80,7 +79,36 @@ type Dispatcher struct {
 	secrets  SecretResolver
 	logs     *logstore.Store // externalizes step logs on terminal (nil-safe)
 	timeout  time.Duration   // per-job deadline (0 = none)
+
+	started time.Time
+
+	mu     sync.Mutex
+	active map[uint]struct{} // pipeline runs this process is driving
 }
+
+// ErrRunClaimed means this process is already driving the run.
+var ErrRunClaimed = errors.New("run is already being dispatched")
+
+func (d *Dispatcher) claim(runID uint) bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.active == nil {
+		d.active = map[uint]struct{}{}
+	}
+	if _, ok := d.active[runID]; ok {
+		return false
+	}
+	d.active[runID] = struct{}{}
+	return true
+}
+
+func (d *Dispatcher) unclaim(runID uint) {
+	d.mu.Lock()
+	delete(d.active, runID)
+	d.mu.Unlock()
+}
+
+func pipelineJobKey(runID uint) string { return fmt.Sprintf("pipeline:%d", runID) }
 
 func (d *Dispatcher) SetDeployer(dep Deployer) { d.deployer = dep }
 
@@ -111,7 +139,7 @@ func (d *Dispatcher) SweepExpiredLeases(now time.Time) ([]models.RunnerLease, er
 }
 
 func NewDispatcher(runners *runner.Service, sessions *Manager, minter *CredentialMinter, runs RunStore, images ImageRecorder, bus Publisher, timeout time.Duration) *Dispatcher {
-	return &Dispatcher{runners: runners, sessions: sessions, minter: minter, runs: runs, images: images, bus: bus, timeout: timeout}
+	return &Dispatcher{runners: runners, sessions: sessions, minter: minter, runs: runs, images: images, bus: bus, timeout: timeout, started: time.Now()}
 }
 
 // dispatchMeta is the per-run context the frame loop needs beyond the run itself.
@@ -126,6 +154,11 @@ type dispatchMeta struct {
 // ErrNoRunner and ErrRunnerOffline are returned unchanged so the caller can requeue.
 func (d *Dispatcher) Dispatch(ctx context.Context, in JobInputs, requiredLabels []string, subjectUserID uint) error {
 	run := in.Run
+	// Claimed before RunnerID is stored, so the orphan sweep never sees this run unowned.
+	if !d.claim(run.ID) {
+		return ErrRunClaimed
+	}
+	defer d.unclaim(run.ID)
 	rn, err := d.runners.SelectRunner(runner.Job{
 		WorkspaceID: run.WorkspaceID, RequiredLabels: requiredLabels, RequiredFeatures: requiredFeatures(in.Steps),
 		MinVersion: requiredRunnerVersion(in.Steps),
@@ -134,13 +167,19 @@ func (d *Dispatcher) Dispatch(ctx context.Context, in JobInputs, requiredLabels 
 		return err // ErrNoRunner → caller queues
 	}
 
+	// A handed-off run keeps its credentials and lease for the process that adopts it.
+	var handedOff bool
 	in.Deadline = d.deadline()
 	if d.minter != nil {
 		creds, err := d.minter.Mint(subjectUserID, run.WorkspaceID, in.AppID, run.ID, in.Deadline)
 		if err != nil {
 			return fmt.Errorf("mint job credentials: %w", err)
 		}
-		defer d.minter.Revoke(creds) // dead the moment the run is terminal
+		defer func() {
+			if !handedOff {
+				d.minter.Revoke(creds)
+			}
+		}()
 		in.Creds = creds
 	}
 	spec, mask := BuildJobSpec(in)
@@ -156,7 +195,11 @@ func (d *Dispatcher) Dispatch(ctx context.Context, in JobInputs, requiredLabels 
 	if _, err := d.runners.Lease(rn.ID, models.LeaseKindPipeline, run.ID, nil, in.Deadline); err != nil {
 		return fmt.Errorf("lease runner %d: %w", rn.ID, err)
 	}
-	defer func() { _ = d.runners.ReleaseRun(models.LeaseKindPipeline, run.ID) }()
+	defer func() {
+		if !handedOff {
+			_ = d.runners.ReleaseRun(models.LeaseKindPipeline, run.ID)
+		}
+	}()
 
 	run.RunnerID = &rn.ID
 	_ = d.runs.UpdateRun(run)
@@ -165,31 +208,33 @@ func (d *Dispatcher) Dispatch(ctx context.Context, in JobInputs, requiredLabels 
 	if !ok {
 		return ErrRunnerOffline
 	}
-	stream, err := sess.OpenStream()
+	if resumable(rn.Features) {
+		spec.JobKey = pipelineJobKey(run.ID)
+		spec.Redact = mask
+	}
+	js, err := openJobStream(ctx, d.sessions, rn.ID, sess, spec, func(line string) { d.publish(run.ID, "log", line) })
 	if err != nil {
-		return fmt.Errorf("open runner stream: %w", err)
+		return err
 	}
-	defer func() { _ = stream.Close() }()
-
-	// Decode reads have no deadline, so trip the stream's read deadline on cancel or the job never times out.
-	stopWatch := make(chan struct{})
-	defer close(stopWatch)
-	go func() {
-		select {
-		case <-ctx.Done():
-			_ = stream.SetReadDeadline(time.Now())
-		case <-stopWatch:
-		}
-	}()
-
-	if err := proto.WriteJob(stream, spec); err != nil {
-		return fmt.Errorf("send job: %w", err)
-	}
-	logger.Info("dispatched run to runner", "run", run.ID, "runner", rn.Name)
+	defer js.Close()
+	logger.Info("dispatched run to runner", "run", run.ID, "runner", rn.Name, "resumable", spec.JobKey != "")
 
 	meta := dispatchMeta{runnerName: rn.Name, repository: in.Repository, appID: in.AppID, mask: mask}
-	_, err = d.processFrames(ctx, stream, run, in.Steps, meta)
+	_, err = d.processFrames(ctx, js, run, in.Steps, meta)
+	if err != nil && spec.JobKey != "" && shuttingDown(ctx) {
+		handedOff = true
+		logger.Info("leaving run on its runner for the next control plane to adopt", "run", run.ID, "runner", rn.Name)
+		return ErrHandedOff
+	}
 	return err
+}
+
+// ErrHandedOff means the process is stopping and left the run running on its runner, to be adopted after restart.
+var ErrHandedOff = errors.New("left running on the runner for the next control plane")
+
+// Only plain cancellation is a shutdown; a deadline means the job overran and must stop.
+func shuttingDown(ctx context.Context) bool {
+	return errors.Is(ctx.Err(), context.Canceled)
 }
 
 func (d *Dispatcher) deadline() time.Time {
@@ -200,20 +245,19 @@ func (d *Dispatcher) deadline() time.Time {
 }
 
 // Returns an error if the stream ended before a terminal frame (a dead runner).
-func (d *Dispatcher) processFrames(ctx context.Context, r io.Reader, run *models.PipelineRun, steps []models.PipelineStepRun, meta dispatchMeta) (models.PipelineRunStatus, error) {
+func (d *Dispatcher) processFrames(ctx context.Context, frames frameSource, run *models.PipelineRun, steps []models.PipelineStepRun, meta dispatchMeta) (models.PipelineRunStatus, error) {
 	byOrdinal := make(map[int]*models.PipelineStepRun, len(steps))
 	for i := range steps {
 		byOrdinal[steps[i].Ordinal] = &steps[i]
 	}
 	// The live publish only feeds SSE, which is gone once the run is terminal, so logs are accumulated here.
 	stepLogs := make(map[int]*strings.Builder)
-	dec := json.NewDecoder(r)
 	for {
 		if err := ctx.Err(); err != nil {
 			return "", err
 		}
-		var f proto.Frame
-		if err := dec.Decode(&f); err != nil {
+		f, err := frames.Next()
+		if err != nil {
 			// Persist logs first or the failed run has nothing to explain why it failed.
 			d.persistStepLogs(run, byOrdinal, stepLogs)
 			return "", fmt.Errorf("runner stream ended before completion: %w", err)

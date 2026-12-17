@@ -178,6 +178,13 @@ func (h *PipelineHandler) ProcessTask(ctx context.Context, task *asynq.Task) err
 	if h.dispatcher == nil {
 		return h.handOffToBuilder(run)
 	}
+	// asynq requeues a task interrupted by shutdown; dispatching again would restart a job that is still running.
+	if run.Status == models.PipelineRunRunning && run.RunnerID != nil {
+		if adopter, ok := h.dispatcher.(OrphanAdopter); ok {
+			h.adopt(ctx, adopter, run.ID)
+			return nil
+		}
+	}
 
 	now := time.Now()
 	run.Status = models.PipelineRunRunning
@@ -217,8 +224,14 @@ func (h *PipelineHandler) runOnRunner(ctx context.Context, run *models.PipelineR
 			return h.failRun(run, err)
 		}
 	}
-	err = h.dispatcher.Dispatch(ctx, in, nil, subjectUser(run))
+	return h.dispatch(ctx, run, in)
+}
+
+func (h *PipelineHandler) dispatch(ctx context.Context, run *models.PipelineRun, in runners.JobInputs) error {
+	err := h.dispatcher.Dispatch(ctx, in, nil, subjectUser(run))
 	switch {
+	case errors.Is(err, runners.ErrHandedOff), errors.Is(err, runners.ErrRunClaimed):
+		return nil
 	case err == nil:
 		h.markCacheBuilt(run, in)
 		return nil // Dispatch drove the run to a terminal status

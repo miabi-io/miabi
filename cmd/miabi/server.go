@@ -94,6 +94,7 @@ type serverResources struct {
 	cron         *cronpkg.Manager
 	forward      *portforward.Service
 	stopScraper  context.CancelFunc
+	stopOrphans  context.CancelFunc
 	cancelEvents context.CancelFunc
 	stopLeader   func()
 	// stopAnalytics stops the analytics consumer and waits for its final flush.
@@ -580,6 +581,10 @@ func runServer(cli *okapicli.CLI) {
 			pipelineHandler.SetRunnerDispatch(runnerDispatcher, repositories.NewWorkspaceRepository(res.db), cfg.Registry.Host, registryDistributor, cfg.RunnerWaitTimeout)
 			pipelineHandler.SetVersions(newVersionService(res.db, registryDistributor))
 			deployHandler.SetBuildDispatch(runnerDispatcher, cfg.Registry.Host, cfg.RunnerWaitTimeout)
+			// Every replica sweeps: a run is adopted only where its runner's tunnel is, so replicas never contend.
+			orphanCtx, stopOrphans := context.WithCancel(context.Background())
+			res.stopOrphans = stopOrphans
+			go pipelineHandler.RunOrphanSweep(orphanCtx, 10*time.Second)
 			// The routes' registry service, not registryDistributor: its usage cache is the one pushes fill.
 			if registrySvc != nil {
 				pipelineHandler.SetPushGate(registrySvc)
@@ -673,6 +678,9 @@ func liveWindow(cfg *config.Config) time.Duration {
 }
 
 func shutdownServer(res *serverResources) {
+	if res.stopOrphans != nil {
+		res.stopOrphans()
+	}
 	if res.stopScraper != nil {
 		res.stopScraper()
 	}

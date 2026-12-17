@@ -170,6 +170,11 @@ func (s *APIKeyService) CreateEphemeral(userID, workspaceID uint, appID *uint, n
 
 func (s *APIKeyService) Revoke(id uint) error { return s.keys.Revoke(id) }
 
+// RevokeEphemeralByNames revokes job keys a previous control-plane process minted and never saw end.
+func (s *APIKeyService) RevokeEphemeralByNames(workspaceID uint, names ...string) error {
+	return s.keys.RevokeEphemeralByNames(workspaceID, names)
+}
+
 // SweepExpiredEphemeral cleans up keys orphaned by a runner that died without releasing them.
 func (s *APIKeyService) SweepExpiredEphemeral(now time.Time) (int, error) {
 	return s.keys.DeleteExpiredEphemeral(now)
