@@ -147,7 +147,7 @@ func TestJobStreamWithoutKeyDoesNotReattach(t *testing.T) {
 	}
 }
 
-func TestJobStreamCancelTellsTheRunner(t *testing.T) {
+func TestJobStreamDeadlineTellsTheRunner(t *testing.T) {
 	cp, rn := tunnel(t)
 	got := make(chan proto.Control, 1)
 	go func() {
@@ -157,13 +157,13 @@ func TestJobStreamCancelTellsTheRunner(t *testing.T) {
 			got <- c
 		}
 	}()
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
 	js, err := openJobStream(ctx, fixedWaiter{}, 1, cp, proto.JobSpec{JobKey: "pipeline:2"}, func(string) {})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer js.Close()
-	cancel()
 	select {
 	case c := <-got:
 		if !c.Cancel {
@@ -201,5 +201,32 @@ func TestJobStreamFailsWhenTheRunnerLostTheJob(t *testing.T) {
 	f, err := js.Next()
 	if err != nil || f.Type != proto.FrameError {
 		t.Fatalf("frame = %+v, err = %v, want the runner's error frame", f, err)
+	}
+}
+
+func TestJobStreamShutdownLeavesTheJobRunning(t *testing.T) {
+	cp, rn := tunnel(t)
+	got := make(chan proto.Control, 1)
+	go func() {
+		_, _, dec, _ := acceptJob(t, rn)
+		var c proto.Control
+		if dec.Decode(&c) == nil {
+			got <- c
+		}
+	}()
+	ctx, cancel := context.WithCancel(context.Background())
+	js, err := openJobStream(ctx, fixedWaiter{err: errors.New("must not wait")}, 1, cp, proto.JobSpec{JobKey: "pipeline:6"}, func(string) {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer js.Close()
+	cancel()
+	if _, err := js.Next(); err == nil {
+		t.Fatal("next succeeded after shutdown")
+	}
+	select {
+	case c := <-got:
+		t.Fatalf("shutdown sent %+v to the runner; the job must keep running for the next control plane", c)
+	case <-time.After(200 * time.Millisecond):
 	}
 }

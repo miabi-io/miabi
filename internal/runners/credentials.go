@@ -85,7 +85,7 @@ func (m *CredentialMinter) Mint(subjectUserID, workspaceID uint, appID *uint, ru
 
 	// Read too: docker push HEADs each blob first, and a write-only token fails those checks.
 	regTok, regKey, err := m.keys.CreateEphemeral(subjectUserID, workspaceID, appID,
-		fmt.Sprintf("job:run-%d:registry", runID), []string{models.ScopeRegistryWrite, models.ScopeRegistryRead}, deadline)
+		registryKeyName(runID), []string{models.ScopeRegistryWrite, models.ScopeRegistryRead}, deadline)
 	if err != nil {
 		return nil, fmt.Errorf("mint registry token: %w", err)
 	}
@@ -94,7 +94,7 @@ func (m *CredentialMinter) Mint(subjectUserID, workspaceID uint, appID *uint, ru
 
 	if m.jobTokenEnabled {
 		jobTok, jobKey, err := m.keys.CreateEphemeral(subjectUserID, workspaceID, appID,
-			fmt.Sprintf("job:run-%d:deploy", runID), []string{models.ScopeDeploy}, deadline)
+			deployKeyName(runID), []string{models.ScopeDeploy}, deadline)
 		if err != nil {
 			m.Revoke(creds) // roll back the registry key so we don't leak a half-mint
 			return nil, fmt.Errorf("mint job token: %w", err)
@@ -103,6 +103,17 @@ func (m *CredentialMinter) Mint(subjectUserID, workspaceID uint, appID *uint, ru
 		creds.keyIDs = append(creds.keyIDs, jobKey.ID)
 	}
 	return creds, nil
+}
+
+func registryKeyName(runID uint) string { return fmt.Sprintf("job:run-%d:registry", runID) }
+func deployKeyName(runID uint) string   { return fmt.Sprintf("job:run-%d:deploy", runID) }
+
+// RevokeRun revokes a run's credentials by name, for a run adopted after the process that minted them died.
+func (m *CredentialMinter) RevokeRun(workspaceID, runID uint) {
+	if m == nil {
+		return
+	}
+	_ = m.keys.RevokeEphemeralByNames(workspaceID, registryKeyName(runID), deployKeyName(runID))
 }
 
 // They also expire at the deadline regardless (defense in depth).

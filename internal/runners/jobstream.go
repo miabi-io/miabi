@@ -107,9 +107,9 @@ func (js *jobStream) watch() {
 	}
 }
 
-// A keyed job survives a closed stream, so the runner must be told to stop.
+// A keyed job survives a closed stream, so the runner must be told to stop; a shutdown is not a stop.
 func (js *jobStream) cancelRemote(stream net.Conn) {
-	if js.key == "" {
+	if js.key == "" || shuttingDown(js.ctx) {
 		return
 	}
 	_ = stream.SetWriteDeadline(time.Now().Add(2 * time.Second))

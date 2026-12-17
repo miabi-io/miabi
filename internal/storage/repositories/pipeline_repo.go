@@ -162,6 +162,12 @@ func (r *PipelineRepository) RunDeployment(workspaceID, runID uint) (*models.Run
 }
 
 // FindRunByID loads a run without workspace scoping (worker use).
+func (r *PipelineRepository) ListRunningOnRunners() ([]models.PipelineRun, error) {
+	var out []models.PipelineRun
+	err := r.db.Where("status = ? AND runner_id IS NOT NULL", models.PipelineRunRunning).Find(&out).Error
+	return out, err
+}
+
 func (r *PipelineRepository) FindRunByID(id uint) (*models.PipelineRun, error) {
 	var run models.PipelineRun
 	if err := r.db.Preload("Steps", func(db *gorm.DB) *gorm.DB {

@@ -77,6 +77,7 @@ func (d *Dispatcher) RunBuild(ctx context.Context, in BuildInputs, subjectUserID
 	}
 	if resumable(rn.Features) {
 		spec.JobKey = fmt.Sprintf("build:%d", in.DeploymentID)
+		spec.Redact = mask
 	}
 	js, err := openJobStream(ctx, d.sessions, rn.ID, sess, spec, func(line string) {
 		if onLog != nil {

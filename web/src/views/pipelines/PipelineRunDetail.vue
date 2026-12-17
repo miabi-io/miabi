@@ -126,6 +126,9 @@ function openStream() {
       if (e.type === 'log') {
         liveLines.value.push(String(e.data))
         if (autoScroll.value) scrollToBottom()
+      } else if (e.type === 'reset') {
+        // A restarted control plane replays the job from its first line.
+        liveLines.value = []
       } else if (e.type === 'step') {
         // "<ordinal>:<status>" — update the stepper live without a refresh.
         const [ord, status] = String(e.data).split(':')
