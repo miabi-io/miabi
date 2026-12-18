@@ -571,10 +571,20 @@ install_cli() {
   install -m 0755 "${tmp}/miabi" "${BIN_DIR}/miabi"
   ok "Installed $("${BIN_DIR}/miabi" --version 2>/dev/null || echo miabi) to ${BIN_DIR}/miabi"
 
-  case ":${PATH}:" in
-    *":${BIN_DIR}:"*) : ;;
-    *) warn "${BIN_DIR} is not on your PATH — add it, or run ${BIN_DIR}/miabi directly." ;;
-  esac
+  # RHEL-family sudo resets PATH to a secure_path without /usr/local/bin, so `sudo miabi` would not be found.
+  if [ "$ROOTLESS" = "0" ] && [ -z "${MIABI_BIN_DIR:-}" ] && command -v sudo >/dev/null 2>&1 &&
+    ! sudo -n sh -c 'command -v miabi' >/dev/null 2>&1; then
+    if [ ! -e /usr/bin/miabi ] || [ -L /usr/bin/miabi ]; then
+      ln -sf "${BIN_DIR}/miabi" /usr/bin/miabi
+    fi
+  fi
+
+  # Under sudo, PATH is sudo's own: what matters is whether `miabi` resolves to this binary at all.
+  local found
+  found="$(command -v miabi 2>/dev/null || true)"
+  if [ -z "$found" ] || [ "$(readlink -f "$found")" != "$(readlink -f "${BIN_DIR}/miabi")" ]; then
+    warn "${BIN_DIR} is not on your PATH — add it, or run ${BIN_DIR}/miabi directly."
+  fi
 }
 
 # One machine-readable line last, so automation parses the outcome instead of the log.
