@@ -21,6 +21,7 @@ package controlmanager
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/miabi-io/miabi/internal/models"
@@ -101,8 +102,8 @@ func TestRestoreSkipsAnAppAlreadyDeploying(t *testing.T) {
 	h.deploys.inProgress = []uint{7}
 
 	res, _ := h.svc.Restore(context.Background(), []string{appKey(7)}, admin)
-	if len(res) != 1 || res[0].Outcome != OutcomeRefused || len(e.redeploy.calls) != 0 {
-		t.Fatalf("results = %+v; a queued deploy must not get a second one", res)
+	if len(res) != 1 || res[0].Outcome != OutcomeRefused || !strings.Contains(res[0].Reason, "deployment") || len(e.redeploy.calls) != 0 {
+		t.Fatalf("results = %+v; a queued deploy must not get a second one, and must say so", res)
 	}
 }
 
@@ -178,5 +179,56 @@ func TestRestoreStartsAStoppedContainerOnlyWhenNamed(t *testing.T) {
 	res, _ = h.svc.Restore(context.Background(), []string{appKey(7)}, admin)
 	if len(res) != 1 || res[0].Outcome != OutcomeStarted || res[0].Action != "start" || len(eng.starts) != 1 {
 		t.Fatalf("results = %+v, starts = %v; want it started by name", res, eng.starts)
+	}
+}
+
+func TestDetailReportsWhenAStoppedContainerExited(t *testing.T) {
+	h, _, eng, _ := stoppedHarness(t, false)
+	h.settings[settings.KeyControlManagerMode] = string(ModeObserve)
+	eng.containers[0].FinishedAt = "2026-12-18T19:00:00Z"
+	eng.containers[0].ExitCode = 137
+	h.confirm(t)
+
+	d, err := h.svc.Detail(context.Background(), appKey(7))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.StoppedAt != "2026-12-18T19:00:00Z" || d.ExitCode == nil || *d.ExitCode != 137 {
+		t.Fatalf("detail = %+v; want the engine's stop time and exit code", d)
+	}
+	if !d.Restorable || d.RefusedReason != "" {
+		t.Fatalf("detail = %+v; a person may start a container stopped outside Miabi", d)
+	}
+}
+
+func TestDetailSaysWhyLostDataCannotBeRestored(t *testing.T) {
+	h := newHarness()
+	observing(h)
+	appVolume(h, 7, 3, "mb-vol-1-data", "2026-09-01T10:00:00Z")
+	h.nodes.engines[1].containers = nil
+	st := h.confirm(t)
+
+	for _, f := range st.Findings {
+		if f.Kind != kindVolume {
+			continue
+		}
+		d, err := h.svc.Detail(context.Background(), f.Key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if d.Restorable || d.RefusedReason == "" {
+			t.Fatalf("detail = %+v; lost data is never restored from here", d)
+		}
+		return
+	}
+	t.Fatal("no volume finding")
+}
+
+func TestDetailOfAResolvedFinding(t *testing.T) {
+	h := newHarness()
+	observing(h)
+	h.sweep(t)
+	if _, err := h.svc.Detail(context.Background(), appKey(7)); !errors.Is(err, ErrFindingGone) {
+		t.Fatalf("err = %v; want ErrFindingGone", err)
 	}
 }

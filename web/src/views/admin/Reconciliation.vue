@@ -5,6 +5,7 @@ import type { ControlManagerFinding, ControlManagerRestoreResult, ControlManager
 import { relativeTime } from '@/utils/time'
 import { useNotificationStore } from '@/stores/notification'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
+import { ACTION_LABELS, findingLink, kindLabel, restoreHint, restoreLabel } from './reconciliation'
 
 const notify = useNotificationStore()
 
@@ -52,35 +53,7 @@ const confirmed = computed(() => (status.value?.findings ?? []).filter((f) => f.
 const suspected = computed(() => (status.value?.findings ?? []).filter((f) => !f.confirmed))
 const dataLoss = computed(() => confirmed.value.filter((f) => f.kind === 'volume'))
 const swept = computed(() => !!status.value?.last_sweep_at)
-
-const KIND_LABELS: Record<string, string> = {
-  container: 'Container',
-  service: 'Swarm service',
-  volume: 'Data volume',
-  gateway: 'Node gateway',
-}
-
-const ACTION_LABELS: Record<string, string> = {
-  redeploy: 'Redeploy in place',
-  start: 'Start it again',
-  restore: 'Restore from a backup',
-  none: 'Nothing Miabi may do',
-  remove: 'Remove',
-  import: 'Import',
-}
-
-function kindLabel(f: ControlManagerFinding): string {
-  const kind = KIND_LABELS[f.kind] ?? f.kind
-  return f.class === 'stopped' ? `${kind}, stopped outside Miabi` : kind
-}
-
-// Where the finding's subject lives, so a row is a way in rather than an id to copy.
-function subjectLink(f: ControlManagerFinding): string | null {
-  if (f.owner_kind === 'app' && f.owner_id) return `/apps/${f.owner_id}`
-  if (f.owner_kind === 'database' && f.owner_id) return `/databases/${f.owner_id}`
-  if (f.owner_kind === 'node' && f.owner_id) return `/admin/nodes/${f.owner_id}`
-  return null
-}
+const findingKeys = computed(() => new Set(confirmed.value.map((f) => f.key)))
 
 // Mirrors the server: lost data and imported gateways stay with a person.
 function canRestore(f: ControlManagerFinding): boolean {
@@ -91,11 +64,6 @@ function canRestore(f: ControlManagerFinding): boolean {
 
 // A container stopped outside Miabi may have been stopped on purpose, so only its own button starts it.
 const restorable = computed(() => confirmed.value.filter((f) => canRestore(f) && f.action !== 'none'))
-
-function restoreLabel(f: ControlManagerFinding): string {
-  if (f.kind === 'gateway') return 'Repair'
-  return f.class === 'stopped' ? 'Start' : 'Redeploy'
-}
 
 const busy = ref<Set<string>>(new Set())
 const results = ref<Record<string, ControlManagerRestoreResult>>({})
@@ -132,18 +100,6 @@ async function restoreAll() {
   confirmAll.value = false
 }
 
-function restoreHint(f: ControlManagerFinding): string {
-  const r = f.restore
-  if (!r) return ''
-  if (!r.available) {
-    return r.from === 'recovery-point'
-      ? 'No completed recovery point to restore'
-      : 'No completed backup to restore'
-  }
-  const taken = r.created_at ? relativeTime(r.created_at, now.value) : ''
-  const what = r.from === 'recovery-point' ? `recovery point ${r.ref ?? ''}` : 'backup'
-  return `Restore ${what}${taken ? ` from ${taken}` : ''}`.trim()
-}
 </script>
 
 <template>
@@ -190,8 +146,8 @@ function restoreHint(f: ControlManagerFinding): string {
                 here.
               </template>
               <template v-else-if="status.mode === 'enforce'">
-                A missing container or service is redeployed in place, when the app is otherwise whole.
-                Lost data is never restored.
+                A missing container or service is redeployed in place, when the app is otherwise whole. A container
+                stopped outside Miabi is started again only for apps that opt in. Lost data is never restored.
               </template>
               <template v-else>Checking is switched off, so nothing below is being watched.</template>
             </span>
@@ -269,12 +225,11 @@ function restoreHint(f: ControlManagerFinding): string {
                 </thead>
                 <tbody>
                   <tr v-for="f in dataLoss" :key="f.ref">
-                    <td class="trunc" :title="f.name">{{ f.name }}</td>
+                    <td class="trunc" :title="f.name">
+                      <router-link :to="findingLink(f.key)">{{ f.name }}</router-link>
+                    </td>
                     <td class="cell-sub">
-                      <router-link v-if="subjectLink(f)" :to="subjectLink(f)!">
-                        {{ f.owner_kind }} #{{ f.owner_id }}
-                      </router-link>
-                      <template v-else>{{ f.owner_kind }}</template>
+                      {{ f.owner_kind }}<template v-if="f.owner_id"> #{{ f.owner_id }}</template>
                     </td>
                     <td>
                       <span class="badge" :class="f.class === 'replaced' ? 'badge-warning' : 'badge-danger'">
@@ -282,7 +237,7 @@ function restoreHint(f: ControlManagerFinding): string {
                       </span>
                     </td>
                     <td class="cell-sub" :class="{ 'text-danger': f.restore && !f.restore.available }">
-                      {{ restoreHint(f) || '—' }}
+                      {{ restoreHint(f, now) || '—' }}
                     </td>
                     <td class="cell-sub" :title="f.first_seen_at">{{ relativeTime(f.first_seen_at, now) }}</td>
                   </tr>
@@ -302,7 +257,12 @@ function restoreHint(f: ControlManagerFinding): string {
               <thead><tr><th>Application</th><th>Why</th></tr></thead>
               <tbody>
                 <tr v-for="b in status.blocked" :key="b.app_id">
-                  <td><router-link :to="`/apps/${b.app_id}`">{{ b.name || `app #${b.app_id}` }}</router-link></td>
+                  <td>
+                    <router-link v-if="findingKeys.has(`app:${b.app_id}`)" :to="findingLink(`app:${b.app_id}`)">
+                      {{ b.name || `app #${b.app_id}` }}
+                    </router-link>
+                    <template v-else>{{ b.name || `app #${b.app_id}` }}</template>
+                  </td>
                   <td class="cell-sub">{{ b.reason }}</td>
                 </tr>
               </tbody>
@@ -337,8 +297,7 @@ function restoreHint(f: ControlManagerFinding): string {
               <tbody>
                 <tr v-for="f in confirmed" :key="f.ref" :class="{ 'row-breaker': f.breaker_open }">
                   <td class="trunc" :title="f.name">
-                    <router-link v-if="subjectLink(f)" :to="subjectLink(f)!">{{ f.name }}</router-link>
-                    <template v-else>{{ f.name }}</template>
+                    <router-link :to="findingLink(f.key)">{{ f.name }}</router-link>
                     <div v-if="f.blocked_reason" class="cell-sub text-danger">{{ f.blocked_reason }}</div>
                   </td>
                   <td class="cell-sub">{{ kindLabel(f) }}</td>

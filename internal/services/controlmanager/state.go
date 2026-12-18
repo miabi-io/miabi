@@ -43,7 +43,7 @@ type Restore struct {
 // Findings live only in the leader's memory, so a new leader re-confirms before reporting.
 type Finding struct {
 	drift.Item
-	// Key names the finding for a manual restore; Ref changes with every new container.
+	// Key names the finding for a manual restore; a gateway's Ref is its node, not the finding.
 	Key         string    `json:"key"`
 	WorkspaceID uint      `json:"workspace_id"`
 	ServerID    uint      `json:"server_id"`
@@ -96,15 +96,7 @@ func (s *Service) Status() Status {
 		out.SweepMillis = s.sweepTook.Milliseconds()
 	}
 	for key, f := range s.findings {
-		cp := *f
-		if a := s.attempts[key]; a != nil {
-			cp.Attempts, cp.BreakerOpen = a.tries, a.breakerOpen
-			if !a.nextAt.IsZero() {
-				next := a.nextAt
-				cp.NextAttemptAt = &next
-			}
-		}
-		out.Findings = append(out.Findings, cp)
+		out.Findings = append(out.Findings, s.reportLocked(key, f))
 	}
 	sort.Slice(out.Findings, func(i, j int) bool {
 		if out.Findings[i].Kind != out.Findings[j].Kind {
@@ -115,6 +107,18 @@ func (s *Service) Status() Status {
 	out.Blocked = append(out.Blocked, s.blockedList()...)
 	out.Skipped = append(out.Skipped, s.skipped...)
 	return out
+}
+
+func (s *Service) reportLocked(key string, f *Finding) Finding {
+	cp := *f
+	if a := s.attempts[key]; a != nil {
+		cp.Attempts, cp.BreakerOpen = a.tries, a.breakerOpen
+		if !a.nextAt.IsZero() {
+			next := a.nextAt
+			cp.NextAttemptAt = &next
+		}
+	}
+	return cp
 }
 
 // Docker silently creates a missing named volume on start, turning data loss into an unnoticed empty volume.

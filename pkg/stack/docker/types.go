@@ -36,6 +36,7 @@ type Container struct {
 	RestartCount int                `json:"restart_count,omitempty"`
 	ExitCode     int                `json:"exit_code,omitempty"`
 	StartedAt    string             `json:"started_at,omitempty"` // RFC3339 from inspect
+	FinishedAt   string             `json:"finished_at,omitempty"`
 	Created      int64              `json:"created"`
 	Ports        []Port             `json:"ports,omitempty"`
 	Labels       map[string]string  `json:"labels,omitempty"`

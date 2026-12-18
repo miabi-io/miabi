@@ -1464,6 +1464,8 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 		}
 	}
 
+	adminControlManagerHandler := handlers.NewAdminControlManagerHandler(controlManager, userRepo, workspaceRepo, serverRepo, clusterRepo)
+	adminControlManagerHandler.SetOwnerContact(alerting.NewWorkspaceNotifier(workspaceRepo, repositories.NewNotificationInboxRepository(db), bus), auditLogger, auditRepo)
 	adminPlanHandler := handlers.NewPlanHandler(planRepo, quotaOverrideRepo, workspaceRepo, databaseSizeRepo, repositories.NewRunnerRepository(db), ee, auditLogger)
 	adminPlanHandler.OnChange(registryServerService.ForgetQuotas)
 
@@ -1576,7 +1578,7 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 			adminPlan:           adminPlanHandler,
 			deploymentCfg:       handlers.NewDeploymentConfigHandler(imageResolver, settingRepo, settingsProvider, auditLogger, ee),
 			adminJob:            handlers.NewAdminJobHandler(cronManager),
-			adminControlManager: handlers.NewAdminControlManagerHandler(controlManager, userRepo),
+			adminControlManager: adminControlManagerHandler,
 			adminPlatformBackup: handlers.NewAdminPlatformBackupHandler(platformBackupService, ee, auditLogger),
 			adminRegistry:       handlers.NewAdminRegistryHandler(registryServerService, ee, auditLogger),
 			registryServer:      handlers.NewRegistryServerHandler(registryServerService, workspaceRepo, auditLogger),
