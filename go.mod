@@ -46,7 +46,7 @@ require (
 	github.com/libdns/namecheap v1.0.0
 	github.com/libdns/namesilo v1.1.1
 	github.com/libdns/netcup v1.0.0
-	github.com/libdns/ovh v1.1.0
+	github.com/libdns/ovh v1.1.1
 	github.com/libdns/powerdns v0.1.4
 	github.com/libdns/route53 v1.6.3
 	github.com/libdns/scaleway v0.3.1
