@@ -39,7 +39,7 @@ require (
 	github.com/libdns/googleclouddns v1.2.0
 	github.com/libdns/hetzner v1.0.0
 	github.com/libdns/huaweicloud v1.0.1
-	github.com/libdns/infomaniak v0.2.0
+	github.com/libdns/infomaniak v0.3.0
 	github.com/libdns/libdns v1.1.1
 	github.com/libdns/linode v0.5.0
 	github.com/libdns/luadns v0.2.0
