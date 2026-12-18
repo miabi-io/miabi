@@ -26,6 +26,7 @@ import type {
   JobStatus,
   JobStats,
   ControlManagerStatus,
+  ControlManagerRestoreResult,
   OAuthProvider,
   OAuthGroupMapping,
   Workspace,
@@ -347,6 +348,9 @@ export const adminApi = {
 
   // Control manager: the last platform-wide reconciliation sweep.
   controlManager: () => api.get<ApiResponse<ControlManagerStatus>>('/admin/control-manager'),
+  // No keys restores every confirmed finding with a recommended action.
+  restoreFindings: (keys: string[] = []) =>
+    api.post<ApiResponse<{ results: ControlManagerRestoreResult[] }>>('/admin/control-manager/restore', { keys }),
 
   // OAuth providers
   listProviders: () => api.get<ApiResponse<OAuthProvider[]>>('/admin/oauth/providers'),

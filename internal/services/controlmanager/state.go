@@ -43,6 +43,8 @@ type Restore struct {
 // Findings live only in the leader's memory, so a new leader re-confirms before reporting.
 type Finding struct {
 	drift.Item
+	// Key names the finding for a manual restore; Ref changes with every new container.
+	Key         string    `json:"key"`
 	WorkspaceID uint      `json:"workspace_id"`
 	ServerID    uint      `json:"server_id"`
 	ClusterID   uint      `json:"cluster_id"`
@@ -306,6 +308,7 @@ func newFinding(it *item, st state, now time.Time) *Finding {
 			Class: st.class(), Kind: it.kind, Ref: it.ref, Name: it.name,
 			OwnerKind: it.owner, OwnerID: it.id, Action: drift.ActionRedeploy,
 		},
+		Key:         it.key,
 		WorkspaceID: it.workspaceID, ServerID: it.nodeID, ClusterID: it.clusterID,
 		FirstSeenAt: now, LastSeenAt: now,
 		subjects: it.subjects,

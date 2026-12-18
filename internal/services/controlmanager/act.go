@@ -138,6 +138,8 @@ func (s *Service) restore(ctx context.Context, d actionable) (*models.Deployment
 type actionable struct {
 	it *item
 	f  Finding
+	// by is the platform admin who asked for it from the Reconciliation page; nil for enforcement.
+	by *Actor
 }
 
 // reason is what the action is recorded as having been for.
@@ -157,6 +159,9 @@ func (a actionable) reason() string {
 
 // trigger names what confirmed the finding, so the event path's share of restores can be measured.
 func (a actionable) trigger() string {
+	if a.by != nil {
+		return TriggerManual
+	}
 	if a.f.Trigger == "" {
 		return TriggerSweep
 	}
@@ -294,17 +299,21 @@ func (s *Service) started(d actionable, dep *models.Deployment) {
 	s.mu.Unlock()
 
 	metrics.ControlManagerAction(d.action(), "started", d.trigger())
-	meta := map[string]string{"actor": actorName, "kind": d.f.Kind, "attempt": strconv.Itoa(tries), "trigger": d.trigger()}
+	meta := map[string]string{"actor": d.actorLabel(), "kind": d.f.Kind, "attempt": strconv.Itoa(tries), "trigger": d.trigger()}
 	if dep != nil {
 		meta["deployment_id"] = strconv.FormatUint(uint64(dep.ID), 10)
 	}
+	who := "the control manager"
+	if d.by != nil {
+		who = d.by.Name + " from Reconciliation"
+	}
 	if d.f.Class == drift.ClassStopped {
 		s.emitFor(d, models.EventReconcileStarted, models.SeverityWarning,
-			"Started again by the control manager: "+d.reason(), meta)
+			"Started again by "+who+": "+d.reason(), meta)
 		s.record4audit(d, "reconcile.start", map[string]any{"reason": d.reason(), "attempt": tries, "trigger": d.trigger()})
 	} else {
 		s.emitFor(d, models.EventReconcileRedeploy, models.SeverityWarning,
-			"Restored by the control manager: "+d.reason(), meta)
+			"Restored by "+who+": "+d.reason(), meta)
 		s.record4audit(d, "reconcile.restore", map[string]any{"reason": d.reason(), "attempt": tries, "trigger": d.trigger()})
 	}
 	if looped {
@@ -362,7 +371,7 @@ func (s *Service) emitFor(d actionable, t models.AppEventType, sev models.AppEve
 	if d.it.kind == kindGateway || d.it.workspaceID == 0 {
 		return
 	}
-	s.events.Emit(d.it.workspaceID, d.it.id, t, sev, msg, meta, nil)
+	s.events.Emit(d.it.workspaceID, d.it.id, t, sev, msg, meta, d.actorID())
 }
 
 // attemptLocked returns the item's attempt record, creating it on first use. Caller holds the lock.
@@ -383,12 +392,13 @@ func (s *Service) record4audit(d actionable, action string, meta map[string]any)
 	if meta == nil {
 		meta = map[string]any{}
 	}
-	meta["actor"] = actorName
+	meta["actor"] = d.actorLabel()
 	target := "application"
 	if d.f.Kind == kindGateway {
 		target = "node"
 	}
 	entry := audit.Entry{
+		ActorID:    d.actorID(),
 		Action:     target + "." + action,
 		TargetType: target,
 		TargetID:   strconv.FormatUint(uint64(d.it.id), 10),

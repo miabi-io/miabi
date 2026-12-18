@@ -20,17 +20,52 @@
 package handlers
 
 import (
+	"errors"
+	"net/http"
+
 	"github.com/jkaninda/okapi"
+	"github.com/miabi-io/miabi/internal/middlewares"
+	"github.com/miabi-io/miabi/internal/models"
 	"github.com/miabi-io/miabi/internal/services/controlmanager"
 )
 
-// AdminControlManagerHandler reports what the control manager found.
-type AdminControlManagerHandler struct {
-	svc *controlmanager.Service
+type userFinder interface {
+	FindByID(id uint) (*models.User, error)
 }
 
-func NewAdminControlManagerHandler(svc *controlmanager.Service) *AdminControlManagerHandler {
-	return &AdminControlManagerHandler{svc: svc}
+// AdminControlManagerHandler reports what the control manager found.
+type AdminControlManagerHandler struct {
+	svc   *controlmanager.Service
+	users userFinder
+}
+
+func NewAdminControlManagerHandler(svc *controlmanager.Service, users userFinder) *AdminControlManagerHandler {
+	return &AdminControlManagerHandler{svc: svc, users: users}
+}
+
+type RestoreFindingsRequest struct {
+	Body struct {
+		Keys []string `json:"keys" description:"Finding keys from the report; empty restores every confirmed finding with a recommended action"`
+	} `json:"body"`
+}
+
+type RestoreFindingsResponse struct {
+	Results []controlmanager.ManualResult `json:"results"`
+}
+
+func (h *AdminControlManagerHandler) Restore(c *okapi.Context, req *RestoreFindingsRequest) error {
+	by := controlmanager.Actor{UserID: middlewares.UserID(c), Name: "a platform admin"}
+	if u, err := h.users.FindByID(by.UserID); err == nil && u.Username != "" {
+		by.Name = u.Username
+	}
+	res, err := h.svc.Restore(c.Request().Context(), req.Body.Keys, by)
+	if errors.Is(err, controlmanager.ErrNoSweep) {
+		return c.AbortWithError(http.StatusConflict, err)
+	}
+	if err != nil {
+		return c.AbortInternalServerError("failed to restore workloads", err)
+	}
+	return ok(c, RestoreFindingsResponse{Results: res})
 }
 
 // A standby control plane never sweeps, so it reports no sweep.
