@@ -94,7 +94,7 @@ See **[all use cases](https://docs.miabi.io/docs/use-cases/overview/)**.
 
 Your cloud starts with one server.
 
-**Requirements:** a Linux host with a reachable Docker socket, a domain pointing at it, and ports 80/443 free. 1 vCPU and 1 GB run the platform itself; size up for your apps and databases. PostgreSQL and Redis are brought up as part of the stack.
+**Requirements:** a Linux host with a reachable Docker socket, a domain pointing at it, and ports 80/443 free. Start with 2 vCPU and 2 GB; size up for your apps and databases. PostgreSQL and Redis are brought up as part of the stack.
 
 ```bash
 curl -fsSL https://get.miabi.io | sudo bash -s -- \
