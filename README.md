@@ -423,6 +423,7 @@ The OpenAPI spec is generated from code annotations in [`internal/routes/`](./in
 
 - **Docs** — <https://docs.miabi.io>
 - **Use cases** — [one server to several regions, teams to hosting providers](https://docs.miabi.io/docs/use-cases/overview/)
+- **Videos** — demos and walkthroughs on [YouTube](https://www.youtube.com/@miabi-io)
 - **Questions & ideas** — [GitHub Discussions](https://github.com/miabi-io/miabi/discussions)
 - **Bugs & features** — [open an issue](https://github.com/miabi-io/miabi/issues), or send a pull request after reading [CONTRIBUTING.md](./CONTRIBUTING.md)
 - **Security** — report vulnerabilities privately through [GitHub](https://github.com/miabi-io/miabi/security/advisories/new) or to <security@miabi.io>. Please don't file public issues for security problems
