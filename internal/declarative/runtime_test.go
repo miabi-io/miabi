@@ -47,8 +47,9 @@ func TestServiceRuntimeParses(t *testing.T) {
 func TestRuntimeValidation(t *testing.T) {
 	for _, tc := range []struct{ name, spec, want string }{
 		{"unknown runtime", "  deployment:\n    runtime: vm\n", "must be container or service"},
-		{"replicas on a container", "  deployment:\n    replicas: 3\n", "need deployment.runtime: service"},
-		{"constraints on a container", "  deployment:\n    runtime: container\n  placement:\n    constraints: [\"node.role==worker\"]\n", "need deployment.runtime: service"},
+		{"replicas on a container", "  deployment:\n    runtime: container\n    replicas: 3\n", "not runtime: container"},
+		{"constraints on a container", "  deployment:\n    runtime: container\n  placement:\n    constraints: [\"node.role==worker\"]\n", "not runtime: container"},
+		{"devices on an implied service", "  deployment:\n    replicas: 2\n  security:\n    devices: [/dev/net/tun]\n", "deployment.replicas: 2 runs the app as a service"},
 		{"too many replicas", "  deployment:\n    runtime: service\n    replicas: 101\n", "between 1 and 100"},
 		{"malformed constraint", "  deployment:\n    runtime: service\n  placement:\n    constraints: [\"node.role worker\"]\n", "must read"},
 		{"negative delay", "  deployment:\n    runtime: service\n    update:\n      delaySeconds: -1\n", "cannot be negative"},
@@ -58,6 +59,33 @@ func TestRuntimeValidation(t *testing.T) {
 			_, err := d.Parse(appManifest(tc.spec))
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Errorf("err = %v, want it to mention %q", err, tc.want)
+			}
+		})
+	}
+}
+
+func TestRuntimeImpliedByServiceSettings(t *testing.T) {
+	for _, tc := range []struct{ name, spec, runtime, by string }{
+		{"replicas above 1", "  deployment:\n    replicas: 3\n", "service", "deployment.replicas: 3"},
+		{"update", "  deployment:\n    update:\n      parallelism: 1\n", "service", "deployment.update"},
+		{"constraints", "  placement:\n    constraints: [\"node.role==worker\"]\n", "service", "placement.constraints"},
+		{"one replica keeps the current runtime", "  deployment:\n    replicas: 1\n", "", ""},
+		{"cleared constraints keep the current runtime", "  placement:\n    constraints: []\n", "", ""},
+		{"nothing stated", "", "", ""},
+		{"stated service", "  deployment:\n    runtime: service\n    replicas: 3\n", "service", ""},
+		{"one replica on a stated container", "  deployment:\n    runtime: container\n    replicas: 1\n", "container", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			set, err := d.Parse(appManifest(tc.spec))
+			if err != nil {
+				t.Fatal(err)
+			}
+			r, _ := set.Get("Application/web")
+			if got := r.Application.Runtime(); got != tc.runtime {
+				t.Errorf("Runtime() = %q, want %q", got, tc.runtime)
+			}
+			if got := r.Application.ImpliedServiceBy(); got != tc.by {
+				t.Errorf("ImpliedServiceBy() = %q, want %q", got, tc.by)
 			}
 		})
 	}

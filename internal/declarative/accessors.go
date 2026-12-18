@@ -51,12 +51,33 @@ func (a *ApplicationSpec) Constraints() []string {
 	return a.Placement.Constraints
 }
 
-// Runtime is the runtime the app names, or "" when it names none.
+// Runtime is the runtime the app names, else service when it asks for a service-only setting, else "".
 func (a *ApplicationSpec) Runtime() string {
-	if a == nil || a.Deployment == nil {
+	if a == nil {
 		return ""
 	}
-	return a.Deployment.Runtime
+	if a.Deployment != nil && a.Deployment.Runtime != "" {
+		return a.Deployment.Runtime
+	}
+	if a.ImpliedServiceBy() != "" {
+		return "service"
+	}
+	return ""
+}
+
+// ImpliedServiceBy names the setting that makes an app without a stated runtime a service, or "" when none does.
+func (a *ApplicationSpec) ImpliedServiceBy() string {
+	switch {
+	case a == nil || (a.Deployment != nil && a.Deployment.Runtime != ""):
+		return ""
+	case a.Replicas() > 1:
+		return "deployment.replicas: " + strconv.Itoa(a.Replicas())
+	case a.Update() != nil:
+		return "deployment.update"
+	case len(a.Constraints()) > 0:
+		return "placement.constraints"
+	}
+	return ""
 }
 
 // Replicas is the replica count the app names, or 0 when it names none.
