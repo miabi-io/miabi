@@ -123,6 +123,7 @@ type ImportableContainer struct {
 	MemoryBytes     int64                `json:"memory_bytes"`
 	NanoCPUs        int64                `json:"nano_cpus"`
 	Command         []string             `json:"command,omitempty"`
+	Entrypoint      []string             `json:"entrypoint,omitempty"`
 	ComposeProject  string               `json:"compose_project,omitempty"`
 	ComposeService  string               `json:"compose_service,omitempty"`
 	SuggestedName   string               `json:"suggested_name"`
@@ -218,7 +219,7 @@ func (s *Service) toImportableContainer(cfg docker.ContainerConfig) ImportableCo
 	ic := ImportableContainer{
 		ID: cfg.ID, Name: cfg.Name, Image: image, Tag: tag, State: cfg.State,
 		Ports: cfg.Ports, EnvCount: len(cfg.Env), RestartPolicy: cfg.RestartPolicy,
-		MemoryBytes: cfg.MemoryBytes, NanoCPUs: cfg.NanoCPUs, Command: cfg.Command,
+		MemoryBytes: cfg.MemoryBytes, NanoCPUs: cfg.NanoCPUs, Command: cfg.Command, Entrypoint: cfg.Entrypoint,
 		ComposeProject:  cfg.Labels["com.docker.compose.project"],
 		ComposeService:  cfg.Labels["com.docker.compose.service"],
 		AlreadyImported: s.containerImported(cfg.ID),
@@ -465,6 +466,7 @@ func (s *Service) importContainer(ctx context.Context, actorID, wsID, serverID u
 		SourceType:    models.AppSourceImage,
 		Image:         cfg.Image,
 		Command:       cfg.Command,
+		Entrypoint:    cfg.Entrypoint,
 		MemoryBytes:   cfg.MemoryBytes,
 		NanoCPUs:      cfg.NanoCPUs,
 		RestartPolicy: models.RestartPolicy(cfg.RestartPolicy),

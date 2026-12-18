@@ -397,7 +397,9 @@ type Application struct {
 	// none leaves the app running, for apps that watch their own config file.
 	ReloadPolicy string `json:"reload_policy,omitempty"`
 
-	Command     []string   `json:"command,omitempty" gorm:"serializer:json"`
+	Command []string `json:"command,omitempty" gorm:"serializer:json"`
+	// Overrides the image ENTRYPOINT; [""] clears it, nil keeps the image default.
+	Entrypoint  []string   `json:"entrypoint,omitempty" gorm:"serializer:json"`
 	Mounts      []AppMount `json:"mounts,omitempty" gorm:"serializer:json"` // attached volumes
 	Port        int        `json:"port,omitempty"`                          // primary container port
 	MemoryBytes int64      `json:"memory_bytes"`                            // 0 = unlimited

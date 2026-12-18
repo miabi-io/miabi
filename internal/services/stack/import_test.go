@@ -233,3 +233,30 @@ services:
 		t.Errorf("worker env list form = %v", worker.Environment)
 	}
 }
+
+func TestComposeUnmarshal_EntrypointForms(t *testing.T) {
+	const y = `
+services:
+  str: { image: a, entrypoint: /tini -- }
+  list: { image: a, entrypoint: ["/tini", "--"] }
+  emptystr: { image: a, entrypoint: "" }
+  emptylist: { image: a, entrypoint: [] }
+  null: { image: a, entrypoint: null }
+  absent: { image: a }
+`
+	var cf composeFile
+	if err := yaml.Unmarshal([]byte(y), &cf); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	want := map[string][]string{
+		"str": {"/tini", "--"}, "list": {"/tini", "--"},
+		"emptystr": {""}, "emptylist": {""},
+		"null": nil, "absent": nil,
+	}
+	for svc, w := range want {
+		got := []string(cf.Services[svc].Entrypoint)
+		if !slices.Equal(got, w) || (w == nil) != (got == nil) {
+			t.Errorf("%s: entrypoint = %q, want %q", svc, got, w)
+		}
+	}
+}

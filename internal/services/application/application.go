@@ -132,6 +132,7 @@ type CreateInput struct {
 	NetworkIDs      []uint
 	Ports           []PortSpec
 	Command         []string
+	Entrypoint      []string
 	Port            int
 	MemoryBytes     int64
 	NanoCPUs        int64
@@ -1092,7 +1093,7 @@ func (s *Service) Create(workspaceID uint, in CreateInput) (*models.Application,
 		BuildMethod: buildMethodForSource(in.SourceType, in.BuildMethod),
 		Builder:     in.Builder, Buildpacks: in.Buildpacks, BuildEnv: in.BuildEnv,
 		RegistryID: in.RegistryID, GitRepositoryID: in.GitRepositoryID, StackID: in.StackID,
-		Command: in.Command, Port: in.Port,
+		Command: in.Command, Entrypoint: in.Entrypoint, Port: in.Port,
 		MemoryBytes: in.MemoryBytes, NanoCPUs: in.NanoCPUs,
 		GPUCount: in.GPUCount, GPUKind: strings.TrimSpace(in.GPUKind), GPUCapabilities: gpuCaps,
 		RunAsUser:              runAsUser,

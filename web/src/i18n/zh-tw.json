@@ -409,6 +409,7 @@
     "capability": "Capability",
     "clear": "清除",
     "command": "指令",
+    "entrypoint": "進入點",
     "config": "設定檔",
     "configFiles": "設定檔",
     "configs": {
@@ -760,6 +761,7 @@
       "buildCacheHint": "建置會重複使用快取層。當快取層過時時請將其失效：下次建置會重新建置每一層並重新填入快取。不會刪除任何資料。",
       "cmdProbeHint": "透過 shell 執行；結束代碼非零即為不健康。",
       "commandHint": "覆寫映像檔的預設指令（CMD）。引數以空格分隔；留空則使用映像檔預設值。",
+      "entrypointHint": "覆寫映像檔的 ENTRYPOINT；指令會作為引數傳給它。以空格分隔；留空則使用映像檔預設值，輸入 \"\" 則清除。",
       "deploysImage": "部署 {image}",
       "devicesAllowed": "在容器內以相同路徑公開。允許：",
       "devicesNoBlock": "。原始區塊裝置一律不授予，因為它們就是主機的檔案系統。",

@@ -202,7 +202,7 @@ func (h *JobHandler) execute(ctx context.Context, j *models.Job, managed managed
 	spec := docker.RunSpec{
 		Name:           name,
 		Image:          j.Image,
-		Entrypoint:     j.Entrypoint,
+		Entrypoint:     jobEntrypoint(j, app),
 		Cmd:            j.Command,
 		Env:            rc.Env,
 		Networks:       rc.Networks,
@@ -370,4 +370,12 @@ func (h *JobHandler) fail(j *models.Job, cause error) {
 	j.FinishedAt = &now
 	h.finish(j, models.JobFailed, nil, cause.Error())
 	logger.Error("job failed", "job", j.ID, "error", cause)
+}
+
+// Like `docker compose run`, a job on the app's release keeps the app's entrypoint override; j.Pull marks a custom image.
+func jobEntrypoint(j *models.Job, app *models.Application) []string {
+	if len(j.Entrypoint) > 0 || j.Pull || (app.SourceType == models.AppSourceGit && app.BuildMethod == models.BuildBuildpack) {
+		return j.Entrypoint
+	}
+	return app.Entrypoint
 }

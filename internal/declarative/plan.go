@@ -561,6 +561,7 @@ func specFields(r Resource) map[string]string {
 			}
 		}
 		f["command"] = strings.Join(a.Command, " ")
+		f["entrypoint"] = argList(a.Entrypoint)
 		f["registry"] = a.Registry
 		if rc := a.Reconcile; rc != nil {
 			if rc.Policy != "" {

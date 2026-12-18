@@ -124,6 +124,7 @@ type CreateAppRequestBody struct {
 	NetworkIDs      []uint         `json:"network_ids"`
 	Ports           []PortSpecBody `json:"ports"`
 	Command         []string       `json:"command"`
+	Entrypoint      []string       `json:"entrypoint"`
 	Port            int            `json:"port"`
 	MemoryBytes     int64          `json:"memory_bytes" min:"0"`
 	NanoCPUs        int64          `json:"nano_cpus" min:"0"`
@@ -172,35 +173,37 @@ type UpdateAppRequest struct {
 }
 
 type UpdateAppBody struct {
-	DisplayName            string         `json:"display_name"`
-	Image                  string         `json:"image"`
-	Tag                    string         `json:"tag"`
-	GitRepo                string         `json:"git_repo"`
-	GitRef                 string         `json:"git_ref"`
-	RegistryID             *uint          `json:"registry_id"`
-	GitRepositoryID        *uint          `json:"git_repository_id"`
-	StackID                *uint          `json:"stack_id"`
-	NetworkIDs             []uint         `json:"network_ids"`
-	Ports                  []PortSpecBody `json:"ports"`
-	Command                []string       `json:"command"`
-	Port                   int            `json:"port"`
-	MemoryBytes            int64          `json:"memory_bytes" min:"0"`
-	NanoCPUs               int64          `json:"nano_cpus" min:"0"`
-	GPUCount               int            `json:"gpu_count" min:"0"`
-	GPUKind                string         `json:"gpu_kind"`
-	GPUCapabilities        []string       `json:"gpu_capabilities"`
-	RunAsUser              string         `json:"run_as_user"`
-	AddCapabilities        []string       `json:"add_capabilities"`
-	Devices                []string       `json:"devices"`
-	ReadOnlyRootFilesystem *bool          `json:"read_only_root_filesystem"`
-	NoNewPrivileges        *bool          `json:"no_new_privileges"`
-	MiabiEnv               *bool          `json:"miabi_env"`
-	DropCapabilities       []string       `json:"drop_capabilities"`
-	RestartPolicy          string         `json:"restart_policy" enum:"no,always,unless-stopped,on-failure"`
-	ImagePullPolicy        string         `json:"image_pull_policy" enum:"always,if-not-present,never"`
-	RuntimeKind            string         `json:"runtime_kind" enum:"container,service"`
-	Replicas               int            `json:"replicas" min:"0" max:"100"`
-	PlacementConstraints   []string       `json:"placement_constraints"`
+	DisplayName     string         `json:"display_name"`
+	Image           string         `json:"image"`
+	Tag             string         `json:"tag"`
+	GitRepo         string         `json:"git_repo"`
+	GitRef          string         `json:"git_ref"`
+	RegistryID      *uint          `json:"registry_id"`
+	GitRepositoryID *uint          `json:"git_repository_id"`
+	StackID         *uint          `json:"stack_id"`
+	NetworkIDs      []uint         `json:"network_ids"`
+	Ports           []PortSpecBody `json:"ports"`
+	Command         []string       `json:"command"`
+	// Null or [] restores the image ENTRYPOINT; [""] clears it.
+	Entrypoint             []string `json:"entrypoint"`
+	Port                   int      `json:"port"`
+	MemoryBytes            int64    `json:"memory_bytes" min:"0"`
+	NanoCPUs               int64    `json:"nano_cpus" min:"0"`
+	GPUCount               int      `json:"gpu_count" min:"0"`
+	GPUKind                string   `json:"gpu_kind"`
+	GPUCapabilities        []string `json:"gpu_capabilities"`
+	RunAsUser              string   `json:"run_as_user"`
+	AddCapabilities        []string `json:"add_capabilities"`
+	Devices                []string `json:"devices"`
+	ReadOnlyRootFilesystem *bool    `json:"read_only_root_filesystem"`
+	NoNewPrivileges        *bool    `json:"no_new_privileges"`
+	MiabiEnv               *bool    `json:"miabi_env"`
+	DropCapabilities       []string `json:"drop_capabilities"`
+	RestartPolicy          string   `json:"restart_policy" enum:"no,always,unless-stopped,on-failure"`
+	ImagePullPolicy        string   `json:"image_pull_policy" enum:"always,if-not-present,never"`
+	RuntimeKind            string   `json:"runtime_kind" enum:"container,service"`
+	Replicas               int      `json:"replicas" min:"0" max:"100"`
+	PlacementConstraints   []string `json:"placement_constraints"`
 	// Node pins the app to a node by its fixed name; "" clears the pin, omitted keeps it.
 	Node                          *string                  `json:"node"`
 	UpdateConfig                  *ServiceUpdateConfigBody `json:"update_config"`
@@ -277,6 +280,9 @@ func (b *UpdateAppBody) applyTo(app *models.Application) {
 	}
 	if b.Command != nil {
 		app.Command = b.Command
+	}
+	if b.sent("entrypoint") {
+		app.Entrypoint = b.Entrypoint
 	}
 	if b.Metadata != nil {
 		// Merge user labels, protecting built-in "miabi.io/" keys.
@@ -528,7 +534,7 @@ func (h *ApplicationHandler) Create(c *okapi.Context, req *CreateAppRequest) err
 		UsePipeline: req.Body.UsePipeline, UserID: userIDPtr(c),
 		StackID:    req.Body.StackID,
 		NetworkIDs: req.Body.NetworkIDs, Ports: toPortSpecs(req.Body.Ports),
-		Command: req.Body.Command, Port: req.Body.Port,
+		Command: req.Body.Command, Entrypoint: req.Body.Entrypoint, Port: req.Body.Port,
 		MemoryBytes: req.Body.MemoryBytes, NanoCPUs: req.Body.NanoCPUs,
 		GPUCount: req.Body.GPUCount, GPUKind: req.Body.GPUKind, GPUCapabilities: req.Body.GPUCapabilities,
 		RunAsUser:              req.Body.RunAsUser,

@@ -477,6 +477,10 @@ func (r *Resource) validateApplication() error {
 		if err := r.validateSource(a.Source); err != nil {
 			return err
 		}
+		// The CNB launcher is the entrypoint of a buildpack image, so the deploy drops the override.
+		if a.Source.BuildMethod == "buildpack" && len(a.Entrypoint) > 0 {
+			return fmt.Errorf("application %q: entrypoint does not apply to buildMethod: buildpack", r.Metadata.Name)
+		}
 	}
 	if _, embedded := models.SplitImageRef(strings.TrimSpace(a.Image)); embedded != "" {
 		if tag := strings.TrimSpace(a.Tag); tag != "" && tag != embedded {

@@ -409,6 +409,7 @@
     "capability": "Capability",
     "clear": "Cancella",
     "command": "Comando",
+    "entrypoint": "Entrypoint",
     "config": "Configurazione",
     "configFiles": "File di configurazione",
     "configs": {
@@ -760,6 +761,7 @@
       "buildCacheHint": "Le build riutilizzano i layer in cache. Invalida quando un layer in cache è diventato obsoleto: la build successiva ricompila tutti i layer e ripopola la cache. Non viene eliminato nulla.",
       "cmdProbeHint": "Eseguito tramite la shell; codice di uscita diverso da zero = non integro.",
       "commandHint": "Sostituisce il comando predefinito dell’immagine (CMD). Argomenti separati da spazi; lascia vuoto per usare quello predefinito dell’immagine.",
+      "entrypointHint": "Sostituisce l’ENTRYPOINT dell’immagine; il comando gli viene passato come argomenti. Separato da spazi; lascia vuoto per usare quello dell’immagine o inserisci \"\" per rimuoverlo.",
       "deploysImage": "Distribuisce {image}",
       "devicesAllowed": "Esposti allo stesso percorso all’interno del container. Consentiti:",
       "devicesNoBlock": ". I dispositivi a blocchi raw non vengono mai concessi: costituiscono il file system dell’host.",
