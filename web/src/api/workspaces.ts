@@ -63,8 +63,8 @@ export const workspaceApi = {
   deletionJobEventsUrl(id: number, jobId: string) {
     return sseUrl(`/workspaces/${id}/deletion/jobs/${jobId}/events`)
   },
-  overview(workspaceId: number) {
-    return api.get<ApiResponse<Overview>>(`/workspaces/${workspaceId}/overview`)
+  overview(workspaceId: number, opts: { live?: boolean } = {}) {
+    return api.get<ApiResponse<Overview>>(`/workspaces/${workspaceId}/overview`, { params: opts.live ? { live: true } : undefined })
   },
   // Invitations addressed to the current user.
   myInvitations() {

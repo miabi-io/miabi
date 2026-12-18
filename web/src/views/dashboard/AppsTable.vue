@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
 import type { AppHealth } from '@/api/types'
-import { fmtDate, healthBadge, statusBadge } from './format'
+import { appStatus, fmtDate, healthBadge, statusBadge } from './format'
 
 defineProps<{ apps: AppHealth[] | null; canEdit: boolean }>()
 
@@ -42,7 +42,7 @@ const router = useRouter()
               <span class="node-cell"><span class="mdi mdi-server-network"></span> {{ a.server_name || $t('dashboard.local') }}</span>
             </td>
             <td class="cell-sub">{{ fmtDate(a.created_at) }}</td>
-            <td><span class="badge badge-dot" :class="statusBadge(a.status)">{{ a.status }}</span></td>
+            <td><span class="badge badge-dot" :class="statusBadge(appStatus(a.status, a.live_status))">{{ appStatus(a.status, a.live_status) }}</span></td>
             <td class="text-right"><span class="badge" :class="healthBadge(a.health)">{{ a.health }}</span></td>
           </tr>
         </tbody>

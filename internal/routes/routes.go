@@ -983,6 +983,13 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 	monitoringService := monitoring.NewService(appRepo, releaseRepo, dbRepo, stackRepo, appEventRepo, repositories.NewMetricRepository(db), nodeClients)
 	monitoringService.SetSwarmManager(clusterService)
 	monitoringService.SetServerInfo(nodeService)
+	monitoringService.SetLiveStatuses(func(ctx context.Context, apps []models.Application) map[uint]string {
+		out := make(map[uint]string, len(apps))
+		for id, sum := range appService.LiveSummaries(ctx, apps) {
+			out[id] = sum.Status
+		}
+		return out
+	})
 	placementService := placement.NewService(clusterRepo, serverRepo, nodeClients.Connected)
 	placementService.SetNodePinning(cfg.NodePinning)
 	placementService.SetPolicy(quotaService)

@@ -45,8 +45,9 @@ func (r *Router) monitoringRoutes() []okapi.RouteDefinition {
 			Path:        "/{workspace}/overview",
 			Group:       g,
 			Middlewares: scoped(models.WorkspaceRoleViewer),
-			Handler:     r.h.monitoring.Overview,
+			Handler:     okapi.H(r.h.monitoring.Overview),
 			Summary:     "Workspace health & resource overview",
+			Request:     &handlers.OverviewRequest{},
 			Response:    &dto.Response[monitoring.Overview]{},
 		},
 		{

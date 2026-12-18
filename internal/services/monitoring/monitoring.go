@@ -60,6 +60,9 @@ type SwarmManager interface {
 	Manager(ctx context.Context, clusterID uint) (docker.Client, error)
 }
 
+// LiveStatuses maps app ID to its observed status; "unknown" when the engine did not answer.
+type LiveStatuses func(ctx context.Context, apps []models.Application) map[uint]string
+
 type Service struct {
 	apps       *repositories.ApplicationRepository
 	releases   *repositories.ReleaseRepository
@@ -70,6 +73,7 @@ type Service struct {
 	clients    NodeDocker
 	serverInfo ServerInfo
 	swarm      SwarmManager
+	live       LiveStatuses
 }
 
 func NewService(apps *repositories.ApplicationRepository, releases *repositories.ReleaseRepository, dbs *repositories.DatabaseRepository, stacks *repositories.StackRepository, events *repositories.AppEventRepository, metrics *repositories.MetricRepository, clients NodeDocker) *Service {
@@ -88,6 +92,8 @@ func (s *Service) swarmManager(ctx context.Context, app *models.Application) (do
 
 // SetServerInfo wires the resolver used to label apps with their node's name.
 func (s *Service) SetServerInfo(si ServerInfo) { s.serverInfo = si }
+
+func (s *Service) SetLiveStatuses(fn LiveStatuses) { s.live = fn }
 
 func (s *Service) activeContainer(appID uint) (string, error) {
 	rel, err := s.releases.FindActive(appID)
@@ -368,6 +374,7 @@ type AppHealth struct {
 	Health      string           `json:"health"` // healthy | unhealthy | unknown
 	ServerID    uint             `json:"server_id"`
 	ServerName  string           `json:"server_name,omitempty"` // node the app runs on
+	LiveStatus  string           `json:"live_status,omitempty"`
 	CreatedAt   time.Time        `json:"created_at"`
 }
 
@@ -389,11 +396,15 @@ type Overview struct {
 	RecentEvents []RecentEvent `json:"recent_events"`
 }
 
-// WorkspaceOverview aggregates app health and resource counts for a workspace.
-func (s *Service) WorkspaceOverview(workspaceID uint) (Overview, error) {
+// WorkspaceOverview aggregates app health and resource counts; live inspects each app so counts reflect what the engine runs.
+func (s *Service) WorkspaceOverview(ctx context.Context, workspaceID uint, live bool) (Overview, error) {
 	apps, err := s.apps.ListByWorkspace(workspaceID)
 	if err != nil {
 		return Overview{}, err
+	}
+	var observed map[uint]string
+	if live && s.live != nil {
+		observed = s.live(ctx, apps)
 	}
 	ov := Overview{TotalApps: len(apps)}
 	appNames := make(map[uint]models.Application, len(apps))
@@ -402,11 +413,15 @@ func (s *Service) WorkspaceOverview(workspaceID uint) (Overview, error) {
 		appNames[a.ID] = a
 		h := AppHealth{ID: a.ID, Name: a.Name, DisplayName: a.DisplayName, Status: a.Status, Health: healthOf(a.Status, a.CurrentReleaseID != nil), ServerID: a.ServerID, CreatedAt: a.CreatedAt}
 		h.ServerName = s.serverName(serverNames, a.ServerID)
+		effective := string(a.Status)
+		if ls := observed[a.ID]; ls != "" && ls != "unknown" {
+			h.LiveStatus, h.Health, effective = ls, liveHealth(ls, h.Health), ls
+		}
 		ov.Apps = append(ov.Apps, h)
-		switch a.Status {
-		case models.AppStatusRunning:
+		switch {
+		case effective == string(models.AppStatusRunning):
 			ov.Running++
-		case models.AppStatusFailed:
+		case effective == string(models.AppStatusFailed) || liveFailed(effective):
 			ov.Failed++
 		}
 	}
@@ -514,6 +529,27 @@ func (s *Service) sample(ctx context.Context, dc docker.Client, containerID stri
 		return last, err
 	}
 	return last, nil
+}
+
+// Observed states that mean the app should run but does not; a stop the user asked for derives "stopped".
+func liveFailed(status string) bool {
+	switch status {
+	case "exited", "no_container", "unhealthy", "restarting":
+		return true
+	}
+	return false
+}
+
+func liveHealth(status, stored string) string {
+	switch {
+	case status == "running":
+		return "healthy"
+	case liveFailed(status):
+		return "unhealthy"
+	case status == "stopped", status == "paused", status == "created", status == "starting":
+		return "unknown"
+	}
+	return stored
 }
 
 func healthOf(status models.AppStatus, hasCurrentRelease bool) string {

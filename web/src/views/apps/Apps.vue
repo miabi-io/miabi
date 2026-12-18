@@ -16,6 +16,7 @@ import { locationApi, type Location } from '@/api/locations'
 import type { Application, Registry, GitRepository, Network, Stack, AppPort, BuildMethod, RuntimeKind } from '@/api/types'
 import { apiErrorMessage } from '@/api/client'
 import { looksLikeRepoUrl } from '@/utils/gitUrl'
+import { appStatus, statusBadge } from '@/views/dashboard/format'
 import LocationPicker from '@/components/LocationPicker.vue'
 import AppModal from '@/components/AppModal.vue'
 
@@ -214,6 +215,7 @@ async function load(id: number | null) {
   loading.value = true
   try {
     apps.value = (await appApi.list(id)).data.data ?? []
+    void loadLive(id)
     registries.value = (await registryApi.list(id)).data.data ?? []
     gitRepos.value = (await gitRepositoryApi.list(id)).data.data ?? []
     networks.value = (await networkApi.list(id)).data.data ?? []
@@ -242,6 +244,22 @@ async function load(id: number | null) {
   openCreateFromLink()
 }
 watch(currentWorkspaceId, load, { immediate: true })
+
+// Second pass so a slow node delays only the status column, never the list itself.
+async function loadLive(id: number) {
+  try {
+    const live = (await appApi.list(id, { live: true })).data.data ?? []
+    if (currentWorkspaceId.value !== id) return
+    const byId = new Map(live.map((a) => [a.id, a.live]))
+    apps.value = apps.value.map((a) => {
+      const l = byId.get(a.id)
+      if (!l || l.status === 'unknown') return a
+      return a.runtime_kind === 'service' ? { ...a, live: l, running_replicas: l.ready, desired_replicas: l.desired } : { ...a, live: l }
+    })
+  } catch {
+    // The stored status stays on screen; the detail page shows the live one.
+  }
+}
 
 // ?new=1 (the Dashboard's New application) opens the form at once; with no app yet, the empty state still offers the marketplace.
 function openCreateFromLink() {
@@ -315,9 +333,6 @@ function onGitRepoSelect() {
   if (repo) form.value.git_repo = repo.url
 }
 
-function badge(status: string) {
-  return status === 'running' ? 'badge-success' : status === 'failed' ? 'badge-danger' : ['deploying', 'stopping', 'deleting'].includes(status) ? 'badge-warning' : 'badge-neutral'
-}
 
 function formatCreated(ts?: string) {
   if (!ts) return '—'
@@ -385,7 +400,7 @@ function formatCreated(ts?: string) {
                 <span v-else-if="a.server_name"><span class="mdi mdi-server-network"></span> {{ a.server_name }}</span>
                 <span v-else>—</span>
               </td>
-              <td><span class="badge badge-dot" :class="badge(a.status)">{{ a.status }}</span></td>
+              <td><span class="badge badge-dot" :class="statusBadge(appStatus(a.status, a.live?.status))">{{ appStatus(a.status, a.live?.status) }}</span></td>
               <td class="cell-sub text-right">{{ formatCreated(a.created_at) }}</td>
             </tr>
           </tbody>

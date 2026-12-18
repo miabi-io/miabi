@@ -33,10 +33,15 @@ export function relTime(ts: string): string {
   return new Date(ts).toLocaleString()
 }
 
+// "unknown" means the engine did not answer in time, so the stored status is the better guess.
+export function appStatus(stored: string, live?: string): string {
+  return live && live !== 'unknown' ? live : stored
+}
+
 export function statusBadge(status: string): string {
   if (status === 'running') return 'badge-success'
-  if (status === 'failed') return 'badge-danger'
-  return ['deploying', 'stopping', 'deleting'].includes(status) ? 'badge-warning' : 'badge-neutral'
+  if (['failed', 'exited', 'unhealthy', 'no_container'].includes(status)) return 'badge-danger'
+  return ['deploying', 'stopping', 'deleting', 'starting', 'restarting'].includes(status) ? 'badge-warning' : 'badge-neutral'
 }
 
 export function healthBadge(health: string): string {

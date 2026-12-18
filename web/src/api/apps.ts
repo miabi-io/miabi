@@ -199,8 +199,8 @@ export interface GPUKind {
 }
 
 export const appApi = {
-  list(ws: number) {
-    return api.get<ApiResponse<Application[]>>(`/workspaces/${ws}/apps`)
+  list(ws: number, opts: { live?: boolean } = {}) {
+    return api.get<ApiResponse<Application[]>>(`/workspaces/${ws}/apps`, { params: opts.live ? { live: true } : undefined })
   },
   resourceLimits(ws: number) {
     return api.get<ApiResponse<ResourceLimits>>(`/workspaces/${ws}/resource-limits`)

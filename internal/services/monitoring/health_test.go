@@ -47,3 +47,27 @@ func TestHealthOf(t *testing.T) {
 		})
 	}
 }
+
+func TestLiveHealth(t *testing.T) {
+	cases := []struct {
+		status, stored, want string
+		failed               bool
+	}{
+		{"running", "unknown", "healthy", false},
+		{"exited", "healthy", "unhealthy", true},
+		{"no_container", "healthy", "unhealthy", true},
+		{"unhealthy", "healthy", "unhealthy", true},
+		{"restarting", "healthy", "unhealthy", true},
+		{"stopped", "healthy", "unknown", false},
+		{"starting", "healthy", "unknown", false},
+		{"deploying", "healthy", "healthy", false},
+	}
+	for _, tc := range cases {
+		if got := liveHealth(tc.status, tc.stored); got != tc.want {
+			t.Errorf("liveHealth(%q, %q) = %q, want %q", tc.status, tc.stored, got, tc.want)
+		}
+		if got := liveFailed(tc.status); got != tc.failed {
+			t.Errorf("liveFailed(%q) = %v, want %v", tc.status, got, tc.failed)
+		}
+	}
+}
