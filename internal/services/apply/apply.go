@@ -412,6 +412,10 @@ func (s *Service) checkLocations(workspaceID uint, plan *declarative.Plan, desir
 			continue
 		}
 		if a.Runtime() == string(models.RuntimeService) && s.cluster != nil && !s.cluster.IsSwarm(c.ID) {
+			if by := a.ImpliedServiceBy(); by != "" {
+				return fmt.Errorf("%w: application %q: %s runs it as a service, but location %q runs no swarm. "+
+					"Use a location that runs a swarm", ErrInvalidManifest, ch.Name, by, location)
+			}
 			return fmt.Errorf("%w: application %q runs as a service, but location %q runs no swarm. "+
 				"Use runtime: container or a location that runs a swarm", ErrInvalidManifest, ch.Name, location)
 		}
@@ -3137,7 +3141,7 @@ func (s *Service) applyApplication(ctx context.Context, workspaceID uint, ch dec
 		}
 		app, err := s.apps.Create(workspaceID, in)
 		if err != nil {
-			return err
+			return impliedServiceErr(spec, err)
 		}
 		if err := s.reconcileEnv(app.ID, spec); err != nil {
 			return err
@@ -3235,7 +3239,7 @@ func (s *Service) applyApplication(ctx context.Context, workspaceID uint, ch dec
 		}
 		app.Stack = nil // a preloaded association would be saved back over StackID
 		if err := s.apps.Update(app); err != nil {
-			return err
+			return impliedServiceErr(spec, err)
 		}
 		if err := s.reconcileEnv(app.ID, spec); err != nil {
 			return err
@@ -3467,6 +3471,14 @@ func portSpecsOf(spec *declarative.ApplicationSpec) []application.PortSpec {
 			Primary: p.Container == primary.Container})
 	}
 	return out
+}
+
+// A manifest with no runtime line must say which setting asked for the service.
+func impliedServiceErr(spec *declarative.ApplicationSpec, err error) error {
+	if by := spec.ImpliedServiceBy(); by != "" && errors.Is(err, application.ErrClusterDisabled) {
+		return fmt.Errorf("%s runs the app as a service: %w", by, err)
+	}
+	return err
 }
 
 func updateConfigOf(spec *declarative.ApplicationSpec) *models.ServiceUpdateConfig {

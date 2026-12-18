@@ -302,18 +302,21 @@ func validateHealthcheck(hc *HealthcheckSpec) error {
 
 var constraintRe = regexp.MustCompile(`^[A-Za-z0-9_.-]+\s*(==|!=)\s*[^\s=!].*$`)
 
-// Refuse service settings on a container: three replicas must not quietly run one.
+// Refuse service settings on a stated container: three replicas must not quietly run one.
 func validateRuntime(name string, a *ApplicationSpec) error {
 	runtime := a.Runtime()
 	service := runtime == string(models.RuntimeService)
 	switch {
 	case runtime != "" && !models.ValidRuntimeKind(models.RuntimeKind(runtime)):
 		return fmt.Errorf("application %q: deployment.runtime %q must be container or service", name, runtime)
-	case !service && (a.Replicas() != 0 || a.Constraints() != nil || a.Update() != nil):
-		return fmt.Errorf("application %q: deployment.replicas, deployment.update and placement.constraints need deployment.runtime: service", name)
+	case runtime == string(models.RuntimeContainer) && (a.Replicas() > 1 || a.Constraints() != nil || a.Update() != nil):
+		return fmt.Errorf("application %q: deployment.replicas above 1, deployment.update and placement.constraints run the app as a service, not runtime: container", name)
 	case a.Replicas() < 0 || a.Replicas() > models.MaxServiceReplicas:
 		return fmt.Errorf("application %q: deployment.replicas %d must be between 1 and %d", name, a.Replicas(), models.MaxServiceReplicas)
 	case service && len(a.Devices()) > 0:
+		if by := a.ImpliedServiceBy(); by != "" {
+			return fmt.Errorf("application %q: %s runs the app as a service: %w", name, by, models.ErrDevicesOnService)
+		}
 		return fmt.Errorf("application %q: %w", name, models.ErrDevicesOnService)
 	}
 	for _, c := range a.Constraints() {
