@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { adminApi } from '@/api/admin'
-import type { ControlManagerFinding, ControlManagerStatus } from '@/api/types'
+import type { ControlManagerFinding, ControlManagerRestoreResult, ControlManagerStatus } from '@/api/types'
 import { relativeTime } from '@/utils/time'
 import { useNotificationStore } from '@/stores/notification'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
 
 const notify = useNotificationStore()
 
@@ -81,6 +82,56 @@ function subjectLink(f: ControlManagerFinding): string | null {
   return null
 }
 
+// Mirrors the server: lost data and imported gateways stay with a person.
+function canRestore(f: ControlManagerFinding): boolean {
+  if (!f.confirmed || f.blocked) return false
+  if (f.kind === 'container' || f.kind === 'service') return true
+  return f.kind === 'gateway' && f.action !== 'none'
+}
+
+// A container stopped outside Miabi may have been stopped on purpose, so only its own button starts it.
+const restorable = computed(() => confirmed.value.filter((f) => canRestore(f) && f.action !== 'none'))
+
+function restoreLabel(f: ControlManagerFinding): string {
+  if (f.kind === 'gateway') return 'Repair'
+  return f.class === 'stopped' ? 'Start' : 'Redeploy'
+}
+
+const busy = ref<Set<string>>(new Set())
+const results = ref<Record<string, ControlManagerRestoreResult>>({})
+const confirmAll = ref(false)
+
+function resultText(r: ControlManagerRestoreResult): string {
+  if (r.outcome !== 'started') return r.reason ?? r.outcome
+  if (r.action === 'start') return 'Started'
+  if (r.action === 'gateway_ensure') return 'Gateway recreated'
+  return r.deployment_id ? `Redeploy #${r.deployment_id} queued` : 'Redeploy queued'
+}
+
+// Explicit keys, so restore-all acts on exactly the rows the admin saw.
+async function restore(keys: string[]) {
+  if (!keys.length) return
+  keys.forEach((k) => busy.value.add(k))
+  try {
+    const res = (await adminApi.restoreFindings(keys)).data.data.results
+    for (const r of res) results.value[r.key] = r
+    const started = res.filter((r) => r.outcome === 'started').length
+    const notStarted = res.length - started
+    if (started) notify.success(`${started} workload(s) on their way back`)
+    if (notStarted) notify.error(`${notStarted} workload(s) not restored — see the table for why`)
+    await load()
+  } catch (err) {
+    notify.apiError(err, 'Failed to restore')
+  } finally {
+    keys.forEach((k) => busy.value.delete(k))
+  }
+}
+
+async function restoreAll() {
+  await restore(restorable.value.map((f) => f.key))
+  confirmAll.value = false
+}
+
 function restoreHint(f: ControlManagerFinding): string {
   const r = f.restore
   if (!r) return ''
@@ -135,7 +186,8 @@ function restoreHint(f: ControlManagerFinding): string {
             </span>
             <span class="mode-text text-muted">
               <template v-if="status.mode === 'observe'">
-                Reporting only — nothing is redeployed or restored.
+                Reporting only — nothing is redeployed or restored by itself. Missing workloads can be brought back from
+                here.
               </template>
               <template v-else-if="status.mode === 'enforce'">
                 A missing container or service is redeployed in place, when the app is otherwise whole.
@@ -261,7 +313,18 @@ function restoreHint(f: ControlManagerFinding): string {
         <div class="card mb-4">
           <div class="card-header">
             <h2>Missing workloads</h2>
-            <span class="text-muted">{{ confirmed.length }} confirmed</span>
+            <div class="card-actions">
+              <span class="text-muted">{{ confirmed.length }} confirmed</span>
+              <button
+                v-if="restorable.length"
+                class="btn btn-primary btn-sm"
+                :disabled="busy.size > 0"
+                @click="confirmAll = true"
+              >
+                <span class="mdi mdi-backup-restore"></span>
+                Restore all ({{ restorable.length }})
+              </button>
+            </div>
           </div>
           <div v-if="confirmed.length === 0" class="empty-state" style="padding: 24px">
             <p class="text-muted">Everything Miabi expects to be running is running. ✓</p>
@@ -269,7 +332,7 @@ function restoreHint(f: ControlManagerFinding): string {
           <div v-else class="table-wrapper">
             <table>
               <thead>
-                <tr><th>Workload</th><th>Type</th><th>Where</th><th>Recommended action</th><th>First seen</th></tr>
+                <tr><th>Workload</th><th>Type</th><th>Where</th><th>Recommended action</th><th>First seen</th><th></th></tr>
               </thead>
               <tbody>
                 <tr v-for="f in confirmed" :key="f.ref" :class="{ 'row-breaker': f.breaker_open }">
@@ -294,8 +357,27 @@ function restoreHint(f: ControlManagerFinding): string {
                     {{ relativeTime(f.first_seen_at, now) }}
                     <div v-if="f.trigger === 'event'" class="cell-sub">caught by a container event</div>
                     <div v-if="f.breaker_open" class="cell-sub text-danger">gave up — needs a look</div>
-                    <div v-else-if="f.next_attempt_at" class="cell-sub">
+                    <div v-else-if="f.next_attempt_at && status.mode === 'enforce'" class="cell-sub">
                       retry {{ relativeTime(f.next_attempt_at, now) }}
+                    </div>
+                  </td>
+                  <td class="text-right row-action">
+                    <button
+                      v-if="canRestore(f)"
+                      class="btn btn-secondary btn-sm"
+                      :disabled="busy.has(f.key)"
+                      :title="f.action === 'none' ? 'Stopped outside Miabi, possibly on purpose: start it only if it should run' : ''"
+                      @click="restore([f.key])"
+                    >
+                      <span class="mdi" :class="busy.has(f.key) ? 'mdi-loading mdi-spin' : 'mdi-play-circle-outline'"></span>
+                      {{ restoreLabel(f) }}
+                    </button>
+                    <div
+                      v-if="results[f.key]"
+                      class="cell-sub"
+                      :class="results[f.key].outcome === 'started' ? 'text-success' : 'text-danger'"
+                    >
+                      {{ resultText(results[f.key]) }}
                     </div>
                   </td>
                 </tr>
@@ -343,6 +425,16 @@ function restoreHint(f: ControlManagerFinding): string {
           </div>
         </div>
 
+        <ConfirmDialog
+          :open="confirmAll"
+          :title="`Restore ${restorable.length} workload(s)?`"
+          message="Each one comes back in place: apps are redeployed from their current release on their own node or cluster, gateways are recreated, and nothing is moved. Containers stopped outside Miabi and lost data are left alone."
+          confirm-label="Restore all"
+          :busy="busy.size > 0"
+          @confirm="restoreAll"
+          @cancel="confirmAll = false"
+        />
+
         <p class="footnote text-muted">
           Last check {{ relativeTime(status.last_sweep_at!, now) }}
           <template v-if="status.sweep_ms"> · took {{ status.sweep_ms }} ms</template>
@@ -363,6 +455,17 @@ function restoreHint(f: ControlManagerFinding): string {
   margin: 4px 0 0;
   font-size: 13px;
   color: var(--text-muted);
+}
+.card-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.row-action {
+  white-space: nowrap;
+}
+.text-success {
+  color: var(--success-600);
 }
 .header-actions {
   display: flex;

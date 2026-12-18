@@ -57,6 +57,8 @@ const (
 	confirmAfter = 2
 
 	TriggerSweep = "sweep"
+	// TriggerManual marks a restore a platform admin asked for from the Reconciliation page.
+	TriggerManual = "manual"
 	TriggerEvent = "event"
 	// Longer than any stop or delete takes, so only one a crash interrupted is settled.
 	settleAfter = 5 * time.Minute

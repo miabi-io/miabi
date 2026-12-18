@@ -1576,7 +1576,7 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 			adminPlan:           adminPlanHandler,
 			deploymentCfg:       handlers.NewDeploymentConfigHandler(imageResolver, settingRepo, settingsProvider, auditLogger, ee),
 			adminJob:            handlers.NewAdminJobHandler(cronManager),
-			adminControlManager: handlers.NewAdminControlManagerHandler(controlManager),
+			adminControlManager: handlers.NewAdminControlManagerHandler(controlManager, userRepo),
 			adminPlatformBackup: handlers.NewAdminPlatformBackupHandler(platformBackupService, ee, auditLogger),
 			adminRegistry:       handlers.NewAdminRegistryHandler(registryServerService, ee, auditLogger),
 			registryServer:      handlers.NewRegistryServerHandler(registryServerService, workspaceRepo, auditLogger),

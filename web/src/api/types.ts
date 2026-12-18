@@ -896,6 +896,8 @@ export interface RestoreSuggestion {
 }
 
 export interface ControlManagerFinding extends DriftItem {
+  // Stable across container ids, so a restore names the workload rather than one container.
+  key: string
   workspace_id: number
   server_id: number
   cluster_id: number
@@ -910,7 +912,16 @@ export interface ControlManagerFinding extends DriftItem {
   next_attempt_at?: string
   breaker_open?: boolean
   // What confirmed it: the one-minute sweep, or a container event followed by a check of that app.
-  trigger?: 'sweep' | 'event'
+  trigger?: 'sweep' | 'event' | 'manual'
+}
+
+export interface ControlManagerRestoreResult {
+  key: string
+  name: string
+  action?: 'redeploy' | 'start' | 'gateway_ensure'
+  outcome: 'started' | 'refused' | 'failed'
+  reason?: string
+  deployment_id?: number
 }
 
 // The volume holding its data is gone, so only a restore brings it back.

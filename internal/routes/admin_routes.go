@@ -845,6 +845,16 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Summary:     "Control manager status: missing workloads and unobserved nodes",
 			Response:    &dto.Response[controlmanager.Status]{},
 		},
+		{
+			Method:      http.MethodPost,
+			Path:        "/control-manager/restore",
+			Group:       g,
+			Middlewares: admin,
+			Handler:     okapi.H(r.h.adminControlManager.Restore),
+			Summary:     "Redeploy or start missing workloads now, whatever the reconciliation mode",
+			Request:     &handlers.RestoreFindingsRequest{},
+			Response:    &dto.Response[handlers.RestoreFindingsResponse]{},
+		},
 
 		// Platform backup (Enterprise; gated platform_backup → 402 in CE).
 		{
