@@ -409,6 +409,7 @@
     "capability": "Capability",
     "clear": "Borrar",
     "command": "Comando",
+    "entrypoint": "Punto de entrada",
     "config": "Configuración",
     "configFiles": "Archivos de configuración",
     "configs": {
@@ -760,6 +761,7 @@
       "buildCacheHint": "Las compilaciones reutilizan las capas en caché. Invalídala cuando una capa en caché haya quedado obsoleta: la próxima compilación recompila todas las capas y vuelve a llenar la caché. No se elimina nada.",
       "cmdProbeHint": "Se ejecuta mediante la shell; un código de salida distinto de cero = incorrecto.",
       "commandHint": "Sustituye el comando predeterminado de la imagen (CMD). Argumentos separados por espacios; déjalo en blanco para usar el predeterminado de la imagen.",
+      "entrypointHint": "Sustituye el ENTRYPOINT de la imagen; el comando se le pasa como argumentos. Separado por espacios; déjalo en blanco para usar el de la imagen o escribe \"\" para quitarlo.",
       "deploysImage": "Despliega {image}",
       "devicesAllowed": "Se exponen en la misma ruta dentro del contenedor. Permitidos:",
       "devicesNoBlock": ". Los dispositivos de bloque sin procesar nunca se conceden: son el sistema de archivos del host.",

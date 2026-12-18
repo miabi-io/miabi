@@ -116,17 +116,19 @@ func (r Resource) Key() string { return string(r.Kind) + "/" + r.Metadata.Name }
 // ApplicationSpec Digest is written by CI; GitOps converges runtime to it.
 type ApplicationSpec struct {
 	// Source and image are mutually exclusive: an app either builds or pulls.
-	Source    *SourceSpec               `yaml:"source,omitempty" json:"source,omitempty"`
-	Image     string                    `yaml:"image,omitempty" json:"image,omitempty"`
-	Tag       string                    `yaml:"tag,omitempty" json:"tag,omitempty"`
-	Digest    string                    `yaml:"digest,omitempty" json:"digest,omitempty"` // sha256:… (immutable pin)
-	Command   []string                  `yaml:"command,omitempty" json:"command,omitempty"`
-	Ports     []PortSpec                `yaml:"ports,omitempty" json:"ports,omitempty"`
-	Env       map[string]string         `yaml:"env,omitempty" json:"env,omitempty"`
-	SecretEnv []string                  `yaml:"secretEnv,omitempty" json:"secretEnv,omitempty"` // keys stored encrypted; vault references need none, apply-resolved credentials are added
-	Mounts    []MountSpec               `yaml:"mounts,omitempty" json:"mounts,omitempty"`
-	Resources *ResourceSpec             `yaml:"resources,omitempty" json:"resources,omitempty"`
-	Placement *ApplicationPlacementSpec `yaml:"placement,omitempty" json:"placement,omitempty"`
+	Source  *SourceSpec `yaml:"source,omitempty" json:"source,omitempty"`
+	Image   string      `yaml:"image,omitempty" json:"image,omitempty"`
+	Tag     string      `yaml:"tag,omitempty" json:"tag,omitempty"`
+	Digest  string      `yaml:"digest,omitempty" json:"digest,omitempty"` // sha256:… (immutable pin)
+	Command []string    `yaml:"command,omitempty" json:"command,omitempty"`
+	// Entrypoint overrides the image's ENTRYPOINT; [""] clears it.
+	Entrypoint []string                  `yaml:"entrypoint,omitempty" json:"entrypoint,omitempty"`
+	Ports      []PortSpec                `yaml:"ports,omitempty" json:"ports,omitempty"`
+	Env        map[string]string         `yaml:"env,omitempty" json:"env,omitempty"`
+	SecretEnv  []string                  `yaml:"secretEnv,omitempty" json:"secretEnv,omitempty"` // keys stored encrypted; vault references need none, apply-resolved credentials are added
+	Mounts     []MountSpec               `yaml:"mounts,omitempty" json:"mounts,omitempty"`
+	Resources  *ResourceSpec             `yaml:"resources,omitempty" json:"resources,omitempty"`
+	Placement  *ApplicationPlacementSpec `yaml:"placement,omitempty" json:"placement,omitempty"`
 	// Deployment is how the app runs and how a new release replaces the running one.
 	Deployment *DeploymentSpec `yaml:"deployment,omitempty" json:"deployment,omitempty"`
 	// Security is checked on apply the way the console checks it.

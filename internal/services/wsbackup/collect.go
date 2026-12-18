@@ -593,7 +593,7 @@ func (s *Service) collectApps(workspaceID uint, st *wsbundle.State, report *mode
 			Icon: full.Icon, Image: full.Image, Tag: full.Tag,
 			GitRepo: full.GitRepo, GitRef: full.GitRef, BuildMethod: string(full.BuildMethod),
 			Builder: full.Builder, Buildpacks: full.Buildpacks, BuildEnv: full.BuildEnv,
-			Command: full.Command, Port: full.Port,
+			Command: full.Command, Entrypoint: full.Entrypoint, Port: full.Port,
 			MemoryBytes: full.MemoryBytes, NanoCPUs: full.NanoCPUs,
 			GPUCount: full.GPUCount, GPUKind: full.GPUKind, GPUCapabilities: full.GPUCapabilities, RunAsUser: full.RunAsUser,
 			RestartPolicy: string(full.RestartPolicy), ImagePullPolicy: string(full.ImagePullPolicy),

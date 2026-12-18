@@ -79,6 +79,7 @@ export interface CreateAppInput extends AppRuntimeInput {
   ports?: AppPort[]
   port?: number
   command?: string[]
+  entrypoint?: string[]
 }
 
 export interface ManagedEnvVar {
@@ -113,6 +114,7 @@ export interface UpdateAppInput extends AppResourceInput, AppRuntimeInput {
   ports?: AppPort[]
   port?: number
   command?: string[]
+  entrypoint?: string[]
   deploy_strategy?: DeployStrategy
   canary_initial_weight?: number
   canary_step_weight?: number

@@ -409,6 +409,7 @@
     "capability": "Capability",
     "clear": "Clear",
     "command": "Command",
+    "entrypoint": "Entrypoint",
     "config": "Config",
     "configFiles": "Config files",
     "configs": {
@@ -760,6 +761,7 @@
       "buildCacheHint": "Builds reuse cached layers. Invalidate when a cached layer has gone stale — the next build rebuilds every layer and repopulates the cache. Nothing is deleted.",
       "cmdProbeHint": "Runs via the shell; non-zero exit = unhealthy.",
       "commandHint": "Overrides the image's default command (CMD). Space-separated args; leave blank to use the image default.",
+      "entrypointHint": "Overrides the image's ENTRYPOINT; the command is passed to it as arguments. Space-separated; leave blank to use the image default, or enter \"\" to clear it.",
       "deploysImage": "Deploys {image}",
       "devicesAllowed": "Exposed at the same path inside the container. Allowed:",
       "devicesNoBlock": ". Raw block devices are never granted — they are the host's filesystem.",

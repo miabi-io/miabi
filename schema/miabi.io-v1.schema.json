@@ -47,6 +47,13 @@
           "description": "sha256:… (immutable pin)",
           "type": "string"
         },
+        "entrypoint": {
+          "description": "Entrypoint overrides the image's ENTRYPOINT; [\"\"] clears it.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "env": {
           "additionalProperties": {
             "type": "string"

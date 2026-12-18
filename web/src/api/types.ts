@@ -1457,6 +1457,7 @@ export interface Application {
   stack_id?: number | null
   stack?: Stack | null
   command?: string[]
+  entrypoint?: string[]
   metadata?: Record<string, string>
   annotations?: Record<string, string>
   network_ids?: number[]

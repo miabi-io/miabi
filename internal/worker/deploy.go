@@ -557,10 +557,10 @@ func (h *DeployHandler) run(ctx context.Context, app *models.Application, dep *m
 		return
 	}
 	// Buildpack images run the CNB launcher and read $PORT, so the command is never overridden.
-	cmd := app.Command
+	cmd, entrypoint := app.Command, app.Entrypoint
 	switch buildMethod {
 	case models.BuildBuildpack:
-		cmd = nil
+		cmd, entrypoint = nil, nil
 		rc.Env = ensurePortEnv(rc.Env, app.Port)
 	case models.BuildAuto:
 		// The runner resolved auto to either method; injecting $PORT is required by buildpacks and harmless to Dockerfiles.
@@ -652,6 +652,7 @@ func (h *DeployHandler) run(ctx context.Context, app *models.Application, dep *m
 		Image:          image,
 		Hostname:       upstreamAlias, // stable alias hostname (mb-app-<token>-<id>)
 		Env:            rc.Env,
+		Entrypoint:     entrypoint,
 		Cmd:            cmd,
 		Mounts:         rc.Mounts,
 		ReadOnlyMounts: rc.ReadOnlyMounts,
@@ -808,10 +809,10 @@ func (h *DeployHandler) deployService(ctx context.Context, app *models.Applicati
 		_ = h.fail(dep, fmt.Errorf("build env: %w", err))
 		return
 	}
-	cmd := app.Command
+	cmd, entrypoint := app.Command, app.Entrypoint
 	switch buildMethod {
 	case models.BuildBuildpack:
-		cmd = nil
+		cmd, entrypoint = nil, nil
 		env = ensurePortEnv(env, app.Port)
 	case models.BuildAuto:
 		// Runner-resolved auto: honor Command, inject $PORT (safe for either method).
@@ -886,6 +887,7 @@ func (h *DeployHandler) deployService(ctx context.Context, app *models.Applicati
 		Name:            alias,
 		Image:           image,
 		Env:             env,
+		Entrypoint:      entrypoint,
 		Cmd:             cmd,
 		Replicas:        replicas,
 		Networks:        svcNets,

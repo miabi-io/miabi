@@ -409,6 +409,7 @@
     "capability": "Capability",
     "clear": "Leeren",
     "command": "Befehl",
+    "entrypoint": "Entrypoint",
     "config": "Config",
     "configFiles": "Config-Dateien",
     "configs": {
@@ -760,6 +761,7 @@
       "buildCacheHint": "Builds verwenden zwischengespeicherte Layer wieder. Invalidieren Sie den Cache, wenn ein Layer veraltet ist – der nächste Build baut alle Layer neu und füllt den Cache wieder. Es wird nichts gelöscht.",
       "cmdProbeHint": "Wird über die Shell ausgeführt; Exit-Code ungleich null = fehlerhaft.",
       "commandHint": "Überschreibt den Standardbefehl (CMD) des Images. Durch Leerzeichen getrennte Argumente; leer lassen, um den Image-Standard zu verwenden.",
+      "entrypointHint": "Überschreibt den ENTRYPOINT des Images; der Befehl wird ihm als Argumente übergeben. Durch Leerzeichen getrennt; leer lassen, um den Image-Standard zu verwenden, oder \"\" eingeben, um ihn zu entfernen.",
       "deploysImage": "Deployt {image}",
       "devicesAllowed": "Unter demselben Pfad im Container bereitgestellt. Erlaubt:",
       "devicesNoBlock": ". Rohe Blockgeräte werden nie gewährt – sie sind das Dateisystem des Hosts.",

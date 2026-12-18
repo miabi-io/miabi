@@ -83,6 +83,7 @@ func (r *restoreRun) applyApps(ctx context.Context) {
 			Buildpacks:      a.Buildpacks,
 			BuildEnv:        a.BuildEnv,
 			Command:         a.Command,
+			Entrypoint:      a.Entrypoint,
 			Port:            a.Port,
 			MemoryBytes:     a.MemoryBytes,
 			NanoCPUs:        a.NanoCPUs,

@@ -2240,6 +2240,7 @@ func appResource(app *models.Application, ext, pub map[int]bool, volNameByID, re
 		Tag:             app.Tag,
 		Digest:          app.Metadata[MetaDigest],
 		Command:         app.Command,
+		Entrypoint:      app.Entrypoint,
 		ContainerLabels: app.ContainerLabels,
 		ExternalLabel:   app.ExternalLabel,
 		Security:        securitySpecOf(app),
@@ -3161,6 +3162,7 @@ func (s *Service) applyApplication(ctx context.Context, workspaceID uint, ch dec
 		app.Image = spec.Image
 		app.Tag = spec.Tag
 		app.Command = spec.Command
+		app.Entrypoint = spec.Entrypoint
 		// Both directions are written because switching between pulling and building is a real manifest change.
 		if src := spec.Source; src != nil {
 			app.SourceType = models.AppSourceGit
@@ -3413,6 +3415,7 @@ func (s *Service) createInput(ctx context.Context, m declarative.Meta, spec *dec
 		Image:           spec.Image,
 		Tag:             spec.Tag,
 		Command:         spec.Command,
+		Entrypoint:      spec.Entrypoint,
 		Metadata:        md,
 		Annotations:     m.Annotations,
 		ContainerLabels: spec.ContainerLabels,   // sanitized in the app service Create

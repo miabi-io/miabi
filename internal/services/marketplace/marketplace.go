@@ -619,6 +619,7 @@ func (s *Service) createApp(workspaceID uint, m *manifest.Manifest, spec manifes
 		Image:         spec.Image,
 		Tag:           spec.Tag,
 		Command:       spec.Command,
+		Entrypoint:    spec.Entrypoint,
 		RestartPolicy: models.RestartPolicy(spec.RestartPolicy),
 		StackID:       stackID,
 		ServerID:      serverID,

@@ -140,6 +140,7 @@ type AppSpec struct {
 	Image         string            `yaml:"image" json:"image"`
 	Tag           string            `yaml:"tag,omitempty" json:"tag,omitempty"`
 	Command       []string          `yaml:"command,omitempty" json:"command,omitempty"`
+	Entrypoint    []string          `yaml:"entrypoint,omitempty" json:"entrypoint,omitempty"`
 	RestartPolicy string            `yaml:"restartPolicy,omitempty" json:"restartPolicy,omitempty"`
 	Ports         []Port            `yaml:"ports,omitempty" json:"ports,omitempty"`
 	Env           map[string]string `yaml:"env,omitempty" json:"env,omitempty"`

@@ -36,11 +36,13 @@ import (
 )
 
 type ServiceSpec struct {
-	Name     string
-	Image    string
-	Env      []string // KEY=VALUE
-	Cmd      []string // command args (ContainerSpec.Args); nil keeps the image default
-	Replicas uint64   // 0 is treated as 1 (ignored when Global)
+	Name  string
+	Image string
+	Env   []string // KEY=VALUE
+	Cmd   []string // command args (ContainerSpec.Args); nil keeps the image default
+	// ContainerSpec.Command is the entrypoint in Swarm terms; nil keeps the image default.
+	Entrypoint []string
+	Replicas   uint64 // 0 is treated as 1 (ignored when Global)
 	// Global also covers nodes that join later, so a per-node daemon ships without touching each host.
 	Global         bool
 	Networks       []string          // swarm-scoped (overlay) network names to attach
@@ -131,6 +133,7 @@ func buildSwarmServiceSpec(spec ServiceSpec) swarm.ServiceSpec {
 	cspec := &swarm.ContainerSpec{
 		Image:          spec.Image,
 		Env:            spec.Env,
+		Command:        spec.Entrypoint,
 		Args:           spec.Cmd,
 		User:           spec.User,
 		Labels:         labels,

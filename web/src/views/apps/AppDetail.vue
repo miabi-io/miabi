@@ -517,7 +517,7 @@ const stacks = ref<Stack[]>([])
 // In cluster mode these are Swarm overlays, which is what lets the app reach a database on another node.
 const attachedNets = computed<Network[]>(() => app.value?.networks ?? [])
 interface SettingsForm {
-  image: string; tag: string; command: string; registry_id: number | null; git_repository_id: number | null
+  image: string; tag: string; command: string; entrypoint: string; registry_id: number | null; git_repository_id: number | null
   git_repo: string; git_ref: string; build_method: BuildMethod; builder: string
   stack_id: number | null; network_ids: number[]; ports: AppPort[]
   deploy_strategy: DeployStrategy; canary_initial_weight: number; canary_step_weight: number; canary_step_interval_seconds: number
@@ -532,7 +532,7 @@ interface SettingsForm {
 }
 function emptySettingsForm(): SettingsForm {
   return {
-    image: '', tag: '', command: '', registry_id: null, git_repository_id: null, git_repo: '', git_ref: '', build_method: 'auto', builder: '', stack_id: null, network_ids: [], ports: [],
+    image: '', tag: '', command: '', entrypoint: '', registry_id: null, git_repository_id: null, git_repo: '', git_ref: '', build_method: 'auto', builder: '', stack_id: null, network_ids: [], ports: [],
     deploy_strategy: 'rolling', canary_initial_weight: 10, canary_step_weight: 20, canary_step_interval_seconds: 60,
     cpu_cores: 0, memory_mb: 0, gpu_count: 0, gpu_kind: '', gpu_capabilities: [], run_as_user: '', add_capabilities: [], devices: [], restart_policy: 'unless-stopped', image_pull_policy: 'always',
     reconcile_policy: 'inherit',
@@ -718,6 +718,17 @@ const limits = ref<ResourceLimits>({ max_cpu_cores: 0, max_memory_mb: 0 })
 function splitCommand(s: string): string[] {
   return s.trim().split(/\s+/).filter(Boolean)
 }
+
+// [""] is how Docker clears an image ENTRYPOINT, so it round-trips through the text field as "".
+function splitEntrypoint(s: string): string[] {
+  return s.trim() === '""' ? [''] : splitCommand(s)
+}
+
+function joinEntrypoint(ep?: string[]): string {
+  return ep?.length === 1 && ep[0] === '' ? '""' : (ep || []).join(' ')
+}
+
+const entrypointApplies = computed(() => !(app.value?.source_type === 'git' && app.value?.build_method === 'buildpack'))
 
 const HEALTHCHECK_TYPES: { value: HealthcheckType; label: string }[] = [
   { value: 'image', label: 'appDetail.hc.image' },
@@ -1027,6 +1038,7 @@ function syncSettingsForm() {
     image: app.value.image || '',
     tag: app.value.tag || '',
     command: (app.value.command || []).join(' '),
+    entrypoint: joinEntrypoint(app.value.entrypoint),
     registry_id: app.value.registry_id ?? null,
     git_repository_id: app.value.git_repository_id ?? null,
     git_repo: app.value.git_repo || '',
@@ -1287,6 +1299,7 @@ async function saveSettings() {
       image: app.value.image || undefined,
       tag: app.value.tag || '',
       command: splitCommand(settingsForm.value.command),
+      entrypoint: entrypointApplies.value ? splitEntrypoint(settingsForm.value.entrypoint) : undefined,
       git_repo: app.value.source_type === 'git' ? app.value.git_repo : undefined,
       git_ref: app.value.source_type === 'git' ? app.value.git_ref : undefined,
       build_method: app.value.source_type === 'git' ? app.value.build_method : undefined,
@@ -3663,6 +3676,11 @@ async function detachDatabase(d: AppDatabase) {
             <label class="form-label">{{ $t('appDetail.command') }}<span class="text-muted">{{ $t('appDetail.optional') }}</span></label>
             <input v-model="settingsForm.command" class="form-input mono" :placeholder="$t('appDetail.imageDefault')" :disabled="!ws.canEdit" />
             <p class="form-hint">{{ $t('appDetail.settings.commandHint') }}</p>
+          </div>
+          <div v-if="entrypointApplies" class="form-group">
+            <label class="form-label">{{ $t('appDetail.entrypoint') }}<span class="text-muted">{{ $t('appDetail.optional') }}</span></label>
+            <input v-model="settingsForm.entrypoint" class="form-input mono" :placeholder="$t('appDetail.imageDefault')" :disabled="!ws.canEdit" />
+            <p class="form-hint">{{ $t('appDetail.settings.entrypointHint') }}</p>
           </div>
           <div class="form-group">
             <label class="form-label">{{ $t('apps.form.containerPorts') }}</label>

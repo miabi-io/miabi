@@ -409,6 +409,7 @@
     "capability": "Capacité",
     "clear": "Effacer",
     "command": "Commande",
+    "entrypoint": "Point d’entrée",
     "config": "Configuration",
     "configFiles": "Fichiers de configuration",
     "configs": {
@@ -760,6 +761,7 @@
       "buildCacheHint": "Les builds réutilisent les couches en cache. Invalidez le cache quand une couche est devenue obsolète — le build suivant reconstruit chaque couche et repeuple le cache. Rien n’est supprimé.",
       "cmdProbeHint": "Exécutée via le shell ; un code de sortie non nul = non sain.",
       "commandHint": "Remplace la commande par défaut de l’image (CMD). Arguments séparés par des espaces ; laissez vide pour utiliser celle de l’image.",
+      "entrypointHint": "Remplace l’ENTRYPOINT de l’image ; la commande lui est passée en arguments. Séparé par des espaces ; laissez vide pour utiliser celui de l’image, ou saisissez \"\" pour le supprimer.",
       "deploysImage": "Déploie {image}",
       "devicesAllowed": "Exposés au même chemin à l’intérieur du conteneur. Autorisés :",
       "devicesNoBlock": ". Les périphériques bloc bruts ne sont jamais accordés — ils constituent le système de fichiers de l’hôte.",

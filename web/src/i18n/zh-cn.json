@@ -409,6 +409,7 @@
     "capability": "Capability",
     "clear": "清除",
     "command": "命令",
+    "entrypoint": "入口点",
     "config": "配置",
     "configFiles": "配置文件",
     "configs": {
@@ -760,6 +761,7 @@
       "buildCacheHint": "构建会复用缓存层。当缓存层过期时使其失效——下次构建会重新构建所有层并重新填充缓存。不会删除任何内容。",
       "cmdProbeHint": "通过 shell 运行；退出码非零即为不健康。",
       "commandHint": "覆盖镜像的默认命令（CMD）。参数以空格分隔；留空则使用镜像默认值。",
+      "entrypointHint": "覆盖镜像的 ENTRYPOINT；命令会作为参数传给它。以空格分隔；留空则使用镜像默认值，输入 \"\" 则清除。",
       "deploysImage": "部署 {image}",
       "devicesAllowed": "在容器内以相同路径暴露。允许：",
       "devicesNoBlock": "。从不授予原始块设备——它们是主机的文件系统。",

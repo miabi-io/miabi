@@ -42,14 +42,15 @@ type composeFile struct {
 }
 
 type composeService struct {
-	Image       string         `yaml:"image"`
-	Ports       composePorts   `yaml:"ports"`
-	Environment composeEnv     `yaml:"environment"`
-	Command     composeList    `yaml:"command"`
-	Volumes     composeVolumes `yaml:"volumes"`
-	EnvFile     composeEnvFile `yaml:"env_file"`
-	Deploy      composeDeploy  `yaml:"deploy"`
-	GPUs        composeGPUs    `yaml:"gpus"`
+	Image       string            `yaml:"image"`
+	Ports       composePorts      `yaml:"ports"`
+	Environment composeEnv        `yaml:"environment"`
+	Command     composeList       `yaml:"command"`
+	Entrypoint  composeEntrypoint `yaml:"entrypoint"`
+	Volumes     composeVolumes    `yaml:"volumes"`
+	EnvFile     composeEnvFile    `yaml:"env_file"`
+	Deploy      composeDeploy     `yaml:"deploy"`
+	GPUs        composeGPUs       `yaml:"gpus"`
 }
 
 // composePorts reads the short and long syntax, turning a long entry into its short equivalent.
@@ -164,6 +165,24 @@ func (l *composeList) UnmarshalYAML(node *yaml.Node) error {
 	return nil
 }
 
+// composeEntrypoint is a composeList where an empty value clears the image ENTRYPOINT, as in Compose.
+type composeEntrypoint []string
+
+func (l *composeEntrypoint) UnmarshalYAML(node *yaml.Node) error {
+	if node.ShortTag() == "!!null" {
+		return nil
+	}
+	var list composeList
+	if err := list.UnmarshalYAML(node); err != nil {
+		return err
+	}
+	if len(list) == 0 {
+		list = composeList{""}
+	}
+	*l = composeEntrypoint(list)
+	return nil
+}
+
 // ImportSkip records a service that could not be imported.
 type ImportSkip struct {
 	Service string `json:"service"`
@@ -252,6 +271,7 @@ func (s *Service) ImportCompose(ctx context.Context, workspaceID, userID uint, n
 			ServerID:    at.ServerID,
 			Ports:       portSpecs(mappings),
 			Command:     def.Command,
+			Entrypoint:  def.Entrypoint,
 			Metadata: models.SetBuiltin(models.Metadata{},
 				models.MetaManagedBy, models.ManagedByStackImport,
 				models.MetaStack, st.DockerName),

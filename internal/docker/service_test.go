@@ -20,6 +20,7 @@
 package docker
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/moby/moby/api/types/mount"
@@ -176,5 +177,16 @@ func TestBuildSwarmServiceSpecHardensTasks(t *testing.T) {
 	plain := buildSwarmServiceSpec(ServiceSpec{Name: "svc", Image: "nginx"}).TaskTemplate.ContainerSpec
 	if plain.Privileges != nil || plain.ReadOnly {
 		t.Errorf("an unhardened service grew hardening: %+v", plain)
+	}
+}
+
+func TestBuildSwarmServiceSpecEntrypoint(t *testing.T) {
+	spec := buildSwarmServiceSpec(ServiceSpec{Name: "svc", Image: "nginx", Entrypoint: []string{"/tini", "--"}, Cmd: []string{"nginx"}})
+	cs := spec.TaskTemplate.ContainerSpec
+	if !slices.Equal(cs.Command, []string{"/tini", "--"}) || !slices.Equal(cs.Args, []string{"nginx"}) {
+		t.Errorf("Command = %v, Args = %v", cs.Command, cs.Args)
+	}
+	if cs := buildSwarmServiceSpec(ServiceSpec{Name: "svc", Image: "nginx"}).TaskTemplate.ContainerSpec; cs.Command != nil {
+		t.Errorf("no entrypoint must keep the image default, got %v", cs.Command)
 	}
 }

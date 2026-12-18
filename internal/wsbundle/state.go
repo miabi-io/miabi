@@ -350,11 +350,12 @@ type Application struct {
 	Stack    string   `json:"stack,omitempty"`
 	Networks []string `json:"networks,omitempty"`
 
-	Command []string `json:"command,omitempty"`
-	Port    int      `json:"port,omitempty"`
-	Ports   []Port   `json:"ports,omitempty"`
-	Mounts  []Mount  `json:"mounts,omitempty"`
-	Env     []EnvVar `json:"env,omitempty"`
+	Command    []string `json:"command,omitempty"`
+	Entrypoint []string `json:"entrypoint,omitempty"`
+	Port       int      `json:"port,omitempty"`
+	Ports      []Port   `json:"ports,omitempty"`
+	Mounts     []Mount  `json:"mounts,omitempty"`
+	Env        []EnvVar `json:"env,omitempty"`
 
 	MemoryBytes     int64    `json:"memory_bytes,omitempty"`
 	NanoCPUs        int64    `json:"nano_cpus,omitempty"`
