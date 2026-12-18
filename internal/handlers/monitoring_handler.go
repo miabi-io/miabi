@@ -37,9 +37,13 @@ func NewMonitoringHandler(svc *monitoring.Service) *MonitoringHandler {
 	return &MonitoringHandler{svc: svc}
 }
 
+type OverviewRequest struct {
+	Live bool `query:"live" description:"Inspect each app so status, health and the running/failed counts reflect the engine, not the last deploy"`
+}
+
 // Overview returns a workspace health/resource summary.
-func (h *MonitoringHandler) Overview(c *okapi.Context) error {
-	ov, err := h.svc.WorkspaceOverview(middlewares.WorkspaceID(c))
+func (h *MonitoringHandler) Overview(c *okapi.Context, req *OverviewRequest) error {
+	ov, err := h.svc.WorkspaceOverview(c.Request().Context(), middlewares.WorkspaceID(c), req.Live)
 	if err != nil {
 		return c.AbortInternalServerError("failed to build overview", err)
 	}

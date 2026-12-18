@@ -1422,9 +1422,19 @@ export interface NodePlacement {
   tasks: number
 }
 
+export interface AppLiveSummary {
+  status: string
+  health?: string
+  ready: number
+  desired: number
+  restart_count: number
+  uptime_seconds: number
+}
+
 export interface Application {
   // Advisory notes returned by a create or update that still succeeded.
   warnings?: string[]
+  live?: AppLiveSummary
   id: number
   workspace_id: number
   server_id?: number
@@ -1659,6 +1669,8 @@ export interface AppHealth {
   health: 'healthy' | 'unhealthy' | 'unknown'
   server_id: number
   server_name?: string
+  // Observed engine state, sent only when the overview is read with live; absent means not inspected.
+  live_status?: string
   created_at?: string
 }
 

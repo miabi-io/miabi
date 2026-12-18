@@ -102,7 +102,7 @@ async function load(id: number | null) {
   if (!id) return
   loading.value = true
   try {
-    overview.value = (await workspaceApi.overview(id)).data.data
+    overview.value = (await workspaceApi.overview(id, { live: true })).data.data
     stacks.value = (await stackApi.list(id)).data.data ?? []
     // Only fetched while the onboarding card shows, to spare settled users a request.
     if (showOnboarding.value) {
@@ -118,7 +118,7 @@ async function load(id: number | null) {
 // Re-reads counts without a skeleton so health and per-app status stay truthful as events arrive.
 async function reconcile(id: number) {
   try {
-    const [ov, st] = await Promise.all([workspaceApi.overview(id), stackApi.list(id)])
+    const [ov, st] = await Promise.all([workspaceApi.overview(id, { live: true }), stackApi.list(id)])
     overview.value = ov.data.data
     stacks.value = st.data.data ?? []
   } catch {

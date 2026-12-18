@@ -833,6 +833,10 @@ func (s *Service) observedStatus(ctx context.Context, app *models.Application, w
 	if app.Status == models.AppStatusStopping || app.Status == models.AppStatusDeleting {
 		ls.Status = string(app.Status)
 	}
+	// A pruned container of an app stopped on purpose is not a failure.
+	if ls.Status == "no_container" && app.Status.StopIntended() {
+		ls.Status = string(app.Status)
+	}
 	return ls
 }
 
