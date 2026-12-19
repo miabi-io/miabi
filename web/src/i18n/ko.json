@@ -1256,7 +1256,7 @@
     "replaceRenew": "교체(갱신)",
     "serial": "일련번호",
     "source": "소스",
-    "subtitle": "TLS 인증서를 한 번 가져오면 모든 라우트에서 선택할 수 있습니다(TLS 모드 “custom”). ACME 인증서는 게이트웨이가 자동으로 발급합니다.",
+    "subtitle": "TLS 인증서를 가져와 모든 라우트에서 선택하거나(TLS 모드 “custom”), DNS 공급자로 검증된 도메인에 인증서를 발급하세요. 인증서가 없는 라우트는 게이트웨이에서 ACME 인증서를 자동으로 받습니다.",
     "unusedHint": "어떤 라우트에서도 사용하지 않습니다. 인증서를 안전하게 삭제할 수 있습니다.",
     "validFrom": "유효 시작",
     "verifiedOnlyHint": "DNS 공급자가 연결된 확인된 도메인만 발급할 수 있습니다.",
@@ -2179,7 +2179,7 @@
     "routes": "라우트",
     "settings": "설정",
     "tlsCustom": "사용자 지정 인증서",
-    "txtHint": "DNS 호스트에 이 {type} 레코드를 추가한 다음 확인을 클릭하세요. 전파되는 데 몇 분 걸릴 수 있습니다.",
+    "txtHint": "DNS 공급자에서 이 {type} 레코드를 추가한 다음 확인을 클릭하세요. 전파되는 데 몇 분 정도 걸릴 수 있습니다.",
     "type": "유형",
     "value": "값",
     "verifiedAt": "확인 시각",
@@ -2464,7 +2464,7 @@
     "allowEmptyWarning": "이 옵션을 켜면 모든 매니페스트를 제거하는 커밋이 관리되는 리소스를 모두 삭제합니다. 경로가 없으면 항상 오류입니다.",
     "alsoDeleteResources": "이 프로젝트가 생성한 리소스도 삭제",
     "automatic": "자동",
-    "automaticHint": "자동 소스는 3분 주기 스윕과 푸시 웹훅으로 조정됩니다.",
+    "automaticHint": "자동 소스는 3분마다 실행되는 점검에서 동기화됩니다.",
     "backToGitops": "GitOps로 돌아가기",
     "clearFilter": "필터 지우기",
     "createAGitSource": "Git 소스 만들기",
@@ -2983,12 +2983,11 @@
     "username2": "사용자 이름",
     "yaml": "(YAML)",
     "ruleInvalidYaml": "규칙은 유효한 YAML이어야 합니다",
-    "editPolicy": "정책 편집",
-    "newPolicy": "새 보안 정책",
     "advancedType": "{type}(고급)",
     "needsGateway": "Goma Gateway {version} 이상이 필요합니다. 이전 버전의 게이트웨이에서는 이를 사용하는 라우트를 불러오지 못합니다.",
     "gomaMiddleware": "Goma Gateway 미들웨어",
-    "namePlaceholder": "예: basic-auth"
+    "namePlaceholder": "예: basic-auth",
+    "editMiddleware": "미들웨어 편집"
   },
   "migration": {
     "title": "위치",
@@ -3482,7 +3481,8 @@
       "maintenanceOff": "유지 관리 모드를 해제했습니다",
       "maintenanceOn": "라우트가 유지 관리 모드입니다",
       "orderSaved": "미들웨어 순서를 저장했습니다",
-      "securityUpdated": "라우트 보안을 업데이트했습니다"
+      "securityUpdated": "라우트 보안을 업데이트했습니다",
+      "maintenanceSaved": "유지 관리 응답이 저장되었습니다"
     },
     "routes": {
       "created": "라우트를 만들었습니다",

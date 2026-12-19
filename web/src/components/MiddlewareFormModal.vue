@@ -174,7 +174,7 @@ async function save() {
   <Teleport to="body">
     <AppModal v-if="open" dialog-class="modal-lg" auto-focus :escapable="!confirmDiscard" @close="requestClose">
       <div class="modal-header">
-        <h3 id="mw-form-title">{{ editing ? $t('middlewares.editPolicy') : $t('middlewares.newPolicy') }}</h3>
+        <h3 id="mw-form-title">{{ editing ? $t('middlewares.editMiddleware') : $t('middlewares.newMiddleware') }}</h3>
         <button class="btn-icon btn-icon-muted" :aria-label="$t('shell.close')" data-modal-skip-focus @click="requestClose"><span class="mdi mdi-close"></span></button>
       </div>
       <form @submit.prevent="save">

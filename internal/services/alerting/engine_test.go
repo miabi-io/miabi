@@ -204,3 +204,17 @@ func mustList(t *testing.T, inbox *repositories.NotificationInboxRepository) []m
 	}
 	return ns
 }
+
+func TestAFailureAfterTheDeleteOpensNoAlert(t *testing.T) {
+	eng, alerts, _, _ := newEngineDB(t)
+	eng.SetAppGone(func(id uint) bool { return id == 42 })
+	eng.OnEvent(&models.AppEvent{WorkspaceID: 1, ApplicationID: 42, Type: models.EventDeployFailed, Severity: models.SeverityError})
+	for range 5 {
+		eng.OnEvent(die(1, 42))
+	}
+	eng.OnEvent(&models.AppEvent{WorkspaceID: 1, ApplicationID: 43, Type: models.EventDeployFailed, Severity: models.SeverityError})
+	act, _ := alerts.ListByWorkspace(1, true, 0)
+	if len(act) != 1 || act[0].SubjectRef != "app:43" {
+		t.Fatalf("active = %+v; only the live app may alert", act)
+	}
+}
