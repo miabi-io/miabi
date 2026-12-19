@@ -39,8 +39,10 @@ const reservedSettingPrefix = "app."
 // "billing." holds the console connection (secrets included); only the admin Billing page writes it.
 var reservedSettingPrefixes = []string{reservedSettingPrefix, "image.", "brand.", "billing."}
 
+// maintenance_mode is retired: windows on the Maintenance page replaced it, and a written value would do nothing.
 var reservedSettingKeys = map[string]bool{
-	"cluster_name": true,
+	"cluster_name":     true,
+	"maintenance_mode": true,
 }
 
 func isReservedSetting(key string) bool {

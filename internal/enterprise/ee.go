@@ -62,6 +62,7 @@ const (
 	FlagBilling                      = "billing"           // Billing API for an external billing platform
 	FlagLiveMigration                = "live_migration"    // move an app, its volumes and databases to another location
 	FlagEEFeatures                   = "ee_features"
+	FlagMaintenanceScheduling        = "maintenance_scheduling" // platform maintenance windows that start later
 )
 
 // LicenseSource is the operator-supplied license installed at boot when the database holds none.
@@ -111,6 +112,7 @@ var AllFlags = []FlagInfo{
 	{FlagBilling, "Billing API: an external billing platform drives plans, quotas and restrictions"},
 	{FlagLiveMigration, "live location migration: move an application with its volumes and databases to another location"},
 	{FlagEEFeatures, "baseline Enterprise features granted by every paid tier"},
+	{FlagMaintenanceScheduling, "scheduled platform maintenance: windows that start later, with advance notice"},
 }
 
 // AddOnFlags are in no tier preset; a license carries one only when granted explicitly.
@@ -162,7 +164,7 @@ var Tiers = []Tier{
 			FlagUserWorkspaceMembershipLimit,
 			FlagAuditLog, FlagAuditExport, FlagPlatformBackup, FlagAnnouncements,
 			FlagPrivateRegistry, FlagRegistryS3, FlagPlatformRunners, FlagSecurityProfile,
-			FlagRecoveryPoints, FlagOrganizations, FlagLiveMigration, FlagEEFeatures,
+			FlagRecoveryPoints, FlagOrganizations, FlagLiveMigration, FlagEEFeatures, FlagMaintenanceScheduling,
 		},
 		Limits: map[string]int{
 			LimitPlanLimit: 15,

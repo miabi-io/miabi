@@ -156,7 +156,8 @@
       "platformSettings": "Plattformeinstellungen",
       "title": "Plattform",
       "security": "Sicherheitscenter",
-      "migration": "Migration"
+      "migration": "Migration",
+      "maintenance": "Wartung"
     },
     "tenants": {
       "announcements": "Ankündigungen",
@@ -6239,5 +6240,25 @@
     "exit": "Exit {code}",
     "openInJobs": "In Jobs öffnen",
     "viewRuns": "Läufe anzeigen"
+  },
+  "maintenance": {
+    "banner": {
+      "adminTitle": "Wartung ist aktiv",
+      "adminFull": "Benutzer sind ausgesperrt; Plattform-Admins behalten vollen Zugriff.",
+      "adminReadOnly": "Benutzer können nur lesen; Plattform-Admins behalten vollen Zugriff.",
+      "readOnlyTitle": "Die Plattform ist wegen Wartung schreibgeschützt",
+      "readOnlyBody": "Sie können sich umsehen, aber Änderungen sind bis zum Ende der Wartung deaktiviert.",
+      "until": "Voraussichtliches Ende: {time}.",
+      "upcomingTitle": "Geplante Wartung",
+      "upcomingFull": "Die Plattform ist ab {start} nicht verfügbar.",
+      "upcomingReadOnly": "Die Plattform ist ab {start} schreibgeschützt.",
+      "manage": "Verwalten"
+    },
+    "screen": {
+      "title": "Wir sind bald zurück",
+      "defaultMessage": "Die Plattform wird gewartet. Ihre Anwendungen laufen weiter.",
+      "expected": "Voraussichtlich zurück: {time}",
+      "checkAgain": "Erneut prüfen"
+    }
   }
 }

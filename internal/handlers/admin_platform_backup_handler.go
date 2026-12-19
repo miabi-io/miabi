@@ -41,6 +41,27 @@ type AdminPlatformBackupHandler struct {
 	audit      *audit.Logger
 	reschedule func(*models.PlatformBackupSettings)
 	logs       *logstore.Store
+	maint      func() *models.MaintenanceWindow
+}
+
+// ErrRestoreNeedsMaintenance refuses a restore while users and queued work could still write over it.
+var ErrRestoreNeedsMaintenance = &codedError{code: "MAINTENANCE_REQUIRED", msg: "start a full maintenance window that pauses work before restoring"}
+
+// SetMaintenance makes restores wait for full maintenance with paused work; unset, restores run as before.
+func (h *AdminPlatformBackupHandler) SetMaintenance(active func() *models.MaintenanceWindow) {
+	h.maint = active
+}
+
+func (h *AdminPlatformBackupHandler) restoreRefused(c *okapi.Context) bool {
+	if h.maint == nil {
+		return false
+	}
+	w := h.maint()
+	if w != nil && w.Level == models.MaintenanceFull && (w.PauseWork || w.ID == 0) {
+		return false
+	}
+	_ = c.AbortWithError(http.StatusConflict, ErrRestoreNeedsMaintenance)
+	return true
 }
 
 func NewAdminPlatformBackupHandler(svc *platformbackup.Service, ee enterprise.EE, auditLog *audit.Logger) *AdminPlatformBackupHandler {
@@ -393,6 +414,9 @@ func (h *AdminPlatformBackupHandler) RestoreSelected(c *okapi.Context, req *Rest
 	if !req.Body.Confirm {
 		return c.AbortBadRequest("restoring overwrites live data; it must be explicitly confirmed")
 	}
+	if h.restoreRefused(c) {
+		return nil
+	}
 	set, err := h.loadSet(c)
 	if err != nil {
 		return c.AbortNotFound("recovery point not found")
@@ -472,6 +496,9 @@ func (h *AdminPlatformBackupHandler) Restore(c *okapi.Context, req *RestorePlatf
 	}
 	if !req.Body.Confirm {
 		return c.AbortBadRequest("restore must be explicitly confirmed")
+	}
+	if h.restoreRefused(c) {
+		return nil
 	}
 	b, err := h.loadBackup(c)
 	if err != nil {

@@ -50,6 +50,7 @@ func main() {
 	registerRestoreCommands(cli)
 
 	registerAdminCommands(cli)
+	registerMaintenanceCommands(cli)
 
 	cli.DefaultCommand("server")
 

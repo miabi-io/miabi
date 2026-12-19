@@ -331,6 +331,8 @@ type UpgradeOptions struct {
 	Env, GatewayEnv map[string]string
 	AllowEnv        []string
 	License         string
+	// Maintenance, when set, holds the platform in maintenance across a control-plane rollout; it returns the call that ends it.
+	Maintenance func(ctx context.Context, container string) (end func(ctx context.Context) error, err error)
 }
 
 // The "v" is stripped only before a digit, so a tag like "vnext" survives.
@@ -515,6 +517,16 @@ func Upgrade(ctx context.Context, svc *stack.Service, path string, o UpgradeOpti
 	if gwTarget != "" {
 		m.Images.Gateway = gwTarget
 	}
+	var endMaintenance func(ctx context.Context) error
+	if o.Maintenance != nil && name == stack.ContainerControlPlane {
+		end, merr := o.Maintenance(ctx, name)
+		if merr != nil {
+			ui.Warn("Maintenance not started, upgrading without it: %v", merr)
+		} else {
+			endMaintenance = end
+			ui.Info("Maintenance started; users see the maintenance page until the upgrade finishes.")
+		}
+	}
 	err = svc.Rollout(ctx, m, name, target, func(phase string, cause error) {
 		if cause != nil {
 			ui.Printf("  %-13s %v\n", phase, cause)
@@ -527,6 +539,9 @@ func Upgrade(ctx context.Context, svc *stack.Service, path string, o UpgradeOpti
 		*pin = prev
 		m.Images.Gateway = gwPrev
 		_ = stack.Save(path, m)
+		if endMaintenance != nil {
+			ui.Warn("Maintenance is still on. Once the platform is healthy, end it from Admin → Maintenance or with: docker exec %s miabi maintenance end", name)
+		}
 		return err
 	}
 	if err := stack.Save(path, m); err != nil {
@@ -538,6 +553,13 @@ func Upgrade(ctx context.Context, svc *stack.Service, path string, o UpgradeOpti
 		}
 	} else if name == stack.ContainerGateway {
 		warnNodeGatewayDrift(ctx, svc, ui, target)
+	}
+	if endMaintenance != nil {
+		if err := endMaintenance(ctx); err != nil {
+			ui.Warn("Maintenance is still on: %v. End it from Admin → Maintenance or with: docker exec %s miabi maintenance end", err, name)
+		} else {
+			ui.Info("Maintenance ended.")
+		}
 	}
 	ui.Printf("\n")
 	ui.Success("Upgraded. %s", m.WebURL)

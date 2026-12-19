@@ -87,7 +87,34 @@ func init() {
 		gpuUtilization, gpuMemoryUsed, gpuMemoryTotal,
 		analyticsIngested, analyticsRejected, leaderHeld,
 		controlManagerSweep, controlManagerDrift, controlManagerUnobserved, controlManagerBlocked,
-		controlManagerActions, registryRetentionDeleted)
+		controlManagerActions, registryRetentionDeleted, maintenanceActive, maintenancePausedWork)
+}
+
+var (
+	maintenanceActive = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Name: "miabi_maintenance_active",
+		Help: "1 while a platform maintenance window of this level is active.",
+	}, []string{"level"})
+	maintenancePausedWork = prometheus.NewGauge(prometheus.GaugeOpts{
+		Name: "miabi_maintenance_paused_work",
+		Help: "1 while the active maintenance window holds deploys and scheduled work.",
+	})
+)
+
+// SetMaintenance publishes the active window's level; an empty level means none is active.
+func SetMaintenance(level string, pausedWork bool) {
+	for _, l := range []string{"read_only", "full"} {
+		v := 0.0
+		if l == level {
+			v = 1
+		}
+		maintenanceActive.WithLabelValues(l).Set(v)
+	}
+	p := 0.0
+	if pausedWork {
+		p = 1
+	}
+	maintenancePausedWork.Set(p)
 }
 
 var registryRetentionDeleted = prometheus.NewCounter(prometheus.CounterOpts{

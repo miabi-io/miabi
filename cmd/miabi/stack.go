@@ -21,7 +21,9 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -64,6 +66,8 @@ func registerStackCommands(cli *okapicli.CLI) {
 		String("env-file", "", "", "KEY=VALUE file merged into the control plane's environment (names are checked)").
 		String("allow-env", "", "", "Comma-separated names to accept in --env-file though this build does not know them").
 		String("license-file", "", "", "License token file, installed at boot when the database holds none").
+		Bool("maintenance", "", false, "Hold the platform in maintenance, with work paused, while the control plane is replaced").
+		String("maintenance-level", "", "full", "With --maintenance: full, or read_only to keep the console readable").
 		Bool("yes", "y", false, "Do not prompt")
 
 	// Kept for pre-1.8 runbooks; okapicli has no hidden commands and a visible Deprecated line reveals the rename.
@@ -198,7 +202,16 @@ func runUpgrade(cmd *okapicli.Command) error {
 	if len(ignored) > 0 {
 		imageUI{}.Info("Ignored on upgrade (install-only): %s", strings.Join(ignored, ", "))
 	}
+	var hold func(ctx context.Context, container string) (func(ctx context.Context) error, error)
+	if cmd.GetBool("maintenance") {
+		level := strings.TrimSpace(cmd.GetString("maintenance-level"))
+		if level != "full" && level != "read_only" {
+			return fmt.Errorf("--maintenance-level must be full or read_only, not %q", level)
+		}
+		hold = upgradeMaintenance(dc, level)
+	}
 	return stackcmd.Upgrade(ctx, svc, manifestPath(cmd), stackcmd.UpgradeOptions{
+		Maintenance:  hold,
 		Component:    component,
 		Image:        cmd.GetString("image"),
 		Version:      cmd.GetString("version"),
@@ -376,4 +389,44 @@ func runDBRestore(cmd *okapicli.Command) error {
 		Yes:   cmd.GetBool("yes"),
 		Force: cmd.GetBool("force"),
 	}, imageUI{})
+}
+
+// The window is opened in the running control plane and closed in its replacement; an image without the maintenance command fails the first exec, and the upgrade goes on without it.
+func upgradeMaintenance(dc docker.Client, level string) func(ctx context.Context, container string) (func(ctx context.Context) error, error) {
+	return func(ctx context.Context, container string) (func(ctx context.Context) error, error) {
+		if err := execMaintenance(ctx, dc, container, "start", "--level", level, "--pause-work", "--source", "upgrade",
+			"--message", "Miabi is being upgraded and will be back in a few minutes."); err != nil {
+			return nil, err
+		}
+		return func(ctx context.Context) error {
+			return execMaintenance(ctx, dc, container, "end", "--source", "upgrade")
+		}, nil
+	}
+}
+
+func execMaintenance(ctx context.Context, dc docker.Client, container string, args ...string) error {
+	ctx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+	stream, err := dc.Exec(ctx, container, docker.ExecOptions{Cmd: append([]string{"/usr/local/bin/miabi", "maintenance"}, args...), Tty: true})
+	if err != nil {
+		return err
+	}
+	defer func() { _ = stream.Close() }()
+	out, _ := io.ReadAll(io.LimitReader(stream, 64<<10))
+	text := strings.TrimSpace(strings.ReplaceAll(string(out), "\r", ""))
+	lines := strings.Split(text, "\n")
+	if len(lines) > 0 && strings.TrimSpace(lines[len(lines)-1]) == maintenanceDone {
+		return nil
+	}
+	if text == "" {
+		return errors.New("the control plane did not answer")
+	}
+	return errors.New(lastLines(lines, 3))
+}
+
+func lastLines(lines []string, n int) string {
+	if len(lines) > n {
+		lines = lines[len(lines)-n:]
+	}
+	return strings.Join(lines, " / ")
 }

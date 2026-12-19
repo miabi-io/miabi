@@ -10,6 +10,7 @@ import { useBrandStore } from '@/stores/brand'
 import { useElevationStore } from '@/stores/elevation'
 import AnnouncementBanner from '@/components/AnnouncementBanner.vue'
 import SuspensionBanner from '@/components/SuspensionBanner.vue'
+import MaintenanceBanner from '@/components/MaintenanceBanner.vue'
 import ConsoleShell from './ConsoleShell.vue'
 import { adminNavSections } from '@/data/adminNav'
 import { adminApi } from '@/api/admin'
@@ -103,6 +104,7 @@ async function lockConsole() {
   <ConsoleShell :sections="adminNavSections" console="admin" section-state-key="mb_admin_nav_sections"
     :home="ADMIN_HOME">
     <template #banners>
+      <MaintenanceBanner />
       <SuspensionBanner />
       <AnnouncementBanner />
 

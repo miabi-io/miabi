@@ -30,6 +30,8 @@ export interface AppInfo {
   /** Absent for a build with no ldflags; render nothing rather than "unknown". */
   build_date?: string
   openapi_docs: boolean
+  /** The active window, or the next one once its advance notice has begun. */
+  maintenance?: import('./maintenance').MaintenanceNotice | null
 }
 
 // Numeric limits: -1 = unlimited, 0 = none.
@@ -876,6 +878,9 @@ export interface JobStatus {
   last_run_at?: string | null
   last_error?: string
   next_run_at?: string | null
+  /** Held back by maintenance that pauses work. */
+  paused?: boolean
+  skipped_at?: string | null
 }
 
 // --- Control manager (platform-wide reconciliation) -------------------------

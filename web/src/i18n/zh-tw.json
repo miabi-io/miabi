@@ -156,7 +156,8 @@
       "platformSettings": "平台設定",
       "title": "平台",
       "security": "安全中心",
-      "migration": "遷移"
+      "migration": "遷移",
+      "maintenance": "維護"
     },
     "tenants": {
       "announcements": "公告",
@@ -6239,5 +6240,25 @@
     "exit": "結束代碼 {code}",
     "openInJobs": "在 Jobs 中開啟",
     "viewRuns": "檢視執行"
+  },
+  "maintenance": {
+    "banner": {
+      "adminTitle": "維護進行中",
+      "adminFull": "使用者已被鎖定；平台管理員保有完整存取權限。",
+      "adminReadOnly": "使用者僅可讀取；平台管理員保有完整存取權限。",
+      "readOnlyTitle": "平台因維護處於唯讀狀態",
+      "readOnlyBody": "您可以瀏覽，但在維護結束前無法進行變更。",
+      "until": "預計結束時間：{time}。",
+      "upcomingTitle": "排定維護",
+      "upcomingFull": "平台將自 {start} 起無法使用。",
+      "upcomingReadOnly": "平台將自 {start} 起處於唯讀狀態。",
+      "manage": "管理"
+    },
+    "screen": {
+      "title": "我們很快回來",
+      "defaultMessage": "平台正在維護中。您的應用程式會繼續運作。",
+      "expected": "預計恢復時間：{time}",
+      "checkAgain": "再次檢查"
+    }
   }
 }

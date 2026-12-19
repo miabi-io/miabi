@@ -1,6 +1,7 @@
 import axios from 'axios'
 import { useAuthStore } from '@/stores/auth'
 import { useElevationStore, ELEVATION_CODES, type ElevationCode } from '@/stores/elevation'
+import { useMaintenanceStore } from '@/stores/maintenance'
 import { t } from '@/i18n'
 
 declare module 'axios' {
@@ -28,6 +29,10 @@ api.interceptors.response.use(
       if (ok && code !== 'ADMIN_2FA_SETUP_REQUIRED') {
         return api({ ...cfg, _elevationRetry: true })
       }
+    }
+    if (error.response?.status === 503 && code === 'PLATFORM_MAINTENANCE') {
+      const e = error.response.data.error
+      useMaintenanceStore().gated(e.error === 'read_only' ? 'read_only' : 'full', e.message ?? '')
     }
     if (error.response?.status === 401) {
       const auth = useAuthStore()

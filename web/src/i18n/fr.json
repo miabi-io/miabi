@@ -156,7 +156,8 @@
       "platformSettings": "Paramètres de la plateforme",
       "title": "Plateforme",
       "security": "Centre de sécurité",
-      "migration": "Migration"
+      "migration": "Migration",
+      "maintenance": "Maintenance"
     },
     "tenants": {
       "announcements": "Annonces",
@@ -6239,5 +6240,25 @@
     "exit": "code {code}",
     "openInJobs": "Ouvrir dans Jobs",
     "viewRuns": "Voir les exécutions"
+  },
+  "maintenance": {
+    "banner": {
+      "adminTitle": "La maintenance est en cours",
+      "adminFull": "Les utilisateurs n'ont plus accès ; les administrateurs de la plateforme gardent un accès complet.",
+      "adminReadOnly": "Les utilisateurs sont en lecture seule ; les administrateurs de la plateforme gardent un accès complet.",
+      "readOnlyTitle": "La plateforme est en lecture seule pour maintenance",
+      "readOnlyBody": "Vous pouvez consulter, mais les modifications sont désactivées jusqu'à la fin de la maintenance.",
+      "until": "Fin prévue : {time}.",
+      "upcomingTitle": "Maintenance planifiée",
+      "upcomingFull": "La plateforme sera indisponible à partir du {start}.",
+      "upcomingReadOnly": "La plateforme sera en lecture seule à partir du {start}.",
+      "manage": "Gérer"
+    },
+    "screen": {
+      "title": "Nous revenons bientôt",
+      "defaultMessage": "La plateforme est en maintenance. Vos applications continuent de fonctionner.",
+      "expected": "Retour prévu : {time}",
+      "checkAgain": "Vérifier à nouveau"
+    }
   }
 }

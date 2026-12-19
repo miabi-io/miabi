@@ -45,7 +45,11 @@ type GitOpsDeleteResult struct {
 type GitOpsHandler struct {
 	svc   *gitops.Service
 	audit *audit.Logger
+	// hold parks a push received while maintenance pauses work; the sync runs when the window ends.
+	hold func(sourceID uint) bool
 }
+
+func (h *GitOpsHandler) SetMaintenanceHold(hold func(sourceID uint) bool) { h.hold = hold }
 
 func NewGitOpsHandler(svc *gitops.Service, auditLog *audit.Logger) *GitOpsHandler {
 	return &GitOpsHandler{svc: svc, audit: auditLog}
@@ -307,6 +311,9 @@ func (h *GitOpsHandler) Webhook(c *okapi.Context) error {
 	}
 	if !h.svc.VerifyWebhook(src, sig, body) {
 		return c.AbortUnauthorized("invalid webhook signature")
+	}
+	if h.hold != nil && h.hold(src.ID) {
+		return accepted(c, map[string]string{"message": "platform maintenance: the sync runs when it ends"})
 	}
 	// The request context is cancelled when the handler returns, which would kill the sync.
 	ctx := context.WithoutCancel(c.Request().Context())

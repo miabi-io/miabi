@@ -37,7 +37,6 @@ const cacheTTL = 15 * time.Second
 
 // Only a subset is enforced today; the rest are stored and surfaced in the admin UI.
 const (
-	KeyMaintenanceMode = "maintenance_mode"
 	// Sign-up itself is fixed at boot from MIABI_REGISTRATION_ENABLED; these shape the policy once open.
 	KeyRequireEmailVerification = "require_email_verification"
 	KeyAllowedSignupDomains     = "allowed_signup_domains"
@@ -72,7 +71,6 @@ const (
 )
 
 var defaults = []models.Setting{
-	{Key: KeyMaintenanceMode, Value: "false", Type: models.SettingTypeBool},
 	{Key: KeyRequireEmailVerification, Value: "false", Type: models.SettingTypeBool},
 	{Key: KeyAllowedSignupDomains, Value: "", Type: models.SettingTypeString},
 	{Key: KeyDefaultWorkspaceRole, Value: "viewer", Type: models.SettingTypeString},

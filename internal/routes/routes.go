@@ -29,6 +29,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hibiken/asynq"
 	"github.com/jkaninda/logger"
 	"github.com/jkaninda/okapi"
 	"github.com/miabi-io/miabi/internal/components"
@@ -89,6 +90,7 @@ import (
 	"github.com/miabi-io/miabi/internal/services/locationmigration"
 	"github.com/miabi-io/miabi/internal/services/logintoken"
 	"github.com/miabi-io/miabi/internal/services/mailer"
+	"github.com/miabi-io/miabi/internal/services/maintenance"
 	"github.com/miabi-io/miabi/internal/services/managedcert"
 	"github.com/miabi-io/miabi/internal/services/marketplace"
 	marketremote "github.com/miabi-io/miabi/internal/services/marketplace/remote"
@@ -175,6 +177,7 @@ type Router struct {
 	// Every node pushes 4 times a minute and a swarm's nodes usually share one egress IP.
 	agentStatsRateLimit okapi.Middleware
 	h                   routerHandlers
+	maintenance         *maintenance.Service
 }
 
 type routerHandlers struct {
@@ -271,6 +274,7 @@ type routerHandlers struct {
 	resourcePolicy      *handlers.ResourcePolicyHandler
 	siemAdmin           *handlers.SIEMAdminHandler
 	adminAnnouncement   *handlers.AdminAnnouncementHandler
+	adminMaintenance    *handlers.AdminMaintenanceHandler
 	adminDatabaseSize   *handlers.AdminDatabaseSizeHandler
 	adminStorageClass   *handlers.AdminStorageClassHandler
 	adminRunner         *handlers.AdminRunnerHandler
@@ -1465,6 +1469,27 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 		}
 	}
 
+	maintenanceService := maintenance.NewService(repositories.NewMaintenanceRepository(db), models.MaintenanceLevel(cfg.MaintenanceMode))
+	maintenanceService.SetAudit(auditLogger)
+	maintenanceService.SetNotifier(alerting.NewAdminNotifier(userRepo, inboxRepo, bus))
+	maintenanceService.SetAnnouncer(maintenanceAnnouncer{svc: announcementService, ee: ee})
+	maintenanceService.SetSchedulingGate(func() error { return ee.RequireMutable(enterprise.FlagMaintenanceScheduling) })
+	maintenanceService.SetSyncReplayer(replayGitOpsSync(gitopsService.SyncByID))
+	var maintenanceInspector maintenance.QueueInspector
+	if redisClient != nil {
+		q := maintenanceQueues(asynq.NewInspectorFromRedisClient(redisClient))
+		maintenanceService.SetQueues(q)
+		maintenanceInspector = q
+	}
+	if cronManager != nil {
+		cronManager.SetPauseGate(maintenanceService.WorkPaused)
+		if err := cronManager.RegisterTask("maintenance", 0, "Start, end and announce maintenance windows", "@every 30s", func() error {
+			return maintenanceService.Tick(context.Background())
+		}); err != nil {
+			logger.Warn("failed to schedule maintenance windows", "error", err)
+		}
+	}
+
 	adminControlManagerHandler := handlers.NewAdminControlManagerHandler(controlManager, userRepo, workspaceRepo, serverRepo, clusterRepo)
 	adminControlManagerHandler.SetOwnerContact(alerting.NewWorkspaceNotifier(workspaceRepo, repositories.NewNotificationInboxRepository(db), bus), auditLogger, auditRepo)
 	adminPlanHandler := handlers.NewPlanHandler(planRepo, quotaOverrideRepo, workspaceRepo, databaseSizeRepo, repositories.NewRunnerRepository(db), ee, auditLogger)
@@ -1492,6 +1517,7 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 			&middlewares.SystemUnlock{Users: userRepo, Gate: elevationService}, appRepo),
 		scopeMode:       scopeMode,
 		audit:           auditLogger,
+		maintenance:     maintenanceService,
 		systemAdmin:     middlewares.RequireSystemAdmin(userRepo, elevationService),
 		systemAdminRole: middlewares.RequireSystemAdmin(userRepo, nil),
 		freshElevation:  middlewares.RequireFreshElevation(elevationService),
@@ -1612,6 +1638,7 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 			resourcePolicy:    handlers.NewResourcePolicyHandler(resourcePolicyRepo, workspaceRepo, ee, auditLogger),
 			siemAdmin:         handlers.NewSIEMAdminHandler(siemConfigRepo, siemStreamer, ee, auditLogger),
 			adminAnnouncement: handlers.NewAdminAnnouncementHandler(announcementService, announcementRepo, userRepo, ee, auditLogger),
+			adminMaintenance:  handlers.NewAdminMaintenanceHandler(maintenanceService, db, maintenanceInspector, userRepo),
 			adminDatabaseSize: handlers.NewAdminDatabaseSizeHandler(databaseSizeRepo, ee, auditLogger),
 			adminStorageClass: handlers.NewAdminStorageClassHandler(storageClassService, auditLogger),
 			adminRunner:       handlers.NewAdminRunnerHandler(runnerService, auditLogger),
@@ -1907,8 +1934,9 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 	// No-op in Community: Login returns (nil, nil) when ee.LDAP() is nil.
 	r.h.auth.SetDirectoryLogin(directoryService.Login)
 
-	// Maintenance mode (admins and auth endpoints excepted).
-	r.v1.Use(middlewares.Maintenance(cfg, settingsProvider))
+	r.v1.Use(middlewares.Maintenance(middlewares.MaintenanceGate{
+		Config: cfg, Service: r.maintenance, APIKeys: apiKeyService, Users: userRepo, Sessions: sessionStore,
+	}))
 
 	if cfg.MetricsEnabled {
 		r.app.Get("/metrics", metrics.Handler(), okapi.DocHide())
@@ -1972,6 +2000,9 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 	r.register(r.agentRoutes()...)
 	r.register(r.providerRoutes()...)
 	r.register(r.adminRoutes()...)
+	r.h.gitops.SetMaintenanceHold(r.maintenance.HoldSync)
+	r.h.adminPlatformBackup.SetMaintenance(r.maintenance.Active)
+	r.register(r.maintenanceRoutes()...)
 	r.h.billing.SetMigration(r.h.wsMigration)
 	r.register(r.billingRoutes()...)
 	r.register(r.registryServerRoutes()...)
@@ -2049,7 +2080,7 @@ func (r *Router) infoRoute() okapi.RouteDefinition {
 	return okapi.RouteDefinition{
 		Method:   http.MethodGet,
 		Path:     "/info",
-		Handler:  handlers.NewInfo(r.cfg.OpenAPIDocs),
+		Handler:  handlers.NewInfo(r.cfg.OpenAPIDocs, r.maintenance),
 		Group:    r.v1,
 		Tags:     []string{"Info"},
 		Summary:  "Application info",

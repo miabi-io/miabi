@@ -65,7 +65,9 @@ type Config struct {
 
 	OpenAPIDocs bool
 	// MigrationEnabled opens nothing by itself: a workspace is exported only while its owner has a migration started.
-	MigrationEnabled     bool
+	MigrationEnabled bool
+	// MaintenanceMode pins platform maintenance at this level and locks the console's maintenance page.
+	MaintenanceMode      string
 	BillingAPIEnabled    bool
 	BillingHardAfterDays int
 	// BillingConnectionLocked keeps the console connection from being removed from inside Miabi.
@@ -486,6 +488,7 @@ func New() *Config {
 		PasswordResetEnabled:    goutils.EnvBool("MIABI_PASSWORD_RESET_ENABLED", true),
 		OpenAPIDocs:             goutils.EnvBool("MIABI_OPENAPI_DOCS", true),
 		MigrationEnabled:        goutils.EnvBool("MIABI_MIGRATION_ENABLED", false),
+		MaintenanceMode:         normalizeMaintenanceMode(goutils.Env("MIABI_MAINTENANCE_MODE", "")),
 		BillingAPIEnabled:       goutils.EnvBool("MIABI_BILLING_API_ENABLED", false),
 		BillingHardAfterDays:    goutils.EnvInt("MIABI_BILLING_HARD_AFTER_DAYS", 14),
 		BillingConnectionLocked: goutils.EnvBool("MIABI_BILLING_CONNECTION_LOCKED", false),
@@ -663,6 +666,9 @@ func (c *Config) validate() error {
 	}
 	if c.BillingEnrolmentCode != "" && !c.BillingAPIEnabled {
 		return errors.New("MIABI_BILLING_ENROLMENT_CODE needs MIABI_BILLING_API_ENABLED=true")
+	}
+	if c.MaintenanceMode != "" && !models.MaintenanceLevel(c.MaintenanceMode).Valid() {
+		return fmt.Errorf(`MIABI_MAINTENANCE_MODE must be "read_only", "full" or "off"`)
 	}
 	if c.WorkspaceCreation != "" && !models.ValidWorkspaceCreation(c.WorkspaceCreation) {
 		return fmt.Errorf(`MIABI_WORKSPACE_CREATION must be "anyone", "except_invited", "admins_only" or "console"`)
@@ -992,6 +998,17 @@ func envRatio(name string) float64 {
 	v, err := strconv.ParseFloat(strings.TrimSpace(os.Getenv(name)), 64)
 	if err != nil || v < 1 || math.IsInf(v, 0) {
 		return 1
+	}
+	return v
+}
+
+func normalizeMaintenanceMode(v string) string {
+	v = strings.ToLower(strings.TrimSpace(v))
+	switch v {
+	case "", "off", "false", "none":
+		return ""
+	case "read-only", "readonly":
+		return "read_only"
 	}
 	return v
 }

@@ -3,6 +3,7 @@ import { ref, computed } from 'vue'
 import { workspaceApi, type CreateWorkspaceInput } from '@/api/workspaces'
 import { authApi } from '@/api/auth'
 import { useAuthStore } from '@/stores/auth'
+import { useMaintenanceStore } from '@/stores/maintenance'
 import { t } from '@/i18n'
 import type { Workspace, WorkspaceRole } from '@/api/types'
 
@@ -29,7 +30,9 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   )
   const isWorkspaceOwner = computed(() => currentRole.value === 'owner')
   // Roles allowed to mutate resources (deploy, create, edit).
+  // Read-only maintenance refuses every write, so the console stops offering them.
   const canEdit = computed(() => {
+    if (useMaintenanceStore().readOnly) return false
     const role = currentRole.value
     return role === 'owner' || role === 'admin' || role === 'developer'
   })

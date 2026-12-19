@@ -33,6 +33,7 @@ func TestReservedSettingsAreHiddenFromTheGenericList(t *testing.T) {
 		"brand.accent_policy",
 		"brand.signin_notice",
 		"cluster_name",
+		"maintenance_mode",
 	}
 	for _, key := range reserved {
 		if !isReservedSetting(key) {
@@ -41,7 +42,6 @@ func TestReservedSettingsAreHiddenFromTheGenericList(t *testing.T) {
 	}
 
 	editable := []string{
-		"maintenance_mode",
 		"default_workspace_role",
 		"custom_labels_enabled",
 		"repo_pipelines_enabled",

@@ -280,7 +280,8 @@ onBeforeUnmount(() => {
               <span class="job-name" :title="job.name">{{ job.name }}</span>
               <span v-if="job.kind" class="kind-chip">{{ job.kind }}</span>
             </div>
-            <span v-if="job.running" class="badge badge-dot badge-warning">Running</span>
+            <span v-if="job.paused && !job.running" class="badge badge-dot badge-neutral" title="Held until maintenance ends">Paused</span>
+            <span v-else-if="job.running" class="badge badge-dot badge-warning">Running</span>
             <span v-else-if="job.last_error" class="badge badge-dot badge-danger">Failed</span>
             <span v-else class="badge badge-dot badge-success">OK</span>
           </div>
@@ -302,6 +303,11 @@ onBeforeUnmount(() => {
               {{ job.next_run_at ? relativeTime(job.next_run_at, now) : '—' }}
             </dd>
           </dl>
+
+          <div v-if="job.skipped_at" class="job-skipped text-muted text-sm">
+            <span class="mdi mdi-wrench-clock"></span>
+            Skipped for maintenance {{ relativeTime(job.skipped_at, now) }}
+          </div>
 
           <!-- The error wraps instead of hiding in a tooltip nobody hovers. -->
           <div v-if="job.last_error" class="job-error">
@@ -441,6 +447,13 @@ onBeforeUnmount(() => {
 .job-card.job-failed {
   border-left-color: var(--danger-500, #ef4444);
 }
+.job-skipped {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
 .job-card.job-running {
   border-left-color: var(--warning-500, #f59e0b);
 }

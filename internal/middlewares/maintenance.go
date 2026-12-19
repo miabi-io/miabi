@@ -21,61 +21,177 @@ package middlewares
 
 import (
 	"fmt"
+	"math"
+	"net/http"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/jkaninda/okapi"
 	"github.com/miabi-io/miabi/internal/config"
 	"github.com/miabi-io/miabi/internal/models"
-	"github.com/miabi-io/miabi/internal/services/settings"
+	"github.com/miabi-io/miabi/internal/services/auth"
+	"github.com/miabi-io/miabi/internal/services/maintenance"
+	"github.com/miabi-io/miabi/internal/services/session"
+	"github.com/miabi-io/miabi/internal/storage/repositories"
 )
 
-var maintenanceAllow = []string{
-	"/auth/", "/healthz", "/readyz", "/info", "/metrics", "/admin/", "/system/",
+const apiV1 = "/api/v1"
+
+// Prefixes under /api/v1 that stay open in full maintenance: sign-in, probes, the admin console and the machine-to-machine APIs.
+var maintenanceOpen = []string{
+	"/auth", "/healthz", "/readyz", "/info", "/metrics", "/admin", "/system", "/billing", "/migration",
 }
 
-// Reads the role straight from the JWT so it can run ahead of the per-route auth middleware.
-func Maintenance(cfg *config.Config, provider *settings.Provider) okapi.Middleware {
-	secret := []byte(cfg.JWTSecret)
+// MaintenanceError is the 503 a gated request receives; clients key on its code.
+type MaintenanceError struct {
+	Level   models.MaintenanceLevel
+	Text    string
+	EndsAt  *time.Time
+	Started time.Time
+}
+
+func (e *MaintenanceError) Error() string   { return string(e.Level) }
+func (e *MaintenanceError) Code() string    { return "PLATFORM_MAINTENANCE" }
+func (e *MaintenanceError) Message() string { return e.Text }
+
+type MaintenanceGate struct {
+	Config   *config.Config
+	Service  *maintenance.Service
+	APIKeys  *auth.APIKeyService
+	Users    *repositories.UserRepository
+	Sessions *session.Store
+}
+
+// Maintenance runs ahead of per-route auth, so it resolves platform admins itself.
+func Maintenance(g MaintenanceGate) okapi.Middleware {
+	secret := []byte(g.Config.JWTSecret)
 	return func(c *okapi.Context) error {
-		if !provider.Bool(settings.KeyMaintenanceMode, false) {
+		w := g.Service.Active()
+		if w == nil {
 			return c.Next()
 		}
-		path := c.Request().URL.Path
-		for _, p := range maintenanceAllow {
-			if strings.Contains(path, p) {
-				return c.Next()
-			}
-		}
-		if roleFromBearer(c, secret) == string(models.SystemRoleAdmin) {
+		req := c.Request()
+		if maintenancePasses(w.Level, req.Method, req.URL.Path) {
 			return c.Next()
 		}
-		return c.AbortWithStatus(503, "the platform is under maintenance")
+		if len(w.AllowIPs) > 0 && ipAllowed(w.AllowIPs, c.RealIP()) {
+			return c.Next()
+		}
+		if g.isPlatformAdmin(c, secret) {
+			return c.Next()
+		}
+		msg := w.Message
+		if msg == "" {
+			msg = maintenance.DefaultMessage
+		}
+		c.SetHeader("Retry-After", strconv.Itoa(retryAfter(w.EndsAt, time.Now())))
+		c.SetHeader("X-Miabi-Maintenance", string(w.Level))
+		return c.AbortWithError(http.StatusServiceUnavailable, &MaintenanceError{Level: w.Level, Text: msg, EndsAt: w.EndsAt, Started: w.StartsAt})
 	}
 }
 
-func roleFromBearer(c *okapi.Context, secret []byte) string {
-	raw := strings.TrimSpace(strings.TrimPrefix(c.Header("Authorization"), "Bearer "))
+func maintenancePasses(level models.MaintenanceLevel, method, path string) bool {
+	rel, ok := strings.CutPrefix(path, apiV1)
+	if !ok {
+		return true
+	}
+	for _, p := range maintenanceOpen {
+		if rel == p || strings.HasPrefix(rel, p+"/") {
+			return true
+		}
+	}
+	// Signed push webhooks are accepted; with work paused, what they start waits in the paused queues.
+	if method == http.MethodPost && strings.HasPrefix(rel, "/workspaces/") && strings.HasSuffix(rel, "/webhook") {
+		return true
+	}
+	if level == models.MaintenanceReadOnly {
+		return safeMethod(method) || ReadOnlyPost(method, path)
+	}
+	return false
+}
+
+func retryAfter(endsAt *time.Time, now time.Time) int {
+	if endsAt == nil {
+		return 300
+	}
+	secs := int(math.Ceil(endsAt.Sub(now).Seconds()))
+	if secs < 30 {
+		return 30
+	}
+	return secs
+}
+
+func (g MaintenanceGate) isPlatformAdmin(c *okapi.Context, secret []byte) bool {
+	raw := bearerToken(c)
 	if raw == "" {
-		raw = strings.TrimSpace(c.Query("token"))
+		if ck, err := c.Cookie(SessionCookieName); err == nil {
+			raw = strings.TrimSpace(ck)
+		}
 	}
-	if raw == "" || strings.HasPrefix(raw, "mb_") {
-		return ""
+	if raw == "" {
+		return false
 	}
+	if strings.HasPrefix(raw, "mb_") {
+		return g.adminKey(c, raw)
+	}
+	return g.adminSession(c, raw, secret)
+}
+
+// Only an account-wide, general-purpose key with the admin scope counts, the same bar as the admin routes.
+func (g MaintenanceGate) adminKey(c *okapi.Context, raw string) bool {
+	if g.APIKeys == nil {
+		return false
+	}
+	key, err := g.APIKeys.Verify(raw)
+	if err != nil || key.Purpose() != models.KeyPurposeGeneral || key.WorkspaceID != nil || key.ApplicationID != nil || key.Ephemeral {
+		return false
+	}
+	if !ipAllowed(key.AllowedIPs, c.RealIP()) {
+		return false
+	}
+	scoped := false
+	for _, s := range key.Scopes {
+		if s == models.ScopeAdmin || s == "*" {
+			scoped = true
+		}
+	}
+	return scoped && g.activeAdmin(key.UserID)
+}
+
+func (g MaintenanceGate) adminSession(c *okapi.Context, raw string, secret []byte) bool {
 	// Pin HMAC to close the alg-confusion attack (alg:none or an asymmetric alg).
 	token, err := jwt.Parse(raw, func(t *jwt.Token) (any, error) {
 		if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
 			return nil, fmt.Errorf("unexpected signing method: %v", t.Header["alg"])
 		}
 		return secret, nil
-	})
+	}, jwt.WithAudience("miabi"))
 	if err != nil || !token.Valid {
-		return ""
+		return false
 	}
 	claims, ok := token.Claims.(jwt.MapClaims)
 	if !ok {
-		return ""
+		return false
 	}
-	role, _ := claims["role"].(string)
-	return role
+	if g.Sessions != nil {
+		jti, _ := claims["jti"].(string)
+		if jti == "" || g.Sessions.IsRevoked(c.Request().Context(), jti) {
+			return false
+		}
+	}
+	if g.Users == nil {
+		return false
+	}
+	user, err := checkSessionUser(g.Users, secret, claims)
+	return err == nil && user.IsAdmin()
+}
+
+func (g MaintenanceGate) activeAdmin(id uint) bool {
+	if g.Users == nil {
+		return false
+	}
+	u, err := g.Users.FindByID(id)
+	return err == nil && u.Active && u.IsAdmin()
 }

@@ -14,6 +14,8 @@ import {
   type DiscoveredArtifact,
   type SelectiveRestoreReport,
 } from '@/api/platformBackup'
+import axios from 'axios'
+import { maintenanceApi } from '@/api/maintenance'
 import { useNotificationStore } from '@/stores/notification'
 import { useLicenseStore } from '@/stores/license'
 import { useEntitlement } from '@/composables/useEntitlement'
@@ -334,7 +336,8 @@ async function runSelectiveRestore() {
     notify.success(`Restored ${res.data.data.restored} of ${res.data.data.requested}`)
     await load()
   } catch (e) {
-    notify.apiError(e)
+    if (needsMaintenance(e)) maintenanceRetry.value = () => { pendingRestoreSet.value = set; return runSelectiveRestore() }
+    else notify.apiError(e)
   } finally {
     restoring.value = false
   }
@@ -452,9 +455,32 @@ async function restore() {
     notify.success('Restore completed')
     await load()
   } catch (e) {
-    notify.apiError(e)
+    if (needsMaintenance(e)) maintenanceRetry.value = () => { pendingRestore.value = b; return restore() }
+    else notify.apiError(e)
   } finally {
     restoringId.value = null
+  }
+}
+
+// A restore needs full maintenance with paused work; offer to start it rather than send the admin elsewhere.
+const maintenanceRetry = ref<(() => Promise<void>) | null>(null)
+const startingMaintenance = ref(false)
+function needsMaintenance(e: unknown): boolean {
+  return axios.isAxiosError(e) && e.response?.data?.error?.code === 'MAINTENANCE_REQUIRED'
+}
+async function startMaintenanceAndRestore() {
+  const retry = maintenanceRetry.value
+  if (!retry) return
+  startingMaintenance.value = true
+  try {
+    await maintenanceApi.start({ level: 'full', pause_work: true, reason: 'Platform restore' })
+    maintenanceRetry.value = null
+    notify.info('Maintenance started. End it from Admin → Maintenance once you have checked the result.')
+    await retry()
+  } catch (e) {
+    notify.apiError(e)
+  } finally {
+    startingMaintenance.value = false
   }
 }
 
@@ -1080,6 +1106,17 @@ function fmtSize(n: number): string {
       :busy="restoringId !== null"
       @confirm="restore"
       @cancel="pendingRestore = null"
+    />
+
+    <ConfirmDialog
+      :open="!!maintenanceRetry"
+      title="Start maintenance first?"
+      message="A restore overwrites live data, so it runs only during full maintenance with work paused: users are locked out and no deploy, pipeline or backup can write over what is restored. Start maintenance now and run the restore? End maintenance yourself once you have checked the result."
+      confirm-label="Start maintenance and restore"
+      variant="danger"
+      :busy="startingMaintenance"
+      @confirm="startMaintenanceAndRestore"
+      @cancel="maintenanceRetry = null"
     />
 
     <ConfirmDialog

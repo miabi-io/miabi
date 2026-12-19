@@ -156,7 +156,8 @@
       "platformSettings": "プラットフォームの設定",
       "title": "プラットフォーム",
       "security": "セキュリティセンター",
-      "migration": "移行"
+      "migration": "移行",
+      "maintenance": "メンテナンス"
     },
     "tenants": {
       "announcements": "お知らせ",
@@ -6239,5 +6240,25 @@
     "exit": "終了コード {code}",
     "openInJobs": "Jobs で開く",
     "viewRuns": "実行を表示"
+  },
+  "maintenance": {
+    "banner": {
+      "adminTitle": "メンテナンス中です",
+      "adminFull": "ユーザーはアクセスできません。プラットフォーム管理者は引き続きすべての操作が可能です。",
+      "adminReadOnly": "ユーザーは閲覧のみ可能です。プラットフォーム管理者は引き続きすべての操作が可能です。",
+      "readOnlyTitle": "メンテナンスのためプラットフォームは読み取り専用です",
+      "readOnlyBody": "閲覧はできますが、メンテナンスが終わるまで変更はできません。",
+      "until": "終了予定：{time}。",
+      "upcomingTitle": "メンテナンス予定",
+      "upcomingFull": "{start} からプラットフォームは利用できなくなります。",
+      "upcomingReadOnly": "{start} からプラットフォームは読み取り専用になります。",
+      "manage": "管理"
+    },
+    "screen": {
+      "title": "まもなく再開します",
+      "defaultMessage": "プラットフォームはメンテナンス中です。アプリケーションは引き続き稼働しています。",
+      "expected": "再開予定：{time}",
+      "checkAgain": "再確認"
+    }
   }
 }
