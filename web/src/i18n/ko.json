@@ -156,7 +156,8 @@
       "platformSettings": "플랫폼 설정",
       "title": "플랫폼",
       "security": "보안 센터",
-      "migration": "마이그레이션"
+      "migration": "마이그레이션",
+      "maintenance": "유지 관리"
     },
     "tenants": {
       "announcements": "공지 사항",
@@ -6239,5 +6240,25 @@
     "exit": "종료 코드 {code}",
     "openInJobs": "Jobs에서 열기",
     "viewRuns": "실행 보기"
+  },
+  "maintenance": {
+    "banner": {
+      "adminTitle": "유지 관리가 진행 중입니다",
+      "adminFull": "사용자는 접근할 수 없으며, 플랫폼 관리자는 전체 접근 권한을 유지합니다.",
+      "adminReadOnly": "사용자는 읽기만 할 수 있으며, 플랫폼 관리자는 전체 접근 권한을 유지합니다.",
+      "readOnlyTitle": "유지 관리로 인해 플랫폼이 읽기 전용입니다",
+      "readOnlyBody": "둘러볼 수는 있지만 유지 관리가 끝날 때까지 변경할 수 없습니다.",
+      "until": "종료 예정: {time}.",
+      "upcomingTitle": "예정된 유지 관리",
+      "upcomingFull": "{start}부터 플랫폼을 사용할 수 없습니다.",
+      "upcomingReadOnly": "{start}부터 플랫폼이 읽기 전용이 됩니다.",
+      "manage": "관리"
+    },
+    "screen": {
+      "title": "곧 돌아오겠습니다",
+      "defaultMessage": "플랫폼이 유지 관리 중입니다. 애플리케이션은 계속 실행됩니다.",
+      "expected": "복구 예정: {time}",
+      "checkAgain": "다시 확인"
+    }
   }
 }

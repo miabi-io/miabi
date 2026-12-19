@@ -23,6 +23,7 @@ package cron
 import (
 	"context"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
@@ -44,6 +45,9 @@ type JobStatus struct {
 	LastRunAt *time.Time `json:"last_run_at"`
 	LastError string     `json:"last_error,omitempty"`
 	NextRunAt *time.Time `json:"next_run_at"`
+	// SkippedAt is the last time a run was held back by platform maintenance.
+	SkippedAt *time.Time `json:"skipped_at,omitempty"`
+	Paused    bool       `json:"paused,omitempty"`
 }
 
 type jobState struct {
@@ -54,6 +58,7 @@ type jobState struct {
 	running   bool
 	lastRunAt *time.Time
 	lastError string
+	skippedAt *time.Time
 }
 
 type Manager struct {
@@ -66,6 +71,7 @@ type Manager struct {
 	leader   Leader
 	setGate  func() error
 	volumes  VolumeScheduler
+	paused   func() bool
 
 	mu      sync.Mutex
 	entries map[string]cron.EntryID
@@ -92,6 +98,18 @@ func NewManager(backups *backup.Service, dbs *repositories.DatabaseRepository, s
 }
 
 func (m *Manager) SetRecoveryPointGate(fn func() error) { m.setGate = fn }
+
+// PausableKinds are the tasks that change workloads or data; maintenance with paused work holds them back.
+var PausableKinds = map[string]bool{
+	"backup": true, "backup-set": true, "volume-backup": true, "platform-backup": true,
+	"gitops_sync": true, "registry_gc": true, "registry_retention": true, "image_gc": true,
+	"pipeline": true, "cronjob": true, "control-manager": true, "key_rotate": true,
+}
+
+// SetPauseGate holds back PausableKinds while fn reports true.
+func (m *Manager) SetPauseGate(fn func() bool) { m.paused = fn }
+
+func (m *Manager) workPaused() bool { return m.paused != nil && m.paused() }
 
 // VolumeScheduler runs volume recovery-point schedules. Satisfied by *volumebackup.Service.
 type VolumeScheduler interface {
@@ -159,6 +177,7 @@ func (m *Manager) Snapshot() []JobStatus {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	out := make([]JobStatus, 0, len(m.state))
+	paused := m.workPaused()
 	for key, st := range m.state {
 		js := JobStatus{
 			Kind:      st.kind,
@@ -168,6 +187,8 @@ func (m *Manager) Snapshot() []JobStatus {
 			Running:   st.running,
 			LastRunAt: st.lastRunAt,
 			LastError: st.lastError,
+			SkippedAt: st.skippedAt,
+			Paused:    paused && PausableKinds[st.kind],
 		}
 		if entryID, ok := m.entries[key]; ok {
 			if next := m.c.Entry(entryID).Next; !next.IsZero() {
@@ -226,12 +247,33 @@ func (m *Manager) run(key string, local bool, fn func() error) {
 	if !local && m.leader != nil && !m.leader.Leading() {
 		return
 	}
+	if m.workPaused() && PausableKinds[kindOf(key)] {
+		m.markSkipped(key)
+		logger.Info("scheduled task skipped: platform maintenance", "task", key)
+		return
+	}
 	m.setRunning(key, true)
 	err := fn()
 	if err != nil {
 		logger.Error("scheduled task failed", "task", key, "error", err)
 	}
 	m.finish(key, err)
+}
+
+func kindOf(key string) string {
+	if i := strings.LastIndexByte(key, ':'); i >= 0 {
+		return key[:i]
+	}
+	return key
+}
+
+func (m *Manager) markSkipped(key string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if st, ok := m.state[key]; ok {
+		now := time.Now()
+		st.skippedAt = &now
+	}
 }
 
 func (m *Manager) setRunning(key string, running bool) {

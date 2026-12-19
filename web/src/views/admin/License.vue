@@ -223,6 +223,7 @@ const FEATURE_LABELS: Record<string, string> = {
   live_migration: 'Live migration',
   billing: 'Billing API (add-on)',
   ee_features: 'Enterprise features',
+  maintenance_scheduling: 'Maintenance scheduling',
 }
 
 // Older licenses still carry retired flags; they grant nothing, so listing them would mislead.

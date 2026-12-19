@@ -245,6 +245,7 @@ func Run(db *gorm.DB) error {
 		&models.Alert{},
 		&models.Notification{},
 		&models.Announcement{},
+		&models.MaintenanceWindow{},
 	); err != nil {
 		return fmt.Errorf("failed to migrate database: %w", err)
 	}

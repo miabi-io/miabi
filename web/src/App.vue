@@ -2,14 +2,21 @@
 import { useThemeStore } from '@/stores/theme'
 import { useNotificationStore } from '@/stores/notification'
 import AdminUnlockDialog from '@/components/AdminUnlockDialog.vue'
+import MaintenanceScreen from '@/components/MaintenanceScreen.vue'
+import { useMaintenanceStore } from '@/stores/maintenance'
+import { useAuthStore } from '@/stores/auth'
 
 useThemeStore() // apply theme on boot
 const notify = useNotificationStore()
+const maintenance = useMaintenanceStore()
+const auth = useAuthStore()
+maintenance.watch()
 </script>
 
 <template>
   <div>
     <router-view />
+    <MaintenanceScreen v-if="maintenance.lockedOut && auth.isAuthenticated" />
     <AdminUnlockDialog />
     <div class="toast-container" role="region" :aria-label="$t('bell.notifications')" aria-live="polite">
       <div

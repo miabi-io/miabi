@@ -66,9 +66,8 @@ const SECTIONS: SectionDef[] = [
   {
     id: 'platform',
     title: 'Platform',
-    keys: ['maintenance_mode', 'default_workspace_role', 'custom_labels_enabled', 'repo_pipelines_enabled', 'control_manager_mode'],
+    keys: ['default_workspace_role', 'custom_labels_enabled', 'repo_pipelines_enabled', 'control_manager_mode'],
     labels: {
-      maintenance_mode: 'Maintenance mode',
       default_workspace_role: 'Default workspace role',
       custom_labels_enabled: 'Allow custom container labels (Traefik &c.) — fleet-wide kill-switch',
       repo_pipelines_enabled: 'Allow pipelines from .miabi/pipeline.yaml — fleet-wide kill-switch',
@@ -291,6 +290,16 @@ function setBool(key: string, checked: boolean) {
               <p class="text-muted text-sm">Address ranges, the subnet pool and every subnet handed out from it.</p>
             </div>
             <router-link to="/admin/networks" class="btn btn-secondary btn-sm"><span class="mdi mdi-lan"></span> Open Networks</router-link>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-body settings-link">
+            <div>
+              <h2 class="card-title">Maintenance</h2>
+              <p class="text-muted text-sm">Read-only or full maintenance, now or scheduled, with paused work and advance notice.</p>
+            </div>
+            <router-link to="/admin/maintenance" class="btn btn-secondary btn-sm"><span class="mdi mdi-wrench-clock"></span> Open Maintenance</router-link>
           </div>
         </div>
 

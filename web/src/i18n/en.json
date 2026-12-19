@@ -156,7 +156,8 @@
       "platformSettings": "Platform Settings",
       "title": "Platform",
       "security": "Security Center",
-      "migration": "Migration"
+      "migration": "Migration",
+      "maintenance": "Maintenance"
     },
     "tenants": {
       "announcements": "Announcements",
@@ -6239,5 +6240,25 @@
     "exit": "exit {code}",
     "openInJobs": "Open in Jobs",
     "viewRuns": "View runs"
+  },
+  "maintenance": {
+    "banner": {
+      "adminTitle": "Maintenance is active",
+      "adminFull": "Users are locked out; platform admins keep full access.",
+      "adminReadOnly": "Users can only read; platform admins keep full access.",
+      "readOnlyTitle": "The platform is read-only for maintenance",
+      "readOnlyBody": "You can look around, but changes are disabled until maintenance ends.",
+      "until": "Expected to end {time}.",
+      "upcomingTitle": "Scheduled maintenance",
+      "upcomingFull": "The platform will be unavailable from {start}.",
+      "upcomingReadOnly": "The platform will be read-only from {start}.",
+      "manage": "Manage"
+    },
+    "screen": {
+      "title": "We'll be back soon",
+      "defaultMessage": "The platform is under maintenance. Your applications keep running.",
+      "expected": "Expected back {time}",
+      "checkAgain": "Check again"
+    }
   }
 }
