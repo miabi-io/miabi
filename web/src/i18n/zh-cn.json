@@ -323,7 +323,7 @@
     "noApiKeys": "没有 API 密钥",
     "onlyTimeShown": "完整密钥仅显示这一次。",
     "optional": "（可选）",
-    "registryOnlyNote": "此密钥仅包含镜像仓库权限范围——用于 {cmd} / push / pull。API 的其他部分会拒绝它。",
+    "registryOnlyNote": "此密钥仅包含镜像仓库权限范围——用于 {cmd} / push / pull 和镜像仓库 API。API 的其他部分会拒绝它。",
     "revoke": "吊销",
     "scope": {
       "admin": "管理",
@@ -332,10 +332,6 @@
       "deployHint": "触发部署和生命周期操作",
       "read": "读取",
       "readHint": "对所有资源的只读访问",
-      "registry_read": "镜像仓库：拉取",
-      "registry_readHint": "从容器镜像仓库拉取镜像",
-      "registry_write": "镜像仓库：推送",
-      "registry_writeHint": "向容器镜像仓库推送镜像",
       "write": "写入",
       "writeHint": "创建、更新和删除资源"
     },
@@ -350,7 +346,15 @@
       "expired": "已过期",
       "active": "有效"
     },
-    "workspaceId": "工作区 #{id}"
+    "workspaceId": "工作区 #{id}",
+    "registry": {
+      "label": "容器镜像仓库",
+      "none": "无镜像仓库权限",
+      "pull": "拉取",
+      "push": "拉取和推送",
+      "delete": "拉取、推送和删除",
+      "hint": "读取已包含拉取，部署包含推送，写入包含删除。"
+    }
   },
   "appAccess": {
     "appAccess": "应用访问权限",

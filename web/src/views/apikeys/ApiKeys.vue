@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { registryLevels, visibleScopes, withRegistryLevel } from '@/utils/registryScopes'
 import { useI18n } from 'vue-i18n'
 import { computed, onMounted, ref } from 'vue'
 import { storeToRefs } from 'pinia'
@@ -35,13 +36,11 @@ const scopeOptions = [
   { value: 'write', label: 'apiKeys.scope.write', hint: 'apiKeys.scope.writeHint' },
   { value: 'deploy', label: 'apiKeys.scope.deploy', hint: 'apiKeys.scope.deployHint' },
   { value: 'admin', label: 'apiKeys.scope.admin', hint: 'apiKeys.scope.adminHint' },
-  { value: 'registry_read', label: 'apiKeys.scope.registry_read', hint: 'apiKeys.scope.registry_readHint' },
-  { value: 'registry_write', label: 'apiKeys.scope.registry_write', hint: 'apiKeys.scope.registry_writeHint' },
 ]
 
 // A registry-only key is refused by the rest of the API, so surface that up front.
 const registryOnly = computed(
-  () => scopes.value.length > 0 && scopes.value.every((s) => s.startsWith('registry_')),
+  () => scopes.value.length === 0 && registryLevel.value !== '',
 )
 const expiryOptions = [
   { label: 'apiKeys.expiry.never', value: 'never' },
@@ -56,6 +55,7 @@ const showCreate = ref(false)
 const creating = ref(false)
 const name = ref('')
 const scopes = ref<string[]>(['read'])
+const registryLevel = ref('')
 const expiry = ref('never')
 const allowedIPs = ref('')
 
@@ -80,6 +80,7 @@ onMounted(() => {
 function openCreate() {
   name.value = ''
   scopes.value = ['read']
+  registryLevel.value = ''
   expiry.value = 'never'
   allowedIPs.value = ''
   // Least privilege: default to the active workspace, else account-wide.
@@ -101,7 +102,7 @@ function resolveExpiryDays(): number | undefined {
 }
 
 async function create() {
-  if (!name.value.trim() || scopes.value.length === 0) return
+  if (!name.value.trim() || (scopes.value.length === 0 && !registryLevel.value)) return
   creating.value = true
   try {
     const ips = allowedIPs.value
@@ -111,7 +112,7 @@ async function create() {
     createdKey.value = (
       await apiKeyApi.create({
         name: name.value.trim(),
-        scopes: [...scopes.value],
+        scopes: withRegistryLevel(scopes.value, registryLevel.value),
         allowed_ips: ips.length > 0 ? ips : undefined,
         expires_in_days: resolveExpiryDays(),
         workspace_id: workspaceScope.value === ACCOUNT ? undefined : workspaceScope.value,
@@ -248,7 +249,7 @@ function formatDate(s: string | null): string {
                 </div>
               </td>
               <td>
-                <span v-for="s in (k.scopes && k.scopes.length ? k.scopes : ['read'])" :key="s" class="scope-pill">{{ s }}</span>
+                <span v-for="s in visibleScopes(k.scopes)" :key="s" class="scope-pill">{{ s }}</span>
               </td>
               <td class="cell-sub">
                 <template v-if="k.allowed_ips && k.allowed_ips.length">
@@ -315,6 +316,11 @@ function formatDate(s: string | null): string {
                     </span>
                   </label>
                 </div>
+                <label class="form-label registry-label" for="registryLevel">{{ $t('apiKeys.registry.label') }}</label>
+                <select id="registryLevel" v-model="registryLevel" class="form-select">
+                  <option v-for="opt in registryLevels" :key="opt.value" :value="opt.value">{{ $t(opt.label) }}</option>
+                </select>
+                <small class="form-hint">{{ $t('apiKeys.registry.hint') }}</small>
                 <small class="form-hint">{{ $t('apiKeys.scopesFixed') }}</small>
                 <small v-if="registryOnly" class="form-hint registry-note">
                   <i18n-t keypath="apiKeys.registryOnlyNote" tag="span"><template #cmd><code>docker login</code></template></i18n-t>
@@ -335,7 +341,7 @@ function formatDate(s: string | null): string {
             </div>
             <div class="modal-footer">
               <button type="button" class="btn btn-secondary" @click="showCreate = false">{{ $t('action.cancel') }}</button>
-              <button type="submit" class="btn btn-primary" :disabled="creating || !name.trim() || scopes.length === 0">
+              <button type="submit" class="btn btn-primary" :disabled="creating || !name.trim() || (scopes.length === 0 && !registryLevel)">
                 {{ creating ? $t('serviceAccounts.creating') : $t('serviceAccounts.createKey') }}
               </button>
             </div>
@@ -433,6 +439,7 @@ function formatDate(s: string | null): string {
 .scope-text { display: flex; flex-direction: column; gap: 1px; }
 .scope-text strong { font-size: 13px; color: var(--text-primary); }
 .scope-text small { font-size: 12px; color: var(--text-muted); }
+.registry-label { margin-top: 12px; }
 .registry-note { margin-top: 6px; color: var(--primary-600); }
 .registry-note code { font-family: var(--font-mono, monospace); font-size: 11px; }
 

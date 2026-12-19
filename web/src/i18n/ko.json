@@ -323,7 +323,7 @@
     "noApiKeys": "API 키 없음",
     "onlyTimeShown": "전체 키는 지금 한 번만 표시됩니다.",
     "optional": "(선택 사항)",
-    "registryOnlyNote": "이 키에는 레지스트리 범위만 있습니다. {cmd} / push / pull에 사용하세요. 나머지 API에서는 거부됩니다.",
+    "registryOnlyNote": "이 키에는 레지스트리 범위만 있습니다. {cmd} / push / pull 및 레지스트리 API에 사용하세요. 나머지 API에서는 거부됩니다.",
     "revoke": "취소",
     "scope": {
       "admin": "관리",
@@ -332,10 +332,6 @@
       "deployHint": "배포 및 수명 주기 작업 트리거",
       "read": "읽기",
       "readHint": "모든 리소스에 대한 읽기 전용 접근",
-      "registry_read": "레지스트리: Pull",
-      "registry_readHint": "컨테이너 레지스트리에서 이미지 가져오기",
-      "registry_write": "레지스트리: Push",
-      "registry_writeHint": "컨테이너 레지스트리에 이미지 푸시",
       "write": "쓰기",
       "writeHint": "리소스 생성, 업데이트, 삭제"
     },
@@ -350,7 +346,15 @@
       "expired": "만료됨",
       "active": "활성"
     },
-    "workspaceId": "워크스페이스 #{id}"
+    "workspaceId": "워크스페이스 #{id}",
+    "registry": {
+      "label": "컨테이너 레지스트리",
+      "none": "레지스트리 접근 없음",
+      "pull": "Pull",
+      "push": "Pull 및 Push",
+      "delete": "Pull, Push 및 삭제",
+      "hint": "읽기에는 Pull, 배포에는 Push, 쓰기에는 삭제가 이미 포함됩니다."
+    }
   },
   "appAccess": {
     "appAccess": "앱 액세스",

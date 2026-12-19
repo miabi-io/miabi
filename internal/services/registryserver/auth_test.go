@@ -131,7 +131,14 @@ func TestAuthorize(t *testing.T) {
 
 		{"registry_write pushes", wsToken([]string{models.ScopeRegistryWrite}), AuthInput{Authorization: basic("acme", "t"), Method: "PUT", URI: "/v2/acme/web/manifests/1"}, http.StatusOK, false},
 		{"registry_read pulls", wsToken([]string{models.ScopeRegistryRead}), AuthInput{Authorization: basic("acme", "t"), Method: "GET", URI: "/v2/acme/web/manifests/1"}, http.StatusOK, false},
+		{"registry_write pulls, as a push checks layers first", wsToken([]string{models.ScopeRegistryWrite}), AuthInput{Authorization: basic("acme", "t"), Method: "HEAD", URI: "/v2/acme/web/blobs/sha256:00"}, http.StatusOK, false},
 		{"registry_read cannot push", wsToken([]string{models.ScopeRegistryRead}), AuthInput{Authorization: basic("acme", "t"), Method: "PUT", URI: "/v2/acme/web/manifests/1"}, http.StatusForbidden, false},
+		{"registry_write cannot delete", wsToken([]string{models.ScopeRegistryWrite}), AuthInput{Authorization: basic("acme", "t"), Method: "DELETE", URI: "/v2/acme/web/manifests/sha256:00"}, http.StatusForbidden, false},
+		{"registry_delete deletes", wsToken([]string{models.ScopeRegistryDelete}), AuthInput{Authorization: basic("acme", "t"), Method: "DELETE", URI: "/v2/acme/web/manifests/sha256:00"}, http.StatusOK, false},
+		{"registry_delete pushes and pulls", wsToken([]string{models.ScopeRegistryDelete}), AuthInput{Authorization: basic("acme", "t"), Method: "PUT", URI: "/v2/acme/web/manifests/1"}, http.StatusOK, false},
+		{"deploy pushes but cannot delete", wsToken([]string{models.ScopeDeploy}), AuthInput{Authorization: basic("acme", "t"), Method: "DELETE", URI: "/v2/acme/web/manifests/sha256:00"}, http.StatusForbidden, false},
+		{"write deletes", wsToken([]string{models.ScopeWrite}), AuthInput{Authorization: basic("acme", "t"), Method: "DELETE", URI: "/v2/acme/web/manifests/sha256:00"}, http.StatusOK, false},
+		{"viewer with registry_delete cannot delete", userToken(99, []string{models.ScopeRegistryDelete}), AuthInput{Authorization: basic("vic", "t"), Method: "DELETE", URI: "/v2/acme/web/manifests/sha256:00"}, http.StatusForbidden, false},
 		{"user registry_write pushes a member workspace", userToken(42, []string{models.ScopeRegistryWrite}), AuthInput{Authorization: basic("jane", "t"), Method: "PUT", URI: "/v2/acme/web/manifests/1"}, http.StatusOK, false},
 	}
 
@@ -388,21 +395,22 @@ func TestAuthorizeWorkspaceTokenFollowsMembership(t *testing.T) {
 		name   string
 		user   uint
 		scopes []string
-		push   bool
+		act    action
 		want   string
 	}{
-		{"member pulls", 1, []string{models.ScopeRead}, false, ""},
-		{"removed member", 5, []string{models.ScopeWrite}, false, "you are not a member of this workspace"},
-		{"viewer cannot push", 99, []string{models.ScopeWrite}, true, "your role does not permit pushing to this workspace"},
-		{"admin scope pushes", 1, []string{models.ScopeAdmin}, true, ""},
-		{"admin scope pulls", 1, []string{models.ScopeAdmin}, false, ""},
-		{"deploy scope pushes", 1, []string{models.ScopeDeploy}, true, ""},
-		{"read scope cannot push", 1, []string{models.ScopeRead}, true, "push requires a write or deploy scope"},
+		{"member pulls", 1, []string{models.ScopeRead}, actionPull, ""},
+		{"removed member", 5, []string{models.ScopeWrite}, actionPull, "you are not a member of this workspace"},
+		{"viewer cannot push", 99, []string{models.ScopeWrite}, actionPush, "your role does not permit pushing to this workspace"},
+		{"admin scope pushes", 1, []string{models.ScopeAdmin}, actionPush, ""},
+		{"admin scope pulls", 1, []string{models.ScopeAdmin}, actionPull, ""},
+		{"deploy scope pushes", 1, []string{models.ScopeDeploy}, actionPush, ""},
+		{"deploy scope cannot delete", 1, []string{models.ScopeDeploy}, actionDelete, "delete requires a registry delete or write scope"},
+		{"read scope cannot push", 1, []string{models.ScopeRead}, actionPush, "push requires a registry push, write or deploy scope"},
 	}
 	for _, c := range cases {
 		s := &Service{ws: wsFixture()}
 		key := &models.APIKey{WorkspaceID: &ws, UserID: c.user, Scopes: c.scopes}
-		if got := s.authorizePrincipal(key, 7, "acme/api", c.push); got != c.want {
+		if got := s.authorizePrincipal(key, 7, "acme/api", c.act); got != c.want {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)
 		}
 	}
@@ -410,7 +418,7 @@ func TestAuthorizeWorkspaceTokenFollowsMembership(t *testing.T) {
 	app := uint(3)
 	job := &models.APIKey{WorkspaceID: &ws, UserID: 0, Ephemeral: true, ApplicationID: &app, Scopes: []string{models.ScopeRegistryWrite}}
 	s := &Service{ws: wsFixture(), apps: fakeApps{3: {ID: 3, WorkspaceID: 7, Name: "api"}}}
-	if got := s.authorizePrincipal(job, 7, "acme/api", true); got != "" {
+	if got := s.authorizePrincipal(job, 7, "acme/api", actionPush); got != "" {
 		t.Errorf("job credential: %q", got)
 	}
 }

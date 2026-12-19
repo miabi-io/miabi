@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { registryLevels, visibleScopes, withRegistryLevel } from '@/utils/registryScopes'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { serviceAccountApi } from '@/api/resources'
@@ -22,8 +23,6 @@ const scopeOptions = [
   { value: 'write', label: 'apiKeys.scope.write', hint: 'apiKeys.scope.writeHint' },
   { value: 'deploy', label: 'apiKeys.scope.deploy', hint: 'apiKeys.scope.deployHint' },
   { value: 'admin', label: 'apiKeys.scope.admin', hint: 'apiKeys.scope.adminHint' },
-  { value: 'registry_read', label: 'apiKeys.scope.registry_read', hint: 'apiKeys.scope.registry_readHint' },
-  { value: 'registry_write', label: 'apiKeys.scope.registry_write', hint: 'apiKeys.scope.registry_writeHint' },
 ]
 const expiryOptions = [
   { label: 'apiKeys.expiry.never', value: 'never' },
@@ -130,18 +129,20 @@ const showKey = ref(false)
 const creatingKey = ref(false)
 const keyName = ref('')
 const keyScopes = ref<string[]>(['read'])
+const keyRegistryLevel = ref('')
 const keyExpiry = ref('never')
 const keyAllowedIPs = ref('')
 const createdKey = ref<ApiKeyCreated | null>(null)
 const copied = ref(false)
 
 const registryOnly = computed(
-  () => keyScopes.value.length > 0 && keyScopes.value.every((s) => s.startsWith('registry_')),
+  () => keyScopes.value.length === 0 && keyRegistryLevel.value !== '',
 )
 
 function openCreateKey() {
   keyName.value = ''
   keyScopes.value = ['read']
+  keyRegistryLevel.value = ''
   keyExpiry.value = 'never'
   keyAllowedIPs.value = ''
   createdKey.value = null
@@ -154,7 +155,7 @@ function toggleScope(value: string) {
   else keyScopes.value.splice(i, 1)
 }
 async function createKey() {
-  if (!selected.value || !keyName.value.trim() || keyScopes.value.length === 0) return
+  if (!selected.value || !keyName.value.trim() || (keyScopes.value.length === 0 && !keyRegistryLevel.value)) return
   creatingKey.value = true
   try {
     const ips = keyAllowedIPs.value
@@ -164,7 +165,7 @@ async function createKey() {
     createdKey.value = (
       await serviceAccountApi.createKey(props.wsId, selected.value.id, {
         name: keyName.value.trim(),
-        scopes: [...keyScopes.value],
+        scopes: withRegistryLevel(keyScopes.value, keyRegistryLevel.value),
         allowed_ips: ips.length > 0 ? ips : undefined,
         expires_in_days: keyExpiry.value === 'never' ? undefined : parseInt(keyExpiry.value, 10),
       })
@@ -311,7 +312,7 @@ function status(k: ApiKey): { label: string; class: string } {
                 </span>
               </td>
               <td>
-                <span v-for="s in (k.scopes && k.scopes.length ? k.scopes : ['read'])" :key="s" class="scope-pill">{{ s }}</span>
+                <span v-for="s in visibleScopes(k.scopes)" :key="s" class="scope-pill">{{ s }}</span>
               </td>
               <td class="cell-sub">
                 <template v-if="k.allowed_ips && k.allowed_ips.length">
@@ -393,6 +394,11 @@ function status(k: ApiKey): { label: string; class: string } {
                     </span>
                   </label>
                 </div>
+                <label class="form-label registry-label" for="keyRegistryLevel">{{ $t('apiKeys.registry.label') }}</label>
+                <select id="keyRegistryLevel" v-model="keyRegistryLevel" class="form-select">
+                  <option v-for="opt in registryLevels" :key="opt.value" :value="opt.value">{{ $t(opt.label) }}</option>
+                </select>
+                <small class="form-hint">{{ $t('apiKeys.registry.hint') }}</small>
                 <small class="form-hint">{{ $t('apiKeys.scopesFixed') }}</small>
                 <small v-if="registryOnly" class="form-hint registry-note">
                   <i18n-t keypath="apiKeys.registryOnlyNote" tag="span"><template #cmd><code>docker login</code></template></i18n-t>
@@ -413,7 +419,7 @@ function status(k: ApiKey): { label: string; class: string } {
             </div>
             <div class="modal-footer">
               <button type="button" class="btn btn-secondary" @click="showKey = false">{{ $t('action.cancel') }}</button>
-              <button type="submit" class="btn btn-primary" :disabled="creatingKey || !keyName.trim() || keyScopes.length === 0">
+              <button type="submit" class="btn btn-primary" :disabled="creatingKey || !keyName.trim() || (keyScopes.length === 0 && !keyRegistryLevel)">
                 {{ creatingKey ? $t('serviceAccounts.creating') : $t('serviceAccounts.createKey') }}
               </button>
             </div>
@@ -495,6 +501,7 @@ function status(k: ApiKey): { label: string; class: string } {
 .scope-text { display: flex; flex-direction: column; gap: 1px; }
 .scope-text strong { font-size: 13px; color: var(--text-primary); }
 .scope-text small { font-size: 12px; color: var(--text-muted); }
+.registry-label { margin-top: 12px; }
 .registry-note { margin-top: 6px; color: var(--primary-600); }
 .registry-note code { font-family: var(--font-mono, monospace); font-size: 11px; }
 .scope-pill {

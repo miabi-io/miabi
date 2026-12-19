@@ -35,6 +35,9 @@ func scopeFor(method, path string) string {
 		return models.ScopeMigration
 	}
 	segs := segments(path)
+	if middlewares.IsWorkspaceRegistryPath(path) {
+		return registryScope(method, segs)
+	}
 	if s := adminScope(method, path, segs); s != "" {
 		return s
 	}
@@ -45,6 +48,21 @@ func scopeFor(method, path string) string {
 		return models.ScopeDeploy
 	}
 	return models.ScopeWrite
+}
+
+// Registry-only keys use these routes, so they ask for a registry scope; the general scopes imply them.
+func registryScope(method string, segs []string) string {
+	last := segs[len(segs)-1]
+	switch {
+	case method == "GET" || method == "HEAD":
+		return models.ScopeRegistryRead
+	case method == "POST" && last == "select":
+		return models.ScopeRegistryRead
+	case method == "DELETE", method == "POST" && (last == "delete" || last == "run"):
+		return models.ScopeRegistryDelete
+	default:
+		return models.ScopeWrite
+	}
 }
 
 // adminPrefixes are whole route trees that administer the platform or the account itself.

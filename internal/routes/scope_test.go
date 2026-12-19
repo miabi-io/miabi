@@ -160,3 +160,33 @@ func TestScopeFor_MigrationTree(t *testing.T) {
 		t.Error("the import endpoint must not take a migration key")
 	}
 }
+
+// Registry-only keys reach these routes, so each asks for the registry scope its action needs.
+func TestScopeFor_WorkspaceRegistry(t *testing.T) {
+	ws := "/api/v1/workspaces/{workspace}/registry"
+	for _, tc := range []struct{ method, path, want string }{
+		{"GET", ws, models.ScopeRegistryRead},
+		{"GET", ws + "/repository/tags", models.ScopeRegistryRead},
+		{"POST", ws + "/repository/tags/select", models.ScopeRegistryRead},
+		{"POST", ws + "/repository/tags/delete", models.ScopeRegistryDelete},
+		{"DELETE", ws + "/repositories/{repo}/tags/{tag}", models.ScopeRegistryDelete},
+		{"DELETE", ws + "/repository", models.ScopeRegistryDelete},
+		{"POST", ws + "/retention/run", models.ScopeRegistryDelete},
+		{"PUT", ws + "/retention", models.ScopeWrite},
+		{"PUT", "/api/v1/admin/registry/settings", models.ScopeAdmin},
+	} {
+		if got := scopeFor(tc.method, tc.path); got != tc.want {
+			t.Errorf("%s %s = %q, want %q", tc.method, tc.path, got, tc.want)
+		}
+	}
+	for _, s := range []string{models.ScopeWrite, models.ScopeAdmin, models.ScopeAll, models.ScopeRegistryDelete} {
+		if !models.ScopeSatisfies([]string{s}, models.ScopeRegistryDelete) {
+			t.Errorf("%s should satisfy registry_delete", s)
+		}
+	}
+	for _, s := range []string{models.ScopeRead, models.ScopeDeploy, models.ScopeRegistryWrite} {
+		if models.ScopeSatisfies([]string{s}, models.ScopeRegistryDelete) {
+			t.Errorf("%s must not satisfy registry_delete", s)
+		}
+	}
+}

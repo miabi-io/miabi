@@ -323,7 +323,7 @@
     "noApiKeys": "No API keys",
     "onlyTimeShown": "This is the only time the full key is shown.",
     "optional": "(optional)",
-    "registryOnlyNote": "This key carries only registry scopes — use it for {cmd} / push / pull. It is rejected by the rest of the API.",
+    "registryOnlyNote": "This key carries only registry scopes — use it for {cmd} / push / pull and the registry API. The rest of the API rejects it.",
     "revoke": "Revoke",
     "scope": {
       "admin": "Admin",
@@ -332,10 +332,6 @@
       "deployHint": "Trigger deployments and lifecycle actions",
       "read": "Read",
       "readHint": "Read-only access to all resources",
-      "registry_read": "Registry: Pull",
-      "registry_readHint": "Pull images from the container registry",
-      "registry_write": "Registry: Push",
-      "registry_writeHint": "Push images to the container registry",
       "write": "Write",
       "writeHint": "Create, update, and delete resources"
     },
@@ -350,7 +346,15 @@
       "expired": "expired",
       "active": "active"
     },
-    "workspaceId": "Workspace #{id}"
+    "workspaceId": "Workspace #{id}",
+    "registry": {
+      "label": "Container registry",
+      "none": "No registry access",
+      "pull": "Pull",
+      "push": "Pull and push",
+      "delete": "Pull, push and delete",
+      "hint": "Read already includes pull, Deploy includes push, and Write includes delete."
+    }
   },
   "appAccess": {
     "appAccess": "App access",
