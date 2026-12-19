@@ -24,7 +24,7 @@ import (
 	"testing"
 )
 
-// An emptied repository goes; one with a tag or an untagged revision stays, and so does a nested one under an empty parent.
+// A repository with no tag goes, even with the orphaned children of a deleted multi-platform image; a nested one with a tag stays.
 func TestEmptyS3Repositories(t *testing.T) {
 	const p = s3RepositoriesPrefix
 	keys := []string{
@@ -34,12 +34,13 @@ func TestEmptyS3Repositories(t *testing.T) {
 		p + "ws_1/old/_manifests/revisions/",
 		p + "ws_1/old/_uploads/x/startedat",
 		p + "ws_1/old/_manifests/x",
-		p + "ws_1/pinned/_manifests/revisions/sha256/cc/link",
+		p + "ws_1/orphans/_manifests/revisions/sha256/cc/link",
+		p + "ws_1/marker/_manifests/tags/",
 		p + "ws_1/old/sub/_manifests/tags/v1/current/link",
 		"docker/registry/v2/blobs/sha256/aa/aa/data",
 	}
 	got := emptyS3Repositories(p, keys)
-	if want := []string{"ws_1/old"}; !reflect.DeepEqual(got, want) {
+	if want := []string{"ws_1/marker", "ws_1/old", "ws_1/orphans"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("empty = %v, want %v", got, want)
 	}
 }

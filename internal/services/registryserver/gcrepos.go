@@ -35,19 +35,19 @@ import (
 const s3RepositoriesPrefix = "docker/registry/v2/repositories/"
 
 // garbage-collect never removes repository folders, so an emptied repository would stay in the catalog for good.
-// A deleted manifest leaves its folders behind, so only link files count. Only the repository's own _manifests, _layers and
-// _uploads go: a nested repository (app/sub) survives an empty app.
+// Deleting a multi-platform image leaves its children's revisions behind, so a repository with no tag link counts as empty.
+// Only the repository's own _manifests, _layers and _uploads go: a nested repository (app/sub) survives an empty app.
 const pruneEmptyReposScript = `r=` + dataPath + `/docker/registry/v2/repositories
 [ -d "$r" ] || exit 0
 find "$r" -type d -name _manifests | while read -r m; do
   d=${m%/_manifests}
-  [ -n "$(find "$m/tags" "$m/revisions" -name link 2>/dev/null | head -n 1)" ] && continue
+  [ -n "$(find "$m/tags" -name link 2>/dev/null | head -n 1)" ] && continue
   rm -rf "$d/_manifests" "$d/_layers" "$d/_uploads"
   echo "removed empty repository ${d#$r/}"
   while [ "$d" != "$r" ] && rmdir "$d" 2>/dev/null; do d=${d%/*}; done
 done`
 
-// emptyS3Repositories names the repositories, relative to prefix, that hold no tag and no manifest revision.
+// emptyS3Repositories names the repositories, relative to prefix, that hold no tag.
 func emptyS3Repositories(prefix string, keys []string) []string {
 	held := map[string]bool{}
 	for _, k := range keys {
@@ -63,8 +63,8 @@ func emptyS3Repositories(prefix string, keys []string) []string {
 		if _, seen := held[repo]; !seen {
 			held[repo] = false
 		}
-		// Tags and revisions are link files; a bare folder marker holds nothing.
-		if (strings.HasPrefix(under, "tags/") || strings.HasPrefix(under, "revisions/")) && strings.HasSuffix(under, "/link") {
+		// A tag is a link file; a bare folder marker holds nothing.
+		if strings.HasPrefix(under, "tags/") && strings.HasSuffix(under, "/link") {
 			held[repo] = true
 		}
 	}
