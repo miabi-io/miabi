@@ -261,8 +261,8 @@ watch(sourceKind, (kind) => {
   if (kind !== 'repository') form.value.git_repository = null
 })
 
-// Mirrors the worker's naming (ws_<id>/pl_<name>).
-const pipelineImageHint = computed(() => `ws_${currentWorkspaceId.value ?? 0}/pl_${form.value.name || 'name'}`)
+// The worker pushes to ws_<id>/pl_<name>; the registry serves the same repository under the workspace name.
+const pipelineImageHint = computed(() => `${ws.currentWorkspace?.name || `ws_${currentWorkspaceId.value ?? 0}`}/pl_${form.value.name || 'name'}`)
 
 function repoLabel(name?: string | null) {
   if (!name) return null

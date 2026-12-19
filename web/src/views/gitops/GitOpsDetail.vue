@@ -12,6 +12,7 @@ import '@vue-flow/core/dist/theme-default.css'
 import '@vue-flow/controls/dist/style.css'
 
 import { useWorkspaceStore } from '@/stores/workspace'
+import { useImageRef } from '@/composables/useImageRef'
 import { useNotificationStore } from '@/stores/notification'
 import { gitopsApi } from '@/api/gitops'
 import { eventsApi } from '@/api/events'
@@ -31,6 +32,7 @@ const route = useRoute()
 const { t } = useI18n()
 const router = useRouter()
 const ws = useWorkspaceStore()
+const imageRef = useImageRef()
 const notify = useNotificationStore()
 const { currentWorkspaceId } = storeToRefs(ws)
 
@@ -846,7 +848,7 @@ const policyFlags = computed(() => {
                   <span class="event-icon" :class="`sev-${e.severity}`"><span class="mdi" :class="eventIcon(e.type)"></span></span>
                   <div class="event-body">
                     <div class="event-row">
-                      <span class="event-msg">{{ e.message || e.type }}</span>
+                      <span class="event-msg">{{ imageRef(e.message) || e.type }}</span>
                       <span class="event-time">{{ relTime(e.created_at) }}</span>
                     </div>
                     <span class="event-type">{{ e.type }}</span>
