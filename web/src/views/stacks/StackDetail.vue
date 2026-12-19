@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { useWorkspaceStore } from '@/stores/workspace'
+import { useImageRef } from '@/composables/useImageRef'
 import { useNotificationStore } from '@/stores/notification'
 import { stackApi, type StackActionResult } from '@/api/stacks'
 import { appApi } from '@/api/apps'
@@ -17,6 +18,7 @@ import { copyLoaded } from '@/utils/clipboard'
 const route = useRoute()
 const router = useRouter()
 const ws = useWorkspaceStore()
+const imageRef = useImageRef()
 const { t } = useI18n()
 const notify = useNotificationStore()
 
@@ -562,7 +564,7 @@ const appName = (id: number) => allApps.value.find((a) => a.id === id)?.name ?? 
           <span class="event-icon" :class="`sev-${e.severity}`"><span class="mdi" :class="eventIcon(e.type)"></span></span>
           <div class="event-body">
             <div class="event-row">
-              <span class="event-msg">{{ e.message || e.type }}</span>
+              <span class="event-msg">{{ imageRef(e.message) || e.type }}</span>
               <span class="event-time">{{ relTime(e.created_at) }}</span>
             </div>
             <span class="event-type">{{ appName(e.application_id) }} · {{ e.type }}</span>

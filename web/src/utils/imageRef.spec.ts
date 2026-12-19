@@ -20,6 +20,11 @@ describe('displayImageRef', () => {
     expect(displayImageRef(`${host}/demo/web:1`, host, 16, 'demo')).toBe(`${host}/demo/web:1`)
   })
 
+  it('rewrites every ref inside event messages and log lines', () => {
+    expect(displayImageRef(`Deployed release v2 (${host}/ws_16/web:2)`, host, 16, 'demo')).toBe(`Deployed release v2 (${host}/demo/web:2)`)
+    expect(displayImageRef(`retag ${host}/ws_16/a:1 as ${host}/ws_16/a:v1`, host, 16, 'demo')).toBe(`retag ${host}/demo/a:1 as ${host}/demo/a:v1`)
+  })
+
   it('returns the ref untouched until the host and workspace are known', () => {
     expect(displayImageRef(`${host}/ws_16/web:1`, '', 16, 'demo')).toBe(`${host}/ws_16/web:1`)
     expect(displayImageRef(`${host}/ws_16/web:1`, host, null, '')).toBe(`${host}/ws_16/web:1`)

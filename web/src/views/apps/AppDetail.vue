@@ -299,6 +299,7 @@ function downloadLogs() {
 const deployments = ref<Deployment[]>([])
 const failedStart = ref<Deployment | null>(null)
 const logs = ref<string[]>([])
+const deployLogLines = computed(() => logs.value.map(imageRef))
 const streamingId = ref<number | null>(null)
 const deployStreaming = ref(false)
 const deployStatus = ref('')
@@ -2543,7 +2544,7 @@ async function detachDatabase(d: AppDatabase) {
             <span class="event-icon" :class="`sev-${e.severity}`"><span class="mdi" :class="eventIcon(e.type)"></span></span>
             <div class="event-body">
               <div class="event-row">
-                <span class="event-msg">{{ e.message || e.type }}</span>
+                <span class="event-msg">{{ imageRef(e.message) || e.type }}</span>
                 <span class="event-time">{{ relTime(e.created_at) }}</span>
               </div>
               <span class="event-type">{{ e.type }}</span>
@@ -2719,7 +2720,7 @@ async function detachDatabase(d: AppDatabase) {
             <span class="event-icon" :class="`sev-${e.severity}`"><span class="mdi" :class="eventIcon(e.type)"></span></span>
             <div class="event-body">
               <div class="event-row">
-                <span class="event-msg">{{ e.message || e.type }}</span>
+                <span class="event-msg">{{ imageRef(e.message) || e.type }}</span>
                 <span class="event-time">{{ relTime(e.created_at) }}</span>
               </div>
               <span class="event-type">{{ e.type }}</span>
@@ -2913,7 +2914,7 @@ async function detachDatabase(d: AppDatabase) {
         </div>
         <div v-else class="card-body">
           <LogViewer
-            :lines="logs"
+            :lines="deployLogLines"
             :streaming="deployStreaming"
             :status-label="deployStatus"
             :status-class="depStatusClass(deployStatus)"

@@ -3,6 +3,7 @@ import { ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useRouter } from 'vue-router'
 import { useWorkspaceStore } from '@/stores/workspace'
+import { useImageRef } from '@/composables/useImageRef'
 import { useNotificationStore } from '@/stores/notification'
 import { workspaceEventApi } from '@/api/resources'
 import { usePagination } from '@/composables/usePagination'
@@ -11,6 +12,7 @@ import type { RecentEvent } from '@/api/types'
 import { eventIcon, eventSubjectLabel, eventSubjectLink } from '@/utils/eventSubject'
 
 const ws = useWorkspaceStore()
+const imageRef = useImageRef()
 const notify = useNotificationStore()
 const router = useRouter()
 const { currentWorkspaceId } = storeToRefs(ws)
@@ -114,7 +116,7 @@ function when(ts: string): string {
                 <div class="evt">
                   <span class="evt-icon" :class="sevClass(e.severity)"><span class="mdi" :class="eventIcon(e.type)"></span></span>
                   <span class="cell-text">
-                    <span class="cell-title">{{ e.message || e.type }}</span>
+                    <span class="cell-title">{{ imageRef(e.message) || e.type }}</span>
                     <span class="cell-sub">{{ e.type }}</span>
                   </span>
                 </div>

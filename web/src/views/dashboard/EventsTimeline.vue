@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // The newest row is briefly highlighted to show the page is live rather than stale.
 import { useRouter } from 'vue-router'
+import { useImageRef } from '@/composables/useImageRef'
 import type { RecentEvent } from '@/api/types'
 import { relTime } from './format'
 import { eventIcon, eventSubjectLabel, eventSubjectLink } from '@/utils/eventSubject'
@@ -8,6 +9,7 @@ import { eventIcon, eventSubjectLabel, eventSubjectLink } from '@/utils/eventSub
 defineProps<{ events: RecentEvent[] | null; freshId: number | null }>()
 
 const router = useRouter()
+const imageRef = useImageRef()
 
 </script>
 
@@ -34,7 +36,7 @@ const router = useRouter()
         <span class="event-icon" :class="`sev-${e.severity}`"><span class="mdi" :class="eventIcon(e.type)"></span></span>
         <div class="event-body">
           <div class="event-row">
-            <span class="event-msg">{{ e.message || e.type }}</span>
+            <span class="event-msg">{{ imageRef(e.message) || e.type }}</span>
             <span class="event-time">{{ relTime(e.created_at) }}</span>
           </div>
           <span class="event-type">{{ eventSubjectLabel(e) }} · {{ e.type }}</span>
