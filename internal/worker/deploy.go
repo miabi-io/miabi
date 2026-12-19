@@ -418,7 +418,7 @@ func (h *DeployHandler) run(ctx context.Context, app *models.Application, dep *m
 	case dep.Image != "" && h.distributor != nil && h.distributor.IsBuildRef(dep.Image):
 		// Pulling from the internal registry is what lets a Git-built app deploy or roll back on another node.
 		image = dep.Image
-		if h.imagePresent(ctx, app, image) {
+		if h.imagePresent(ctx, app, image) && reuseDistributedImage(app, image) {
 			h.log(dep, "using distributed image "+image)
 		} else {
 			h.log(dep, "pulling distributed image "+image)

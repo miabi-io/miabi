@@ -4497,7 +4497,7 @@ async function detachDatabase(d: AppDatabase) {
                 <input v-model="deployTag" class="form-input" placeholder="latest" autofocus />
               </div>
               <i18n-t keypath="appDetail.deploy.deploysImage" tag="p" class="form-hint" style="margin-bottom: 16px">
-                <template #image><code>{{ app.image }}:{{ deployTag.trim() || 'latest' }}</code></template>
+                <template #image><code>{{ imageRef(app.image) }}:{{ deployTag.trim() || 'latest' }}</code></template>
               </i18n-t>
             </template>
             <div v-else-if="deploysViaPipeline" class="tpl-notice" style="margin-bottom: 16px">

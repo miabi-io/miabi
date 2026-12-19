@@ -23,6 +23,7 @@ import (
 	"testing"
 
 	"github.com/miabi-io/miabi/internal/docker"
+	"github.com/miabi-io/miabi/internal/models"
 )
 
 func cred(server string) *docker.RegistryAuth {
@@ -104,6 +105,28 @@ func TestRegistryHostOf(t *testing.T) {
 	} {
 		if got := registryHostOf(ref); got != want {
 			t.Errorf("registryHostOf(%q) = %q, want %q", ref, got, want)
+		}
+	}
+}
+
+// A tag pushed to the workspace registry can move, so redeploying it must pull unless the app opts out.
+func TestReuseDistributedImage(t *testing.T) {
+	const ref = "registry.example.com/ws_1/web:latest"
+	cases := []struct {
+		name   string
+		app    models.Application
+		ref    string
+		reused bool
+	}{
+		{"pushed tag, default policy", models.Application{SourceType: models.AppSourceImage, ImagePullPolicy: models.PullAlways}, ref, false},
+		{"pushed tag, if-not-present", models.Application{SourceType: models.AppSourceImage, ImagePullPolicy: models.PullIfNotPresent}, ref, true},
+		{"pushed tag, never", models.Application{SourceType: models.AppSourceImage, ImagePullPolicy: models.PullNever}, ref, true},
+		{"pinned digest", models.Application{SourceType: models.AppSourceImage, ImagePullPolicy: models.PullAlways}, "registry.example.com/ws_1/web@sha256:aaaa", true},
+		{"git build", models.Application{SourceType: models.AppSourceGit, ImagePullPolicy: models.PullAlways}, "registry.example.com/ws_1/web:42", true},
+	}
+	for _, c := range cases {
+		if got := reuseDistributedImage(&c.app, c.ref); got != c.reused {
+			t.Errorf("%s: reuse = %v, want %v", c.name, got, c.reused)
 		}
 	}
 }

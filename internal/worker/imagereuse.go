@@ -24,6 +24,7 @@ import (
 	"strings"
 
 	"github.com/miabi-io/miabi/internal/docker"
+	"github.com/miabi-io/miabi/internal/models"
 )
 
 // It names the pull policy because that is the knob the operator has to change.
@@ -80,4 +81,12 @@ func authServer(server string) string {
 		return dockerHub
 	}
 	return s + "/"
+}
+
+// Git builds get a fresh tag per deployment, but a pushed tag such as latest can move, so it follows the pull policy.
+func reuseDistributedImage(app *models.Application, ref string) bool {
+	if app.SourceType == models.AppSourceGit || strings.Contains(ref, "@") {
+		return true
+	}
+	return app.ImagePullPolicy == models.PullIfNotPresent || app.ImagePullPolicy == models.PullNever
 }
