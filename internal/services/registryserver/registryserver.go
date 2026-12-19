@@ -661,7 +661,7 @@ func discoverInternalNetwork(ctx context.Context, dc docker.Client) string {
 }
 
 // Distribution v3 (registry:3) moved the default config from /etc/docker/registry to /etc/distribution.
-const gcScript = `cfg=/etc/distribution/config.yml; [ -f "$cfg" ] || cfg=/etc/docker/registry/config.yml; exec registry garbage-collect "$cfg"`
+const gcScript = `cfg=/etc/distribution/config.yml; [ -f "$cfg" ] || cfg=/etc/docker/registry/config.yml; registry garbage-collect "$cfg" || exit $?`
 
 // GarbageCollect flips the registry read-only (pulls work, pushes pause) while collecting; needs deletes enabled.
 func (s *Service) GarbageCollect(ctx context.Context, dc docker.Client) error {
@@ -692,11 +692,15 @@ func (s *Service) GarbageCollect(ctx context.Context, dc docker.Client) error {
 	if err != nil {
 		return err
 	}
+	script := gcScript
+	if !st.UsesS3() {
+		script += "\n" + pruneEmptyReposScript
+	}
 	code, out, err := dc.RunOneShot(ctx, docker.RunSpec{
 		Name:       ContainerName + "-gc",
 		Image:      s.image(),
 		Entrypoint: []string{"/bin/sh", "-c"},
-		Cmd:        []string{gcScript},
+		Cmd:        []string{script},
 		Env:        env,
 		Mounts:     s.volumeMounts(st),
 		Labels:     map[string]string{docker.LabelRole: docker.RoleRegistryGC}, // transient: deliberately not protected
@@ -706,6 +710,11 @@ func (s *Service) GarbageCollect(ctx context.Context, dc docker.Client) error {
 	}
 	if code != 0 {
 		return fmt.Errorf("registry gc: collector exited %d: %s", code, out)
+	}
+	if st.UsesS3() {
+		if err := s.pruneEmptyS3Repositories(ctx, st); err != nil {
+			return fmt.Errorf("registry gc: remove empty repositories: %w", err)
+		}
 	}
 	logger.Info("registry garbage-collect complete")
 	return nil
