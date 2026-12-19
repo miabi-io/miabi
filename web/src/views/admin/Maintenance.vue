@@ -24,13 +24,13 @@ import Pagination from '@/components/Pagination.vue'
 const { t } = useI18n()
 const notify = useNotificationStore()
 const gate = useMaintenanceStore()
-const scheduling = useEntitlement('maintenance_scheduling')
+const scheduling = useEntitlement('pro_features')
 const scheduleLocked = computed(() => !scheduling.mutable.value)
 const scheduleNeedsEE = computed(() => scheduling.edition.value === 'community')
 const scheduleLockedHint = computed(() => {
-  if (scheduleNeedsEE.value) return 'Scheduling maintenance for later is an Enterprise feature. Starting it now is not.'
+  if (scheduleNeedsEE.value) return 'Scheduling maintenance for later needs a paid license (Professional and up). Starting it now does not.'
   if (!scheduling.has.value) return 'Your license does not include maintenance scheduling. Starting maintenance now is not affected.'
-  return 'Your license has expired: scheduled windows still run, but new ones cannot be scheduled.'
+  return 'Your license is read-only: scheduled windows still run, but new ones cannot be scheduled.'
 })
 
 const state = ref<MaintenanceState | null>(null)

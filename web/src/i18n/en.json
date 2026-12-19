@@ -109,7 +109,9 @@
     "license": {
       "expired": "Your license has expired. Enterprise features are now read-only.",
       "expiringSoon": "Your license expires soon. Renew to avoid interruption.",
-      "grace": "Your license has expired and is in its grace period — renew to avoid losing access to paid features."
+      "grace": "Your license has expired and is in its grace period — renew to avoid losing access to paid features.",
+      "overNodeAllowance": "This install runs more nodes than its license covers. Nothing is blocked; after 30 days over, Enterprise features become read-only.",
+      "nodeAllowanceReadOnly": "This install has been over its licensed node allowance for more than 30 days. Enterprise features are now read-only."
     },
     "releaseNotes": "Release notes →",
     "securityRelease": "Security release"

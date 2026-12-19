@@ -438,6 +438,12 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 	networkService.SetAllocator(subnetAllocator)
 	// In cluster mode workspace networks are swarm overlays; existing bridges convert when cluster networking is enabled.
 	networkService.SetCluster(clusterService)
+	// The licence installed through the API lives on this ee, so the allowance must be read from it.
+	clusterService.SetNodeCountHook(func(_ context.Context, count int) {
+		if _, err := enterprise.RecordNodeUsage(db, count, ee.Entitlements().NodeAllowance(), time.Now()); err != nil {
+			logger.Warn("failed to record the license node count", "error", err)
+		}
+	})
 	clusterService.SetNodeJoinedHook(func(ctx context.Context, _ uint, nodeName string, dc docker.Client) {
 		networkService.PruneStaleBridges(ctx, dc, nodeName)
 	})
@@ -1473,7 +1479,7 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 	maintenanceService.SetAudit(auditLogger)
 	maintenanceService.SetNotifier(alerting.NewAdminNotifier(userRepo, inboxRepo, bus))
 	maintenanceService.SetAnnouncer(maintenanceAnnouncer{svc: announcementService, ee: ee})
-	maintenanceService.SetSchedulingGate(func() error { return ee.RequireMutable(enterprise.FlagMaintenanceScheduling) })
+	maintenanceService.SetSchedulingGate(func() error { return ee.RequireMutable(enterprise.FlagProFeatures) })
 	maintenanceService.SetSyncReplayer(replayGitOpsSync(gitopsService.SyncByID))
 	var maintenanceInspector maintenance.QueueInspector
 	if redisClient != nil {

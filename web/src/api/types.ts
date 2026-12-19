@@ -3691,6 +3691,7 @@ export interface LicenseEntitlements {
   limits: Record<string, number>
   not_after?: string | null
   grace_ends?: string | null
+  degraded_reason?: 'node_allowance'
 }
 
 // UserEntitlements is the license subset any signed-in user can read: enough to gate EE features.
@@ -3707,15 +3708,25 @@ export interface LicensePlanUsage {
   limit: number // -1 = unlimited
 }
 
+// LicenseNodeAllowance is a soft allowance: going over warns, and 30 days over makes licensed features read-only.
+export interface LicenseNodeAllowance {
+  used: number
+  limit: number // -1 = the license sets no allowance
+  over_since?: string | null
+  read_only_from?: string | null
+}
+
 export interface LicenseView extends LicenseEntitlements {
   instance_install_id: string // THIS deployment's Install ID ("Your Install ID")
   plan_usage: LicensePlanUsage
+  node_allowance: LicenseNodeAllowance
   warnings: string[]
 }
 
 export interface LicenseHealth {
   edition: LicenseEdition
   state: LicenseState
+  node_allowance: LicenseNodeAllowance
   warnings: string[]
 }
 

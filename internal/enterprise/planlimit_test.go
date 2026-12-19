@@ -27,6 +27,10 @@ func TestPlanLimitResolution(t *testing.T) {
 			Entitlements{Edition: EditionEnterprise, Limits: map[string]int{LimitPlanLimit: 5}}, 5},
 		{"explicit unlimited on a license",
 			Entitlements{Edition: EditionEnterprise, Limits: map[string]int{LimitPlanLimit: -1}}, -1},
+		{"binding mismatch falls back to community",
+			Entitlements{Edition: EditionEnterprise, State: StateBindingMismatch, Limits: map[string]int{}}, CommunityPlanLimit},
+		{"console pending falls back to community",
+			Entitlements{Edition: EditionEnterprise, State: "valid", BindingError: BindingConsolePending, Limits: map[string]int{}}, CommunityPlanLimit},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

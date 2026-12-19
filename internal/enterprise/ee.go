@@ -61,8 +61,9 @@ const (
 	FlagSecurityPolicies             = "security_policies" // Security Center: scoped, audited platform security policies
 	FlagBilling                      = "billing"           // Billing API for an external billing platform
 	FlagLiveMigration                = "live_migration"    // move an app, its volumes and databases to another location
-	FlagEEFeatures                   = "ee_features"
-	FlagMaintenanceScheduling        = "maintenance_scheduling" // platform maintenance windows that start later
+	FlagEEFeatures                   = "ee_features"       // Enterprise-tier baseline; older tokens meant every paid tier, see withTierBaselines
+	FlagProFeatures                  = "pro_features"      // baseline of every paid tier
+	FlagBusinessFeatures             = "business_features" // baseline of the Business and Enterprise tiers
 )
 
 // LicenseSource is the operator-supplied license installed at boot when the database holds none.
@@ -111,8 +112,9 @@ var AllFlags = []FlagInfo{
 	{FlagSecurityPolicies, "Security Center: platform security policies with audit mode, scoped overrides and a decision log"},
 	{FlagBilling, "Billing API: an external billing platform drives plans, quotas and restrictions"},
 	{FlagLiveMigration, "live location migration: move an application with its volumes and databases to another location"},
-	{FlagEEFeatures, "baseline Enterprise features granted by every paid tier"},
-	{FlagMaintenanceScheduling, "scheduled platform maintenance: windows that start later, with advance notice"},
+	{FlagEEFeatures, "baseline features of the Enterprise tier"},
+	{FlagProFeatures, "baseline features of every paid tier"},
+	{FlagBusinessFeatures, "baseline features of the Business and Enterprise tiers"},
 }
 
 // AddOnFlags are in no tier preset; a license carries one only when granted explicitly.
@@ -133,9 +135,9 @@ func includedFlags() []string {
 }
 
 const (
-	TierProfessional = "professional" // freelancers & solo builders
-	TierBusiness     = "business"     // small businesses & teams
-	TierEnterprise   = "enterprise"   // enterprises: everything, unlimited
+	TierProfessional = "professional"
+	TierBusiness     = "business"
+	TierEnterprise   = "enterprise"
 )
 
 // Tier is a commercial plan preset: the flags it unlocks and the limits it sets.
@@ -146,36 +148,47 @@ type Tier struct {
 	Limits map[string]int
 }
 
+// Tiers mirrors the customer portal's pkg/tiers; keep both in lockstep.
 var Tiers = []Tier{
 	{
-		Name:  TierProfessional,
-		Desc:  "Freelancers & solo builders",
-		Flags: []string{FlagMultiSSO, FlagSSOHiddenProvider, FlagAuditLog, FlagRegistryS3, FlagRecoveryPoints, FlagEEFeatures},
+		Name: TierProfessional,
+		Desc: "Operators running Miabi for themselves and their clients",
+		Flags: []string{
+			FlagMultiSSO, FlagSSOHiddenProvider,
+			FlagAuditLog, FlagAuditExport, FlagPlatformBackup, FlagRecoveryPoints,
+			FlagRegistryS3, FlagPlatformRunners,
+			FlagAnalyticsExport, FlagSecurityProfile, FlagProFeatures,
+		},
 		Limits: map[string]int{
-			LimitPlanLimit: 5,
+			LimitPlanLimit:     5,
+			LimitNodeAllowance: 5,
 		},
 	},
 	{
 		Name: TierBusiness,
-		Desc: "Small businesses & teams",
+		Desc: "Teams that need directory sign-in, roles and per-plan controls",
 		Flags: []string{
-			FlagMultiSSO, FlagSSOHiddenProvider, FlagSSOSAML, FlagSSOLDAP, FlagSSOGroupMapping, FlagSCIM,
-			FlagCustomRoles, FlagResourcePolicies, FlagQuotaOverride, FlagPlacementPolicy, FlagDatabaseSizes, FlagUserWorkspaceLimit,
-			FlagUserWorkspaceMembershipLimit,
-			FlagAuditLog, FlagAuditExport, FlagPlatformBackup, FlagAnnouncements,
-			FlagPrivateRegistry, FlagRegistryS3, FlagPlatformRunners, FlagSecurityProfile,
-			FlagRecoveryPoints, FlagOrganizations, FlagLiveMigration, FlagEEFeatures, FlagMaintenanceScheduling,
+			FlagMultiSSO, FlagSSOHiddenProvider,
+			FlagAuditLog, FlagAuditExport, FlagPlatformBackup, FlagRecoveryPoints, FlagAnnouncements,
+			FlagRegistryS3, FlagPrivateRegistry, FlagPlatformRunners,
+			FlagLiveMigration, FlagAnalyticsExport, FlagSecurityProfile, FlagProFeatures,
+			FlagSSOSAML, FlagSSOLDAP, FlagSSOGroupMapping, FlagSCIM,
+			FlagCustomRoles, FlagResourcePolicies,
+			FlagDatabaseSizes, FlagQuotaOverride, FlagUserWorkspaceLimit, FlagUserWorkspaceMembershipLimit,
+			FlagPlacementPolicy, FlagSecurityPolicies, FlagBusinessFeatures,
 		},
 		Limits: map[string]int{
-			LimitPlanLimit: 15,
+			LimitPlanLimit:     15,
+			LimitNodeAllowance: 10,
 		},
 	},
 	{
 		Name:  TierEnterprise,
-		Desc:  "Enterprises: everything, unlimited",
+		Desc:  "Multi-tenancy, resilience and compliance, priced for your organization",
 		Flags: includedFlags(),
 		Limits: map[string]int{
-			LimitPlanLimit: -1,
+			LimitPlanLimit:     -1,
+			LimitNodeAllowance: -1,
 		},
 	},
 }
@@ -215,6 +228,9 @@ const LimitPlanLimit = "plan_limit"
 
 const LimitAnalyticsRetentionDays = "analytics_retention_days"
 
+// LimitNodeAllowance is a soft node count; never node_limit, which older tokens carry as a hard cap nobody priced.
+const LimitNodeAllowance = "node_allowance"
+
 const CommunityPlanLimit = 3
 
 // State is one of "valid" | "grace" | "degraded" | "none" (community).
@@ -234,9 +250,15 @@ type Entitlements struct {
 	Limits     map[string]int  `json:"limits"`
 	NotAfter   *time.Time      `json:"not_after,omitempty"`
 	GraceEnds  *time.Time      `json:"grace_ends,omitempty"`
+	// DegradedReason is set when the state is degraded for a reason other than expiry.
+	DegradedReason string     `json:"degraded_reason,omitempty"`
+	NodeUsage      *NodeUsage `json:"node_usage,omitempty"`
 }
 
 func (e Entitlements) PlanLimit() int {
+	if e.State == StateBindingMismatch || e.BindingError == BindingConsolePending {
+		return CommunityPlanLimit
+	}
 	if e.Limits != nil {
 		if v, ok := e.Limits[LimitPlanLimit]; ok {
 			return v
@@ -365,6 +387,7 @@ var (
 	ErrPlanLimitReached       = &gateError{code: "PLAN_LIMIT_REACHED", msg: "the plan-catalog limit for your edition has been reached; upgrade your license to add more plans", status: 402}
 	ErrLicenseBindingMismatch = &gateError{code: "LICENSE_BINDING_MISMATCH", msg: "this license is bound to a different deployment (Install ID or URL)", status: 402}
 	ErrLicenseConsolePending  = &gateError{code: "LICENSE_CONSOLE_PENDING", msg: "this license unlocks Enterprise features once this install is enrolled to its Miabi Console (Admin → Billing)", status: 402}
+	ErrNodeAllowanceExceeded  = &gateError{code: "NODE_ALLOWANCE_EXCEEDED", msg: "this install has been over its licensed node allowance for more than 30 days; licensed features are read-only until nodes are removed or drained, or a licence with more nodes is installed", status: 402}
 	ErrLicenseUnknownKey      = &gateError{code: "LICENSE_UNKNOWN_KEY", msg: "this license is signed by a key this version of Miabi does not trust; upgrade Miabi or download the license again", status: 402}
 )
 

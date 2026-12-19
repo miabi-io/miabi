@@ -72,7 +72,10 @@ type impl struct {
 	consoleMu    sync.Mutex
 	consoleRead  time.Time
 	consoleHost  string
-	unknownKID   string            // the stored license is signed by this key, which the build does not trust
+	unknownKID   string // the stored license is signed by this key, which the build does not trust
+	usageMu      sync.Mutex
+	usageRead    time.Time
+	usage        NodeUsage
 	saml         SAMLProvider      // nil until InitSSO + sso_saml entitled
 	scim         SCIMProvider      // nil until InitSSO
 	ldap         LDAPAuthenticator // nil until InitSSO
@@ -267,7 +270,41 @@ func (e *impl) snapshot() license.Snapshot {
 	if c == nil {
 		return license.Snapshot{State: license.StateNone, Edition: EditionCommunity}
 	}
-	return license.Evaluate(*c, time.Now())
+	return withTierBaselines(license.Evaluate(*c, time.Now()))
+}
+
+// withTierBaselines honours tokens issued while ee_features still meant every paid tier.
+func withTierBaselines(s license.Snapshot) license.Snapshot {
+	if !s.Flags[FlagEEFeatures] {
+		return s
+	}
+	s.Flags[FlagProFeatures] = true
+	switch strings.ToLower(strings.TrimSpace(s.Tier)) {
+	case TierProfessional:
+		delete(s.Flags, FlagEEFeatures)
+	case TierBusiness:
+		s.Flags[FlagBusinessFeatures] = true
+		delete(s.Flags, FlagEEFeatures)
+	default:
+		s.Flags[FlagBusinessFeatures] = true
+	}
+	return s
+}
+
+// nodeUsage is shared through settings because the leader records it and every replica enforces it.
+func (e *impl) nodeUsage() NodeUsage {
+	e.usageMu.Lock()
+	defer e.usageMu.Unlock()
+	if e.db == nil || time.Since(e.usageRead) < consoleTTL {
+		return e.usage
+	}
+	e.usage, e.usageRead = LoadNodeUsage(e.db), time.Now()
+	return e.usage
+}
+
+func (e *impl) overAllowance(s license.Snapshot) bool {
+	allowance, ok := s.Limits[LimitNodeAllowance]
+	return ok && e.nodeUsage().Locked(allowance, time.Now())
 }
 
 func (e *impl) mismatched() (bool, string) {
@@ -337,6 +374,14 @@ func (e *impl) Entitlements() Entitlements {
 		ent.SigningKey = unknownKID
 	}
 	ent.Console = s.Console
+	if s.State != license.StateNone {
+		u := e.nodeUsage()
+		ent.NodeUsage = &u
+		if (s.State == license.StateValid || s.State == license.StateGrace) && e.overAllowance(s) {
+			ent.State = string(license.StateDegraded)
+			ent.DegradedReason = DegradedNodeAllowance
+		}
+	}
 	if mm, reason := e.mismatched(); mm {
 		ent.State = StateBindingMismatch
 		ent.BindingError = reason
@@ -371,7 +416,7 @@ func (e *impl) Mutable(flag string) bool {
 		return false
 	}
 	s := e.snapshot()
-	return (s.State == license.StateValid || s.State == license.StateGrace) && s.Flags[flag]
+	return (s.State == license.StateValid || s.State == license.StateGrace) && s.Flags[flag] && !e.overAllowance(s)
 }
 
 func (e *impl) Require(flag string) error {
@@ -395,6 +440,9 @@ func (e *impl) RequireMutable(flag string) error {
 		return err
 	}
 	if !e.Mutable(flag) {
+		if s := e.snapshot(); (s.State == license.StateValid || s.State == license.StateGrace) && e.overAllowance(s) {
+			return ErrNodeAllowanceExceeded
+		}
 		return ErrLicenseExpired
 	}
 	return nil

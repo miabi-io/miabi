@@ -109,7 +109,9 @@
     "license": {
       "expired": "La tua licenza è scaduta. Le funzionalità Enterprise sono ora di sola lettura.",
       "expiringSoon": "La tua licenza scade a breve. Rinnovala per evitare interruzioni.",
-      "grace": "La tua licenza è scaduta ed è nel periodo di tolleranza: rinnovala per non perdere l’accesso alle funzionalità a pagamento."
+      "grace": "La tua licenza è scaduta ed è nel periodo di tolleranza: rinnovala per non perdere l’accesso alle funzionalità a pagamento.",
+      "overNodeAllowance": "Questa installazione esegue più nodi di quelli coperti dalla licenza. Nulla viene bloccato; dopo 30 giorni oltre il limite, le funzionalità Enterprise diventano di sola lettura.",
+      "nodeAllowanceReadOnly": "Questa installazione supera da più di 30 giorni i nodi coperti dalla licenza. Le funzionalità Enterprise sono ora di sola lettura."
     },
     "releaseNotes": "Note di rilascio →",
     "securityRelease": "Release di sicurezza"
