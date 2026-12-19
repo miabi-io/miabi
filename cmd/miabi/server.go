@@ -288,13 +288,7 @@ func runServer(cli *okapicli.CLI) {
 			alertEngine.SetCertLister(repositories.NewCertificateRepository(res.db))
 			alertEngine.SetVolumeLister(repositories.NewVolumeRepository(res.db))
 			alertEngine.SetSystemAdmins(repositories.NewUserRepository(res.db))
-			alertEngine.SetAppGone(func(id uint) bool {
-				var status []string
-				if err := res.db.Model(&models.Application{}).Where("id = ?", id).Pluck("status", &status).Error; err != nil {
-					return false
-				}
-				return len(status) == 0 || status[0] == string(models.AppStatusDeleting)
-			})
+			eventsSvc.SetAppGone(appGone(res.db))
 			eventsSvc.SetAlertSink(alertEngine)
 			// The runner manager is wired after InitRoutes returns it.
 			palerter := &platformAlerter{
@@ -726,4 +720,14 @@ func shutdownServer(res *serverResources) {
 		}
 	}
 	logger.Info("Miabi Server stopped")
+}
+
+func appGone(db *gorm.DB) func(id uint) bool {
+	return func(id uint) bool {
+		var status []string
+		if err := db.Model(&models.Application{}).Where("id = ?", id).Pluck("status", &status).Error; err != nil {
+			return false
+		}
+		return len(status) == 0 || status[0] == string(models.AppStatusDeleting)
+	}
 }

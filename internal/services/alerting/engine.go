@@ -93,13 +93,10 @@ type Engine struct {
 	runners      RunnerLister
 	sysWorkspace func() uint
 	sysAdmins    SystemAdminLister
-	appGone      func(id uint) bool
 	now          func() time.Time
 }
 
 func (e *Engine) SetSystemAdmins(admins SystemAdminLister) { e.sysAdmins = admins }
-
-func (e *Engine) SetAppGone(gone func(id uint) bool) { e.appGone = gone }
 
 func NewEngine(alerts AlertStore, inbox InboxStore, members MemberLister, namer AppNamer, bus Publisher, counter Counter) *Engine {
 	return &Engine{alerts: alerts, inbox: inbox, members: members, namer: namer, bus: bus, counter: counter, now: time.Now}
@@ -111,19 +108,11 @@ func (e *Engine) OnEvent(ev *models.AppEvent) {
 		return
 	}
 	ctx := context.Background()
-	// A deploy still in flight when its app was deleted fails afterwards and would reopen an alert nothing can close.
-	gone := e.subjectGone(ev)
 	for _, in := range evaluate(ev, e.subjectName(ev)) {
 		switch in.kind {
 		case fire:
-			if gone {
-				continue
-			}
 			e.doFire(ctx, ev.WorkspaceID, in)
 		case countFire:
-			if gone {
-				continue
-			}
 			n, err := e.counter.Incr(ctx, in.dedupKey, in.window)
 			if err != nil {
 				logger.Warn("alerting: counter incr failed", "key", in.dedupKey, "error", err)
@@ -164,11 +153,6 @@ func (e *Engine) doCloseSubject(ctx context.Context, workspaceID uint, subjectRe
 			e.push(uid)
 		}
 	}
-}
-
-func (e *Engine) subjectGone(ev *models.AppEvent) bool {
-	subject, id := ev.Subject()
-	return subject != models.SubjectDatabase && id != 0 && e.appGone != nil && e.appGone(id)
 }
 
 func (e *Engine) subjectName(ev *models.AppEvent) string {

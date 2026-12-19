@@ -117,6 +117,7 @@ func runWorker() error {
 	eventRepo := repositories.NewAppEventRepository(db)
 	dbRepo := repositories.NewDatabaseRepository(db)
 	eventsSvc := events.NewService(eventRepo, eventbus.New())
+	eventsSvc.SetAppGone(appGone(db))
 	// Record events fan out to workspace webhooks and channels via background tasks.
 	eventsSvc.SetNotifier(notify.NewDispatcher(producer))
 	webhookRepo := repositories.NewWebhookRepository(db)
