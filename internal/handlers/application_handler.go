@@ -590,7 +590,8 @@ type AppListItem struct {
 }
 
 type ListAppsRequest struct {
-	Live bool `query:"live" description:"Attach each app's observed state (status, ready/desired, restarts, uptime) as live"`
+	Live bool   `query:"live" description:"Attach each app's observed state (status, ready/desired, restarts, uptime) as live"`
+	Sort string `query:"sort" enum:"name,-name,status,-status,last_deployed_at,-last_deployed_at,created_at,-created_at,node,-node" description:"Order by this field, - prefixed for descending; absent keeps newest first"`
 }
 
 func (h *ApplicationHandler) List(c *okapi.Context, req *ListAppsRequest) error {
@@ -598,14 +599,20 @@ func (h *ApplicationHandler) List(c *okapi.Context, req *ListAppsRequest) error 
 	if err != nil {
 		return c.AbortInternalServerError("failed to list applications", err)
 	}
-	if !req.Live {
-		return ok(c, apps)
+	var sums map[uint]application.LiveSummary
+	if req.Live {
+		sums = h.svc.LiveSummaries(c.Request().Context(), apps)
 	}
-	sums := h.svc.LiveSummaries(c.Request().Context(), apps)
 	items := make([]AppListItem, len(apps))
 	for i := range apps {
-		sum := sums[apps[i].ID]
-		items[i] = AppListItem{Application: apps[i], Live: &sum}
+		items[i] = AppListItem{Application: apps[i]}
+		if req.Live {
+			sum := sums[apps[i].ID]
+			items[i].Live = &sum
+		}
+	}
+	if !sortList(c, items, req.Sort, appSortFields) {
+		return nil
 	}
 	return ok(c, items)
 }

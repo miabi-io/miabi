@@ -142,6 +142,7 @@ func Run(db *gorm.DB) error {
 		&models.GPUDevice{},
 		&models.User{},
 		&models.UserSetting{},
+		&models.UserPin{},
 		&models.BrandAsset{},
 		&models.Session{},
 		&models.APIKey{},

@@ -1003,7 +1003,8 @@
   "apps": {
     "browseMarketplace": "浏览应用市场",
     "col": {
-      "source": "源"
+      "source": "源",
+      "lastDeployed": "最近部署"
     },
     "created": "已创建应用——请设置其环境，然后部署",
     "deployFirst": "部署您的第一个应用",
@@ -1091,7 +1092,22 @@
     "noMatch": "没有与“{search}”匹配的应用。",
     "serviceHint": "以 Swarm 服务方式在工作区 overlay 网络上运行，副本数为 {n}。 | 以 Swarm 服务方式在工作区 overlay 网络上运行，副本数为 {n}。",
     "creating": "创建中…",
-    "createApplication": "创建应用"
+    "createApplication": "创建应用",
+    "neverDeployed": "从未",
+    "group": {
+      "label": "分组方式",
+      "none": "不分组",
+      "stack": "Stack",
+      "statusOption": "状态",
+      "noStack": "无 Stack",
+      "unknownStack": "Stack #{id}",
+      "status": {
+        "failing": "需要处理",
+        "busy": "进行中",
+        "stopped": "已停止",
+        "running": "运行中"
+      }
+    }
   },
   "buildOptions": {
     "sourcePath": "源路径",
@@ -6262,5 +6278,20 @@
       "expected": "预计恢复时间：{time}",
       "checkAgain": "再次检查"
     }
+  },
+  "pins": {
+    "pin": "置顶 {name}",
+    "unpin": "取消置顶 {name}",
+    "pinTitle": "置顶到你的列表",
+    "unpinTitle": "已为你置顶 · 点击取消",
+    "failed": "无法更新置顶",
+    "dashboardTitle": "已置顶",
+    "kind": {
+      "application": "应用",
+      "database": "数据库",
+      "volume": "卷",
+      "stack": "Stack"
+    },
+    "limitTitle": "每个工作区最多可置顶 {max} 个资源；请先取消置顶一个。"
   }
 }

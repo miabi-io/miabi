@@ -109,6 +109,7 @@ type ListJobsRequest struct {
 	Status       string `query:"status" enum:"pending,running,succeeded,failed,canceled,skipped"`
 	Source       string `query:"source" enum:"manual,api,scheduled,gitops,apply,release,beforeRelease"`
 	DeploymentID uint   `query:"deployment_id" description:"The pre-release runs that gated this deployment; the other filters are ignored"`
+	Sort         string `query:"sort" enum:"name,-name,status,-status,started_at,-started_at,finished_at,-finished_at,created_at,-created_at" description:"Order by this field, - prefixed for descending; absent keeps newest first"`
 }
 
 type AppFilterRequest struct {
@@ -128,6 +129,9 @@ func (h *JobHandler) List(c *okapi.Context, req *ListJobsRequest) error {
 	}, 200)
 	if err != nil {
 		return c.AbortInternalServerError("failed to list jobs", err)
+	}
+	if !sortList(c, jobs, req.Sort, jobSortFields) {
+		return nil
 	}
 	return ok(c, jobs)
 }

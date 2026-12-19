@@ -1288,7 +1288,28 @@ func (s *Service) List(workspaceID uint) ([]models.Application, error) {
 		s.annotateServer(&apps[i])
 	}
 	s.annotateReplicas(apps)
+	s.annotateLastDeployed(apps)
 	return apps, nil
+}
+
+func (s *Service) annotateLastDeployed(apps []models.Application) {
+	if s.deployments == nil || len(apps) == 0 {
+		return
+	}
+	ids := make([]uint, len(apps))
+	for i := range apps {
+		ids[i] = apps[i].ID
+	}
+	at, err := s.deployments.LastSucceededAt(ids)
+	if err != nil {
+		logger.Warn("failed to read last deploy times", "error", err)
+		return
+	}
+	for i := range apps {
+		if t, ok := at[apps[i].ID]; ok {
+			apps[i].LastDeployedAt = &t
+		}
+	}
 }
 
 // A slow manager costs the list its replica counts rather than its response.

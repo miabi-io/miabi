@@ -53,7 +53,7 @@ func seedMembers(t *testing.T, members map[uint]models.WorkspaceRole) *Service {
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
-	if err := db.AutoMigrate(&wsRow{}, &memberRankRow{}, &userRow{}); err != nil {
+	if err := db.AutoMigrate(&wsRow{}, &memberRankRow{}, &userRow{}, &models.UserPin{}); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
 	db.Create(&wsRow{ID: 1})

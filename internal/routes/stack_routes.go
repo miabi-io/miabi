@@ -43,8 +43,9 @@ func (r *Router) stackRoutes() []okapi.RouteDefinition {
 			Path:        base,
 			Group:       g,
 			Middlewares: scoped(models.WorkspaceRoleViewer),
-			Handler:     r.h.stack.List,
+			Handler:     okapi.H(r.h.stack.List),
 			Summary:     "List stacks",
+			Request:     &handlers.ListStacksRequest{},
 			Response:    &dto.Response[[]handlers.StackListItem]{},
 		},
 		{

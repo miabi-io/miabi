@@ -8,6 +8,11 @@ import { useNotificationStore } from '@/stores/notification'
 import { stackApi } from '@/api/stacks'
 import type { Stack } from '@/api/types'
 import AppModal from '@/components/AppModal.vue'
+import SortHeader from '@/components/SortHeader.vue'
+import PinButton from '@/components/PinButton.vue'
+import { useListSort } from '@/composables/useListSort'
+import { usePinStore } from '@/stores/pins'
+import { timeValue } from '@/utils/listSort'
 import LocationPicker from '@/components/LocationPicker.vue'
 
 const ws = useWorkspaceStore()
@@ -28,6 +33,29 @@ const filtered = computed(() => {
     (s.description || '').toLowerCase().includes(q) ||
     (s.docker_name || '').toLowerCase().includes(q),
   )
+})
+const pins = usePinStore()
+watch(currentWorkspaceId, (id) => { void pins.load(id) }, { immediate: true })
+function stackRank(s: Stack): number {
+  const c = s.status
+  if (!c) return 2
+  if (c.failed > 0) return 0
+  if (c.other > 0) return 1
+  return c.running === 0 ? 2 : 3
+}
+const sorter = useListSort(filtered, {
+  list: 'stacks',
+  defaultSort: 'name',
+  descFirst: ['apps', 'created_at'],
+  columns: {
+    name: (s) => s.display_name || s.name,
+    docker_name: (s) => s.docker_name,
+    apps: (s) => s.app_count ?? 0,
+    status: (s) => stackRank(s),
+    created_at: (s) => timeValue(s.created_at),
+  },
+  pinned: (s) => pins.isPinned('stack', s.id),
+  tiebreak: (s) => s.name,
 })
 const loading = ref(false)
 const showCreate = ref(false)
@@ -167,12 +195,18 @@ async function runImport() {
 
         <div v-else class="table-wrapper">
         <table>
-          <thead><tr><th>{{ $t('stacks.stack') }}</th><th>{{ $t('db.dockerName') }}</th><th>{{ $t('stacks.apps') }}</th><th>{{ $t('dashboard.col.status') }}</th></tr></thead>
+          <thead><tr>
+            <SortHeader :sorter="sorter" column="name" :label="$t('stacks.stack')" />
+            <SortHeader :sorter="sorter" column="docker_name" :label="$t('db.dockerName')" />
+            <SortHeader :sorter="sorter" column="apps" :label="$t('stacks.apps')" />
+            <SortHeader :sorter="sorter" column="status" :label="$t('dashboard.col.status')" />
+          </tr></thead>
           <tbody>
-            <tr v-for="s in filtered" :key="s.id" class="row-clickable" :title="s.description"
+            <tr v-for="s in sorter.sorted.value" :key="s.id" class="row-clickable" :title="s.description"
               @click="router.push(`/stacks/${s.id}`)">
               <td>
                 <div class="cell-id">
+                  <PinButton kind="stack" :id="s.id" :name="s.display_name || s.name" />
                   <span class="avatar avatar-sm"><span class="mdi mdi-layers-outline" style="font-size: 14px"></span></span>
                   <span class="cell-text">
                     <span class="cell-title">{{ s.display_name || s.name }}</span>

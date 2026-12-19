@@ -1003,7 +1003,8 @@
   "apps": {
     "browseMarketplace": "Browse the Marketplace",
     "col": {
-      "source": "Source"
+      "source": "Source",
+      "lastDeployed": "Last deployed"
     },
     "created": "Application created — set its environment, then deploy it",
     "deployFirst": "Deploy your first application",
@@ -1091,7 +1092,22 @@
     "noMatch": "No applications match “{search}”.",
     "serviceHint": "Runs as a Swarm service on the workspace overlay network with {n} replica. | Runs as a Swarm service on the workspace overlay network with {n} replicas.",
     "creating": "Creating…",
-    "createApplication": "Create application"
+    "createApplication": "Create application",
+    "neverDeployed": "Never",
+    "group": {
+      "label": "Group by",
+      "none": "None",
+      "stack": "Stack",
+      "statusOption": "Status",
+      "noStack": "No stack",
+      "unknownStack": "Stack #{id}",
+      "status": {
+        "failing": "Needs attention",
+        "busy": "In progress",
+        "stopped": "Stopped",
+        "running": "Running"
+      }
+    }
   },
   "buildOptions": {
     "sourcePath": "Source path",
@@ -6262,5 +6278,20 @@
       "expected": "Expected back {time}",
       "checkAgain": "Check again"
     }
+  },
+  "pins": {
+    "pin": "Pin {name}",
+    "unpin": "Unpin {name}",
+    "pinTitle": "Pin to the top of your lists",
+    "unpinTitle": "Pinned for you · click to unpin",
+    "failed": "Could not update the pin",
+    "dashboardTitle": "Pinned",
+    "kind": {
+      "application": "Application",
+      "database": "Database",
+      "volume": "Volume",
+      "stack": "Stack"
+    },
+    "limitTitle": "You can pin up to {max} resources in a workspace; unpin one first."
   }
 }

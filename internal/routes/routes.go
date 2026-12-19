@@ -190,6 +190,7 @@ type routerHandlers struct {
 	app             *handlers.ApplicationHandler
 	network         *handlers.NetworkHandler
 	stack           *handlers.StackHandler
+	pin             *handlers.PinHandler
 	route           *handlers.RouteHandler
 	domain          *handlers.DomainHandler
 	dnsProvider     *handlers.DNSProviderHandler
@@ -1544,6 +1545,7 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 			app:             handlers.NewApplicationHandler(appService, bus, auditLogger, ee),
 			network:         handlers.NewNetworkHandler(networkService, auditLogger),
 			stack:           handlers.NewStackHandler(stackService, auditLogger),
+			pin:             handlers.NewPinHandler(repositories.NewUserPinRepository(db)),
 			route:           handlers.NewRouteHandler(routeService, auditLogger).WithStats(repositories.NewAnalyticsRepository(db), cfg.AnalyticsEnabled),
 			domain:          handlers.NewDomainHandler(domainService, routeRepo, auditLogger),
 			dnsProvider:     handlers.NewDNSProviderHandler(dnsProviderService, auditLogger),
@@ -1964,6 +1966,7 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 	r.register(r.certificateRoutes()...)
 	r.register(r.networkRoutes()...)
 	r.register(r.stackRoutes()...)
+	r.register(r.pinRoutes()...)
 	r.register(r.routeRoutes()...)
 	r.register(r.domainRoutes()...)
 	r.register(r.dnsProviderRoutes()...)

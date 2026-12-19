@@ -24,6 +24,7 @@ import (
 	"strconv"
 
 	"github.com/jkaninda/okapi"
+	"github.com/miabi-io/miabi/internal/listsort"
 	"github.com/miabi-io/miabi/internal/middlewares"
 	"github.com/miabi-io/miabi/internal/services/audit"
 	"github.com/miabi-io/miabi/internal/services/secret"
@@ -64,11 +65,16 @@ type SecretListRequest struct {
 	Managed string `query:"managed" description:"true for platform-managed secrets only, false for user secrets only; absent or any other value means no filter"`
 	Page    int    `query:"page" default:"0" description:"Zero-based page index"`
 	Size    int    `query:"size" default:"20" description:"Page size; values outside 1-100 fall back to 20"`
+	Sort    string `query:"sort" enum:"name,-name,created_at,-created_at,updated_at,-updated_at" description:"Order by this field, - prefixed for descending; absent keeps name order"`
 }
 
 func (h *SecretHandler) List(c *okapi.Context, req *SecretListRequest) error {
 	page, size, offset := normalizePageParams(req.Page, req.Size)
-	secrets, total, err := h.svc.ListPaged(middlewares.WorkspaceID(c), req.Search, managedFilter(req.Managed), size, offset)
+	field, desc, err := listsort.Check(req.Sort, secretSortColumns)
+	if err != nil {
+		return c.AbortBadRequest(err.Error())
+	}
+	secrets, total, err := h.svc.ListPaged(middlewares.WorkspaceID(c), req.Search, managedFilter(req.Managed), field, desc, size, offset)
 	if err != nil {
 		return c.AbortInternalServerError("failed to list secrets", err)
 	}

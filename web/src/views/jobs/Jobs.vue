@@ -13,6 +13,9 @@ import type { Job, CronJob, JobDefinition, JobEnvVar, Application, Registry } fr
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import AppModal from '@/components/AppModal.vue'
 import JobEnvEditor from '@/components/JobEnvEditor.vue'
+import SortHeader from '@/components/SortHeader.vue'
+import { useListSort } from '@/composables/useListSort'
+import { statusRank, timeValue } from '@/utils/listSort'
 
 const ws = useWorkspaceStore()
 const imageRef = useImageRef()
@@ -40,6 +43,20 @@ function matchesText(...parts: (string | undefined)[]) {
 }
 function matchesApp(appId: number) { return !filter.value.app || appId === filter.value.app }
 const shownJobs = computed(() => jobs.value.filter((j) => matchesText(j.name, cmd(j.command), j.app_name)))
+const runSorter = useListSort(shownJobs, {
+  list: 'jobs',
+  defaultSort: 'started_at',
+  defaultDesc: true,
+  descFirst: ['started_at'],
+  columns: {
+    app: (j) => j.app_name || j.name,
+    source: (j) => j.source,
+    status: (j) => statusRank(j.status),
+    exit: (j) => j.exit_code,
+    started_at: (j) => timeValue(j.started_at || j.created_at),
+  },
+  tiebreak: (j) => String(j.id).padStart(12, '0'),
+})
 const shownCron = computed(() => cronJobs.value.filter((c) => matchesApp(c.application_id) && matchesText(c.name, c.display_name, cmd(c.command), c.app_name)))
 const shownDefs = computed(() => definitions.value.filter((d) => matchesApp(d.application_id) && matchesText(d.name, cmd(d.command), d.app_name)))
 function resolveAppQuery() {
@@ -371,9 +388,17 @@ const noApps = computed(() => apps.value.length === 0)
       </div>
       <div v-else class="table-wrapper">
         <table>
-          <thead><tr><th>{{ $t('jobs.app') }}</th><th>{{ $t('jobs.command') }}</th><th>{{ $t('jobs.filter.source') }}</th><th>{{ $t('dashboard.col.status') }}</th><th>{{ $t('jobs.exit') }}</th><th>{{ $t('jobs.started') }}</th><th></th></tr></thead>
+          <thead><tr>
+            <SortHeader :sorter="runSorter" column="app" :label="$t('jobs.app')" />
+            <th>{{ $t('jobs.command') }}</th>
+            <SortHeader :sorter="runSorter" column="source" :label="$t('jobs.filter.source')" />
+            <SortHeader :sorter="runSorter" column="status" :label="$t('dashboard.col.status')" />
+            <SortHeader :sorter="runSorter" column="exit" :label="$t('jobs.exit')" />
+            <SortHeader :sorter="runSorter" column="started_at" :label="$t('jobs.started')" />
+            <th></th>
+          </tr></thead>
           <tbody>
-            <tr v-for="j in shownJobs" :key="j.id">
+            <tr v-for="j in runSorter.sorted.value" :key="j.id">
               <td class="cell-sub">{{ j.app_name || appName(j.application_id) }}<div v-if="j.node" class="cell-sub"><span class="mdi mdi-server-network"></span> {{ j.node }}</div></td>
               <td>
                 <span class="cell-title" style="font-family: monospace">{{ j.name || cmd(j.command) }}</span>

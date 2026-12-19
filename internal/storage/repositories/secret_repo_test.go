@@ -56,7 +56,7 @@ func newSecretDB(t *testing.T, rows []secretRow) *SecretRepository {
 
 func names(t *testing.T, repo *SecretRepository, search string, managed *bool) ([]string, int64) {
 	t.Helper()
-	got, total, err := repo.ListByWorkspacePaged(1, search, managed, 50, 0)
+	got, total, err := repo.ListByWorkspacePaged(1, search, managed, "", false, 50, 0)
 	if err != nil {
 		t.Fatalf("list: %v", err)
 	}

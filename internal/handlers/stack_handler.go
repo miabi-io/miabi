@@ -118,7 +118,11 @@ func (h *StackHandler) Create(c *okapi.Context, req *CreateStackRequest) error {
 	return created(c, st)
 }
 
-func (h *StackHandler) List(c *okapi.Context) error {
+type ListStacksRequest struct {
+	Sort string `query:"sort" enum:"name,-name,apps,-apps,status,-status,created_at,-created_at" description:"Order by this field, - prefixed for descending; absent keeps newest first"`
+}
+
+func (h *StackHandler) List(c *okapi.Context, req *ListStacksRequest) error {
 	wsID := middlewares.WorkspaceID(c)
 	stacks, err := h.svc.List(wsID)
 	if err != nil {
@@ -129,6 +133,9 @@ func (h *StackHandler) List(c *okapi.Context) error {
 		count, _ := h.svc.AppCount(stacks[i].ID)
 		status, _ := h.svc.AggregateStatus(stacks[i].ID)
 		items = append(items, StackListItem{Stack: stacks[i], AppCount: count, Status: status})
+	}
+	if !sortList(c, items, req.Sort, stackSortFields) {
+		return nil
 	}
 	return ok(c, items)
 }

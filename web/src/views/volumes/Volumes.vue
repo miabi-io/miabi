@@ -11,6 +11,11 @@ import type { Volume, WorkspaceUsage, WorkspaceStorage, StorageClassOption } fro
 import { fmtSize } from '@/utils/format'
 import { relativeTime } from '@/utils/time'
 import AppModal from '@/components/AppModal.vue'
+import SortHeader from '@/components/SortHeader.vue'
+import PinButton from '@/components/PinButton.vue'
+import { useListSort } from '@/composables/useListSort'
+import { usePinStore } from '@/stores/pins'
+import { timeValue } from '@/utils/listSort'
 
 const ws = useWorkspaceStore()
 const { t } = useI18n()
@@ -28,6 +33,21 @@ const filteredVolumes = computed(() => {
     [v.display_name, v.name, v.docker_name, v.server_name, v.driver, v.storage_class]
       .some((f) => (f || '').toLowerCase().includes(q)),
   )
+})
+const pins = usePinStore()
+const sorter = useListSort(filteredVolumes, {
+  list: 'volumes',
+  defaultSort: 'name',
+  descFirst: ['size', 'created_at'],
+  columns: {
+    name: (v) => v.display_name || v.name,
+    size: (v) => v.used_bytes ?? v.size_bytes,
+    node: (v) => v.server_name,
+    storage: (v) => v.storage_class,
+    created_at: (v) => timeValue(v.created_at),
+  },
+  pinned: (v) => pins.isPinned('volume', v.id),
+  tiebreak: (v) => v.name,
 })
 const usage = ref<WorkspaceUsage | null>(null)
 const storage = ref<WorkspaceStorage | null>(null)
@@ -79,6 +99,7 @@ const storagePct = computed(() => {
   return Math.min(100, Math.round((s.used_bytes / (s.limit_mb * 1024 * 1024)) * 100))
 })
 watch(currentWorkspaceId, load, { immediate: true })
+watch(currentWorkspaceId, (id) => { void pins.load(id) }, { immediate: true })
 
 function openCreate() {
   name.value = ''
@@ -206,11 +227,18 @@ function fmtDate(s?: string) {
         </div>
         <div v-else class="table-wrapper">
         <table>
-          <thead><tr><th>{{ $t('volumes.volume') }}</th><th>{{ $t('volumes.usage') }}</th><th>{{ $t('volumes.node') }}</th><th>{{ $t('volumes.storage') }}</th><th>{{ $t('dashboard.col.created') }}</th></tr></thead>
+          <thead><tr>
+            <SortHeader :sorter="sorter" column="name" :label="$t('volumes.volume')" />
+            <SortHeader :sorter="sorter" column="size" :label="$t('volumes.usage')" />
+            <SortHeader :sorter="sorter" column="node" :label="$t('volumes.node')" />
+            <SortHeader :sorter="sorter" column="storage" :label="$t('volumes.storage')" />
+            <SortHeader :sorter="sorter" column="created_at" :label="$t('dashboard.col.created')" />
+          </tr></thead>
           <tbody>
-            <tr v-for="v in filteredVolumes" :key="v.id" class="row-clickable" @click="router.push(`/volumes/${v.id}`)">
+            <tr v-for="v in sorter.sorted.value" :key="v.id" class="row-clickable" @click="router.push(`/volumes/${v.id}`)">
               <td>
                 <div class="cell-id">
+                  <PinButton kind="volume" :id="v.id" :name="v.display_name || v.name" />
                   <span class="avatar avatar-sm"><span class="mdi mdi-harddisk" style="font-size: 14px"></span></span>
                   <span class="cell-text">
                     <span class="cell-title">{{ v.display_name || v.name }}<span

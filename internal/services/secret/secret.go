@@ -88,8 +88,8 @@ func (s *Service) List(workspaceID uint) ([]models.Secret, error) {
 	return s.repo.ListByWorkspace(workspaceID)
 }
 
-func (s *Service) ListPaged(workspaceID uint, search string, managed *bool, limit, offset int) ([]models.Secret, int64, error) {
-	return s.repo.ListByWorkspacePaged(workspaceID, search, managed, limit, offset)
+func (s *Service) ListPaged(workspaceID uint, search string, managed *bool, sortField string, desc bool, limit, offset int) ([]models.Secret, int64, error) {
+	return s.repo.ListByWorkspacePaged(workspaceID, search, managed, sortField, desc, limit, offset)
 }
 
 func (s *Service) Get(workspaceID, id uint) (*models.Secret, error) {

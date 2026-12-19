@@ -1003,7 +1003,8 @@
   "apps": {
     "browseMarketplace": "Esplora il marketplace",
     "col": {
-      "source": "Origine"
+      "source": "Origine",
+      "lastDeployed": "Ultimo deploy"
     },
     "created": "Applicazione creata: imposta l’ambiente, poi distribuiscila",
     "deployFirst": "Distribuisci la tua prima applicazione",
@@ -1091,7 +1092,22 @@
     "noMatch": "Nessuna applicazione corrisponde a «{search}».",
     "serviceHint": "Eseguita come servizio Swarm sulla rete overlay dello spazio di lavoro con {n} replica. | Eseguita come servizio Swarm sulla rete overlay dello spazio di lavoro con {n} repliche.",
     "creating": "Creazione…",
-    "createApplication": "Crea applicazione"
+    "createApplication": "Crea applicazione",
+    "neverDeployed": "Mai",
+    "group": {
+      "label": "Raggruppa per",
+      "none": "Nessuno",
+      "stack": "Stack",
+      "statusOption": "Stato",
+      "noStack": "Senza stack",
+      "unknownStack": "Stack n. {id}",
+      "status": {
+        "failing": "Richiede attenzione",
+        "busy": "In corso",
+        "stopped": "Ferme",
+        "running": "In esecuzione"
+      }
+    }
   },
   "buildOptions": {
     "sourcePath": "Percorso sorgente",
@@ -6262,5 +6278,20 @@
       "expected": "Ritorno previsto: {time}",
       "checkAgain": "Controlla di nuovo"
     }
+  },
+  "pins": {
+    "pin": "Fissa {name}",
+    "unpin": "Sblocca {name}",
+    "pinTitle": "Fissa in cima ai tuoi elenchi",
+    "unpinTitle": "Fissato per te · clic per sbloccare",
+    "failed": "Impossibile aggiornare il fissaggio",
+    "dashboardTitle": "Fissati",
+    "kind": {
+      "application": "Applicazione",
+      "database": "Database",
+      "volume": "Volume",
+      "stack": "Stack"
+    },
+    "limitTitle": "Puoi fissare fino a {max} risorse per workspace; sbloccane prima una."
   }
 }

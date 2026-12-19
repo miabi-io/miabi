@@ -10,6 +10,8 @@ import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import { copyText } from '@/utils/clipboard'
 import type { Domain, DomainTLSMode, DNSProvider } from '@/api/types'
 import AppModal from '@/components/AppModal.vue'
+import SortHeader from '@/components/SortHeader.vue'
+import { useListSort } from '@/composables/useListSort'
 
 const ws = useWorkspaceStore()
 const { t } = useI18n()
@@ -17,6 +19,16 @@ const notify = useNotificationStore()
 const { currentWorkspaceId } = storeToRefs(ws)
 
 const items = ref<Domain[]>([])
+const sorter = useListSort(items, {
+  list: 'domains',
+  defaultSort: 'name',
+  columns: {
+    name: (d) => d.name,
+    tls: (d) => d.tls_mode,
+    verified: (d) => (d.banned_at ? 0 : d.verified ? 2 : 1),
+  },
+  tiebreak: (d) => d.name,
+})
 const dnsProviders = ref<DNSProvider[]>([])
 const loading = ref(false)
 const verifying = ref<number | null>(null)
@@ -191,9 +203,15 @@ const tlsModes: { value: DomainTLSMode; label: string }[] = [
       </div>
       <div v-else class="table-wrapper">
         <table>
-          <thead><tr><th>{{ $t('domains.col.domain') }}</th><th>TLS</th><th>{{ $t('domains.col.dns') }}</th><th>{{ $t('dashboard.col.status') }}</th><th></th></tr></thead>
+          <thead><tr>
+            <SortHeader :sorter="sorter" column="name" :label="$t('domains.col.domain')" />
+            <SortHeader :sorter="sorter" column="tls" label="TLS" />
+            <th>{{ $t('domains.col.dns') }}</th>
+            <SortHeader :sorter="sorter" column="verified" :label="$t('dashboard.col.status')" />
+            <th></th>
+          </tr></thead>
           <tbody>
-            <tr v-for="d in items" :key="d.id">
+            <tr v-for="d in sorter.sorted.value" :key="d.id">
               <td>
                 <div class="cell-id">
                   <span class="avatar avatar-sm"><span class="mdi mdi-web" style="font-size: 14px"></span></span>

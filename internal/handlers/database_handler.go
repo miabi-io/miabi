@@ -182,10 +182,17 @@ func (h *DatabaseHandler) Engines(c *okapi.Context) error {
 	return ok(c, h.svc.EngineDefaults())
 }
 
-func (h *DatabaseHandler) List(c *okapi.Context) error {
+type ListDatabasesRequest struct {
+	Sort string `query:"sort" enum:"name,-name,engine,-engine,status,-status,size,-size,created_at,-created_at" description:"Order by this field, - prefixed for descending; absent keeps newest first"`
+}
+
+func (h *DatabaseHandler) List(c *okapi.Context, req *ListDatabasesRequest) error {
 	dbs, err := h.svc.List(middlewares.WorkspaceID(c))
 	if err != nil {
 		return c.AbortInternalServerError("failed to list databases", err)
+	}
+	if !sortList(c, dbs, req.Sort, databaseSortFields) {
+		return nil
 	}
 	return ok(c, dbs)
 }

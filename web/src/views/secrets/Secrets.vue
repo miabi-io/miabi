@@ -15,6 +15,8 @@ import { relativeTime } from '@/utils/time'
 import Pagination from '@/components/Pagination.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import AppModal from '@/components/AppModal.vue'
+import SortHeader from '@/components/SortHeader.vue'
+import { useListSort } from '@/composables/useListSort'
 
 const ws = useWorkspaceStore()
 const { t } = useI18n()
@@ -32,12 +34,21 @@ const ownershipFilters: Array<{ value: SecretOwnership; label: string }> = [
   { value: 'managed', label: 'secretPicker.filter.managed' },
 ]
 
+// The API sorts across pages, so the page itself keeps the server's order.
+const sorter = useListSort(secrets, {
+  list: 'secrets',
+  defaultSort: 'name',
+  descFirst: ['updated_at'],
+  columns: { name: () => 0, updated_at: () => 0 },
+})
+const sortParam = computed(() => (sorter.state.value.desc ? '-' : '') + sorter.state.value.key)
+
 const { pageable, goToPage } = usePagination(async (page) => {
   const id = currentWorkspaceId.value
   if (!id) { secrets.value = []; return }
   loading.value = true
   try {
-    const res = await secretApi.list(id, search.value.trim(), page, pageable.value.size, ownership.value)
+    const res = await secretApi.list(id, search.value.trim(), page, pageable.value.size, ownership.value, sortParam.value)
     secrets.value = res.data.data
     pageable.value = res.data.pageable
   } catch (e) { notify.apiError(e) }
@@ -48,6 +59,7 @@ const { pageable, goToPage } = usePagination(async (page) => {
 function reload() { goToPage(pageable.value.current_page) }
 // Switching workspaces resets to the first page.
 watch(currentWorkspaceId, () => goToPage(0))
+watch(sortParam, () => goToPage(0))
 // Narrowing can leave the current page past the end, so re-query from the first page.
 function setOwnership(v: SecretOwnership) {
   ownership.value = v
@@ -279,9 +291,10 @@ const refForName = computed(() => `\${{ secrets.${form.value.name || 'name'} }}`
           <table>
             <thead>
               <tr>
-                <th>{{ $t('apps.form.name') }}</th>
+                <SortHeader :sorter="sorter" column="name" :label="$t('apps.form.name')" />
                 <th>{{ $t('secrets.reference') }}</th>
                 <th>{{ $t('secrets.version') }}</th>
+                <SortHeader :sorter="sorter" column="updated_at" :label="$t('secrets.lastUpdated')" />
                 <th></th>
               </tr>
             </thead>
@@ -306,6 +319,7 @@ const refForName = computed(() => `\${{ secrets.${form.value.name || 'name'} }}`
                   </div>
                 </td>
                 <td class="cell-sub">v{{ s.version }}</td>
+                <td class="cell-sub" :title="s.updated_at">{{ s.updated_at ? relativeTime(s.updated_at) : '—' }}</td>
                 <td class="text-right">
                   <div class="table-actions">
                     <button v-if="ws.isWorkspaceAdmin" type="button" class="btn-icon btn-icon-muted"

@@ -1003,7 +1003,8 @@
   "apps": {
     "browseMarketplace": "瀏覽應用程式市集",
     "col": {
-      "source": "來源"
+      "source": "來源",
+      "lastDeployed": "最近部署"
     },
     "created": "已建立應用程式，請設定其環境，然後部署",
     "deployFirst": "部署您的第一個應用程式",
@@ -1091,7 +1092,22 @@
     "noMatch": "沒有符合「{search}」的應用程式。",
     "serviceHint": "以 Swarm 服務的形式在工作區 overlay 網路上執行，具 {n} 個副本。 | 以 Swarm 服務的形式在工作區 overlay 網路上執行，具 {n} 個副本。",
     "creating": "建立中…",
-    "createApplication": "建立應用程式"
+    "createApplication": "建立應用程式",
+    "neverDeployed": "從未",
+    "group": {
+      "label": "分組方式",
+      "none": "不分組",
+      "stack": "Stack",
+      "statusOption": "狀態",
+      "noStack": "無 Stack",
+      "unknownStack": "Stack #{id}",
+      "status": {
+        "failing": "需要處理",
+        "busy": "進行中",
+        "stopped": "已停止",
+        "running": "執行中"
+      }
+    }
   },
   "buildOptions": {
     "sourcePath": "來源路徑",
@@ -6262,5 +6278,20 @@
       "expected": "預計恢復時間：{time}",
       "checkAgain": "再次檢查"
     }
+  },
+  "pins": {
+    "pin": "置頂 {name}",
+    "unpin": "取消置頂 {name}",
+    "pinTitle": "置頂到你的清單",
+    "unpinTitle": "已為你置頂 · 點擊取消",
+    "failed": "無法更新置頂",
+    "dashboardTitle": "已釘選",
+    "kind": {
+      "application": "應用程式",
+      "database": "資料庫",
+      "volume": "磁碟區",
+      "stack": "Stack"
+    },
+    "limitTitle": "每個工作區最多可釘選 {max} 個資源；請先取消釘選一個。"
   }
 }

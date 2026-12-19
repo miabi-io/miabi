@@ -1003,7 +1003,8 @@
   "apps": {
     "browseMarketplace": "Parcourir la marketplace",
     "col": {
-      "source": "Source"
+      "source": "Source",
+      "lastDeployed": "Dernier déploiement"
     },
     "created": "Application créée — configurez son environnement, puis déployez-la",
     "deployFirst": "Déployer votre première application",
@@ -1091,7 +1092,22 @@
     "noMatch": "Aucune application ne correspond à « {search} ».",
     "serviceHint": "S’exécute comme service Swarm sur le réseau overlay de l’espace de travail avec {n} réplica. | S’exécute comme service Swarm sur le réseau overlay de l’espace de travail avec {n} réplicas.",
     "creating": "Création…",
-    "createApplication": "Créer l’application"
+    "createApplication": "Créer l’application",
+    "neverDeployed": "Jamais",
+    "group": {
+      "label": "Regrouper par",
+      "none": "Aucun",
+      "stack": "Stack",
+      "statusOption": "Statut",
+      "noStack": "Hors stack",
+      "unknownStack": "Stack n°{id}",
+      "status": {
+        "failing": "À surveiller",
+        "busy": "En cours",
+        "stopped": "Arrêtées",
+        "running": "En marche"
+      }
+    }
   },
   "buildOptions": {
     "sourcePath": "Chemin source",
@@ -6262,5 +6278,20 @@
       "expected": "Retour prévu : {time}",
       "checkAgain": "Vérifier à nouveau"
     }
+  },
+  "pins": {
+    "pin": "Épingler {name}",
+    "unpin": "Désépingler {name}",
+    "pinTitle": "Épingler en haut de vos listes",
+    "unpinTitle": "Épinglé pour vous · cliquez pour désépingler",
+    "failed": "Impossible de mettre à jour l’épingle",
+    "dashboardTitle": "Épinglés",
+    "kind": {
+      "application": "Application",
+      "database": "Base de données",
+      "volume": "Volume",
+      "stack": "Stack"
+    },
+    "limitTitle": "Vous pouvez épingler jusqu'à {max} ressources par espace de travail ; désépinglez-en une d'abord."
   }
 }

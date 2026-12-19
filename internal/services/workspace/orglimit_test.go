@@ -54,7 +54,7 @@ func seedOrg(t *testing.T, owned int, global int, orgPerUser *int, override *int
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := db.AutoMigrate(&wsRow{}, &memberRow{}, &userRow{}); err != nil {
+	if err := db.AutoMigrate(&wsRow{}, &memberRow{}, &userRow{}, &models.UserPin{}); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.Create(&userRow{ID: 1, WorkspaceLimit: override}).Error; err != nil {
