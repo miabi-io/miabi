@@ -988,7 +988,14 @@
       "redeploy": "{name} 다시 배포"
     },
     "releaseTitle": "릴리스 v{version}",
-    "createdAt": "{date}에 생성됨"
+    "createdAt": "{date}에 생성됨",
+    "repoCheck": {
+      "title": "저장소 {name}에 연결할 수 없습니다:",
+      "failed": "마지막 연결 확인에 실패했습니다.",
+      "configure": "자격 증명 추가",
+      "recheck": "다시 확인",
+      "ok": "저장소에 연결할 수 있습니다."
+    }
   },
   "apps": {
     "browseMarketplace": "마켓플레이스 둘러보기",
@@ -1029,7 +1036,6 @@
       "none": "없음",
       "optional": "(선택 사항)",
       "optionalAdvanced": "(선택 사항, 고급)",
-      "optionalOverrides": "(선택 사항 — 저장된 저장소를 재정의함)",
       "pipelineAdopted": "배포 시 직접 빌드하는 대신 이 단계를 실행합니다. Git의 파일이 계속 기준이 되므로 그곳에서 편집하고 푸시하세요.",
       "pipelineInvalid": "{file}을(를) 찾았지만 유효하지 않습니다: {error}. 수정하기 전까지 앱은 직접 빌드됩니다.",
       "pipelineSkipped": "위 단계를 건너뛰고 앱을 직접 빌드하고 배포합니다.",
@@ -1037,7 +1043,6 @@
       "portNamePlaceholder": "이름(선택)",
       "portProtocol": "포트 프로토콜",
       "portsFromDockerfile": "저장소 Dockerfile의 EXPOSE 줄에서 가져왔습니다.",
-      "publicUrl": "공개 URL(저장된 저장소 없음)",
       "registryCredential": "레지스트리 자격 증명",
       "registryNone": "공개 / 없음",
       "removePort": "포트 제거",
@@ -1052,7 +1057,6 @@
       "sourceGit": "Git 저장소",
       "sourceImage": "Docker 이미지",
       "tag": "태그",
-      "usesSaved": "저장된 저장소의 URL과 자격 증명을 사용합니다.",
       "resourcesRequired": "이 워크스페이스의 요금제에서는 모든 앱에 CPU 및 메모리 제한이 필요합니다.",
       "memoryRequired": "이 워크스페이스의 요금제에서는 모든 앱에 메모리 제한이 필요합니다. CPU는 공유되므로 CPU 제한은 선택 사항입니다.",
       "primaryPort": "기본",
@@ -1061,7 +1065,11 @@
       "runsWhen": "{when} 실행",
       "builtIn": "기본 제공: {uses}",
       "noPipelineDockerfile": "파이프라인 파일이 없습니다. 이 앱은 Dockerfile로 빌드하여 배포합니다.",
-      "noPipelineBuildpacks": "파이프라인 파일이 없습니다. 이 앱은 Cloud Native Buildpacks로 빌드하여 배포합니다."
+      "noPipelineBuildpacks": "파이프라인 파일이 없습니다. 이 앱은 Cloud Native Buildpacks로 빌드하여 배포합니다.",
+      "enterUrl": "저장소 URL 입력",
+      "usesRepository": "이 저장소의 자격 증명으로 {url}을(를) 복제합니다.",
+      "urlCreatesRepository": "Miabi가 이 URL을 Git 저장소에 추가하고 애플리케이션에 연결합니다. 비공개 저장소라면 그곳에서 자격 증명을 추가하세요.",
+      "urlMatchesRepository": "이 URL은 이미 Git 저장소에 {name}(으)로 있습니다. 애플리케이션이 이를 사용합니다."
     },
     "nodeHintContainer": "앱이 이 노드에서 실행됩니다. 첫 배포 전에 고정하세요. 배포된 컨테이너는 아직 노드를 옮길 수 없습니다.",
     "nodeHintService": "Swarm이 모든 태스크를 이 노드에서 실행하며, 고정을 변경하면 다시 배포할 때 반영됩니다.",
@@ -1081,6 +1089,20 @@
     "serviceHint": "워크스페이스 오버레이 네트워크에서 레플리카 {n}개의 Swarm 서비스로 실행됩니다. | 워크스페이스 오버레이 네트워크에서 레플리카 {n}개의 Swarm 서비스로 실행됩니다.",
     "creating": "만드는 중…",
     "createApplication": "애플리케이션 만들기"
+  },
+  "buildOptions": {
+    "sourcePath": "소스 경로",
+    "sourcePathHint": "빌드할 저장소 내 폴더입니다(모노레포용). 비워 두면 저장소 루트를 사용합니다.",
+    "dockerfileOptions": "Dockerfile 옵션",
+    "dockerfile": "Dockerfile",
+    "dockerfileHint": "소스 경로 기준 상대 경로입니다. 기본값은 Dockerfile입니다.",
+    "target": "대상 스테이지",
+    "targetHint": "멀티 스테이지 Dockerfile의 한 스테이지를 빌드합니다.",
+    "buildArgs": "빌드 인수",
+    "argName": "빌드 인수 이름",
+    "argValue": "빌드 인수 값",
+    "addArg": "빌드 인수 추가",
+    "buildArgsHint": "{ref}이(가) 포함된 값은 빌드 시크릿으로 전달됩니다. {mount}(으)로 읽으세요. 이미지에는 저장되지 않습니다."
   },
   "audit": {
     "action": "작업",
@@ -2417,7 +2439,10 @@
     "namePlaceholder": "예: acme/api",
     "sshPrivateKey": "SSH 개인 키",
     "accessToken": "액세스 토큰",
-    "addRepository": "저장소 추가"
+    "addRepository": "저장소 추가",
+    "autoCreated": "자동 생성됨",
+    "autoCreatedHint": "애플리케이션 {app}에 이 URL이 지정되었을 때 생성되었습니다.",
+    "unusedBadge": "사용 안 함"
   },
   "gitops": {
     "action": {
@@ -3259,7 +3284,8 @@
       "volumeAttached": "볼륨을 연결했습니다",
       "primaryPortSet": "기본 포트를 {port}(으)로 설정했습니다",
       "routeEnabled": "라우트 {name}을(를) 활성화했습니다",
-      "routeDisabled": "라우트 {name}을(를) 비활성화했습니다"
+      "routeDisabled": "라우트 {name}을(를) 비활성화했습니다",
+      "repositoryCreated": "저장소 {name}이(가) Git 저장소에 추가되었습니다"
     },
     "branding": {
       "imagesMayBeAtMost": "이미지는 최대 {formatSize}까지 가능합니다."

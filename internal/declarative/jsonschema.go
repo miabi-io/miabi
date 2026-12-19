@@ -297,7 +297,7 @@ func enumFor(typeName, field string) []string {
 		return sortedKeys(validSync)
 	case "GitSourceSpec.DeletePolicy":
 		return sortedKeys(validDelete)
-	case "SourceSpec.BuildMethod":
+	case "BuildSpec.Method", "SourceSpec.DeprecatedBuildMethod":
 		return sortedKeys(validBuildMethod)
 	}
 	return nil

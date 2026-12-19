@@ -988,7 +988,14 @@
       "redeploy": "{name} neu deployen"
     },
     "releaseTitle": "Release v{version}",
-    "createdAt": "Erstellt am {date}"
+    "createdAt": "Erstellt am {date}",
+    "repoCheck": {
+      "title": "Repository {name} ist nicht erreichbar:",
+      "failed": "die letzte Verbindungsprüfung ist fehlgeschlagen.",
+      "configure": "Zugangsdaten hinzufügen",
+      "recheck": "Erneut prüfen",
+      "ok": "Das Repository ist erreichbar."
+    }
   },
   "apps": {
     "browseMarketplace": "Marktplatz durchsuchen",
@@ -1029,7 +1036,6 @@
       "none": "Keine",
       "optional": "(optional)",
       "optionalAdvanced": "(optional, erweitert)",
-      "optionalOverrides": "(optional – überschreibt das gespeicherte Repository)",
       "pipelineAdopted": "Deployments führen diese Schritte aus, statt direkt zu bauen. Die Datei in Git bleibt die maßgebliche Quelle – bearbeiten Sie sie dort und pushen Sie.",
       "pipelineInvalid": "{file} gefunden, aber ungültig: {error}. Die Anwendung wird direkt gebaut, bis Sie die Datei korrigieren.",
       "pipelineSkipped": "Die Anwendung wird direkt gebaut und deployt, ohne die obigen Schritte.",
@@ -1037,7 +1043,6 @@
       "portNamePlaceholder": "Name (opt.)",
       "portProtocol": "Port-Protokoll",
       "portsFromDockerfile": "Aus den EXPOSE-Zeilen des Dockerfiles im Repository übernommen.",
-      "publicUrl": "Öffentliche URL (kein gespeichertes Repository)",
       "registryCredential": "Registry-Zugangsdaten",
       "registryNone": "Öffentlich / keine",
       "removePort": "Port entfernen",
@@ -1052,7 +1057,6 @@
       "sourceGit": "Git-Repository",
       "sourceImage": "Docker-Image",
       "tag": "Tag",
-      "usesSaved": "Verwendet URL und Zugangsdaten des gespeicherten Repositorys.",
       "resourcesRequired": "Der Plan dieses Arbeitsbereichs erfordert für jede Anwendung ein CPU- und ein Arbeitsspeicherlimit.",
       "memoryRequired": "Der Plan dieses Arbeitsbereichs erfordert für jede Anwendung ein Arbeitsspeicherlimit. Die CPU wird geteilt, daher ist ein CPU-Limit optional.",
       "primaryPort": "Primär",
@@ -1061,7 +1065,11 @@
       "runsWhen": "läuft {when}",
       "builtIn": "integriert: {uses}",
       "noPipelineDockerfile": "Keine Pipeline-Datei – diese Anwendung wird aus ihrem Dockerfile gebaut und deployt.",
-      "noPipelineBuildpacks": "Keine Pipeline-Datei – diese Anwendung wird mit Cloud Native Buildpacks gebaut und deployt."
+      "noPipelineBuildpacks": "Keine Pipeline-Datei – diese Anwendung wird mit Cloud Native Buildpacks gebaut und deployt.",
+      "enterUrl": "Repository-URL eingeben",
+      "usesRepository": "Klont {url} mit den Zugangsdaten dieses Repositorys.",
+      "urlCreatesRepository": "Miabi fügt diese URL zu den Git-Repositorys hinzu und verknüpft sie mit der Anwendung. Für ein privates Repository hinterlegen Sie dort Zugangsdaten.",
+      "urlMatchesRepository": "Diese URL ist bereits als {name} in den Git-Repositorys; die Anwendung verwendet es."
     },
     "nodeHintContainer": "Die Anwendung läuft auf diesem Knoten. Legen Sie ihn vor dem ersten Deployment fest; ein deployter Container kann noch nicht den Knoten wechseln.",
     "nodeHintService": "Swarm führt jeden Task auf diesem Knoten aus, und neue Deployments übernehmen eine geänderte Festlegung.",
@@ -1081,6 +1089,20 @@
     "serviceHint": "Läuft als Swarm-Service im Overlay-Netzwerk des Arbeitsbereichs mit {n} Replikat. | Läuft als Swarm-Service im Overlay-Netzwerk des Arbeitsbereichs mit {n} Replikaten.",
     "creating": "Wird erstellt…",
     "createApplication": "Anwendung erstellen"
+  },
+  "buildOptions": {
+    "sourcePath": "Quellpfad",
+    "sourcePathHint": "Ordner im Repository, aus dem gebaut wird, für ein Monorepo. Leer lassen für das Stammverzeichnis.",
+    "dockerfileOptions": "Dockerfile-Optionen",
+    "dockerfile": "Dockerfile",
+    "dockerfileHint": "Relativ zum Quellpfad. Standard: Dockerfile.",
+    "target": "Ziel-Stage",
+    "targetHint": "Baut eine Stage eines mehrstufigen Dockerfiles.",
+    "buildArgs": "Build-Argumente",
+    "argName": "Name des Build-Arguments",
+    "argValue": "Wert des Build-Arguments",
+    "addArg": "Build-Argument hinzufügen",
+    "buildArgsHint": "Ein Wert mit {ref} wird als Build-Secret übergeben: lesen Sie ihn mit {mount}. Er wird nie im Image gespeichert."
   },
   "audit": {
     "action": "Aktion",
@@ -2417,7 +2439,10 @@
     "namePlaceholder": "z. B. acme/api",
     "sshPrivateKey": "Privater SSH-Schlüssel",
     "accessToken": "Zugriffstoken",
-    "addRepository": "Repository hinzufügen"
+    "addRepository": "Repository hinzufügen",
+    "autoCreated": "Automatisch erstellt",
+    "autoCreatedHint": "Erstellt, als die Anwendung {app} diese URL erhielt.",
+    "unusedBadge": "Ungenutzt"
   },
   "gitops": {
     "action": {
@@ -3259,7 +3284,8 @@
       "volumeAttached": "Volume eingebunden",
       "primaryPortSet": "Primärer Port auf {port} gesetzt",
       "routeEnabled": "Route {name} aktiviert",
-      "routeDisabled": "Route {name} deaktiviert"
+      "routeDisabled": "Route {name} deaktiviert",
+      "repositoryCreated": "Repository {name} wurde zu den Git-Repositorys hinzugefügt"
     },
     "branding": {
       "imagesMayBeAtMost": "Bilder dürfen höchstens {formatSize} groß sein."

@@ -227,6 +227,7 @@ func BuildPlan(desired, actual *ResourceSet, opts PlanOptions) *Plan {
 	}
 
 	notePreRelease(plan, desired)
+	noteDeprecatedSource(plan, desired)
 	sortChanges(plan.Changes)
 	return plan
 }
@@ -245,6 +246,15 @@ func notePreRelease(plan *Plan, desired *ResourceSet) {
 		ch.Reason = fmt.Sprintf("runs before each release of %s; applying it runs nothing", r.Job.App)
 		if strings.TrimSpace(r.Job.Image) != "" && ch.Action == ActionCreate {
 			plan.Warnings = append(plan.Warnings, fmt.Sprintf("job %q runs image %s, not the release it gates, so it doesn't test the new code", ch.Name, r.Job.Image))
+		}
+	}
+}
+
+func noteDeprecatedSource(plan *Plan, desired *ResourceSet) {
+	for _, r := range desired.ByKind(KindApplication) {
+		if r.Application != nil && r.Application.Source != nil && r.Application.Source.usedDeprecated {
+			plan.Warnings = append(plan.Warnings, fmt.Sprintf(
+				"application %q: source.buildMethod, builder, buildpacks and buildEnv are deprecated; use source.build (method, dockerfile, buildpack)", r.Metadata.Name))
 		}
 	}
 }
@@ -352,6 +362,8 @@ var optionalWhenUnset = map[string]bool{
 	"healthcheck.intervalSeconds": true, "healthcheck.timeoutSeconds": true, "healthcheck.retries": true,
 	"healthcheck.startPeriodSeconds": true, "stack": true, "ports": true, "primaryPort": true, "mounts": true, "miabiEnv": true,
 	"reconcile.policy": true, "reconcile.restartExternalStops": true,
+	// A live app states both; a manifest naming only one still matches.
+	"source.git": true, "source.repository": true,
 }
 
 // Config mounts are always read-only and their content is compared by configFP, so only where they land counts.
@@ -550,14 +562,27 @@ func specFields(r Resource) map[string]string {
 		f["digest"] = a.Digest
 		// Repointing the build source at another repo or ref must converge, not sit as invisible drift.
 		if src := a.Source; src != nil {
-			f["source.git"] = src.Git
+			// Compared by key, so a trailing .git or a host's case is not drift.
+			if src.Git != "" {
+				f["source.git"] = models.GitURLKey(src.Git)
+			}
+			if src.Repository != "" {
+				f["source.repository"] = src.Repository
+			}
 			f["source.ref"] = src.Ref
-			f["source.buildMethod"] = src.BuildMethod
-			f["source.builder"] = src.Builder
-			f["source.buildpacks"] = strings.Join(src.Buildpacks, ",")
-			f["source.repository"] = src.Repository
-			for k, v := range src.BuildEnv {
-				f["source.buildEnv."+k] = v
+			f["source.path"] = src.Path
+			if m := src.BuildMethod(); m != "auto" {
+				f["source.build.method"] = m
+			}
+			f["source.build.dockerfile.file"] = src.DockerfileFile()
+			f["source.build.dockerfile.target"] = src.BuildTarget()
+			for k, v := range src.BuildArgs() {
+				f["source.build.dockerfile.args."+k] = v
+			}
+			f["source.build.buildpack.builder"] = src.Builder()
+			f["source.build.buildpack.buildpacks"] = strings.Join(src.Buildpacks(), ",")
+			for k, v := range src.BuildpackEnv() {
+				f["source.build.buildpack.env."+k] = v
 			}
 		}
 		f["command"] = strings.Join(a.Command, " ")

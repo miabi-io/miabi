@@ -56,6 +56,8 @@ const (
 	MetaOwnerKind = "miabi.io/owner-kind" // one of OwnerKind* values
 	MetaOwnerID   = "miabi.io/owner-id"   // numeric id of the owner (omitted when 0)
 	MetaOwnerName = "miabi.io/owner-name" // owner display name (for rendering + linking)
+	// MetaCreatedFor names the app whose source URL created a repository.
+	MetaCreatedFor = "miabi.io/created-for"
 )
 
 // ManagedBy values record how a resource came to exist.
@@ -66,6 +68,8 @@ const (
 	ManagedByStackImport = "stack-import" // created by importing a compose file
 	ManagedByGitOps      = "gitops"       // reconciled from a Git repository by a GitOps project
 	ManagedByApply       = "apply"        // applied as a manifest through the CLI or API (miabi apply)
+	// ManagedByApplication marks a git repository created for an app's source URL; GitOps prune leaves it alone.
+	ManagedByApplication = "application"
 )
 
 // SourceOwnedElsewhere is a handler-level rule; guarding in the service would block GitOps and the marketplace installer.

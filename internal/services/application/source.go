@@ -48,6 +48,10 @@ type SourceInput struct {
 	Builder         string
 	Buildpacks      []string
 	BuildEnv        map[string]string
+	SourcePath      string
+	Dockerfile      string
+	BuildTarget     string
+	BuildArgs       map[string]string
 }
 
 type SourceChange struct {
@@ -59,6 +63,9 @@ type SourceChange struct {
 	PipelineRemoved bool `json:"pipeline_removed"`
 	// RedeployRequired is true when the running container no longer matches the source.
 	RedeployRequired bool `json:"redeploy_required"`
+	// Repository is the git repository the app now clones; RepositoryCreated is true when this change created it.
+	Repository        string `json:"repository,omitempty"`
+	RepositoryCreated bool   `json:"repository_created,omitempty"`
 }
 
 // SetSource clears the old source's fields so a stale git_repo or image can't resurface on a switch back.
@@ -69,8 +76,17 @@ func (s *Service) SetSource(app *models.Application, in SourceInput) (*SourceCha
 	from := app.SourceType
 	ch := &SourceChange{From: from, To: in.SourceType, Switched: from != in.SourceType}
 
+	prev := *app
 	if err := applySourceInput(app, in); err != nil {
 		return nil, err
+	}
+	// Resolved here rather than left to Update, so the response can say which repository the app now uses.
+	g, created, err := s.resolveGitRepository(app, &prev)
+	if err != nil {
+		return nil, err
+	}
+	if g != nil {
+		ch.Repository, ch.RepositoryCreated = g.Name, created
 	}
 
 	if err := s.Update(app); err != nil {
@@ -113,6 +129,7 @@ func applySourceInput(app *models.Application, in SourceInput) error {
 		// Git fields, including build config, mean nothing for a pulled image.
 		app.GitRepo, app.GitRef, app.GitRepositoryID = "", "", nil
 		app.BuildMethod, app.Builder, app.Buildpacks, app.BuildEnv = "", "", nil, nil
+		app.SourcePath, app.Dockerfile, app.BuildTarget, app.BuildArgs = "", "", "", nil
 
 	case models.AppSourceGit:
 		if strings.TrimSpace(in.GitRepo) == "" && in.GitRepositoryID == nil {
@@ -125,6 +142,8 @@ func applySourceInput(app *models.Application, in SourceInput) error {
 		app.Builder = in.Builder
 		app.Buildpacks = in.Buildpacks
 		app.BuildEnv = in.BuildEnv
+		app.SourcePath, app.Dockerfile = in.SourcePath, in.Dockerfile
+		app.BuildTarget, app.BuildArgs = in.BuildTarget, in.BuildArgs
 		// A git app's image comes from the build, so image fields would only be a stale pull target.
 		app.Image, app.Tag, app.RegistryID = "", "", nil
 

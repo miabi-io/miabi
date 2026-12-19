@@ -988,7 +988,14 @@
       "redeploy": "重新部署 {name}"
     },
     "releaseTitle": "版本 v{version}",
-    "createdAt": "创建于 {date}"
+    "createdAt": "创建于 {date}",
+    "repoCheck": {
+      "title": "无法访问仓库 {name}：",
+      "failed": "上次连接检查失败。",
+      "configure": "添加凭据",
+      "recheck": "重新检查",
+      "ok": "仓库可以访问。"
+    }
   },
   "apps": {
     "browseMarketplace": "浏览应用市场",
@@ -1029,7 +1036,6 @@
       "none": "无",
       "optional": "（可选）",
       "optionalAdvanced": "（可选，高级）",
-      "optionalOverrides": "（可选——覆盖已保存的仓库）",
       "pipelineAdopted": "部署将运行这些步骤，而不是直接构建。git 中的文件仍是唯一的事实来源——请在那里编辑并推送。",
       "pipelineInvalid": "找到了 {file}，但它无效：{error}。在修复之前，应用将直接构建。",
       "pipelineSkipped": "应用将直接构建和部署，跳过上述步骤。",
@@ -1037,7 +1043,6 @@
       "portNamePlaceholder": "名称（可选）",
       "portProtocol": "端口协议",
       "portsFromDockerfile": "取自仓库 Dockerfile 中的 EXPOSE 行。",
-      "publicUrl": "公共 URL（无已保存的仓库）",
       "registryCredential": "镜像仓库凭据",
       "registryNone": "公开 / 无",
       "removePort": "移除端口",
@@ -1052,7 +1057,6 @@
       "sourceGit": "Git 仓库",
       "sourceImage": "Docker 镜像",
       "tag": "标签",
-      "usesSaved": "使用已保存仓库的 URL 和凭据。",
       "resourcesRequired": "此工作区的套餐要求每个应用都设置 CPU 和内存限制。",
       "memoryRequired": "此工作区的套餐要求每个应用都设置内存限制。CPU 为共享，因此 CPU 限制可选。",
       "primaryPort": "主端口",
@@ -1061,7 +1065,11 @@
       "runsWhen": "{when}运行",
       "builtIn": "内置：{uses}",
       "noPipelineDockerfile": "无流水线文件——此应用将基于其 Dockerfile 构建并部署。",
-      "noPipelineBuildpacks": "无流水线文件——此应用将使用 Cloud Native Buildpacks 构建并部署。"
+      "noPipelineBuildpacks": "无流水线文件——此应用将使用 Cloud Native Buildpacks 构建并部署。",
+      "enterUrl": "输入仓库 URL",
+      "usesRepository": "使用此仓库的凭据克隆 {url}。",
+      "urlCreatesRepository": "Miabi 会将此 URL 添加到 Git 仓库并关联到应用。如果是私有仓库，请在那里添加凭据。",
+      "urlMatchesRepository": "此 URL 已作为 {name} 存在于 Git 仓库中，应用将使用它。"
     },
     "nodeHintContainer": "应用在此节点上运行。请在首次部署前固定节点；已部署的容器暂不支持迁移节点。",
     "nodeHintService": "Swarm 会在此节点上运行所有任务，重新部署时会采用更改后的固定节点。",
@@ -1081,6 +1089,20 @@
     "serviceHint": "以 Swarm 服务方式在工作区 overlay 网络上运行，副本数为 {n}。 | 以 Swarm 服务方式在工作区 overlay 网络上运行，副本数为 {n}。",
     "creating": "创建中…",
     "createApplication": "创建应用"
+  },
+  "buildOptions": {
+    "sourcePath": "源路径",
+    "sourcePathHint": "仓库中用于构建的文件夹，适用于 monorepo。留空则使用仓库根目录。",
+    "dockerfileOptions": "Dockerfile 选项",
+    "dockerfile": "Dockerfile",
+    "dockerfileHint": "相对于源路径。默认为 Dockerfile。",
+    "target": "目标阶段",
+    "targetHint": "构建多阶段 Dockerfile 中的某一个阶段。",
+    "buildArgs": "构建参数",
+    "argName": "构建参数名称",
+    "argValue": "构建参数值",
+    "addArg": "添加构建参数",
+    "buildArgsHint": "包含 {ref} 的值会作为构建密钥传入：使用 {mount} 读取。它永远不会存储在镜像中。"
   },
   "audit": {
     "action": "操作",
@@ -2417,7 +2439,10 @@
     "namePlaceholder": "如 acme/api",
     "sshPrivateKey": "SSH 私钥",
     "accessToken": "访问令牌",
-    "addRepository": "添加仓库"
+    "addRepository": "添加仓库",
+    "autoCreated": "自动创建",
+    "autoCreatedHint": "在应用 {app} 使用此 URL 时创建。",
+    "unusedBadge": "未使用"
   },
   "gitops": {
     "action": {
@@ -3259,7 +3284,8 @@
       "volumeAttached": "已挂载卷",
       "primaryPortSet": "主端口已设为 {port}",
       "routeEnabled": "已启用路由 {name}",
-      "routeDisabled": "已禁用路由 {name}"
+      "routeDisabled": "已禁用路由 {name}",
+      "repositoryCreated": "已将仓库 {name} 添加到 Git 仓库"
     },
     "branding": {
       "imagesMayBeAtMost": "图片大小不能超过 {formatSize}。"

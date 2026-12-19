@@ -988,7 +988,14 @@
       "redeploy": "Ridistribuisci {name}"
     },
     "releaseTitle": "Release v{version}",
-    "createdAt": "Creata il {date}"
+    "createdAt": "Creata il {date}",
+    "repoCheck": {
+      "title": "Il repository {name} non è raggiungibile:",
+      "failed": "l’ultimo controllo di connessione non è riuscito.",
+      "configure": "Aggiungi credenziali",
+      "recheck": "Controlla di nuovo",
+      "ok": "Il repository è raggiungibile."
+    }
   },
   "apps": {
     "browseMarketplace": "Esplora il marketplace",
@@ -1029,7 +1036,6 @@
       "none": "Nessuno",
       "optional": "(facoltativo)",
       "optionalAdvanced": "(facoltativo, avanzato)",
-      "optionalOverrides": "(facoltativo: sostituisce il repository salvato)",
       "pipelineAdopted": "Le distribuzioni eseguono questi passaggi invece di compilare direttamente. Il file in Git resta la fonte di verità: modificalo lì ed esegui il push.",
       "pipelineInvalid": "Trovato {file}, ma non è valido: {error}. L’applicazione verrà compilata direttamente finché non lo correggi.",
       "pipelineSkipped": "L’applicazione verrà compilata e distribuita direttamente, saltando i passaggi sopra.",
@@ -1037,7 +1043,6 @@
       "portNamePlaceholder": "nome (facolt.)",
       "portProtocol": "Protocollo della porta",
       "portsFromDockerfile": "Ricavate dalle righe EXPOSE del Dockerfile del repository.",
-      "publicUrl": "URL pubblico (nessun repository salvato)",
       "registryCredential": "Credenziali del registry",
       "registryNone": "Pubblico / nessuno",
       "removePort": "Rimuovi porta",
@@ -1052,7 +1057,6 @@
       "sourceGit": "Repository Git",
       "sourceImage": "Immagine Docker",
       "tag": "Tag",
-      "usesSaved": "Usa URL e credenziali del repository salvato.",
       "resourcesRequired": "Il piano di questo spazio di lavoro richiede un limite di CPU e di memoria per ogni applicazione.",
       "memoryRequired": "Il piano di questo spazio di lavoro richiede un limite di memoria per ogni applicazione. La CPU è condivisa, quindi un limite di CPU è facoltativo.",
       "primaryPort": "Principale",
@@ -1061,7 +1065,11 @@
       "runsWhen": "viene eseguita {when}",
       "builtIn": "integrato: {uses}",
       "noPipelineDockerfile": "Nessun file di pipeline: questa applicazione verrà compilata dal suo Dockerfile e distribuita.",
-      "noPipelineBuildpacks": "Nessun file di pipeline: questa applicazione verrà compilata con i Cloud Native Buildpacks e distribuita."
+      "noPipelineBuildpacks": "Nessun file di pipeline: questa applicazione verrà compilata con i Cloud Native Buildpacks e distribuita.",
+      "enterUrl": "Inserisci l’URL di un repository",
+      "usesRepository": "Clona {url} con le credenziali di questo repository.",
+      "urlCreatesRepository": "Miabi aggiunge questo URL ai repository Git e lo collega all’applicazione. Per un repository privato, aggiungi lì una credenziale.",
+      "urlMatchesRepository": "Questo URL è già nei repository Git come {name}; l’applicazione lo userà."
     },
     "nodeHintContainer": "L’applicazione viene eseguita su questo nodo. Fissala prima della prima distribuzione: un container già distribuito non può ancora cambiare nodo.",
     "nodeHintService": "Swarm esegue ogni task su questo nodo, e le ridistribuzioni recepiscono un vincolo modificato.",
@@ -1081,6 +1089,20 @@
     "serviceHint": "Eseguita come servizio Swarm sulla rete overlay dello spazio di lavoro con {n} replica. | Eseguita come servizio Swarm sulla rete overlay dello spazio di lavoro con {n} repliche.",
     "creating": "Creazione…",
     "createApplication": "Crea applicazione"
+  },
+  "buildOptions": {
+    "sourcePath": "Percorso sorgente",
+    "sourcePathHint": "Cartella del repository da cui compilare, per un monorepo. Lascia vuoto per la radice del repository.",
+    "dockerfileOptions": "Opzioni del Dockerfile",
+    "dockerfile": "Dockerfile",
+    "dockerfileHint": "Relativo al percorso sorgente. Predefinito: Dockerfile.",
+    "target": "Stage di destinazione",
+    "targetHint": "Compila uno stage di un Dockerfile multi-stage.",
+    "buildArgs": "Argomenti di build",
+    "argName": "Nome dell’argomento",
+    "argValue": "Valore dell’argomento",
+    "addArg": "Aggiungi argomento",
+    "buildArgsHint": "Un valore che contiene {ref} viene passato come secret di build: leggilo con {mount}. Non viene mai salvato nell’immagine."
   },
   "audit": {
     "action": "Azione",
@@ -2417,7 +2439,10 @@
     "namePlaceholder": "es. acme/api",
     "sshPrivateKey": "Chiave privata SSH",
     "accessToken": "Token di accesso",
-    "addRepository": "Aggiungi repository"
+    "addRepository": "Aggiungi repository",
+    "autoCreated": "Creato automaticamente",
+    "autoCreatedHint": "Creato quando l’applicazione {app} ha ricevuto questo URL.",
+    "unusedBadge": "Inutilizzato"
   },
   "gitops": {
     "action": {
@@ -3259,7 +3284,8 @@
       "volumeAttached": "Volume collegato",
       "primaryPortSet": "Porta principale impostata su {port}",
       "routeEnabled": "Route {name} abilitata",
-      "routeDisabled": "Route {name} disabilitata"
+      "routeDisabled": "Route {name} disabilitata",
+      "repositoryCreated": "il repository {name} è stato aggiunto ai repository Git"
     },
     "branding": {
       "imagesMayBeAtMost": "Le immagini possono essere al massimo di {formatSize}."

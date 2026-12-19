@@ -178,6 +178,8 @@ const authTypes: { value: GitAuthType; label: string }[] = [
                       <span v-if="managedBy(r) === 'gitops'" class="mdi mdi-source-branch text-muted" :title="$t('gitRepos.gitopsHint')" :aria-label="$t('gitRepos.gitopsHint')"></span>
                       <span v-else-if="managedBy(r) === 'apply'" class="mdi mdi-console text-muted" :title="$t('gitRepos.appliedHint')" :aria-label="$t('gitRepos.appliedHint')"></span>
                     </router-link>
+                    <span v-if="managedBy(r) === 'application'" class="badge badge-neutral" :title="$t('gitRepos.autoCreatedHint', { app: r.metadata?.['miabi.io/created-for'] || '' })">{{ $t('gitRepos.autoCreated') }}</span>
+                    <span v-if="r.used_by && !r.used_by.length" class="badge badge-warning" :title="$t('gitRepos.unused')">{{ $t('gitRepos.unusedBadge') }}</span>
                     <!-- The handle is what apps and pipelines reference, so it stays visible. -->
                     <span class="cell-sub">
                       <code>{{ r.name }}</code> ·

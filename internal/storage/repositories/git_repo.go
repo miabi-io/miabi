@@ -77,3 +77,37 @@ func (r *GitRepoRepository) ExistsByName(workspaceID uint, name string) (bool, e
 		Where("workspace_id = ? AND name = ?", workspaceID, name).Count(&count).Error
 	return count > 0, err
 }
+
+// UsersByWorkspace maps each repository id to the apps, GitOps projects and pipelines that clone it.
+func (r *GitRepoRepository) UsersByWorkspace(workspaceID uint) (map[uint][]models.GitRepositoryUser, error) {
+	out := map[uint][]models.GitRepositoryUser{}
+	type row struct {
+		ID              uint
+		Name            string
+		GitRepositoryID uint
+	}
+	for _, q := range []struct {
+		kind  string
+		model any
+	}{
+		{"application", &models.Application{}},
+		{"gitsource", &models.GitSource{}},
+		{"pipeline", &models.PipelineDefinition{}},
+	} {
+		var rows []row
+		if err := r.db.Model(q.model).Select("id, name, git_repository_id").
+			Where("workspace_id = ? AND git_repository_id IS NOT NULL", workspaceID).
+			Order("name").Scan(&rows).Error; err != nil {
+			return nil, err
+		}
+		for _, x := range rows {
+			out[x.GitRepositoryID] = append(out[x.GitRepositoryID], models.GitRepositoryUser{Kind: q.kind, ID: x.ID, Name: x.Name})
+		}
+	}
+	return out, nil
+}
+
+// SyncAppURLs keeps the apps' copy of a repository's URL, which lists and searches read, equal to the repository's.
+func (r *GitRepoRepository) SyncAppURLs(repositoryID uint, url string) error {
+	return r.db.Model(&models.Application{}).Where("git_repository_id = ?", repositoryID).Update("git_repo", url).Error
+}

@@ -436,3 +436,34 @@ func RouteTLSOf(mode, provider, certificate string) *RouteTLSSpec {
 func ValidPortName(name string) bool {
 	return len(name) <= 63 && portNameRe.MatchString(name) && !isDigits(name)
 }
+
+// BuildMethod is "" for auto.
+func (s *SourceSpec) BuildMethod() string {
+	if s == nil || s.Build == nil {
+		return ""
+	}
+	return s.Build.Method
+}
+
+func (s *SourceSpec) dockerfile() *DockerfileBuildSpec {
+	if s == nil || s.Build == nil || s.Build.Dockerfile == nil {
+		return &DockerfileBuildSpec{}
+	}
+	return s.Build.Dockerfile
+}
+
+func (s *SourceSpec) buildpack() *BuildpackBuildSpec {
+	if s == nil || s.Build == nil || s.Build.Buildpack == nil {
+		return &BuildpackBuildSpec{}
+	}
+	return s.Build.Buildpack
+}
+
+func (s *SourceSpec) DockerfileFile() string       { return s.dockerfile().File }
+func (s *SourceSpec) BuildTarget() string          { return s.dockerfile().Target }
+func (s *SourceSpec) BuildArgs() map[string]string { return s.dockerfile().Args }
+func (s *SourceSpec) Builder() string              { return s.buildpack().Builder }
+func (s *SourceSpec) Buildpacks() []string         { return s.buildpack().Buildpacks }
+func (s *SourceSpec) BuildpackEnv() map[string]string {
+	return s.buildpack().Env
+}

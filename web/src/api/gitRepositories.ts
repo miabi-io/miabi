@@ -15,6 +15,9 @@ export interface GitInspectInput {
   git_repo?: string
   git_ref?: string
   git_repository_id?: number | null
+  /** Where the app would find its Dockerfile; dockerfile is relative to source_path. */
+  source_path?: string
+  dockerfile?: string
 }
 
 export interface GitInspectStep {

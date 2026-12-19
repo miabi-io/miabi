@@ -87,6 +87,11 @@ func (s *Service) applyGitRepository(ctx context.Context, workspaceID uint, ch d
 		return fmt.Errorf("gitrepository %q: %w", ch.Name, err)
 	}
 	in.Metadata = claim(ctx, models.MergeUserMetadata(g.Metadata, desired.Metadata.Labels))
+	// Declaring a repository the app source created takes it over, so the manifest now owns its lifecycle.
+	if in.Metadata[models.MetaManagedBy] == models.ManagedByApplication {
+		in.Metadata = tagSource(ctx, models.SetBuiltin(in.Metadata, models.MetaManagedBy, managedBy(ctx)))
+		delete(in.Metadata, models.MetaCreatedFor)
+	}
 	_, err = s.gitRepos.Update(workspaceID, g.ID, in)
 	return s.gitRepoErr(ch.Name, err)
 }

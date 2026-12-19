@@ -164,6 +164,50 @@
       },
       "type": "object"
     },
+    "BuildSpec": {
+      "additionalProperties": false,
+      "description": "BuildSpec options for the other method are refused, except under auto, where either may apply.",
+      "properties": {
+        "buildpack": {
+          "$ref": "#/$defs/BuildpackBuildSpec"
+        },
+        "dockerfile": {
+          "$ref": "#/$defs/DockerfileBuildSpec"
+        },
+        "method": {
+          "description": "Method empty means auto: a Dockerfile under source.path builds with Docker, otherwise Cloud Native Buildpacks.",
+          "enum": [
+            "auto",
+            "buildpack",
+            "dockerfile"
+          ],
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "BuildpackBuildSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "builder": {
+          "type": "string"
+        },
+        "buildpacks": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "env": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Env is for the build only, not the running container; runtime env belongs in spec.env. Secret references are refused.",
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
     "CapabilitiesSpec": {
       "additionalProperties": false,
       "description": "CapabilitiesSpec changes the Linux capabilities a container starts with. The CAP_ prefix is optional.",
@@ -498,6 +542,27 @@
         "update": {
           "$ref": "#/$defs/UpdateSpec",
           "description": "Update tunes how Swarm rolls a new release of a service out."
+        }
+      },
+      "type": "object"
+    },
+    "DockerfileBuildSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "args": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Args are build args; a value with a ${{ secrets.x }} reference is passed as a BuildKit secret (RUN --mount=type=secret,id=\u003ckey\u003e).",
+          "type": "object"
+        },
+        "file": {
+          "description": "File is relative to source.path. Empty is Dockerfile.",
+          "type": "string"
+        },
+        "target": {
+          "description": "Target builds one stage of a multi-stage Dockerfile.",
+          "type": "string"
         }
       },
       "type": "object"
@@ -1252,15 +1317,18 @@
     "SourceSpec": {
       "additionalProperties": false,
       "properties": {
+        "build": {
+          "$ref": "#/$defs/BuildSpec"
+        },
         "buildEnv": {
           "additionalProperties": {
             "type": "string"
           },
-          "description": "BuildEnv is for the build only, not the running container; runtime env belongs in spec.env.",
+          "description": "Deprecated: use build.buildpack.env. Still accepted; setting both is an error.",
           "type": "object"
         },
         "buildMethod": {
-          "description": "BuildMethod empty means auto: Dockerfile if present, else buildpacks.",
+          "description": "Deprecated: use build.method. Still accepted; setting both is an error.",
           "enum": [
             "auto",
             "buildpack",
@@ -1269,17 +1337,22 @@
           "type": "string"
         },
         "builder": {
-          "description": "Builder and Buildpacks apply to the buildpack path only.",
+          "description": "Deprecated: use build.buildpack.builder. Still accepted; setting both is an error.",
           "type": "string"
         },
         "buildpacks": {
+          "description": "Deprecated: use build.buildpack.buildpacks. Still accepted; setting both is an error.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "git": {
-          "description": "Git is the repository URL (https or ssh). Required.",
+          "description": "Git is the repository URL (https); Miabi attaches the workspace repository with this URL, or creates one.",
+          "type": "string"
+        },
+        "path": {
+          "description": "Path is the build context inside the repository, for monorepos. Empty is the repository root.",
           "type": "string"
         },
         "ref": {
@@ -1287,13 +1360,10 @@
           "type": "string"
         },
         "repository": {
-          "description": "Repository names a GitRepository in the bundle or one already in the workspace.",
+          "description": "Repository names a GitRepository in the bundle or the workspace; with git also set, the URLs must match.",
           "type": "string"
         }
       },
-      "required": [
-        "git"
-      ],
       "type": "object"
     },
     "StackSpec": {

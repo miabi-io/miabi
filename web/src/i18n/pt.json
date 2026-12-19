@@ -988,7 +988,14 @@
       "redeploy": "Reimplantar {name}"
     },
     "releaseTitle": "Versão v{version}",
-    "createdAt": "Criada em {date}"
+    "createdAt": "Criada em {date}",
+    "repoCheck": {
+      "title": "O repositório {name} não está acessível:",
+      "failed": "a última verificação de conexão falhou.",
+      "configure": "Adicionar credenciais",
+      "recheck": "Verificar novamente",
+      "ok": "O repositório está acessível."
+    }
   },
   "apps": {
     "browseMarketplace": "Explorar o marketplace",
@@ -1029,7 +1036,6 @@
       "none": "Nenhum",
       "optional": "(opcional)",
       "optionalAdvanced": "(opcional, avançado)",
-      "optionalOverrides": "(opcional — substitui o repositório salvo)",
       "pipelineAdopted": "As implantações executam estas etapas em vez de compilar diretamente. O arquivo no Git continua sendo a fonte da verdade — edite-o lá e faça push.",
       "pipelineInvalid": "{file} foi encontrado, mas não é válido: {error}. A aplicação será compilada diretamente até você corrigi-lo.",
       "pipelineSkipped": "A aplicação será compilada e implantada diretamente, ignorando as etapas acima.",
@@ -1037,7 +1043,6 @@
       "portNamePlaceholder": "nome (opc.)",
       "portProtocol": "Protocolo da porta",
       "portsFromDockerfile": "Obtidas das linhas EXPOSE do Dockerfile do repositório.",
-      "publicUrl": "URL pública (sem repositório salvo)",
       "registryCredential": "Credencial do registry",
       "registryNone": "Público / nenhum",
       "removePort": "Remover porta",
@@ -1052,7 +1057,6 @@
       "sourceGit": "Repositório Git",
       "sourceImage": "Imagem Docker",
       "tag": "Tag",
-      "usesSaved": "Usa a URL e as credenciais do repositório salvo.",
       "resourcesRequired": "O plano deste espaço de trabalho exige um limite de CPU e de memória em cada aplicação.",
       "memoryRequired": "O plano deste espaço de trabalho exige um limite de memória em cada aplicação. A CPU é compartilhada, então um limite de CPU é opcional.",
       "primaryPort": "Principal",
@@ -1061,7 +1065,11 @@
       "runsWhen": "executado {when}",
       "builtIn": "integrado: {uses}",
       "noPipelineDockerfile": "Nenhum arquivo de pipeline — esta aplicação será compilada a partir do Dockerfile e implantada.",
-      "noPipelineBuildpacks": "Nenhum arquivo de pipeline — esta aplicação será compilada com Cloud Native Buildpacks e implantada."
+      "noPipelineBuildpacks": "Nenhum arquivo de pipeline — esta aplicação será compilada com Cloud Native Buildpacks e implantada.",
+      "enterUrl": "Informar a URL de um repositório",
+      "usesRepository": "Clona {url} com as credenciais deste repositório.",
+      "urlCreatesRepository": "O Miabi adiciona esta URL aos repositórios Git e a vincula à aplicação. Para um repositório privado, adicione uma credencial lá.",
+      "urlMatchesRepository": "Esta URL já está nos repositórios Git como {name}; a aplicação vai usá-lo."
     },
     "nodeHintContainer": "A aplicação é executada neste nó. Fixe-a antes da primeira implantação; um contêiner implantado ainda não pode mudar de nó.",
     "nodeHintService": "O Swarm executa todas as tarefas neste nó, e as reimplantações aplicam uma fixação alterada.",
@@ -1081,6 +1089,20 @@
     "serviceHint": "Executada como um serviço Swarm na rede overlay do espaço de trabalho com {n} réplica. | Executada como um serviço Swarm na rede overlay do espaço de trabalho com {n} réplicas.",
     "creating": "Criando…",
     "createApplication": "Criar aplicação"
+  },
+  "buildOptions": {
+    "sourcePath": "Caminho de origem",
+    "sourcePathHint": "Pasta do repositório a partir da qual compilar, para um monorepo. Deixe vazio para a raiz do repositório.",
+    "dockerfileOptions": "Opções do Dockerfile",
+    "dockerfile": "Dockerfile",
+    "dockerfileHint": "Relativo ao caminho de origem. Padrão: Dockerfile.",
+    "target": "Estágio de destino",
+    "targetHint": "Compila um estágio de um Dockerfile multiestágio.",
+    "buildArgs": "Argumentos de build",
+    "argName": "Nome do argumento",
+    "argValue": "Valor do argumento",
+    "addArg": "Adicionar argumento",
+    "buildArgsHint": "Um valor que contém {ref} é passado como segredo de build: leia-o com {mount}. Ele nunca é armazenado na imagem."
   },
   "audit": {
     "action": "Ação",
@@ -2417,7 +2439,10 @@
     "namePlaceholder": "ex.: acme/api",
     "sshPrivateKey": "Chave privada SSH",
     "accessToken": "Token de acesso",
-    "addRepository": "Adicionar repositório"
+    "addRepository": "Adicionar repositório",
+    "autoCreated": "Criado automaticamente",
+    "autoCreatedHint": "Criado quando a aplicação {app} recebeu esta URL.",
+    "unusedBadge": "Sem uso"
   },
   "gitops": {
     "action": {
@@ -3259,7 +3284,8 @@
       "volumeAttached": "Volume vinculado",
       "primaryPortSet": "Porta principal definida como {port}",
       "routeEnabled": "Rota {name} ativada",
-      "routeDisabled": "Rota {name} desativada"
+      "routeDisabled": "Rota {name} desativada",
+      "repositoryCreated": "o repositório {name} foi adicionado aos repositórios Git"
     },
     "branding": {
       "imagesMayBeAtMost": "As imagens podem ter no máximo {formatSize}."

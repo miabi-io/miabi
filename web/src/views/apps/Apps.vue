@@ -15,10 +15,12 @@ import { stackApi } from '@/api/stacks'
 import { locationApi, type Location } from '@/api/locations'
 import type { Application, Registry, GitRepository, Network, Stack, AppPort, BuildMethod, RuntimeKind } from '@/api/types'
 import { apiErrorMessage } from '@/api/client'
-import { looksLikeRepoUrl } from '@/utils/gitUrl'
+import { gitUrlKey, looksLikeRepoUrl } from '@/utils/gitUrl'
 import { appStatus, statusBadge } from '@/views/dashboard/format'
 import LocationPicker from '@/components/LocationPicker.vue'
 import AppModal from '@/components/AppModal.vue'
+import BuildOptionsFields, { type BuildOptions } from '@/components/BuildOptionsFields.vue'
+import { buildOptionsInput, emptyBuildOptions } from '@/utils/buildOptions'
 
 const ws = useWorkspaceStore()
 const { t } = useI18n()
@@ -65,6 +67,7 @@ interface AppForm {
   git_ref: string
   build_method: BuildMethod
   builder: string
+  build: BuildOptions
   registry_id: number | null
   git_repository_id: number | null
   stack_id: number | null
@@ -82,7 +85,7 @@ interface AppForm {
   memory_mb: number
 }
 function emptyForm(): AppForm {
-  return { name: '', node: '', location: '', source_type: 'image', image: '', tag: '', git_repo: '', git_ref: '', build_method: 'auto', builder: '', registry_id: null, git_repository_id: null, stack_id: null, network_ids: [], ports: [{ container_port: 8080, protocol: 'tcp', scheme: 'http', name: '' }], runtime_kind: 'container', replicas: 1, placement_constraints: [], use_pipeline: true, cpu_cores: 0, memory_mb: 0 }
+  return { name: '', node: '', location: '', source_type: 'image', image: '', tag: '', git_repo: '', git_ref: '', build_method: 'auto', builder: '', build: emptyBuildOptions(), registry_id: null, git_repository_id: null, stack_id: null, network_ids: [], ports: [{ container_port: 8080, protocol: 'tcp', scheme: 'http', name: '' }], runtime_kind: 'container', replicas: 1, placement_constraints: [], use_pipeline: true, cpu_cores: 0, memory_mb: 0 }
 }
 
 // Probing is a server-side depth-1 clone, so it runs only once the input settles on a whole repository URL.
@@ -106,8 +109,14 @@ let inspectedKey = ''
 let inspectSeq = 0
 let inspectTimer: ReturnType<typeof setTimeout> | undefined
 
+// A picked repository supplies the URL, so the typed one is ignored then.
+function repoUrlInput() {
+  return form.value.git_repository_id ? '' : form.value.git_repo.trim()
+}
+
 function inspectKey() {
-  return `${form.value.git_repository_id ?? ''}|${form.value.git_repo.trim()}|${form.value.git_ref.trim()}`
+  const b = form.value.build
+  return `${form.value.git_repository_id ?? ''}|${repoUrlInput()}|${form.value.git_ref.trim()}|${b.source_path.trim()}|${b.dockerfile.trim()}`
 }
 
 /** Reset the probe whenever the thing being probed changes. */
@@ -159,14 +168,15 @@ function setPrimaryPort(i: number) {
 const form = ref<AppForm>(emptyForm())
 
 const canInspect = computed(
-  () => form.value.source_type === 'git' && (!!form.value.git_repo.trim() || !!form.value.git_repository_id),
+  () => form.value.source_type === 'git' && (!!repoUrlInput() || !!form.value.git_repository_id),
 )
 const canAutoInspect = computed(
-  () => showCreate.value && canInspect.value && (!!form.value.git_repository_id || looksLikeRepoUrl(form.value.git_repo)),
+  () => showCreate.value && canInspect.value && (!!form.value.git_repository_id || looksLikeRepoUrl(repoUrlInput())),
 )
 
 watch(
-  () => [showCreate.value, form.value.source_type, form.value.git_repository_id, form.value.git_repo, form.value.git_ref] as const,
+  () => [showCreate.value, form.value.source_type, form.value.git_repository_id, form.value.git_repo, form.value.git_ref,
+    form.value.build.source_path, form.value.build.dockerfile] as const,
   (now, before) => {
     clearTimeout(inspectTimer)
     if (inspectKey() === inspectedKey) return
@@ -189,9 +199,11 @@ async function inspectRepo() {
   try {
     const result = (
       await gitRepositoryApi.inspect(currentWorkspaceId.value, {
-        git_repo: form.value.git_repo.trim() || undefined,
+        git_repo: repoUrlInput() || undefined,
         git_ref: form.value.git_ref.trim() || undefined,
         git_repository_id: form.value.git_repository_id,
+        source_path: form.value.build.source_path.trim() || undefined,
+        dockerfile: form.value.build_method === 'buildpack' ? undefined : form.value.build.dockerfile.trim() || undefined,
       })
     ).data.data ?? null
     if (seq !== inspectSeq) return
@@ -296,12 +308,13 @@ async function create() {
       source_type: form.value.source_type,
       image: isImage ? form.value.image.trim() : undefined,
       tag: isImage ? form.value.tag.trim() || undefined : undefined,
-      git_repo: !isImage ? form.value.git_repo.trim() || undefined : undefined,
+      git_repo: !isImage ? repoUrlInput() || undefined : undefined,
       git_ref: !isImage ? form.value.git_ref.trim() || undefined : undefined,
       build_method: !isImage ? form.value.build_method : undefined,
       builder: !isImage && form.value.build_method !== 'dockerfile' ? form.value.builder.trim() || undefined : undefined,
       registry_id: isImage ? form.value.registry_id : null,
       git_repository_id: !isImage ? form.value.git_repository_id : null,
+      ...(!isImage ? buildOptionsInput(form.value.build, form.value.build_method) : {}),
       // Asking for a pipeline that isn't there just produces a warning on the app's timeline.
       use_pipeline: !isImage && form.value.use_pipeline && inspected.value?.has_pipeline === true,
       stack_id: form.value.stack_id,
@@ -327,11 +340,12 @@ async function create() {
   }
 }
 
-// The URL stays editable as a per-app override.
-function onGitRepoSelect() {
-  const repo = gitRepos.value.find((r) => r.id === form.value.git_repository_id)
-  if (repo) form.value.git_repo = repo.url
-}
+const selectedRepo = computed(() => gitRepos.value.find((r) => r.id === form.value.git_repository_id) ?? null)
+// The typed URL may already belong to a repository, which the server would attach instead of creating one.
+const typedRepoMatch = computed(() => {
+  const key = gitUrlKey(repoUrlInput())
+  return key ? gitRepos.value.find((r) => gitUrlKey(r.url) === key) ?? null : null
+})
 
 
 function formatCreated(ts?: string) {
@@ -484,22 +498,23 @@ function formatCreated(ts?: string) {
             <template v-else>
               <div class="form-group">
                 <label class="form-label">{{ $t('apps.form.repository') }}</label>
-                <select v-model="form.git_repository_id" class="form-select" @change="onGitRepoSelect">
-                  <option :value="null">{{ $t('apps.form.publicUrl') }}</option>
+                <select v-model="form.git_repository_id" class="form-select">
+                  <option :value="null">{{ $t('apps.form.enterUrl') }}</option>
                   <option v-for="r in gitRepos" :key="r.id" :value="r.id">{{ r.name }} — {{ r.url }}</option>
                 </select>
                 <p class="form-hint">
-                  <template v-if="form.git_repository_id">{{ $t('apps.form.usesSaved') }}</template>
+                  <template v-if="selectedRepo">{{ $t('apps.form.usesRepository', { url: selectedRepo.url }) }}</template>
                   <template v-else>{{ $t('apps.form.selectSaved') }}</template>
                   <RouterLink to="/git-repositories">{{ $t('apps.form.manageRepos') }}</RouterLink>
                 </p>
               </div>
-              <div class="form-group">
-                <label class="form-label">
-                  {{ $t('apps.form.repositoryUrl') }}
-                  <span v-if="form.git_repository_id" class="text-muted">{{ $t('apps.form.optionalOverrides') }}</span>
-                </label>
-                <input v-model="form.git_repo" class="form-input" placeholder="https://github.com/user/repo" :required="!form.git_repository_id" />
+              <div v-if="!form.git_repository_id" class="form-group">
+                <label class="form-label">{{ $t('apps.form.repositoryUrl') }}</label>
+                <input v-model="form.git_repo" class="form-input" placeholder="https://github.com/user/repo" required />
+                <p class="form-hint">
+                  <template v-if="typedRepoMatch">{{ $t('apps.form.urlMatchesRepository', { name: typedRepoMatch.name }) }}</template>
+                  <template v-else>{{ $t('apps.form.urlCreatesRepository') }}</template>
+                </p>
               </div>
               <div class="form-group">
                 <label class="form-label">{{ $t('apps.form.branch') }} <span class="text-muted">{{ $t('apps.form.optional') }}</span></label>
@@ -522,6 +537,7 @@ function formatCreated(ts?: string) {
                 <input v-model="form.builder" class="form-input" placeholder="paketobuildpacks/builder-jammy-base" />
                 <p class="form-hint">{{ $t('apps.form.builderHint') }}</p>
               </div>
+              <BuildOptionsFields v-model="form.build" :method="form.build_method" />
               <div class="form-group">
                 <label class="form-label">{{ $t('apps.form.repoContents') }}</label>
                 <p v-if="inspecting" class="form-hint">

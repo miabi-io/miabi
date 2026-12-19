@@ -53,7 +53,7 @@ func (s *Service) AdoptForApp(ctx context.Context, app *models.Application, user
 	if app.SourceType != models.AppSourceGit {
 		return nil, ErrNotGitApp
 	}
-	found, err := s.discover(ctx, app.WorkspaceID, app.GitRepo, app.GitRepositoryID, app.GitRef)
+	found, err := s.discover(ctx, app.WorkspaceID, appCloneURL(app), app.GitRepositoryID, app.GitRef)
 	if err != nil {
 		return nil, err
 	}
@@ -240,7 +240,7 @@ func (s *Service) repoSource(p *models.PipelineDefinition) (repoSource, bool) {
 				"pipeline", p.Name, "app", *p.ApplicationID, "error", err)
 			return repoSource{}, false
 		}
-		return repoSource{url: app.GitRepo, credentialID: app.GitRepositoryID, trackedRef: app.GitRef}, true
+		return repoSource{url: appCloneURL(app), credentialID: app.GitRepositoryID, trackedRef: app.GitRef}, true
 	case p.GitRepositoryID != nil:
 		return repoSource{credentialID: p.GitRepositoryID, trackedRef: p.Branch}, true
 	default:
@@ -295,7 +295,7 @@ func (s *Service) pinCommit(p *models.PipelineDefinition, in *TriggerInput) {
 		if in.Branch == "" {
 			in.Branch = app.GitRef
 		}
-		rawURL, credentialID = app.GitRepo, app.GitRepositoryID
+		rawURL, credentialID = appCloneURL(app), app.GitRepositoryID
 	case p.GitRepositoryID != nil:
 		credentialID = p.GitRepositoryID
 	default:
@@ -337,4 +337,12 @@ func refLabel(ref string) string {
 		return "the default branch"
 	}
 	return ref
+}
+
+// Empty when a repository is attached, so the clone takes the repository's URL, which may have changed since.
+func appCloneURL(app *models.Application) string {
+	if app.GitRepositoryID != nil {
+		return ""
+	}
+	return app.GitRepo
 }

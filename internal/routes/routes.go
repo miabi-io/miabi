@@ -1045,6 +1045,7 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 	gitRepoRepo := repositories.NewGitRepoRepository(db)
 	gitRepoService := gitrepo.NewService(gitRepoRepo)
 	gitRepoService.SetSecrets(secretService) // same vault-reference support as registries
+	appService.SetGitRepositories(gitRepoService)
 	domainRepo := repositories.NewDomainRepository(db)
 	domainService := domain.NewService(domainRepo)
 	dnsProviderService := dnsprovider.NewService(repositories.NewDNSProviderRepository(db), repositories.NewDNSRecordRepository(db), domainRepo)
