@@ -74,6 +74,19 @@ func TestGitAppExportsPathAndDockerfileOptions(t *testing.T) {
 	}
 }
 
+func TestExportNamesTheRepositoryNotItsURL(t *testing.T) {
+	attached := &declarative.ApplicationSpec{Source: &declarative.SourceSpec{Git: "https://github.com/acme/web.git", Repository: "acme-web", Ref: "main"}}
+	trimDefaults(attached, "")
+	if attached.Source.Git != "" || attached.Source.Repository != "acme-web" || attached.Source.Ref != "main" {
+		t.Errorf("attached source = %+v, want the repository name alone", attached.Source)
+	}
+	loose := &declarative.ApplicationSpec{Source: &declarative.SourceSpec{Git: "https://github.com/acme/web.git"}}
+	trimDefaults(loose, "")
+	if loose.Source.Git == "" {
+		t.Error("a source with no repository lost its URL")
+	}
+}
+
 func TestImageAppKeepsItsImage(t *testing.T) {
 	app := &models.Application{Name: "web", SourceType: models.AppSourceImage, Image: "nginx", Tag: "1.27"}
 	spec := appResource(app, nil, nil, nil, nil, nil).Application

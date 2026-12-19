@@ -1770,6 +1770,10 @@ func trimDefaults(a *declarative.ApplicationSpec, defaultLocation string) {
 	}
 	// The export holds one app, not its Stack, and a manifest may only name a Stack it declares.
 	a.Stack = ""
+	// The repository owns the URL; stating both would pin a copy that drifts when the repository's URL changes.
+	if src := a.Source; src != nil && src.Repository != "" {
+		src.Git = ""
+	}
 	if a.MiabiEnv != nil && *a.MiabiEnv {
 		a.MiabiEnv = nil
 	}
