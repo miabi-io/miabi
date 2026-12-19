@@ -27,7 +27,6 @@ import (
 	"testing"
 
 	"github.com/jkaninda/okapi"
-	"github.com/miabi-io/miabi/internal/middlewares"
 )
 
 func TestRoutePath(t *testing.T) {
@@ -56,7 +55,7 @@ func TestRoutePath(t *testing.T) {
 // A definition that slipped through would be silently unguarded.
 func TestRegisterAttachesTheScopeGuard(t *testing.T) {
 	app := okapi.New()
-	r := &Router{app: app, scopeMode: middlewares.ScopeModeEnforce}
+	r := &Router{app: app}
 	v1 := app.Group("/api/v1")
 
 	noop := func(c *okapi.Context) error { return c.Next() }

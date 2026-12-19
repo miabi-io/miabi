@@ -25,7 +25,7 @@ import (
 	"gorm.io/gorm"
 )
 
-// Written by 1.10.11 to keep upgraded installs in warn mode; MIABI_API_KEY_SCOPE_ENFORCEMENT is now the only opt-out.
+// Written by 1.10.11 to keep upgraded installs in warn mode; scopes are now always enforced.
 const legacyScopeModeSetting = "api_key_scope_enforcement_legacy"
 
 func scopeEnforcementOnStep(ctx context.Context, db *gorm.DB) error {

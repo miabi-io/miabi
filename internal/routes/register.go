@@ -34,7 +34,7 @@ func (r *Router) register(defs ...okapi.RouteDefinition) {
 		path := routePath(&defs[i])
 		required := scopeFor(strings.ToUpper(defs[i].Method), path)
 		defs[i].Middlewares = append(defs[i].Middlewares,
-			middlewares.RequireScope(r.scopeMode, required, r.recordScopeViolation), middlewares.SuspensionGuard())
+			middlewares.RequireScope(required, r.recordScopeViolation), middlewares.SuspensionGuard())
 	}
 	r.app.Register(defs...)
 }
@@ -56,11 +56,11 @@ func routePath(def *okapi.RouteDefinition) string {
 	return p
 }
 
-// Lets warn-mode operators find breaking keys before enforcing; best-effort, auditing must never fail a request.
+// Best-effort: auditing a refused request must never change its response.
 func (r *Router) recordScopeViolation(v middlewares.ScopeViolation) {
 	logger.Warn("api key scope violation",
 		"user", v.UserID, "key", v.KeyID, "required", v.Required, "granted", strings.Join(v.Granted, ","),
-		"method", v.Method, "path", v.Path, "enforced", v.Enforced)
+		"method", v.Method, "path", v.Path)
 	if r.audit == nil {
 		return
 	}
@@ -74,7 +74,6 @@ func (r *Router) recordScopeViolation(v middlewares.ScopeViolation) {
 			"granted":  v.Granted,
 			"method":   v.Method,
 			"path":     v.Path,
-			"enforced": v.Enforced,
 			"key_id":   v.KeyID,
 		},
 	}
