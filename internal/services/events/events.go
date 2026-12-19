@@ -54,6 +54,7 @@ type Service struct {
 	bus       *eventbus.Bus
 	notifier  Notifier
 	alertSink Notifier
+	appGone   func(id uint) bool
 }
 
 func NewService(repo *repositories.AppEventRepository, bus *eventbus.Bus) *Service {
@@ -61,6 +62,8 @@ func NewService(repo *repositories.AppEventRepository, bus *eventbus.Bus) *Servi
 }
 
 func (s *Service) SetNotifier(n Notifier) { s.notifier = n }
+
+func (s *Service) SetAppGone(gone func(id uint) bool) { s.appGone = gone }
 
 // SetAlertSink receives every event, not only the notifiable set, so alerts can fire and auto-resolve.
 func (s *Service) SetAlertSink(n Notifier) { s.alertSink = n }
@@ -80,6 +83,10 @@ func (s *Service) Record(e *models.AppEvent) {
 		e.Severity = models.SeverityInfo
 	}
 	subject, subjectID := e.Subject()
+	// A deploy still in flight when its app was deleted fails afterwards; its event would outlive the app and reopen alerts.
+	if subject == models.SubjectApp && e.Type != models.EventAppDeleted && s.appGone != nil && s.appGone(subjectID) {
+		return
+	}
 	if err := s.repo.Create(e); err != nil {
 		logger.Error("failed to record event", "subject", subject, "id", subjectID, "type", e.Type, "error", err)
 		return
