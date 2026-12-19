@@ -23,13 +23,14 @@ import "time"
 
 // An empty scope set means read-only; "*" grants everything.
 const (
-	ScopeRead          = "read"           // read-only access to resources
-	ScopeWrite         = "write"          // create/update/delete resources
-	ScopeDeploy        = "deploy"         // trigger deployments and lifecycle actions
-	ScopeAdmin         = "admin"          // administrative operations
-	ScopeAll           = "*"              // all scopes
-	ScopeRegistryRead  = "registry_read"  // pull from the container registry
-	ScopeRegistryWrite = "registry_write" // push to the container registry
+	ScopeRead           = "read"            // read-only access to resources
+	ScopeWrite          = "write"           // create/update/delete resources
+	ScopeDeploy         = "deploy"          // trigger deployments and lifecycle actions
+	ScopeAdmin          = "admin"           // administrative operations
+	ScopeAll            = "*"               // all scopes
+	ScopeRegistryRead   = "registry_read"   // pull from the container registry
+	ScopeRegistryWrite  = "registry_write"  // push to the container registry, which implies pull
+	ScopeRegistryDelete = "registry_delete" // delete images, which implies push and pull
 	// "*" does not imply billing: an all-powerful key must not be able to suspend every customer.
 	ScopeBilling = "billing"
 	// Carries every secret value: minted by its own action, never chosen, and implied by nothing.
@@ -46,13 +47,14 @@ const (
 
 // ValidScopes is the set of scopes accepted on API-key creation.
 var ValidScopes = map[string]bool{
-	ScopeRead:          true,
-	ScopeWrite:         true,
-	ScopeDeploy:        true,
-	ScopeAdmin:         true,
-	ScopeAll:           true,
-	ScopeRegistryRead:  true,
-	ScopeRegistryWrite: true,
+	ScopeRead:           true,
+	ScopeWrite:          true,
+	ScopeDeploy:         true,
+	ScopeAdmin:          true,
+	ScopeAll:            true,
+	ScopeRegistryRead:   true,
+	ScopeRegistryWrite:  true,
+	ScopeRegistryDelete: true,
 }
 
 // generalScopes grant access to the general API; a key with none of these is registry-only.
@@ -60,12 +62,16 @@ var generalScopes = map[string]bool{
 	ScopeRead: true, ScopeWrite: true, ScopeDeploy: true, ScopeAdmin: true, ScopeAll: true,
 }
 
+// The general scopes carry the registry access they always had: read pulls, deploy pushes, write deletes.
 var scopeImplies = map[string]map[string]bool{
-	ScopeAll:    {ScopeAll: true, ScopeAdmin: true, ScopeWrite: true, ScopeDeploy: true, ScopeRead: true},
-	ScopeAdmin:  {ScopeAdmin: true, ScopeWrite: true, ScopeDeploy: true, ScopeRead: true},
-	ScopeWrite:  {ScopeWrite: true, ScopeRead: true},
-	ScopeDeploy: {ScopeDeploy: true, ScopeRead: true},
-	ScopeRead:   {ScopeRead: true},
+	ScopeAll:            {ScopeAll: true, ScopeAdmin: true, ScopeWrite: true, ScopeDeploy: true, ScopeRead: true, ScopeRegistryDelete: true, ScopeRegistryWrite: true, ScopeRegistryRead: true},
+	ScopeAdmin:          {ScopeAdmin: true, ScopeWrite: true, ScopeDeploy: true, ScopeRead: true, ScopeRegistryDelete: true, ScopeRegistryWrite: true, ScopeRegistryRead: true},
+	ScopeWrite:          {ScopeWrite: true, ScopeRead: true, ScopeRegistryDelete: true, ScopeRegistryWrite: true, ScopeRegistryRead: true},
+	ScopeDeploy:         {ScopeDeploy: true, ScopeRead: true, ScopeRegistryWrite: true, ScopeRegistryRead: true},
+	ScopeRead:           {ScopeRead: true, ScopeRegistryRead: true},
+	ScopeRegistryDelete: {ScopeRegistryDelete: true, ScopeRegistryWrite: true, ScopeRegistryRead: true},
+	ScopeRegistryWrite:  {ScopeRegistryWrite: true, ScopeRegistryRead: true},
+	ScopeRegistryRead:   {ScopeRegistryRead: true},
 	// Only a billing key satisfies the billing scope; nothing else implies it.
 	ScopeBilling:   {ScopeBilling: true},
 	ScopeMigration: {ScopeMigration: true},

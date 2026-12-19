@@ -323,7 +323,7 @@
     "noApiKeys": "Nenhuma chave de API",
     "onlyTimeShown": "Esta é a única vez que a chave completa é exibida.",
     "optional": "(opcional)",
-    "registryOnlyNote": "Esta chave tem apenas permissões de registry — use-a para {cmd} / push / pull. Ela é rejeitada pelo restante da API.",
+    "registryOnlyNote": "Esta chave tem apenas permissões de registry — use-a para {cmd} / push / pull e a API do registry. O restante da API a rejeita.",
     "revoke": "Revogar",
     "scope": {
       "admin": "Admin",
@@ -332,10 +332,6 @@
       "deployHint": "Disparar implantações e ações de ciclo de vida",
       "read": "Leitura",
       "readHint": "Acesso somente leitura a todos os recursos",
-      "registry_read": "Registry: Pull",
-      "registry_readHint": "Fazer pull de imagens do registry de contêineres",
-      "registry_write": "Registry: Push",
-      "registry_writeHint": "Fazer push de imagens para o registry de contêineres",
       "write": "Gravação",
       "writeHint": "Criar, atualizar e excluir recursos"
     },
@@ -350,7 +346,15 @@
       "expired": "expirada",
       "active": "ativa"
     },
-    "workspaceId": "Espaço de trabalho nº {id}"
+    "workspaceId": "Espaço de trabalho nº {id}",
+    "registry": {
+      "label": "Registry de contêineres",
+      "none": "Sem acesso ao registry",
+      "pull": "Pull",
+      "push": "Pull e push",
+      "delete": "Pull, push e exclusão",
+      "hint": "Leitura já inclui pull, Implantação inclui push e Gravação inclui exclusão."
+    }
   },
   "appAccess": {
     "appAccess": "Acesso à aplicação",

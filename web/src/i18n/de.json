@@ -323,7 +323,7 @@
     "noApiKeys": "Keine API-Schlüssel",
     "onlyTimeShown": "Der vollständige Schlüssel wird nur dieses eine Mal angezeigt.",
     "optional": "(optional)",
-    "registryOnlyNote": "Dieser Schlüssel hat nur Registry-Berechtigungen – verwenden Sie ihn für {cmd} / push / pull. Der Rest der API lehnt ihn ab.",
+    "registryOnlyNote": "Dieser Schlüssel hat nur Registry-Berechtigungen – verwenden Sie ihn für {cmd} / push / pull und die Registry-API. Der Rest der API lehnt ihn ab.",
     "revoke": "Widerrufen",
     "scope": {
       "admin": "Admin",
@@ -332,10 +332,6 @@
       "deployHint": "Deployments und Lebenszyklusaktionen auslösen",
       "read": "Lesen",
       "readHint": "Lesezugriff auf alle Ressourcen",
-      "registry_read": "Registry: Pull",
-      "registry_readHint": "Images aus der Container-Registry ziehen",
-      "registry_write": "Registry: Push",
-      "registry_writeHint": "Images in die Container-Registry pushen",
       "write": "Schreiben",
       "writeHint": "Ressourcen erstellen, aktualisieren und löschen"
     },
@@ -350,7 +346,15 @@
       "expired": "abgelaufen",
       "active": "aktiv"
     },
-    "workspaceId": "Arbeitsbereich #{id}"
+    "workspaceId": "Arbeitsbereich #{id}",
+    "registry": {
+      "label": "Container-Registry",
+      "none": "Kein Registry-Zugriff",
+      "pull": "Pull",
+      "push": "Pull und Push",
+      "delete": "Pull, Push und Löschen",
+      "hint": "Lesen umfasst bereits Pull, Deployen umfasst Push und Schreiben umfasst Löschen."
+    }
   },
   "appAccess": {
     "appAccess": "Anwendungszugriff",

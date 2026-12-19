@@ -111,19 +111,20 @@ func (s *Service) Authorize(in AuthInput) AuthResult {
 		return AuthResult{Status: http.StatusForbidden, Reason: "unknown workspace namespace"}
 	}
 
-	push := isPush(in.Method)
-	if reason := s.authorizePrincipal(key, ws.ID, repo, push); reason != "" {
+	act := requestAction(in.Method)
+	if reason := s.authorizePrincipal(key, ws.ID, repo, act); reason != "" {
 		return AuthResult{Status: http.StatusForbidden, Reason: reason}
 	}
 	if reason := s.authorizeMountSource(in.URI, ws.ID); reason != "" {
 		return AuthResult{Status: http.StatusForbidden, Reason: reason}
 	}
-	if push {
+	// Deleting is how a workspace gets back under its quota, so only pushes are refused there.
+	if act == actionPush {
 		if reason := s.PushRefusal(ws.ID); reason != "" {
 			return AuthResult{Status: http.StatusForbidden, Reason: reason}
 		}
 	}
-	if push {
+	if act != actionPull {
 		s.markDirty(ws.ID)
 	}
 	return AuthResult{
@@ -172,12 +173,16 @@ func mountSource(uri string) string {
 	return strings.Trim(strings.TrimSpace(q.Get("from")), "/")
 }
 
-func (s *Service) authorizePrincipal(key *models.APIKey, workspaceID uint, repo string, push bool) string {
-	if !scopeAllows(key, push) {
-		if push {
-			return "push requires a write or deploy scope"
+func (s *Service) authorizePrincipal(key *models.APIKey, workspaceID uint, repo string, act action) string {
+	if !models.ScopeSatisfies(key.Scopes, act.scope()) {
+		switch act {
+		case actionDelete:
+			return "delete requires a registry delete or write scope"
+		case actionPush:
+			return "push requires a registry push, write or deploy scope"
+		default:
+			return "pull requires a registry pull or read scope"
 		}
-		return "pull requires a read scope"
 	}
 	if reason := s.authorizeBoundApp(key, repo); reason != "" {
 		return reason
@@ -194,7 +199,7 @@ func (s *Service) authorizePrincipal(key *models.APIKey, workspaceID uint, repo 
 	if err != nil {
 		return "you are not a member of this workspace"
 	}
-	if !roleAllows(member.Role, push) {
+	if !roleAllows(member.Role, act != actionPull) {
 		return "your role does not permit pushing to this workspace"
 	}
 	return ""
@@ -227,14 +232,24 @@ func repoTail(repo string) string {
 	return ""
 }
 
-// Push needs write/deploy or registry_write; pull needs read or registry_read.
-func scopeAllows(key *models.APIKey, push bool) bool {
-	// The general scopes follow the API's ladder, so admin and * keys work here too.
-	if push {
-		return models.ScopeSatisfies(key.Scopes, models.ScopeWrite) || models.ScopeSatisfies(key.Scopes, models.ScopeDeploy) ||
-			key.HasScope(models.ScopeRegistryWrite)
+type action int
+
+const (
+	actionPull action = iota
+	actionPush
+	actionDelete
+)
+
+// The general scopes imply these (read pulls, deploy pushes, write deletes), so older keys keep their access.
+func (a action) scope() string {
+	switch a {
+	case actionDelete:
+		return models.ScopeRegistryDelete
+	case actionPush:
+		return models.ScopeRegistryWrite
+	default:
+		return models.ScopeRegistryRead
 	}
-	return models.ScopeSatisfies(key.Scopes, models.ScopeRead) || key.HasScope(models.ScopeRegistryRead)
 }
 
 func roleAllows(role models.WorkspaceRole, push bool) bool {
@@ -325,12 +340,13 @@ func parseRepo(uri string) (repo string, isBase, isCatalog bool) {
 	return p, false, false
 }
 
-// isPush maps the HTTP method to the registry action: writes are pushes.
-func isPush(method string) bool {
+func requestAction(method string) action {
 	switch strings.ToUpper(strings.TrimSpace(method)) {
-	case http.MethodPut, http.MethodPost, http.MethodPatch, http.MethodDelete:
-		return true
+	case http.MethodDelete:
+		return actionDelete
+	case http.MethodPut, http.MethodPost, http.MethodPatch:
+		return actionPush
 	default:
-		return false
+		return actionPull
 	}
 }

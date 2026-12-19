@@ -323,7 +323,7 @@
     "noApiKeys": "API キーはありません",
     "onlyTimeShown": "完全なキーが表示されるのはこの 1 回だけです。",
     "optional": "（任意）",
-    "registryOnlyNote": "このキーにはレジストリのスコープしかありません — {cmd} / push / pull に使用してください。その他の API では拒否されます。",
+    "registryOnlyNote": "このキーにはレジストリのスコープしかありません — {cmd} / push / pull とレジストリ API に使用してください。その他の API では拒否されます。",
     "revoke": "取り消し",
     "scope": {
       "admin": "管理",
@@ -332,10 +332,6 @@
       "deployHint": "デプロイとライフサイクル操作の実行",
       "read": "読み取り",
       "readHint": "すべてのリソースへの読み取り専用アクセス",
-      "registry_read": "レジストリ: Pull",
-      "registry_readHint": "コンテナーレジストリからイメージをプル",
-      "registry_write": "レジストリ: Push",
-      "registry_writeHint": "コンテナーレジストリにイメージをプッシュ",
       "write": "書き込み",
       "writeHint": "リソースの作成、更新、削除"
     },
@@ -350,7 +346,15 @@
       "expired": "期限切れ",
       "active": "有効"
     },
-    "workspaceId": "ワークスペース #{id}"
+    "workspaceId": "ワークスペース #{id}",
+    "registry": {
+      "label": "コンテナレジストリ",
+      "none": "レジストリへのアクセスなし",
+      "pull": "Pull",
+      "push": "Pull と Push",
+      "delete": "Pull、Push、削除",
+      "hint": "読み取りには Pull、デプロイには Push、書き込みには削除が含まれます。"
+    }
   },
   "appAccess": {
     "appAccess": "アプリへのアクセス",

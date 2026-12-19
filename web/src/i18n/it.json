@@ -323,7 +323,7 @@
     "noApiKeys": "Nessuna chiave API",
     "onlyTimeShown": "È l’unica volta in cui viene mostrata la chiave completa.",
     "optional": "(facoltativo)",
-    "registryOnlyNote": "Questa chiave ha solo permessi del registry: usala per {cmd} / push / pull. Il resto dell’API la rifiuta.",
+    "registryOnlyNote": "Questa chiave ha solo permessi del registry: usala per {cmd} / push / pull e l’API del registry. Il resto dell’API la rifiuta.",
     "revoke": "Revoca",
     "scope": {
       "admin": "Amministrazione",
@@ -332,10 +332,6 @@
       "deployHint": "Avvia distribuzioni e azioni del ciclo di vita",
       "read": "Lettura",
       "readHint": "Accesso in sola lettura a tutte le risorse",
-      "registry_read": "Registry: pull",
-      "registry_readHint": "Esegui il pull delle immagini dal registry dei container",
-      "registry_write": "Registry: push",
-      "registry_writeHint": "Esegui il push delle immagini nel registry dei container",
       "write": "Scrittura",
       "writeHint": "Crea, aggiorna ed elimina risorse"
     },
@@ -350,7 +346,15 @@
       "expired": "scaduta",
       "active": "attiva"
     },
-    "workspaceId": "Spazio di lavoro n. {id}"
+    "workspaceId": "Spazio di lavoro n. {id}",
+    "registry": {
+      "label": "Container registry",
+      "none": "Nessun accesso al registry",
+      "pull": "Pull",
+      "push": "Pull e push",
+      "delete": "Pull, push ed eliminazione",
+      "hint": "Lettura include già il pull, Distribuzione il push e Scrittura l’eliminazione."
+    }
   },
   "appAccess": {
     "appAccess": "Accesso all’applicazione",

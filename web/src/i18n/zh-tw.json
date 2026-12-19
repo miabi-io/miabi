@@ -323,7 +323,7 @@
     "noApiKeys": "沒有 API 金鑰",
     "onlyTimeShown": "完整的金鑰只會在此時顯示。",
     "optional": "（選填）",
-    "registryOnlyNote": "此金鑰只具有映像檔倉庫權限範圍，請用於 {cmd}／push／pull。API 的其他部分會拒絕它。",
+    "registryOnlyNote": "此金鑰只具有映像檔倉庫權限範圍，請用於 {cmd}／push／pull 與映像檔倉庫 API。API 的其他部分會拒絕它。",
     "revoke": "撤銷",
     "scope": {
       "admin": "管理",
@@ -332,10 +332,6 @@
       "deployHint": "觸發部署與生命週期動作",
       "read": "讀取",
       "readHint": "所有資源的唯讀存取權",
-      "registry_read": "映像檔倉庫：Pull",
-      "registry_readHint": "從容器映像檔倉庫拉取映像檔",
-      "registry_write": "映像檔倉庫：Push",
-      "registry_writeHint": "將映像檔推送到容器映像檔倉庫",
       "write": "寫入",
       "writeHint": "建立、更新與刪除資源"
     },
@@ -350,7 +346,15 @@
       "expired": "已過期",
       "active": "有效"
     },
-    "workspaceId": "工作區 #{id}"
+    "workspaceId": "工作區 #{id}",
+    "registry": {
+      "label": "容器映像檔倉庫",
+      "none": "無映像檔倉庫權限",
+      "pull": "Pull",
+      "push": "Pull 與 Push",
+      "delete": "Pull、Push 與刪除",
+      "hint": "讀取已包含 Pull，部署包含 Push，寫入包含刪除。"
+    }
   },
   "appAccess": {
     "appAccess": "應用程式存取權",

@@ -323,7 +323,7 @@
     "noApiKeys": "Aucune clé API",
     "onlyTimeShown": "C’est la seule fois où la clé complète est affichée.",
     "optional": "(facultatif)",
-    "registryOnlyNote": "Cette clé ne porte que des portées de registre — utilisez-la pour {cmd} / push / pull. Elle est rejetée par le reste de l’API.",
+    "registryOnlyNote": "Cette clé ne porte que des portées de registre — utilisez-la pour {cmd} / push / pull et l’API du registre. Le reste de l’API la rejette.",
     "revoke": "Révoquer",
     "scope": {
       "admin": "Administration",
@@ -332,10 +332,6 @@
       "deployHint": "Déclencher des déploiements et des actions de cycle de vie",
       "read": "Lecture",
       "readHint": "Accès en lecture seule à toutes les ressources",
-      "registry_read": "Registre : pull",
-      "registry_readHint": "Récupérer des images du registre de conteneurs",
-      "registry_write": "Registre : push",
-      "registry_writeHint": "Pousser des images vers le registre de conteneurs",
       "write": "Écriture",
       "writeHint": "Créer, mettre à jour et supprimer des ressources"
     },
@@ -350,7 +346,15 @@
       "expired": "expirée",
       "active": "active"
     },
-    "workspaceId": "Espace de travail n° {id}"
+    "workspaceId": "Espace de travail n° {id}",
+    "registry": {
+      "label": "Registre de conteneurs",
+      "none": "Aucun accès au registre",
+      "pull": "Pull",
+      "push": "Pull et push",
+      "delete": "Pull, push et suppression",
+      "hint": "Lecture inclut déjà le pull, Déploiement le push, et Écriture la suppression."
+    }
   },
   "appAccess": {
     "appAccess": "Accès à l’application",

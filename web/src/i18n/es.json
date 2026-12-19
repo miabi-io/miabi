@@ -323,7 +323,7 @@
     "noApiKeys": "No hay claves de API",
     "onlyTimeShown": "Esta es la única vez que se muestra la clave completa.",
     "optional": "(opcional)",
-    "registryOnlyNote": "Esta clave solo tiene permisos de registro: úsala para {cmd} / push / pull. El resto de la API la rechaza.",
+    "registryOnlyNote": "Esta clave solo tiene permisos de registro: úsala para {cmd} / push / pull y la API del registro. El resto de la API la rechaza.",
     "revoke": "Revocar",
     "scope": {
       "admin": "Administración",
@@ -332,10 +332,6 @@
       "deployHint": "Lanzar despliegues y acciones de ciclo de vida",
       "read": "Lectura",
       "readHint": "Acceso de solo lectura a todos los recursos",
-      "registry_read": "Registro: pull",
-      "registry_readHint": "Descargar imágenes del registro de contenedores",
-      "registry_write": "Registro: push",
-      "registry_writeHint": "Subir imágenes al registro de contenedores",
       "write": "Escritura",
       "writeHint": "Crear, actualizar y eliminar recursos"
     },
@@ -350,7 +346,15 @@
       "expired": "caducada",
       "active": "activa"
     },
-    "workspaceId": "Espacio de trabajo n.º {id}"
+    "workspaceId": "Espacio de trabajo n.º {id}",
+    "registry": {
+      "label": "Registro de contenedores",
+      "none": "Sin acceso al registro",
+      "pull": "Pull",
+      "push": "Pull y push",
+      "delete": "Pull, push y eliminar",
+      "hint": "Lectura ya incluye pull, Despliegue incluye push y Escritura incluye eliminar."
+    }
   },
   "appAccess": {
     "appAccess": "Acceso a la aplicación",

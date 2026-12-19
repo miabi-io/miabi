@@ -201,10 +201,12 @@ func authAPIKey(c *okapi.Context, apiKeys *auth.APIKeyService, users *repositori
 	if !ipAllowed(key.AllowedIPs, c.RealIP()) {
 		return c.AbortForbidden("IP address not allowed for this API key")
 	}
-	// Registry-only keys are authorized by the gateway at /internal/registry/auth and have no business here.
+	// Registry-only keys reach only the workspace registry routes, where the route's registry scope decides the rest.
 	switch key.Purpose() {
 	case models.KeyPurposeRegistry:
-		return c.AbortForbidden("this API key is limited to the container registry")
+		if !IsWorkspaceRegistryPath(c.Request().URL.Path) {
+			return c.AbortForbidden("this API key is limited to the container registry")
+		}
 	case models.KeyPurposeBilling:
 		if !strings.HasPrefix(c.Request().URL.Path, BillingPathPrefix) {
 			return c.AbortForbidden("this API key is limited to the Billing API")
