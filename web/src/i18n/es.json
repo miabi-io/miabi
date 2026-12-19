@@ -109,7 +109,9 @@
     "license": {
       "expired": "Tu licencia ha caducado. Las funciones de Enterprise ahora son de solo lectura.",
       "expiringSoon": "Tu licencia caduca pronto. Renuévala para evitar interrupciones.",
-      "grace": "Tu licencia ha caducado y está en su periodo de gracia: renuévala para no perder el acceso a las funciones de pago."
+      "grace": "Tu licencia ha caducado y está en su periodo de gracia: renuévala para no perder el acceso a las funciones de pago.",
+      "overNodeAllowance": "Esta instalación ejecuta más nodos de los que cubre su licencia. No se bloquea nada; tras 30 días por encima, las funciones Enterprise pasan a ser de solo lectura.",
+      "nodeAllowanceReadOnly": "Esta instalación lleva más de 30 días por encima de los nodos que cubre su licencia. Las funciones Enterprise ahora son de solo lectura."
     },
     "releaseNotes": "Notas de la versión →",
     "securityRelease": "Versión de seguridad"

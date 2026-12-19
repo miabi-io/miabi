@@ -109,7 +109,9 @@
     "license": {
       "expired": "您的授權已過期。Enterprise 功能現在為唯讀。",
       "expiringSoon": "您的授權即將到期。請續約以免服務中斷。",
-      "grace": "您的授權已過期，目前處於寬限期，請續約以免失去付費功能的存取權。"
+      "grace": "您的授權已過期，目前處於寬限期，請續約以免失去付費功能的存取權。",
+      "overNodeAllowance": "此安裝執行的節點數超出授權涵蓋範圍。不會封鎖任何操作；超出 30 天後，Enterprise 功能將變為唯讀。",
+      "nodeAllowanceReadOnly": "此安裝超出授權節點額度已超過 30 天。Enterprise 功能現為唯讀。"
     },
     "releaseNotes": "版本資訊 →",
     "securityRelease": "安全性版本"

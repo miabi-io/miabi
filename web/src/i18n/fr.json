@@ -109,7 +109,9 @@
     "license": {
       "expired": "Votre licence a expiré. Les fonctionnalités Enterprise sont désormais en lecture seule.",
       "expiringSoon": "Votre licence expire bientôt. Renouvelez-la pour éviter toute interruption.",
-      "grace": "Votre licence a expiré et se trouve dans sa période de grâce — renouvelez-la pour ne pas perdre l’accès aux fonctionnalités payantes."
+      "grace": "Votre licence a expiré et se trouve dans sa période de grâce — renouvelez-la pour ne pas perdre l’accès aux fonctionnalités payantes.",
+      "overNodeAllowance": "Cette installation exécute plus de nœuds que sa licence n’en couvre. Rien n’est bloqué ; après 30 jours de dépassement, les fonctionnalités Enterprise passent en lecture seule.",
+      "nodeAllowanceReadOnly": "Cette installation dépasse le nombre de nœuds de sa licence depuis plus de 30 jours. Les fonctionnalités Enterprise sont désormais en lecture seule."
     },
     "releaseNotes": "Notes de version →",
     "securityRelease": "Mise à jour de sécurité"

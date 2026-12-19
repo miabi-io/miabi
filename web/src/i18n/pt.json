@@ -109,7 +109,9 @@
     "license": {
       "expired": "Sua licença expirou. Os recursos Enterprise agora estão em somente leitura.",
       "expiringSoon": "Sua licença expira em breve. Renove para evitar interrupções.",
-      "grace": "Sua licença expirou e está no período de carência — renove para não perder o acesso aos recursos pagos."
+      "grace": "Sua licença expirou e está no período de carência — renove para não perder o acesso aos recursos pagos.",
+      "overNodeAllowance": "Esta instalação executa mais nós do que a licença cobre. Nada é bloqueado; após 30 dias acima do limite, os recursos Enterprise ficam somente leitura.",
+      "nodeAllowanceReadOnly": "Esta instalação está acima dos nós cobertos pela licença há mais de 30 dias. Os recursos Enterprise agora estão somente leitura."
     },
     "releaseNotes": "Notas da versão →",
     "securityRelease": "Versão de segurança"

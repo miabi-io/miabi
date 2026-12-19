@@ -135,6 +135,7 @@ type Service struct {
 	// So a gateway recreate can't leave clustered apps dark longer than a refresh interval.
 	ingressReconciler func(context.Context) error
 	nodeJoined        func(ctx context.Context, serverID uint, nodeName string, dc docker.Client)
+	nodeCount         func(ctx context.Context, count int)
 	gatewayListener   func(context.Context, uint)
 	externalListener  func(context.Context, uint)
 	externalCerts     ExternalCertificates
@@ -182,6 +183,13 @@ func (s *Service) SetNetworkMigrator(migrate, rollback func(context.Context) err
 func (s *Service) SetNodeJoinedHook(fn func(ctx context.Context, serverID uint, nodeName string, dc docker.Client)) {
 	s.mu.Lock()
 	s.nodeJoined = fn
+	s.mu.Unlock()
+}
+
+// Called on the leader after each refresh, with the nodes a licence's node allowance counts.
+func (s *Service) SetNodeCountHook(fn func(ctx context.Context, count int)) {
+	s.mu.Lock()
+	s.nodeCount = fn
 	s.mu.Unlock()
 }
 
@@ -456,6 +464,7 @@ func (s *Service) Refresh(ctx context.Context) {
 		return
 	}
 	s.recordEngineVersions(states)
+	s.reportNodeCount(ctx)
 	s.syncDefaultMode(info)
 	s.reconcileMembership(ctx, states)
 	for id, st := range states {
@@ -600,6 +609,37 @@ func (s *Service) syncDefaultMode(info docker.SwarmInfo) {
 			logger.Warn("failed to record the default cluster's mode", "mode", mode, "error", err)
 		}
 	}
+}
+
+func (s *Service) reportNodeCount(ctx context.Context) {
+	s.mu.RLock()
+	fn := s.nodeCount
+	s.mu.RUnlock()
+	if fn == nil {
+		return
+	}
+	servers, err := s.nodes.List(ctx)
+	if err != nil {
+		logger.Warn("failed to count nodes for the license allowance", "error", err)
+		return
+	}
+	s.Enrich(servers)
+	fn(ctx, CountAllowanceNodes(servers))
+}
+
+// CountAllowanceNodes counts nodes besides the control plane that can take work: online, not cordoned, active in a swarm.
+func CountAllowanceNodes(servers []models.Server) int {
+	n := 0
+	for _, srv := range servers {
+		if srv.IsLocal || srv.Status != models.ServerStatusOnline {
+			continue
+		}
+		if srv.Cordoned || (srv.InSwarm && srv.SwarmAvailability != "active") {
+			continue
+		}
+		n++
+	}
+	return n
 }
 
 // RefreshLoop refreshes swarm state on the given interval until ctx is done.

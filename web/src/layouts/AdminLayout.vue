@@ -28,11 +28,17 @@ const brand = useBrandStore()
 
 const licenseBanner = computed(() => {
   const w = license.warnings
+  if (w.includes('node_allowance_read_only')) {
+    return { level: 'danger', text: t('adminLayout.license.nodeAllowanceReadOnly') }
+  }
   if (w.includes('license_expired')) {
     return { level: 'danger', text: t('adminLayout.license.expired') }
   }
   if (w.includes('license_grace')) {
     return { level: 'warning', text: t('adminLayout.license.grace') }
+  }
+  if (w.includes('over_node_allowance')) {
+    return { level: 'warning', text: t('adminLayout.license.overNodeAllowance') }
   }
   if (w.includes('nearing_expiry')) {
     return { level: 'warning', text: t('adminLayout.license.expiringSoon') }

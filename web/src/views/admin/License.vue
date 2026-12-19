@@ -26,6 +26,11 @@ const EXPIRY_WARNING_DAYS = 30
 const isCommunity = computed(() => (view.value?.edition ?? 'community') === 'community')
 const state = computed(() => view.value?.state ?? 'none')
 const mismatch = computed(() => state.value === 'binding_mismatch')
+const nodeLocked = computed(() => view.value?.degraded_reason === 'node_allowance')
+const nodesOver = computed(() => {
+  const n = view.value?.node_allowance
+  return !!n && n.limit >= 0 && n.used > n.limit
+})
 
 const stateLabel: Record<string, string> = {
   valid: 'Active',
@@ -76,7 +81,7 @@ const expirySummary = computed(() => {
   if (state.value === 'grace' && graceDaysLeft.value !== null) {
     return `Expired ${fmtDate(v.not_after)} · full access for ${plural(Math.max(graceDaysLeft.value, 0), 'more day')}`
   }
-  if (state.value === 'degraded') return `Expired ${fmtDate(v.not_after)} · grace ended ${fmtDate(v.grace_ends)}`
+  if (state.value === 'degraded' && !nodeLocked.value) return `Expired ${fmtDate(v.not_after)} · grace ended ${fmtDate(v.grace_ends)}`
   if (daysLeft.value !== null && daysLeft.value >= 0) {
     return `Valid until ${fmtDate(v.not_after)} · ${plural(daysLeft.value, 'day')} left`
   }
@@ -131,6 +136,13 @@ const alerts = computed<Alert[]>(() => {
       title: 'This license needs a newer Miabi',
       body: `It is signed by key ${v.signing_key}, which this version of Miabi does not know. Enterprise features are off until you upgrade Miabi.`,
     })
+  } else if (nodeLocked.value) {
+    out.push({
+      kind: 'danger',
+      icon: 'mdi-server-off',
+      title: 'Over the node allowance for more than 30 days',
+      body: `${v.node_allowance.used} nodes are active and this license covers ${v.node_allowance.limit}. Enterprise features are read-only: existing configuration keeps working, nodes and workloads are unaffected. Drain or remove nodes, or install a license with more nodes, to restore full access.`,
+    })
   } else if (state.value === 'degraded') {
     out.push({
       kind: 'danger',
@@ -151,6 +163,14 @@ const alerts = computed<Alert[]>(() => {
       icon: 'mdi-calendar-alert',
       title: `License expires in ${plural(Math.max(daysLeft.value, 0), 'day')}`,
       body: `Renew before ${fmtDate(v.not_after)} to avoid the grace period.`,
+    })
+  }
+  if (nodesOver.value && !nodeLocked.value) {
+    out.push({
+      kind: 'warning',
+      icon: 'mdi-server-plus',
+      title: `${v.node_allowance.used} of ${v.node_allowance.limit} nodes`,
+      body: `This install runs more nodes than its license covers. Nothing is blocked; if it is still over on ${fmtDate(v.node_allowance.read_only_from)}, Enterprise features become read-only. Drain or remove nodes, or buy more nodes from the customer portal.`,
     })
   }
   return out
@@ -176,6 +196,7 @@ const meters = computed<Meter[]>(() => {
   if (!v) return []
   return [
     { label: 'Plans', used: v.plan_usage.used, limit: v.plan_usage.limit },
+    { label: 'Nodes', used: v.node_allowance.used, limit: v.node_allowance.limit },
   ]
 })
 
@@ -210,11 +231,11 @@ const FEATURE_LABELS: Record<string, string> = {
   white_label: 'White-label branding',
   private_registry: 'Private registry',
   security_profile: 'Restricted security profile',
+  registry_s3: 'Registry S3 storage',
   platform_runners: 'Plan-bound platform runners',
   user_workspace_limit: 'Per-user workspace limits',
   user_workspace_membership_limit: 'Per-user membership limits',
   analytics_export: 'Analytics export',
-  advanced_canary: 'Advanced canary releases',
   announcements: 'Announcements',
   database_sizes: 'Database sizes',
   recovery_points: 'Recovery points',
@@ -222,12 +243,10 @@ const FEATURE_LABELS: Record<string, string> = {
   security_policies: 'Security Center policies',
   live_migration: 'Live migration',
   billing: 'Billing API (add-on)',
-  ee_features: 'Enterprise features',
-  maintenance_scheduling: 'Maintenance scheduling',
 }
 
-// Older licenses still carry retired flags; they grant nothing, so listing them would mislead.
-const RETIRED_FLAGS = new Set(['storage_classes'])
+// Retired flags and tier markers grant nothing a reader can name, so listing them would mislead.
+const RETIRED_FLAGS = new Set(['storage_classes', 'advanced_canary', 'ee_features', 'pro_features', 'business_features'])
 
 function featureLabel(flag: string): string {
   if (FEATURE_LABELS[flag]) return FEATURE_LABELS[flag]
@@ -346,7 +365,7 @@ async function remove() {
               <div class="edition">
                 <span class="edition-name">{{ isCommunity ? 'Community Edition' : `${view?.edition} Edition` }}</span>
                 <span v-if="view?.tier" class="badge badge-info tier">{{ view.tier }}</span>
-                <span v-if="!isCommunity" class="badge" :class="stateClass">{{ stateLabel[state] }}</span>
+                <span v-if="!isCommunity" class="badge" :class="stateClass">{{ nodeLocked ? 'Over node allowance · read-only' : stateLabel[state] }}</span>
               </div>
               <p v-if="isCommunity" class="text-muted status-line">
                 The open-source edition. An Enterprise license unlocks SSO, custom roles, audit export,

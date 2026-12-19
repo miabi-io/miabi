@@ -87,7 +87,7 @@ func runMaintenance(cmd *okapicli.Command) error {
 		svc.SetQueues(asynq.NewInspectorFromRedisClient(cfg.Redis.Client))
 	}
 	ee := enterprise.New(db, enterprise.LicenseSource{}, cfg.DeploymentURL(), installIDOf(db))
-	svc.SetSchedulingGate(func() error { return ee.RequireMutable(enterprise.FlagMaintenanceScheduling) })
+	svc.SetSchedulingGate(func() error { return ee.RequireMutable(enterprise.FlagProFeatures) })
 	source := models.MaintenanceSource(strings.TrimSpace(cmd.GetString("source")))
 	actor := maintenance.Actor{Name: "miabi upgrade"}
 	if source != models.MaintenanceSourceUpgrade {

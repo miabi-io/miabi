@@ -109,7 +109,9 @@
     "license": {
       "expired": "Ihre Lizenz ist abgelaufen. Enterprise-Funktionen sind jetzt schreibgeschützt.",
       "expiringSoon": "Ihre Lizenz läuft bald ab. Verlängern Sie sie, um eine Unterbrechung zu vermeiden.",
-      "grace": "Ihre Lizenz ist abgelaufen und befindet sich in der Kulanzfrist – verlängern Sie sie, um den Zugriff auf kostenpflichtige Funktionen nicht zu verlieren."
+      "grace": "Ihre Lizenz ist abgelaufen und befindet sich in der Kulanzfrist – verlängern Sie sie, um den Zugriff auf kostenpflichtige Funktionen nicht zu verlieren.",
+      "overNodeAllowance": "Diese Installation betreibt mehr Nodes, als ihre Lizenz abdeckt. Nichts wird blockiert; nach 30 Tagen Überschreitung werden Enterprise-Funktionen schreibgeschützt.",
+      "nodeAllowanceReadOnly": "Diese Installation überschreitet seit mehr als 30 Tagen das Node-Kontingent ihrer Lizenz. Enterprise-Funktionen sind jetzt schreibgeschützt."
     },
     "releaseNotes": "Versionshinweise →",
     "securityRelease": "Sicherheits-Release"

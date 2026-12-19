@@ -109,7 +109,9 @@
     "license": {
       "expired": "您的许可证已过期。Enterprise 功能现为只读。",
       "expiringSoon": "您的许可证即将过期。请续订以免服务中断。",
-      "grace": "您的许可证已过期，目前处于宽限期——请续订，以免失去付费功能的访问权限。"
+      "grace": "您的许可证已过期，目前处于宽限期——请续订，以免失去付费功能的访问权限。",
+      "overNodeAllowance": "此安装运行的节点数超出许可证涵盖范围。不会阻止任何操作；超出 30 天后，Enterprise 功能将变为只读。",
+      "nodeAllowanceReadOnly": "此安装超出许可证节点额度已超过 30 天。Enterprise 功能现为只读。"
     },
     "releaseNotes": "版本说明 →",
     "securityRelease": "安全更新版本"

@@ -49,12 +49,21 @@ type PlanUsage struct {
 	Limit int   `json:"limit"`
 }
 
+// NodeAllowanceUsage is the licence's soft node allowance; Limit -1 means the licence sets none.
+type NodeAllowanceUsage struct {
+	Used         int        `json:"used"`
+	Limit        int        `json:"limit"`
+	OverSince    *time.Time `json:"over_since,omitempty"`
+	ReadOnlyFrom *time.Time `json:"read_only_from,omitempty"`
+}
+
 type LicenseView struct {
 	enterprise.Entitlements
 	// Distinct from Entitlements.InstallID, which is the id a license is bound to.
-	InstanceInstallID string    `json:"instance_install_id"`
-	PlanUsage         PlanUsage `json:"plan_usage"`
-	Warnings          []string  `json:"warnings"`
+	InstanceInstallID string             `json:"instance_install_id"`
+	PlanUsage         PlanUsage          `json:"plan_usage"`
+	NodeAllowance     NodeAllowanceUsage `json:"node_allowance"`
+	Warnings          []string           `json:"warnings"`
 }
 
 type InstallLicenseRequest struct {
@@ -75,16 +84,36 @@ func (h *LicenseHandler) view() LicenseView {
 		Entitlements:      ent,
 		InstanceInstallID: h.installID,
 		PlanUsage:         PlanUsage{Used: plans, Limit: ent.PlanLimit()},
+		NodeAllowance:     nodeAllowance(ent),
 		Warnings:          warnings(ent),
 	}
 }
 
+func nodeAllowance(ent enterprise.Entitlements) NodeAllowanceUsage {
+	out := NodeAllowanceUsage{Limit: ent.NodeAllowance()}
+	if ent.NodeUsage == nil {
+		return out
+	}
+	out.Used = ent.NodeUsage.Count
+	if ent.NodeUsage.Over(out.Limit) {
+		out.OverSince, out.ReadOnlyFrom = ent.NodeUsage.OverSince, ent.NodeUsage.ReadOnlyFrom()
+	}
+	return out
+}
+
 func warnings(ent enterprise.Entitlements) []string {
 	out := []string{}
+	if ent.NodeUsage != nil && ent.NodeUsage.Over(ent.NodeAllowance()) && ent.DegradedReason != enterprise.DegradedNodeAllowance {
+		out = append(out, "over_node_allowance")
+	}
 	switch ent.State {
 	case "grace":
 		out = append(out, "license_grace")
 	case "degraded":
+		if ent.DegradedReason == enterprise.DegradedNodeAllowance {
+			out = append(out, "node_allowance_read_only")
+			break
+		}
 		out = append(out, "license_expired")
 	case "valid":
 		if ent.NotAfter != nil && time.Until(*ent.NotAfter) < nearingExpiryWindow {
@@ -112,15 +141,16 @@ func (h *LicenseHandler) Entitlements(c *okapi.Context) error {
 }
 
 type LicenseHealth struct {
-	State    string   `json:"state"`
-	Edition  string   `json:"edition"`
-	Warnings []string `json:"warnings"`
+	State         string             `json:"state"`
+	Edition       string             `json:"edition"`
+	NodeAllowance NodeAllowanceUsage `json:"node_allowance"`
+	Warnings      []string           `json:"warnings"`
 }
 
 // Health returns just the warnings list (drives the global UI banner).
 func (h *LicenseHandler) Health(c *okapi.Context) error {
 	ent := h.ee.Entitlements()
-	return ok(c, LicenseHealth{State: ent.State, Edition: ent.Edition, Warnings: warnings(ent)})
+	return ok(c, LicenseHealth{State: ent.State, Edition: ent.Edition, NodeAllowance: nodeAllowance(ent), Warnings: warnings(ent)})
 }
 
 func (h *LicenseHandler) Install(c *okapi.Context, req *InstallLicenseRequest) error {
