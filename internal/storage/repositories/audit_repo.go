@@ -123,3 +123,14 @@ func (r *AuditLogRepository) ListByActor(actorID uint, limit int) ([]models.Audi
 	err := r.db.Where("actor_id = ?", actorID).Order("created_at DESC").Limit(limit).Find(&entries).Error
 	return entries, err
 }
+
+// Filters on the indexed action first; target columns are not indexed.
+func (r *AuditLogRepository) ListByTarget(actions []string, targetType, targetID string, limit int) ([]models.AuditLog, error) {
+	if limit <= 0 || limit > 100 {
+		limit = 20
+	}
+	var entries []models.AuditLog
+	err := r.db.Where("action IN ? AND target_type = ? AND target_id = ?", actions, targetType, targetID).
+		Order("created_at DESC").Limit(limit).Find(&entries).Error
+	return entries, err
+}

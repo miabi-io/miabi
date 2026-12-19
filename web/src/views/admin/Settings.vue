@@ -72,7 +72,7 @@ const SECTIONS: SectionDef[] = [
       default_workspace_role: 'Default workspace role',
       custom_labels_enabled: 'Allow custom container labels (Traefik &c.) — fleet-wide kill-switch',
       repo_pipelines_enabled: 'Allow pipelines from .miabi/pipeline.yaml — fleet-wide kill-switch',
-      control_manager_mode: 'Control manager',
+      control_manager_mode: 'Control manager — observe reports only; enforce redeploys missing workloads, but restarts containers stopped outside Miabi only for apps that opt in',
     },
   },
   {

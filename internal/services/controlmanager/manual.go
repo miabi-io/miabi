@@ -87,19 +87,9 @@ func (s *Service) Restore(ctx context.Context, keys []string, by Actor) ([]Manua
 			}
 		}
 	}
-	items, err := s.plan(ctx)
+	byKey, busy, err := s.planIndex(ctx)
 	if err != nil {
 		return nil, err
-	}
-	byKey := make(map[string]*item, len(items))
-	for i := range items {
-		byKey[items[i].key] = &items[i]
-	}
-	busy := map[uint]bool{}
-	if ids, err := s.deploys.InProgressAppIDs(); err == nil {
-		for _, id := range ids {
-			busy[id] = true
-		}
 	}
 
 	out := make([]ManualResult, 0, len(keys))
@@ -136,6 +126,24 @@ func (s *Service) Restore(ctx context.Context, keys []string, by Actor) ([]Manua
 	return out, nil
 }
 
+func (s *Service) planIndex(ctx context.Context) (map[string]*item, map[uint]bool, error) {
+	items, err := s.plan(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	byKey := make(map[string]*item, len(items))
+	for i := range items {
+		byKey[items[i].key] = &items[i]
+	}
+	busy := map[uint]bool{}
+	if ids, err := s.deploys.InProgressAppIDs(); err == nil {
+		for _, id := range ids {
+			busy[id] = true
+		}
+	}
+	return byKey, busy, nil
+}
+
 // Lost data and someone else's gateway stay with a person, whoever asks.
 func manualKind(f Finding) bool {
 	switch f.Kind {
@@ -157,16 +165,14 @@ func (s *Service) refuseManual(f Finding, found bool, it *item, busy map[uint]bo
 		return "lost data comes back from a backup you choose, never from a redeploy"
 	case !manualKind(f):
 		return "the gateway was imported, so Miabi does not manage its container"
+	// Before the plan lookup: the plan leaves out apps with a deploy under way.
+	case f.OwnerKind == drift.OwnerApp && busy[f.OwnerID]:
+		return "a deployment of it is already queued or running"
 	case it == nil:
 		return "it is no longer expected to run"
 	}
-	if it.app != nil {
-		if it.app.Status.Transitional() {
-			return "a Miabi operation is already running on it (" + string(it.app.Status) + ")"
-		}
-		if busy[it.app.ID] {
-			return "a deployment of it is already queued or running"
-		}
+	if it.app != nil && it.app.Status.Transitional() {
+		return "a Miabi operation is already running on it (" + string(it.app.Status) + ")"
 	}
 	if (it.kind == kindContainer || it.kind == kindService) && (it.app == nil || s.redeployer == nil) {
 		return "redeploying is not available on this control plane"

@@ -915,6 +915,26 @@ export interface ControlManagerFinding extends DriftItem {
   trigger?: 'sweep' | 'event' | 'manual'
 }
 
+// Names only: the platform admin is not a member of the workspace the workload belongs to.
+export interface ControlManagerFindingDetail extends ControlManagerFinding {
+  stopped_at?: string
+  exit_code?: number
+  restorable: boolean
+  refused_reason?: string
+  workspace?: { id: number; name: string; display_name?: string; owner_name?: string }
+  node?: { id: number; name: string }
+  cluster?: { id: number; name: string }
+  history: ControlManagerFindingAction[]
+  notified_at?: string
+}
+
+export interface ControlManagerFindingAction {
+  at: string
+  action: 'restore' | 'start' | 'breaker_open' | 'notify' | string
+  actor: string
+  detail?: string
+}
+
 export interface ControlManagerRestoreResult {
   key: string
   name: string
