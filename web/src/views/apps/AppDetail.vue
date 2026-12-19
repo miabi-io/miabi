@@ -13,6 +13,8 @@ import { pipelineApi } from '@/api/pipelines'
 import { volumeApi, monitoringApi, databaseApi, usageApi } from '@/api/resources'
 import { registryApi } from '@/api/registries'
 import { gitRepositoryApi } from '@/api/gitRepositories'
+import BuildOptionsFields, { type BuildOptions } from '@/components/BuildOptionsFields.vue'
+import { buildOptionsInput, buildOptionsOf, emptyBuildOptions } from '@/utils/buildOptions'
 import { networkApi } from '@/api/networks'
 import LocationName from '@/components/LocationName.vue'
 import LocationMigrationPanel from '@/components/LocationMigrationPanel.vue'
@@ -521,7 +523,7 @@ const stacks = ref<Stack[]>([])
 const attachedNets = computed<Network[]>(() => app.value?.networks ?? [])
 interface SettingsForm {
   image: string; tag: string; command: string; entrypoint: string; registry_id: number | null; git_repository_id: number | null
-  git_repo: string; git_ref: string; build_method: BuildMethod; builder: string
+  git_repo: string; git_ref: string; build_method: BuildMethod; builder: string; build: BuildOptions
   stack_id: number | null; network_ids: number[]; ports: AppPort[]
   deploy_strategy: DeployStrategy; canary_initial_weight: number; canary_step_weight: number; canary_step_interval_seconds: number
   // Resources (0 = unlimited)
@@ -535,7 +537,7 @@ interface SettingsForm {
 }
 function emptySettingsForm(): SettingsForm {
   return {
-    image: '', tag: '', command: '', entrypoint: '', registry_id: null, git_repository_id: null, git_repo: '', git_ref: '', build_method: 'auto', builder: '', stack_id: null, network_ids: [], ports: [],
+    image: '', tag: '', command: '', entrypoint: '', registry_id: null, git_repository_id: null, git_repo: '', git_ref: '', build_method: 'auto', builder: '', build: emptyBuildOptions(), stack_id: null, network_ids: [], ports: [],
     deploy_strategy: 'rolling', canary_initial_weight: 10, canary_step_weight: 20, canary_step_interval_seconds: 60,
     cpu_cores: 0, memory_mb: 0, gpu_count: 0, gpu_kind: '', gpu_capabilities: [], run_as_user: '', add_capabilities: [], devices: [], restart_policy: 'unless-stopped', image_pull_policy: 'always',
     reconcile_policy: 'inherit',
@@ -627,11 +629,15 @@ async function saveSource() {
           }
         : {
             source_type: 'git',
-            git_repo: settingsForm.value.git_repo.trim(),
+            git_repo: settingsForm.value.git_repository_id ? '' : settingsForm.value.git_repo.trim(),
             git_ref: settingsForm.value.git_ref.trim(),
             git_repository_id: settingsForm.value.git_repository_id,
             build_method: settingsForm.value.build_method,
             builder: settingsForm.value.build_method !== 'dockerfile' ? settingsForm.value.builder.trim() : '',
+            // The form does not edit these, and the source call replaces every field it is given.
+            buildpacks: settingsForm.value.build_method !== 'dockerfile' ? app.value.buildpacks : undefined,
+            build_env: settingsForm.value.build_method !== 'dockerfile' ? app.value.build_env : undefined,
+            ...buildOptionsInput(settingsForm.value.build, settingsForm.value.build_method),
           }
     const res = (await appApi.setSource(wid.value, appId.value, input)).data.data
     app.value = res.application
@@ -642,6 +648,7 @@ async function saveSource() {
     const notes: string[] = []
     if (res.change.pipeline_removed) notes.push(t('notify.appDetail.pipelineRemoved'))
     if (res.change.redeploy_required) notes.push(t('notify.appDetail.redeployNeededToApply'))
+    if (res.change.repository_created && res.change.repository) notes.push(t('notify.appDetail.repositoryCreated', { name: res.change.repository }))
     const what = res.change.switched
       ? t(res.change.to === 'git' ? 'notify.appDetail.sourceSwitchedGit' : 'notify.appDetail.sourceSwitchedImage')
       : t('notify.appDetail.sourceUpdated')
@@ -1014,9 +1021,45 @@ const deleting = ref(false)
 const releaseDetail = ref<Release | null>(null)
 const releaseBusy = ref<number | null>(null)
 
-function onSettingsRepoSelect() {
-  const repo = gitRepos.value.find((r) => r.id === settingsForm.value.git_repository_id)
-  if (repo) settingsForm.value.git_repo = repo.url
+const settingsRepo = computed(() => gitRepos.value.find((r) => r.id === settingsForm.value.git_repository_id) ?? null)
+
+// The repository owns the URL and credential, so a failed check there is why a build cannot clone.
+const appRepo = ref<GitRepository | null>(null)
+const checkingRepo = ref(false)
+async function loadAppRepo() {
+  const id = app.value?.source_type === 'git' ? app.value.git_repository_id : null
+  if (!wid.value || !id) {
+    appRepo.value = null
+    return
+  }
+  if (appRepo.value?.id === id && appRepo.value.connection_status !== 'unknown') return
+  try {
+    appRepo.value = (await gitRepositoryApi.get(wid.value, id)).data.data
+  } catch {
+    appRepo.value = null
+  }
+  // A repository the app just created is checked in the background; look once more for the result.
+  if (appRepo.value?.connection_status === 'unknown' && !repoRecheckTimer) {
+    repoRecheckTimer = setTimeout(() => {
+      repoRecheckTimer = undefined
+      void loadAppRepo()
+    }, 5000)
+  }
+}
+let repoRecheckTimer: ReturnType<typeof setTimeout> | undefined
+onBeforeUnmount(() => clearTimeout(repoRecheckTimer))
+async function recheckAppRepo() {
+  if (!wid.value || !appRepo.value) return
+  checkingRepo.value = true
+  try {
+    appRepo.value = (await gitRepositoryApi.test(wid.value, appRepo.value.id)).data.data
+    notify.success(t('appDetail.repoCheck.ok'))
+  } catch (e) {
+    try { appRepo.value = (await gitRepositoryApi.get(wid.value, appRepo.value.id)).data.data } catch { /* keep the old state */ }
+    notify.apiError(e)
+  } finally {
+    checkingRepo.value = false
+  }
 }
 
 // loadApp() runs on every deployment SSE event and canary poll, so refreshes must not refill over unsaved work.
@@ -1048,6 +1091,7 @@ function syncSettingsForm() {
     git_ref: app.value.git_ref || '',
     build_method: app.value.build_method || 'auto',
     builder: app.value.builder || '',
+    build: buildOptionsOf(app.value),
     stack_id: app.value.stack_id ?? null,
     network_ids: (app.value.networks || []).map((n: Network) => n.id),
     ports: (app.value.ports || []).map((p: AppPort) => ({ container_port: p.container_port, protocol: p.protocol, scheme: p.scheme || 'http', name: p.name })),
@@ -1088,6 +1132,7 @@ async function loadApp() {
   try {
     app.value = (await appApi.get(wid.value, appId.value)).data.data
     refillSettingsForm()
+    void loadAppRepo()
     await loadRepoPipeline()
   } catch (e) {
     notify.apiError(e)
@@ -2391,6 +2436,24 @@ async function detachDatabase(d: AppDatabase) {
       </div>
     </div>
 
+    <div v-if="appRepo && appRepo.connection_status === 'failed'" class="app-banner app-banner--warning mb-4" role="alert">
+      <span class="mdi mdi-source-repository app-banner-icon"></span>
+      <div class="app-banner-content">
+        <p class="app-banner-text">
+          <strong>{{ $t('appDetail.repoCheck.title', { name: appRepo.name }) }}</strong>
+          {{ appRepo.connection_error || $t('appDetail.repoCheck.failed') }}
+        </p>
+        <div class="mt-2">
+          <router-link v-if="ws.canEdit" class="btn btn-primary btn-sm" :to="{ name: 'git-repository', params: { id: appRepo.id } }">
+            {{ $t('appDetail.repoCheck.configure') }}
+          </router-link>
+          <button class="btn btn-ghost btn-sm" :disabled="checkingRepo" @click="recheckAppRepo">
+            <span class="mdi mdi-refresh" :class="{ 'mdi-spin': checkingRepo }"></span>{{ $t('appDetail.repoCheck.recheck') }}
+          </button>
+        </div>
+      </div>
+    </div>
+
     <!-- Redundant on the Deployments tab, which already shows the full canary card. -->
     <button v-if="canaryActive && tab !== 'deployments'" class="canary-strip" :title="$t('appDetail.canaryInProgress')" @click="tab = 'deployments'">
       <span class="mdi mdi-rocket-launch-outline"></span>
@@ -3476,7 +3539,10 @@ async function detachDatabase(d: AppDatabase) {
               {{ app.source_type === 'git' ? $t('appDetail.source.git') : $t('appDetail.source.image') }}
             </span>
             <code v-if="app.source_type === 'image'" class="source-ref">{{ imageRef(app.image) }}:{{ app.tag || 'latest' }}</code>
-            <code v-else class="source-ref">{{ app.git_repo || '—' }}<span v-if="app.git_ref" class="text-muted"> @ {{ app.git_ref }}</span></code>
+            <code v-else class="source-ref">{{ app.git_repo || '—' }}<span v-if="app.git_ref" class="text-muted"> @ {{ app.git_ref }}</span><span v-if="app.source_path" class="text-muted"> · {{ app.source_path }}/</span></code>
+            <router-link v-if="app.source_type === 'git' && appRepo" class="source-repo-link" :to="{ name: 'git-repository', params: { id: appRepo.id } }">
+              <span class="mdi mdi-source-repository"></span>{{ appRepo.name }}
+            </router-link>
           </div>
           <p v-if="imageManaged && template" class="form-hint source-managed">
             <span class="mdi mdi-lock-outline"></span>
@@ -3559,22 +3625,21 @@ async function detachDatabase(d: AppDatabase) {
           <template v-else>
             <div class="form-group">
               <label class="form-label">{{ $t('appDetail.repository') }}</label>
-              <select v-model="settingsForm.git_repository_id" class="form-select" @change="onSettingsRepoSelect">
-                <option :value="null">{{ $t('apps.form.publicUrl') }}</option>
+              <select v-model="settingsForm.git_repository_id" class="form-select">
+                <option :value="null">{{ $t('apps.form.enterUrl') }}</option>
                 <option v-for="r in gitRepos" :key="r.id" :value="r.id">{{ r.name }} — {{ r.url }}</option>
               </select>
               <p class="form-hint">
-                {{ $t('appDetail.settings.savedRepoHint') }}
+                <template v-if="settingsRepo">{{ $t('apps.form.usesRepository', { url: settingsRepo.url }) }}</template>
+                <template v-else>{{ $t('appDetail.settings.savedRepoHint') }}</template>
                 <RouterLink to="/git-repositories">{{ $t('apps.form.manageRepos') }}</RouterLink>
               </p>
             </div>
             <div class="form-row">
-              <div class="form-group" style="flex: 2">
-                <label class="form-label">
-                  {{ $t('appDetail.settings.repositoryUrl') }}
-                  <span v-if="settingsForm.git_repository_id" class="text-muted">{{ $t('apps.form.optionalOverrides') }}</span>
-                </label>
+              <div v-if="!settingsForm.git_repository_id" class="form-group" style="flex: 2">
+                <label class="form-label">{{ $t('appDetail.settings.repositoryUrl') }}</label>
                 <input v-model="settingsForm.git_repo" class="form-input" placeholder="https://github.com/user/repo" />
+                <p class="form-hint">{{ $t('apps.form.urlCreatesRepository') }}</p>
               </div>
               <div class="form-group" style="flex: 1">
                 <label class="form-label">{{ $t('appDetail.branchRef') }}<span class="text-muted">{{ $t('appDetail.optional') }}</span></label>
@@ -3604,6 +3669,7 @@ async function detachDatabase(d: AppDatabase) {
               <input v-model="settingsForm.builder" class="form-input" placeholder="paketobuildpacks/builder-jammy-base" :disabled="deploysViaPipeline && !sourceSwitching" />
               <p class="form-hint">{{ $t('apps.form.builderHint') }}</p>
             </div>
+            <BuildOptionsFields v-model="settingsForm.build" :method="settingsForm.build_method" :disabled="deploysViaPipeline && !sourceSwitching" />
           </template>
 
           <div class="form-actions">
@@ -4876,6 +4942,7 @@ tr.row-busy { opacity: 0.6; }
 .source-badge.image { background: var(--primary-50); border-color: var(--primary-500); color: var(--primary-700, var(--text-primary)); }
 .source-badge.git { background: var(--warning-50, var(--bg-secondary)); border-color: var(--warning-500); }
 .source-ref { font-size: 13px; word-break: break-all; }
+.source-repo-link { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
 .source-managed { display: flex; align-items: flex-start; gap: 6px; margin: 12px 0 0; }
 
 .source-choice { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }

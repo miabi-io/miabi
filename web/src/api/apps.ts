@@ -70,6 +70,12 @@ export interface CreateAppInput extends AppRuntimeInput {
   builder?: string
   buildpacks?: string[]
   build_env?: Record<string, string>
+  /** Build context inside the repository; dockerfile is relative to it. */
+  source_path?: string
+  dockerfile?: string
+  build_target?: string
+  /** A value with a `${{ secrets.NAME }}` reference is passed as a build secret, not a build arg. */
+  build_args?: Record<string, string>
   /** A repository that turns out to carry none still creates the app. */
   use_pipeline?: boolean
   registry_id?: number | null
@@ -107,6 +113,12 @@ export interface UpdateAppInput extends AppResourceInput, AppRuntimeInput {
   builder?: string
   buildpacks?: string[]
   build_env?: Record<string, string>
+  /** Build context inside the repository; dockerfile is relative to it. */
+  source_path?: string
+  dockerfile?: string
+  build_target?: string
+  /** A value with a `${{ secrets.NAME }}` reference is passed as a build secret, not a build arg. */
+  build_args?: Record<string, string>
   registry_id?: number | null
   git_repository_id?: number | null
   stack_id?: number | null
@@ -157,6 +169,12 @@ export interface SetSourceInput {
   builder?: string
   buildpacks?: string[]
   build_env?: Record<string, string>
+  /** Build context inside the repository; dockerfile is relative to it. */
+  source_path?: string
+  dockerfile?: string
+  build_target?: string
+  /** A value with a `${{ secrets.NAME }}` reference is passed as a build secret, not a build arg. */
+  build_args?: Record<string, string>
 }
 
 /** What else moved when the source changed — none of it is visible in the app record afterwards. */
@@ -169,6 +187,9 @@ export interface SourceChange {
   pipeline_removed: boolean
   /** the running container no longer matches the source */
   redeploy_required: boolean
+  /** the git repository the app now clones, and whether this change created it */
+  repository?: string
+  repository_created?: boolean
 }
 
 export interface SetSourceResult {

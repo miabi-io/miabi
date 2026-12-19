@@ -116,6 +116,11 @@ type CreateAppRequestBody struct {
 	Builder     string            `json:"builder"`
 	Buildpacks  []string          `json:"buildpacks"`
 	BuildEnv    map[string]string `json:"build_env"`
+	// SourcePath is the build context inside the repository; Dockerfile is relative to it.
+	SourcePath  string            `json:"source_path"`
+	Dockerfile  string            `json:"dockerfile"`
+	BuildTarget string            `json:"build_target"`
+	BuildArgs   map[string]string `json:"build_args"`
 	// Git source only; a repository with no pipeline still creates the app, which then builds directly.
 	UsePipeline     bool           `json:"use_pipeline"`
 	RegistryID      *uint          `json:"registry_id"`
@@ -211,6 +216,10 @@ type UpdateAppBody struct {
 	Builder                       string                   `json:"builder"`
 	Buildpacks                    []string                 `json:"buildpacks"`
 	BuildEnv                      map[string]string        `json:"build_env"`
+	SourcePath                    string                   `json:"source_path"`
+	Dockerfile                    string                   `json:"dockerfile"`
+	BuildTarget                   string                   `json:"build_target"`
+	BuildArgs                     map[string]string        `json:"build_args"`
 	Metadata                      map[string]string        `json:"metadata"`
 	ContainerLabels               map[string]string        `json:"container_labels"`
 	DeployStrategy                string                   `json:"deploy_strategy" enum:"recreate,rolling,canary"`
@@ -375,6 +384,18 @@ func (b *UpdateAppBody) applyTo(app *models.Application) {
 		if b.sent("build_env") {
 			app.BuildEnv = b.BuildEnv
 		}
+		if b.sent("source_path") {
+			app.SourcePath = b.SourcePath
+		}
+		if b.sent("dockerfile") {
+			app.Dockerfile = b.Dockerfile
+		}
+		if b.sent("build_target") {
+			app.BuildTarget = b.BuildTarget
+		}
+		if b.sent("build_args") {
+			app.BuildArgs = b.BuildArgs
+		}
 	}
 	if p := models.ReconcilePolicy(b.ReconcilePolicy); p != "" && models.ValidReconcilePolicy(p) {
 		app.ReconcilePolicy = p
@@ -530,6 +551,8 @@ func (h *ApplicationHandler) Create(c *okapi.Context, req *CreateAppRequest) err
 		Image: req.Body.Image, Tag: req.Body.Tag, GitRepo: req.Body.GitRepo, GitRef: req.Body.GitRef,
 		BuildMethod: models.AppBuildMethod(req.Body.BuildMethod), Builder: req.Body.Builder,
 		Buildpacks: req.Body.Buildpacks, BuildEnv: req.Body.BuildEnv,
+		SourcePath: req.Body.SourcePath, Dockerfile: req.Body.Dockerfile,
+		BuildTarget: req.Body.BuildTarget, BuildArgs: req.Body.BuildArgs,
 		RegistryID: req.Body.RegistryID, GitRepositoryID: req.Body.GitRepositoryID,
 		UsePipeline: req.Body.UsePipeline, UserID: userIDPtr(c),
 		StackID:    req.Body.StackID,
@@ -1661,7 +1684,9 @@ func (h *ApplicationHandler) mapErr(c *okapi.Context, err error) error {
 		return c.AbortForbidden(err.Error())
 	case errors.Is(err, application.ErrImageRequired), errors.Is(err, application.ErrGitRepoRequired),
 		errors.Is(err, application.ErrBuildConfigOnImage), errors.Is(err, application.ErrInvalidBuildMethod),
-		errors.Is(err, application.ErrInvalidGPUCount), errors.Is(err, models.ErrGPUCapabilityInvalid):
+		errors.Is(err, application.ErrInvalidGPUCount), errors.Is(err, models.ErrGPUCapabilityInvalid),
+		errors.Is(err, application.ErrGitRepoMismatch), errors.Is(err, application.ErrGitRepositoryNotFound),
+		errors.Is(err, application.ErrInvalidBuildOptions):
 		return c.AbortBadRequest(err.Error())
 	case errors.Is(err, application.ErrResourceCap), errors.Is(err, application.ErrClusterDisabled),
 		errors.Is(err, application.ErrLocalVolumeReplicated), errors.Is(err, application.ErrVolumeUnverifiable),

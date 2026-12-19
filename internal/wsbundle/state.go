@@ -342,6 +342,10 @@ type Application struct {
 	Builder     string            `json:"builder,omitempty"`
 	Buildpacks  []string          `json:"buildpacks,omitempty"`
 	BuildEnv    map[string]string `json:"build_env,omitempty"`
+	SourcePath  string            `json:"source_path,omitempty"`
+	Dockerfile  string            `json:"dockerfile,omitempty"`
+	BuildTarget string            `json:"build_target,omitempty"`
+	BuildArgs   map[string]string `json:"build_args,omitempty"`
 
 	// Registry and GitRepository name the stored credentials this app uses.
 	Registry      string `json:"registry,omitempty"`

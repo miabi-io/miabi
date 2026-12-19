@@ -69,18 +69,23 @@ type Service struct {
 	secrets Vault
 	// Swappable so tests never turn a probe into an outbound request to a fixture URL.
 	dial dialFunc
+	// Swappable so a test's probe write cannot race its own reads.
+	background func(func())
 }
 
 type dialFunc func(ctx context.Context, g *models.GitRepository) error
 
 func NewService(repo *repositories.GitRepoRepository) *Service {
-	s := &Service{repo: repo}
+	s := &Service{repo: repo, background: func(f func()) { go f() }}
 	s.dial = s.lsRemote
 	return s
 }
 
-// SetDialer replaces the reachability check. Test-only seam.
-func (s *Service) SetDialer(d dialFunc) { s.dial = d }
+// SetDialer replaces the reachability check and runs background probes inline. Test-only seam.
+func (s *Service) SetDialer(d dialFunc) {
+	s.dial = d
+	s.background = func(f func()) { f() }
+}
 
 func (s *Service) SetSecrets(v Vault) { s.secrets = v }
 
@@ -109,6 +114,16 @@ type Input struct {
 }
 
 func (s *Service) Create(workspaceID uint, in Input) (*models.GitRepository, error) {
+	g, err := s.create(workspaceID, in)
+	if err != nil {
+		return nil, err
+	}
+	// Not a precondition: a credential added before its repo exists is worth storing; the failure lands on the row.
+	_ = s.Probe(context.Background(), g)
+	return strip(g), nil
+}
+
+func (s *Service) create(workspaceID uint, in Input) (*models.GitRepository, error) {
 	name := slug.Make(in.Name, "")
 	if name == "" {
 		return nil, ErrNameRequired
@@ -151,9 +166,104 @@ func (s *Service) Create(workspaceID uint, in Input) (*models.GitRepository, err
 	if err := s.repo.Create(g); err != nil {
 		return nil, err
 	}
-	// Not a precondition: a credential added before its repo exists is worth storing; the failure lands on the row.
-	_ = s.Probe(context.Background(), g)
-	return strip(g), nil
+	return g, nil
+}
+
+// FindOrCreateByURL attaches an app to the oldest repository with the same URL, or creates one marked as the app's.
+func (s *Service) FindOrCreateByURL(workspaceID uint, rawURL, createdFor string) (*models.GitRepository, bool, error) {
+	clean, user, password := models.StripGitCredentials(rawURL)
+	key := models.GitURLKey(clean)
+	if key == "" {
+		return nil, false, ErrURLRequired
+	}
+	repos, err := s.repo.ListByWorkspace(workspaceID)
+	if err != nil {
+		return nil, false, err
+	}
+	var match *models.GitRepository
+	for i := range repos {
+		if models.GitURLKey(repos[i].URL) == key && (match == nil || repos[i].ID < match.ID) {
+			match = &repos[i]
+		}
+	}
+	if match != nil {
+		// A token pasted into the URL is worth keeping when the repository has none, or the next clone fails.
+		if password != "" && match.Secret == "" && match.SecretRef == "" {
+			enc, err := crypto.EncryptWS(workspaceID, password)
+			if err != nil {
+				return nil, false, err
+			}
+			match.Secret, match.AuthType = enc, models.GitAuthToken
+			if user != "" {
+				match.Username = user
+			}
+			if err := s.repo.Update(match); err != nil {
+				return nil, false, err
+			}
+			s.probeLater(match)
+		}
+		return strip(match), false, nil
+	}
+	name, err := s.freeName(workspaceID, models.GitURLName(clean))
+	if err != nil {
+		return nil, false, err
+	}
+	meta := models.SetBuiltin(models.Metadata{}, models.MetaManagedBy, models.ManagedByApplication)
+	if createdFor != "" {
+		meta = models.SetBuiltin(meta, models.MetaCreatedFor, createdFor)
+	}
+	auth := models.GitAuthToken
+	if strings.HasPrefix(key, "ssh://") {
+		auth = models.GitAuthSSH
+	}
+	g, err := s.create(workspaceID, Input{
+		Name: name, DisplayName: models.GitURLDisplayName(clean), URL: clean,
+		AuthType: auth, Username: user, Secret: password, Metadata: meta,
+	})
+	if err != nil {
+		return nil, false, err
+	}
+	s.probeLater(g)
+	return strip(g), true, nil
+}
+
+// Off the request path: an unreachable host would hold an app create for the whole probe timeout.
+func (s *Service) probeLater(g *models.GitRepository) {
+	c := *g
+	s.background(func() { _ = s.Probe(context.Background(), &c) })
+}
+
+func (s *Service) freeName(workspaceID uint, base string) (string, error) {
+	base = slug.Make(base, "repository")
+	for i := 1; i < 100; i++ {
+		name := base
+		if i > 1 {
+			name = fmt.Sprintf("%s-%d", base, i)
+		}
+		taken, err := s.repo.ExistsByName(workspaceID, name)
+		if err != nil {
+			return "", err
+		}
+		if !taken {
+			return name, nil
+		}
+	}
+	return "", ErrNameTaken
+}
+
+// A failure leaves UsedBy empty rather than failing the read.
+func (s *Service) fillUsers(workspaceID uint, repos ...*models.GitRepository) {
+	users, err := s.repo.UsersByWorkspace(workspaceID)
+	if err != nil {
+		logger.Warn("gitrepo: could not list repository users", "workspace", workspaceID, "error", err)
+		return
+	}
+	for _, g := range repos {
+		g.UsedBy = users[g.ID]
+		if g.UsedBy == nil {
+			g.UsedBy = []models.GitRepositoryUser{}
+		}
+	}
 }
 
 func (s *Service) Update(workspaceID, id uint, in Input) (*models.GitRepository, error) {
@@ -170,9 +280,10 @@ func (s *Service) Update(workspaceID, id uint, in Input) (*models.GitRepository,
 	}
 	// So a pure relabel does not trigger a probe.
 	changed := false
+	urlChanged := false
 	if in.URL != "" {
 		if url := normalizeGitURL(in.URL); url != g.URL {
-			g.URL, changed = url, true
+			g.URL, changed, urlChanged = url, true, true
 		}
 	}
 	if in.AuthType != "" {
@@ -207,6 +318,11 @@ func (s *Service) Update(workspaceID, id uint, in Input) (*models.GitRepository,
 	if err := s.repo.Update(g); err != nil {
 		return nil, err
 	}
+	if urlChanged {
+		if err := s.repo.SyncAppURLs(g.ID, g.URL); err != nil {
+			logger.Warn("gitrepo: could not update the URL on attached apps", "id", g.ID, "error", err)
+		}
+	}
 	// A relabel should not cost a provider round trip or reset a known-good status to "checking".
 	if changed {
 		// The outcome lands on the row, so a failed check does not fail the update.
@@ -216,6 +332,16 @@ func (s *Service) Update(workspaceID, id uint, in Input) (*models.GitRepository,
 }
 
 func (s *Service) Get(workspaceID, id uint) (*models.GitRepository, error) {
+	g, err := s.repo.FindInWorkspace(workspaceID, id)
+	if err != nil {
+		return nil, ErrNotFound
+	}
+	s.fillUsers(workspaceID, g)
+	return strip(g), nil
+}
+
+// Lookup is Get without UsedBy, for callers on a save path.
+func (s *Service) Lookup(workspaceID, id uint) (*models.GitRepository, error) {
 	g, err := s.repo.FindInWorkspace(workspaceID, id)
 	if err != nil {
 		return nil, ErrNotFound
@@ -237,9 +363,11 @@ func (s *Service) List(workspaceID uint) ([]models.GitRepository, error) {
 	if err != nil {
 		return nil, err
 	}
+	ptrs := make([]*models.GitRepository, len(repos))
 	for i := range repos {
-		strip(&repos[i])
+		ptrs[i] = strip(&repos[i])
 	}
+	s.fillUsers(workspaceID, ptrs...)
 	return repos, nil
 }
 

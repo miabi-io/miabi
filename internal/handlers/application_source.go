@@ -55,6 +55,10 @@ type SetSourceRequestBody struct {
 	Builder         string            `json:"builder"`
 	Buildpacks      []string          `json:"buildpacks"`
 	BuildEnv        map[string]string `json:"build_env"`
+	SourcePath      string            `json:"source_path"`
+	Dockerfile      string            `json:"dockerfile"`
+	BuildTarget     string            `json:"build_target"`
+	BuildArgs       map[string]string `json:"build_args"`
 }
 
 // Reported because none of it is visible in the app record afterwards.
@@ -83,6 +87,10 @@ func (h *ApplicationHandler) SetSource(c *okapi.Context, req *SetSourceRequest) 
 		Builder:         req.Body.Builder,
 		Buildpacks:      req.Body.Buildpacks,
 		BuildEnv:        req.Body.BuildEnv,
+		SourcePath:      req.Body.SourcePath,
+		Dockerfile:      req.Body.Dockerfile,
+		BuildTarget:     req.Body.BuildTarget,
+		BuildArgs:       req.Body.BuildArgs,
 	})
 	if err != nil {
 		if errors.Is(err, application.ErrSourceTypeInvalid) {

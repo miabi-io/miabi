@@ -24,6 +24,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"path"
 	"slices"
 	"sort"
 	"strconv"
@@ -437,6 +438,9 @@ func (h *DeployHandler) run(ctx context.Context, app *models.Application, dep *m
 				reason := ""
 				if h.buildDispatch != nil {
 					reason = h.buildDispatch.RunnerWaitReason(app.WorkspaceID)
+				}
+				if note := runnerNeedNote(app); note != "" {
+					reason = strings.TrimPrefix(reason+"; "+note, "; ")
 				}
 				h.deferForRunner(dep, app.ServerID, reason) // wait for a runner (bounded); re-enqueue
 				return
@@ -1534,6 +1538,11 @@ func (h *DeployHandler) buildOnRunner(ctx context.Context, app *models.Applicati
 	if err != nil {
 		return "", err
 	}
+	build, buildSecrets, err := h.buildConfigFromApp(app, dep, repository)
+	if err != nil {
+		return "", err
+	}
+	features, minVersion := runners.BuildRequirements(build)
 	h.log(dep, "dispatching build to a runner")
 	digest, err := h.buildDispatch.RunBuild(ctx, runners.BuildInputs{
 		DeploymentID:     dep.ID,
@@ -1547,7 +1556,10 @@ func (h *DeployHandler) buildOnRunner(ctx context.Context, app *models.Applicati
 		Branch:           app.GitRef,
 		Repository:       repository,
 		Registry:         registryHost,
-		Build:            h.buildConfigFromApp(app, dep, repository),
+		Build:            build,
+		RequiredFeatures: features,
+		MinVersion:       minVersion,
+		Secrets:          buildSecrets,
 	}, 0, func(line string) { h.log(dep, line) })
 	if err != nil {
 		return "", err
@@ -1564,7 +1576,7 @@ func (h *DeployHandler) buildOnRunner(ctx context.Context, app *models.Applicati
 }
 
 // Builder image: the app's override, else the platform default; the runner uses its own only when both are empty.
-func (h *DeployHandler) buildConfigFromApp(app *models.Application, dep *models.Deployment, repository string) *proto.BuildConfig {
+func (h *DeployHandler) buildConfigFromApp(app *models.Application, dep *models.Deployment, repository string) (*proto.BuildConfig, []string, error) {
 	builder := app.Builder
 	// Drop a custom builder the workspace is no longer entitled to, e.g. after a plan downgrade.
 	if builder != "" && h.builderPolicy != nil && !h.builderPolicy.CustomBuilderAllowed(app.WorkspaceID) {
@@ -1576,30 +1588,76 @@ func (h *DeployHandler) buildConfigFromApp(app *models.Application, dep *models.
 
 	cacheFrom, cacheTo := runners.CacheRefs(repository, app.GitRef, app.GitRef, app.CacheGeneration)
 	noCache := (dep != nil && dep.NoCache) || app.CacheBuiltGeneration != app.CacheGeneration
-	return &proto.BuildConfig{
+	cfg := &proto.BuildConfig{
 		Method:     string(app.BuildMethod),
 		Builder:    builder,
 		Buildpacks: app.Buildpacks,
 		BuildEnv:   app.BuildEnv,
+		Target:     app.BuildTarget,
 		NoCache:    noCache,
 		CacheFrom:  cacheFrom,
 		CacheTo:    cacheTo,
 	}
+	// The runner reads Dockerfile from the repository root, while the app's is relative to its source path.
+	if app.SourcePath != "" || app.Dockerfile != "" {
+		cfg.Context = app.SourcePath
+		df := app.Dockerfile
+		if df == "" {
+			df = "Dockerfile"
+		}
+		cfg.Dockerfile = path.Join(app.SourcePath, df)
+	}
+	args, secrets, err := h.splitBuildArgs(app)
+	if err != nil {
+		return nil, nil, err
+	}
+	cfg.BuildArgs = args
+	var values []string
+	if len(secrets) > 0 {
+		cfg.BuildSecrets = secrets
+		for _, v := range secrets {
+			values = append(values, v)
+		}
+	}
+	return cfg, values, nil
 }
 
-// The HTTPS credential is embedded because the runner has no local git auth; SSH-key credentials aren't supported.
+// A value holding a secret reference goes to BuildKit as a secret, since a --build-arg lands in image history.
+func (h *DeployHandler) splitBuildArgs(app *models.Application) (args, secrets map[string]string, err error) {
+	for k, v := range app.BuildArgs {
+		if !strings.Contains(v, "${{") {
+			if args == nil {
+				args = map[string]string{}
+			}
+			args[k] = v
+			continue
+		}
+		if h.secrets == nil {
+			return nil, nil, fmt.Errorf("build arg %s references a secret, but the secret vault is unavailable", k)
+		}
+		resolved, err := h.secrets.ResolveAll(app.WorkspaceID, []string{v})
+		if err != nil {
+			return nil, nil, fmt.Errorf("build arg %s: %w", k, err)
+		}
+		if secrets == nil {
+			secrets = map[string]string{}
+		}
+		secrets[k] = resolved[0]
+	}
+	return args, secrets, nil
+}
+
+// The repository owns the URL; the app's copy is only read for an app not yet attached to one.
 func (h *DeployHandler) gitSourceURL(app *models.Application) (string, error) {
 	rawURL := app.GitRepo
 	var gr *models.GitRepository
 	if app.GitRepositoryID != nil {
 		g, err := h.gitRepos.FindInWorkspace(app.WorkspaceID, *app.GitRepositoryID)
 		if err != nil {
-			return "", fmt.Errorf("git credential %d: %w", *app.GitRepositoryID, err)
+			return "", fmt.Errorf("git repository %d: %w", *app.GitRepositoryID, err)
 		}
 		gr = g
-		if rawURL == "" {
-			rawURL = g.URL
-		}
+		rawURL = g.URL
 	}
 	if rawURL == "" {
 		return "", fmt.Errorf("git source requires a repository URL")
@@ -2218,4 +2276,20 @@ func appendUniqueAlias(list []string, name string) []string {
 		}
 	}
 	return append(list, name)
+}
+
+// An older runner would silently drop these options, so only a newer one is picked and the wait says why.
+func runnerNeedNote(app *models.Application) string {
+	switch {
+	case app.BuildTarget != "":
+		return "a build target needs runner " + runners.MinBuildOptionsRunner + " or newer"
+	case app.SourcePath != "" && app.BuildMethod != models.BuildDockerfile:
+		return "a buildpack build with a source path needs runner " + runners.MinBuildOptionsRunner + " or newer"
+	}
+	for _, v := range app.BuildArgs {
+		if strings.Contains(v, "${{") {
+			return "build secrets need runner " + runners.MinBuildOptionsRunner + " or newer"
+		}
+	}
+	return ""
 }

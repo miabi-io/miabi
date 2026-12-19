@@ -359,9 +359,7 @@ func (h *PipelineHandler) sourceURL(app *models.Application) (string, error) {
 			return "", fmt.Errorf("git credential %d: %w", *app.GitRepositoryID, err)
 		}
 		gr = g
-		if rawURL == "" {
-			rawURL = g.URL
-		}
+		rawURL = g.URL
 	}
 	if rawURL == "" {
 		return "", nil // command-only pipeline (no git-backed app)

@@ -988,7 +988,14 @@
       "redeploy": "{name} を再デプロイ"
     },
     "releaseTitle": "リリース v{version}",
-    "createdAt": "{date} に作成"
+    "createdAt": "{date} に作成",
+    "repoCheck": {
+      "title": "リポジトリ {name} に接続できません:",
+      "failed": "前回の接続チェックに失敗しました。",
+      "configure": "認証情報を追加",
+      "recheck": "再チェック",
+      "ok": "リポジトリに接続できます。"
+    }
   },
   "apps": {
     "browseMarketplace": "マーケットプレイスを参照",
@@ -1029,7 +1036,6 @@
       "none": "なし",
       "optional": "（任意）",
       "optionalAdvanced": "（任意、上級者向け）",
-      "optionalOverrides": "（任意 — 保存済みのリポジトリを上書き）",
       "pipelineAdopted": "デプロイでは、直接ビルドする代わりにこれらのステップを実行します。Git 内のファイルが唯一の正となるため、そこで編集して push してください。",
       "pipelineInvalid": "{file} が見つかりましたが、有効ではありません: {error}。修正するまで、アプリは直接ビルドされます。",
       "pipelineSkipped": "アプリは上記のステップをスキップして、直接ビルド・デプロイされます。",
@@ -1037,7 +1043,6 @@
       "portNamePlaceholder": "名前（任意）",
       "portProtocol": "ポートのプロトコル",
       "portsFromDockerfile": "リポジトリの Dockerfile の EXPOSE 行から取得しました。",
-      "publicUrl": "公開 URL（保存済みのリポジトリなし）",
       "registryCredential": "レジストリ認証情報",
       "registryNone": "公開 / なし",
       "removePort": "ポートを削除",
@@ -1052,7 +1057,6 @@
       "sourceGit": "Git リポジトリ",
       "sourceImage": "Docker イメージ",
       "tag": "タグ",
-      "usesSaved": "保存済みのリポジトリの URL と認証情報を使用します。",
       "resourcesRequired": "このワークスペースのプランでは、すべてのアプリに CPU とメモリの上限が必要です。",
       "memoryRequired": "このワークスペースのプランでは、すべてのアプリにメモリの上限が必要です。CPU は共有のため、CPU の上限は任意です。",
       "primaryPort": "プライマリ",
@@ -1061,7 +1065,11 @@
       "runsWhen": "実行タイミング: {when}",
       "builtIn": "組み込み: {uses}",
       "noPipelineDockerfile": "パイプラインファイルなし — このアプリは Dockerfile からビルドしてデプロイされます。",
-      "noPipelineBuildpacks": "パイプラインファイルなし — このアプリは Cloud Native Buildpacks でビルドしてデプロイされます。"
+      "noPipelineBuildpacks": "パイプラインファイルなし — このアプリは Cloud Native Buildpacks でビルドしてデプロイされます。",
+      "enterUrl": "リポジトリ URL を入力",
+      "usesRepository": "このリポジトリの認証情報で {url} をクローンします。",
+      "urlCreatesRepository": "Miabi はこの URL を Git リポジトリに追加し、アプリケーションに関連付けます。プライベートリポジトリの場合は、そこで認証情報を追加してください。",
+      "urlMatchesRepository": "この URL は Git リポジトリに {name} として登録済みです。アプリケーションはそれを使用します。"
     },
     "nodeHintContainer": "アプリはこのノードで実行されます。初回デプロイ前に固定してください。デプロイ済みのコンテナーは、現時点ではノードを移動できません。",
     "nodeHintService": "Swarm はすべてのタスクをこのノードで実行し、固定先を変更すると再デプロイ時に反映されます。",
@@ -1081,6 +1089,20 @@
     "serviceHint": "ワークスペースのオーバーレイネットワーク上で、{n} 個のレプリカを持つ Swarm サービスとして実行されます。 | ワークスペースのオーバーレイネットワーク上で、{n} 個のレプリカを持つ Swarm サービスとして実行されます。",
     "creating": "作成中…",
     "createApplication": "アプリケーションを作成"
+  },
+  "buildOptions": {
+    "sourcePath": "ソースパス",
+    "sourcePathHint": "ビルド元にするリポジトリ内のフォルダー（モノレポ向け）。空欄にするとリポジトリのルートを使用します。",
+    "dockerfileOptions": "Dockerfile のオプション",
+    "dockerfile": "Dockerfile",
+    "dockerfileHint": "ソースパスからの相対パス。既定値は Dockerfile です。",
+    "target": "ターゲットステージ",
+    "targetHint": "マルチステージ Dockerfile の 1 つのステージをビルドします。",
+    "buildArgs": "ビルド引数",
+    "argName": "ビルド引数の名前",
+    "argValue": "ビルド引数の値",
+    "addArg": "ビルド引数を追加",
+    "buildArgsHint": "{ref} を含む値はビルドシークレットとして渡されます。{mount} で読み取ってください。イメージには保存されません。"
   },
   "audit": {
     "action": "アクション",
@@ -2417,7 +2439,10 @@
     "namePlaceholder": "例: acme/api",
     "sshPrivateKey": "SSH 秘密鍵",
     "accessToken": "アクセストークン",
-    "addRepository": "リポジトリを追加"
+    "addRepository": "リポジトリを追加",
+    "autoCreated": "自動作成",
+    "autoCreatedHint": "アプリケーション {app} にこの URL が指定されたときに作成されました。",
+    "unusedBadge": "未使用"
   },
   "gitops": {
     "action": {
@@ -3259,7 +3284,8 @@
       "volumeAttached": "ボリュームをアタッチしました",
       "primaryPortSet": "プライマリポートを {port} に設定しました",
       "routeEnabled": "ルート {name} を有効にしました",
-      "routeDisabled": "ルート {name} を無効にしました"
+      "routeDisabled": "ルート {name} を無効にしました",
+      "repositoryCreated": "リポジトリ {name} を Git リポジトリに追加しました"
     },
     "branding": {
       "imagesMayBeAtMost": "画像は最大 {formatSize} までです。"

@@ -220,19 +220,51 @@ type DatabasePlacementSpec struct {
 }
 
 type SourceSpec struct {
-	// Git is the repository URL (https or ssh). Required.
-	Git string `yaml:"git" json:"git"`
+	// Git is the repository URL (https); Miabi attaches the workspace repository with this URL, or creates one.
+	Git string `yaml:"git,omitempty" json:"git,omitempty"`
+	// Repository names a GitRepository in the bundle or the workspace; with git also set, the URLs must match.
+	Repository string `yaml:"repository,omitempty" json:"repository,omitempty"`
 	// Ref is the branch, tag or commit to build. Empty builds the repository's default branch.
 	Ref string `yaml:"ref,omitempty" json:"ref,omitempty"`
-	// BuildMethod empty means auto: Dockerfile if present, else buildpacks.
-	BuildMethod string `yaml:"buildMethod,omitempty" json:"buildMethod,omitempty"`
-	// Builder and Buildpacks apply to the buildpack path only.
+	// Path is the build context inside the repository, for monorepos. Empty is the repository root.
+	Path  string     `yaml:"path,omitempty" json:"path,omitempty"`
+	Build *BuildSpec `yaml:"build,omitempty" json:"build,omitempty"`
+
+	// Deprecated: use build.method. Still accepted; setting both is an error.
+	DeprecatedBuildMethod string `yaml:"buildMethod,omitempty" json:"buildMethod,omitempty"`
+	// Deprecated: use build.buildpack.builder. Still accepted; setting both is an error.
+	DeprecatedBuilder string `yaml:"builder,omitempty" json:"builder,omitempty"`
+	// Deprecated: use build.buildpack.buildpacks. Still accepted; setting both is an error.
+	DeprecatedBuildpacks []string `yaml:"buildpacks,omitempty" json:"buildpacks,omitempty"`
+	// Deprecated: use build.buildpack.env. Still accepted; setting both is an error.
+	DeprecatedBuildEnv map[string]string `yaml:"buildEnv,omitempty" json:"buildEnv,omitempty"`
+
+	// usedDeprecated survives adoption so the plan can still warn about the old spelling.
+	usedDeprecated bool
+}
+
+// BuildSpec options for the other method are refused, except under auto, where either may apply.
+type BuildSpec struct {
+	// Method empty means auto: a Dockerfile under source.path builds with Docker, otherwise Cloud Native Buildpacks.
+	Method     string               `yaml:"method,omitempty" json:"method,omitempty"`
+	Dockerfile *DockerfileBuildSpec `yaml:"dockerfile,omitempty" json:"dockerfile,omitempty"`
+	Buildpack  *BuildpackBuildSpec  `yaml:"buildpack,omitempty" json:"buildpack,omitempty"`
+}
+
+type DockerfileBuildSpec struct {
+	// File is relative to source.path. Empty is Dockerfile.
+	File string `yaml:"file,omitempty" json:"file,omitempty"`
+	// Target builds one stage of a multi-stage Dockerfile.
+	Target string `yaml:"target,omitempty" json:"target,omitempty"`
+	// Args are build args; a value with a ${{ secrets.x }} reference is passed as a BuildKit secret (RUN --mount=type=secret,id=<key>).
+	Args map[string]string `yaml:"args,omitempty" json:"args,omitempty"`
+}
+
+type BuildpackBuildSpec struct {
 	Builder    string   `yaml:"builder,omitempty" json:"builder,omitempty"`
 	Buildpacks []string `yaml:"buildpacks,omitempty" json:"buildpacks,omitempty"`
-	// BuildEnv is for the build only, not the running container; runtime env belongs in spec.env.
-	BuildEnv map[string]string `yaml:"buildEnv,omitempty" json:"buildEnv,omitempty"`
-	// Repository names a GitRepository in the bundle or one already in the workspace.
-	Repository string `yaml:"repository,omitempty" json:"repository,omitempty"`
+	// Env is for the build only, not the running container; runtime env belongs in spec.env. Secret references are refused.
+	Env map[string]string `yaml:"env,omitempty" json:"env,omitempty"`
 }
 
 // PortSpec exposure knobs are orthogonal: externalAccess is a public HTTPS URL, publish binds a raw node port.

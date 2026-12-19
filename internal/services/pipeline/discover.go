@@ -88,6 +88,14 @@ func DiscoverFS(fsys fs.FS) (string, []byte, *Spec, error) {
 
 // Discover errors only on infrastructure failures; auth keeps the credential out of the URL and errors.
 func Discover(ctx context.Context, url, ref string, auth transport.AuthMethod) (*Found, error) {
+	return DiscoverAt(ctx, url, ref, auth, "Dockerfile")
+}
+
+// DiscoverAt looks for the Dockerfile at a repository-relative path, for an app built from a subfolder.
+func DiscoverAt(ctx context.Context, url, ref string, auth transport.AuthMethod, dockerfile string) (*Found, error) {
+	if !fs.ValidPath(dockerfile) {
+		return nil, fmt.Errorf("dockerfile path %q must be relative to the repository root and stay inside it", dockerfile)
+	}
 	dir, commit, branch, cleanup, err := cloneWorktree(ctx, url, ref, auth)
 	if err != nil {
 		return nil, err
@@ -103,11 +111,11 @@ func Discover(ctx context.Context, url, ref string, auth transport.AuthMethod) (
 
 	f := &Found{Ref: ref, Commit: commit, Branch: branch}
 	fsys := root.FS()
-	if st, err := fs.Stat(fsys, "Dockerfile"); err == nil && !st.IsDir() {
+	if st, err := fs.Stat(fsys, dockerfile); err == nil && !st.IsDir() {
 		f.HasDockerfile = true
 		// A real Dockerfile is a few KiB; the cap keeps a hostile one from being read whole.
 		if st.Size() <= maxDockerfileBytes {
-			if raw, err := fs.ReadFile(fsys, "Dockerfile"); err == nil {
+			if raw, err := fs.ReadFile(fsys, dockerfile); err == nil {
 				f.ExposedPorts = parseExpose(string(raw))
 			}
 		}

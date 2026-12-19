@@ -76,6 +76,10 @@ const unused = computed(() => !apps.value.length && !pipelines.value.length && !
           <span class="badge badge-neutral">{{ repo.auth_type }}</span>
           <template v-if="repo.secret_ref"> · <span class="mdi mdi-key-variant"></span> {{ repo.secret_ref }}</template>
         </p>
+        <p v-if="repo?.metadata?.['miabi.io/managed-by'] === 'application'" class="subtitle">
+          <span class="mdi mdi-information-outline"></span>
+          {{ $t('gitRepos.autoCreatedHint', { app: repo.metadata?.['miabi.io/created-for'] || '' }) }}
+        </p>
       </div>
       <div v-if="repo" class="header-actions">
         <span class="conn" :class="connection.cls" :title="repo.connection_error || ''">

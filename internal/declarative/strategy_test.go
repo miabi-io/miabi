@@ -130,8 +130,47 @@ spec:
 	if src == nil || src.Git != "https://github.com/acme/web" || src.Ref != "main" {
 		t.Fatalf("source = %+v", src)
 	}
-	if src.BuildMethod != "buildpack" || src.BuildEnv["BP_GO_VERSION"] != "1.26" {
-		t.Errorf("build config lost: %+v", src)
+	if src.BuildMethod() != "buildpack" || src.BuildpackEnv()["BP_GO_VERSION"] != "1.26" || src.Builder() != "paketobuildpacks/builder-jammy-base" {
+		t.Errorf("old flat spelling not adopted into source.build: %+v", src.Build)
+	}
+	if src.DeprecatedBuildMethod != "" || src.DeprecatedBuildEnv != nil {
+		t.Errorf("deprecated fields kept after adoption: %+v", src)
+	}
+	plan := d.BuildPlan(set, d.NewResourceSet(), d.PlanOptions{})
+	if len(plan.Warnings) == 0 || !strings.Contains(plan.Warnings[0], "deprecated") {
+		t.Errorf("warnings = %v, want the old spelling flagged", plan.Warnings)
+	}
+}
+
+func TestSourceBuildBlockParses(t *testing.T) {
+	set, err := d.Parse([]byte(`
+apiVersion: miabi.io/v1
+kind: Application
+metadata: { name: web }
+spec:
+  source:
+    repository: guestbook
+    ref: main
+    path: services/web
+    build:
+      method: dockerfile
+      dockerfile:
+        file: deploy/Dockerfile
+        target: runtime
+        args: { GO_VERSION: "1.26", NPM_TOKEN: "${{ secrets.npm-token }}" }
+  ports: [{ container: 8080 }]
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, _ := set.Get("Application/web")
+	src := r.Application.Source
+	if src.Repository != "guestbook" || src.Path != "services/web" || src.DockerfileFile() != "deploy/Dockerfile" ||
+		src.BuildTarget() != "runtime" || src.BuildArgs()["GO_VERSION"] != "1.26" {
+		t.Errorf("source = %+v / %+v", src, src.Build)
+	}
+	if plan := d.BuildPlan(set, d.NewResourceSet(), d.PlanOptions{}); len(plan.Warnings) != 0 {
+		t.Errorf("the current spelling warned: %v", plan.Warnings)
 	}
 }
 
@@ -163,9 +202,19 @@ spec: { tag: "1.0" }
 
 func TestSourceValidation(t *testing.T) {
 	cases := []struct{ name, spec, want string }{
-		{"git required", "source: { ref: main }", "source.git is required"},
-		{"bad build method", "source: { git: https://x/y, buildMethod: kaniko }", "auto, dockerfile or buildpack"},
-		{"buildpack settings on a dockerfile build", "source: { git: https://x/y, buildMethod: dockerfile, builder: paketo }", "not buildMethod: dockerfile"},
+		{"git or repository required", "source: { ref: main }", "source.git or source.repository is required"},
+		{"bad build method", "source: { git: https://x/y, build: { method: kaniko } }", "auto, dockerfile or buildpack"},
+		{"bad old build method", "source: { git: https://x/y, buildMethod: kaniko }", "auto, dockerfile or buildpack"},
+		{"buildpack settings on a dockerfile build", "source: { git: https://x/y, build: { method: dockerfile, buildpack: { builder: paketo } } }", "not method: dockerfile"},
+		{"old buildpack settings on a dockerfile build", "source: { git: https://x/y, buildMethod: dockerfile, builder: paketo }", "not method: dockerfile"},
+		{"dockerfile settings on a buildpack build", "source: { git: https://x/y, build: { method: buildpack, dockerfile: { target: x } } }", "not method: buildpack"},
+		{"both spellings", "source: { git: https://x/y, buildMethod: dockerfile, build: { method: buildpack } }", "old spelling of source.build.method"},
+		{"absolute path", "source: { git: https://x/y, path: /etc }", "relative to the repository root"},
+		{"escaping path", "source: { git: https://x/y, path: a/../../b }", "stay inside the repository"},
+		{"escaping dockerfile", "source: { git: https://x/y, build: { dockerfile: { file: ../Dockerfile } } }", "stay inside the repository"},
+		{"bad arg name", "source: { git: https://x/y, build: { dockerfile: { args: { 1A: x } } } }", "not a valid Dockerfile ARG"},
+		{"bad target", "source: { git: https://x/y, build: { dockerfile: { target: 'a b' } } }", "not a valid stage name"},
+		{"secret in buildpack env", "source: { git: https://x/y, build: { buildpack: { env: { T: '${{ secrets.t }}' } } } }", "references a secret"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -200,10 +249,32 @@ spec:
 	}
 }
 
+func TestSourceGitAndRepositoryCompareOnlyWhenStated(t *testing.T) {
+	parse := func(src string) *d.ResourceSet {
+		set, err := d.Parse([]byte("apiVersion: miabi.io/v1\nkind: Application\nmetadata: { name: web }\nspec:\n  source: " + src + "\n"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return set
+	}
+	live := parse("{ git: https://github.com/acme/web.git, repository: acme-web, ref: main }")
+	for _, desired := range []string{
+		"{ git: https://GitHub.com/acme/web, ref: main }",
+		"{ repository: acme-web, ref: main }",
+	} {
+		if plan := d.BuildPlan(parse(desired), live, d.PlanOptions{}); plan.HasChanges() {
+			t.Errorf("%s planned %+v against the live app", desired, plan.Changes)
+		}
+	}
+	if !d.BuildPlan(parse("{ repository: other, ref: main }"), live, d.PlanOptions{}).HasChanges() {
+		t.Error("pointing the app at another repository did not plan a change")
+	}
+}
+
 // The package doesn't import the model's build-method constants; this catches drift between the lists.
 func TestManifestBuildMethodsMatchTheModel(t *testing.T) {
 	for _, m := range []models.AppBuildMethod{models.BuildAuto, models.BuildDockerfile, models.BuildBuildpack} {
-		y := "apiVersion: miabi.io/v1\nkind: Application\nmetadata: { name: web }\nspec:\n  source: { git: https://x/y, buildMethod: " + string(m) + " }\n"
+		y := "apiVersion: miabi.io/v1\nkind: Application\nmetadata: { name: web }\nspec:\n  source: { git: https://x/y, build: { method: " + string(m) + " } }\n"
 		if _, err := d.Parse([]byte(y)); err != nil {
 			t.Errorf("the model accepts %q but the manifest does not: %v", m, err)
 		}

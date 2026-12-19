@@ -66,6 +66,14 @@ type GitRepository struct {
 	UpdatedAt time.Time `json:"updated_at"`
 
 	HasSecret bool `json:"has_secret" gorm:"-"`
+	// UsedBy is filled on list and get, so an unused auto-created repository can be spotted and removed.
+	UsedBy []GitRepositoryUser `json:"used_by" gorm:"-"`
+}
+
+type GitRepositoryUser struct {
+	Kind string `json:"kind"` // application | gitsource | pipeline
+	ID   uint   `json:"id"`
+	Name string `json:"name"`
 }
 
 // GitConnectionStatus is the result of the last reachability check.

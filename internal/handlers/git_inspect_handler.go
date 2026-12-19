@@ -22,6 +22,7 @@ package handlers
 import (
 	"context"
 	"errors"
+	"path"
 	"strings"
 	"time"
 
@@ -53,6 +54,9 @@ type InspectGitRequestBody struct {
 	GitRef string `json:"git_ref"`
 	// GitRepositoryID selects a stored credential for a private repository.
 	GitRepositoryID *uint `json:"git_repository_id"`
+	// SourcePath and Dockerfile locate the Dockerfile as the app would build it; Dockerfile is relative to SourcePath.
+	SourcePath string `json:"source_path"`
+	Dockerfile string `json:"dockerfile"`
 }
 
 // InspectGitStep is one step of a discovered pipeline, flattened for preview.
@@ -103,7 +107,11 @@ func (h *GitInspectHandler) Inspect(c *okapi.Context, req *InspectGitRequest) er
 	ctx, cancel := context.WithTimeout(c.Request().Context(), inspectTimeout)
 	defer cancel()
 
-	found, err := pipeline.Discover(ctx, url, strings.TrimSpace(req.Body.GitRef), auth)
+	df := strings.TrimSpace(req.Body.Dockerfile)
+	if df == "" {
+		df = "Dockerfile"
+	}
+	found, err := pipeline.DiscoverAt(ctx, url, strings.TrimSpace(req.Body.GitRef), auth, path.Join(strings.TrimSpace(req.Body.SourcePath), df))
 	if err != nil {
 		// A clone failure here is nearly always bad user input: URL, branch, or credential.
 		return c.AbortWithError(400, err)

@@ -155,11 +155,49 @@ func (a *ApplicationSpec) adoptDeprecated() {
 		}
 		a.Security.RunAsUser, a.DeprecatedRunAsUser = a.DeprecatedRunAsUser, ""
 	}
+	if a.Source != nil {
+		a.Source.adoptDeprecated()
+	}
 	if sec := a.Security; sec != nil && sec.DeprecatedAddCapabilities != nil && a.AddCapabilities() == nil {
 		if sec.Capabilities == nil {
 			sec.Capabilities = &CapabilitiesSpec{}
 		}
 		sec.Capabilities.Add, sec.DeprecatedAddCapabilities = sec.DeprecatedAddCapabilities, nil
+	}
+}
+
+func (s *SourceSpec) adoptDeprecated() {
+	if s.DeprecatedBuildMethod != "" || s.DeprecatedBuilder != "" || s.DeprecatedBuildpacks != nil || s.DeprecatedBuildEnv != nil {
+		s.usedDeprecated = true
+	}
+	if s.DeprecatedBuildMethod != "" && s.BuildMethod() == "" {
+		s.ensureBuild()
+		s.Build.Method, s.DeprecatedBuildMethod = s.DeprecatedBuildMethod, ""
+	}
+	if s.DeprecatedBuilder != "" && s.Builder() == "" {
+		s.ensureBuildpack()
+		s.Build.Buildpack.Builder, s.DeprecatedBuilder = s.DeprecatedBuilder, ""
+	}
+	if s.DeprecatedBuildpacks != nil && s.Buildpacks() == nil {
+		s.ensureBuildpack()
+		s.Build.Buildpack.Buildpacks, s.DeprecatedBuildpacks = s.DeprecatedBuildpacks, nil
+	}
+	if s.DeprecatedBuildEnv != nil && s.BuildpackEnv() == nil {
+		s.ensureBuildpack()
+		s.Build.Buildpack.Env, s.DeprecatedBuildEnv = s.DeprecatedBuildEnv, nil
+	}
+}
+
+func (s *SourceSpec) ensureBuild() {
+	if s.Build == nil {
+		s.Build = &BuildSpec{}
+	}
+}
+
+func (s *SourceSpec) ensureBuildpack() {
+	s.ensureBuild()
+	if s.Build.Buildpack == nil {
+		s.Build.Buildpack = &BuildpackBuildSpec{}
 	}
 }
 
@@ -251,18 +289,73 @@ var validBuildMethod = map[string]bool{"auto": true, "dockerfile": true, "buildp
 // Whether the repository can be cloned is a runtime question the build answers.
 func (r *Resource) validateSource(src *SourceSpec) error {
 	name := r.Metadata.Name
-	if strings.TrimSpace(src.Git) == "" {
-		return fmt.Errorf("application %q: source.git is required", name)
+	switch {
+	case src.DeprecatedBuildMethod != "":
+		return fmt.Errorf("application %q: source.buildMethod is the old spelling of source.build.method; set only source.build.method", name)
+	case src.DeprecatedBuilder != "":
+		return fmt.Errorf("application %q: source.builder is the old spelling of source.build.buildpack.builder; set only source.build.buildpack.builder", name)
+	case src.DeprecatedBuildpacks != nil:
+		return fmt.Errorf("application %q: source.buildpacks is the old spelling of source.build.buildpack.buildpacks; set only source.build.buildpack.buildpacks", name)
+	case src.DeprecatedBuildEnv != nil:
+		return fmt.Errorf("application %q: source.buildEnv is the old spelling of source.build.buildpack.env; set only source.build.buildpack.env", name)
 	}
-	if src.BuildMethod != "" && !validBuildMethod[src.BuildMethod] {
-		return fmt.Errorf("application %q: source.buildMethod %q must be auto, dockerfile or buildpack", name, src.BuildMethod)
-	}
-	// Buildpack settings on a Dockerfile build are silently ignored at build time, so refuse them.
-	if src.BuildMethod == "dockerfile" && (src.Builder != "" || len(src.Buildpacks) > 0) {
-		return fmt.Errorf("application %q: source.builder and source.buildpacks apply to buildpack builds, not buildMethod: dockerfile", name)
+	if strings.TrimSpace(src.Git) == "" && strings.TrimSpace(src.Repository) == "" {
+		return fmt.Errorf("application %q: source.git or source.repository is required", name)
 	}
 	if src.Repository != "" && !nameRe.MatchString(src.Repository) {
 		return fmt.Errorf("application %q: source.repository %q must be a resource name matching %s", name, src.Repository, nameRe)
+	}
+	if err := relativeSourcePath("source.path", src.Path); err != nil {
+		return fmt.Errorf("application %q: %w", name, err)
+	}
+	method := src.BuildMethod()
+	if method != "" && !validBuildMethod[method] {
+		return fmt.Errorf("application %q: source.build.method %q must be auto, dockerfile or buildpack", name, method)
+	}
+	hasDockerfile := src.Build != nil && src.Build.Dockerfile != nil
+	hasBuildpack := src.Build != nil && src.Build.Buildpack != nil
+	// The other method's options would be silently ignored at build time, so refuse them.
+	if method == "dockerfile" && hasBuildpack {
+		return fmt.Errorf("application %q: source.build.buildpack applies to buildpack builds, not method: dockerfile", name)
+	}
+	if method == "buildpack" && hasDockerfile {
+		return fmt.Errorf("application %q: source.build.dockerfile applies to Dockerfile builds, not method: buildpack", name)
+	}
+	if err := relativeSourcePath("source.build.dockerfile.file", src.DockerfileFile()); err != nil {
+		return fmt.Errorf("application %q: %w", name, err)
+	}
+	if t := src.BuildTarget(); t != "" && !buildTargetRe.MatchString(t) {
+		return fmt.Errorf("application %q: source.build.dockerfile.target %q is not a valid stage name", name, t)
+	}
+	for k := range src.BuildArgs() {
+		if !buildArgRe.MatchString(k) {
+			return fmt.Errorf("application %q: source.build.dockerfile.args key %q is not a valid Dockerfile ARG (letters, digits and underscore; not starting with a digit)", name, k)
+		}
+	}
+	// pack has no secret mount, so a resolved value would end up in the image.
+	for k, v := range src.BuildpackEnv() {
+		if strings.Contains(v, "${{") {
+			return fmt.Errorf("application %q: source.build.buildpack.env %q references a secret; buildpack builds cannot keep it out of the image, use a Dockerfile build arg", name, k)
+		}
+	}
+	return nil
+}
+
+var (
+	buildTargetRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$`)
+	buildArgRe    = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+)
+
+func relativeSourcePath(field, p string) error {
+	if p == "" {
+		return nil
+	}
+	if strings.HasPrefix(p, "/") || strings.Contains(p, `\`) {
+		return fmt.Errorf("%s %q must be relative to the repository root", field, p)
+	}
+	clean := path.Clean(p)
+	if clean == ".." || strings.HasPrefix(clean, "../") {
+		return fmt.Errorf("%s %q must stay inside the repository", field, p)
 	}
 	return nil
 }
@@ -481,8 +574,8 @@ func (r *Resource) validateApplication() error {
 			return err
 		}
 		// The CNB launcher is the entrypoint of a buildpack image, so the deploy drops the override.
-		if a.Source.BuildMethod == "buildpack" && len(a.Entrypoint) > 0 {
-			return fmt.Errorf("application %q: entrypoint does not apply to buildMethod: buildpack", r.Metadata.Name)
+		if a.Source.BuildMethod() == "buildpack" && len(a.Entrypoint) > 0 {
+			return fmt.Errorf("application %q: entrypoint does not apply to source.build.method: buildpack", r.Metadata.Name)
 		}
 	}
 	if _, embedded := models.SplitImageRef(strings.TrimSpace(a.Image)); embedded != "" {

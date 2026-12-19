@@ -988,7 +988,14 @@
       "redeploy": "Redeploy {name}"
     },
     "releaseTitle": "Release v{version}",
-    "createdAt": "Created {date}"
+    "createdAt": "Created {date}",
+    "repoCheck": {
+      "title": "Repository {name} can't be reached:",
+      "failed": "the last connection check failed.",
+      "configure": "Add credentials",
+      "recheck": "Check again",
+      "ok": "The repository is reachable."
+    }
   },
   "apps": {
     "browseMarketplace": "Browse the Marketplace",
@@ -1029,7 +1036,6 @@
       "none": "None",
       "optional": "(optional)",
       "optionalAdvanced": "(optional, advanced)",
-      "optionalOverrides": "(optional — overrides the saved repository)",
       "pipelineAdopted": "Deploys run these steps instead of building directly. The file in git stays the source of truth — edit it there and push.",
       "pipelineInvalid": "Found {file} but it isn't valid: {error}. The app will build directly until you fix it.",
       "pipelineSkipped": "The app will build and deploy directly, skipping the steps above.",
@@ -1037,7 +1043,6 @@
       "portNamePlaceholder": "name (opt)",
       "portProtocol": "Port protocol",
       "portsFromDockerfile": "Taken from the EXPOSE lines of the repository's Dockerfile.",
-      "publicUrl": "Public URL (no saved repository)",
       "registryCredential": "Registry credential",
       "registryNone": "Public / none",
       "removePort": "Remove port",
@@ -1052,7 +1057,6 @@
       "sourceGit": "Git repository",
       "sourceImage": "Docker image",
       "tag": "Tag",
-      "usesSaved": "Uses the saved repository's URL and credentials.",
       "resourcesRequired": "This workspace's plan requires a CPU and a memory limit on every app.",
       "memoryRequired": "This workspace's plan requires a memory limit on every app. CPU is shared, so a CPU limit is optional.",
       "primaryPort": "Primary",
@@ -1061,7 +1065,11 @@
       "runsWhen": "runs {when}",
       "builtIn": "built-in: {uses}",
       "noPipelineDockerfile": "No pipeline file — this app will build from its Dockerfile and deploy.",
-      "noPipelineBuildpacks": "No pipeline file — this app will build with Cloud Native Buildpacks and deploy."
+      "noPipelineBuildpacks": "No pipeline file — this app will build with Cloud Native Buildpacks and deploy.",
+      "enterUrl": "Enter a repository URL",
+      "usesRepository": "Clones {url} with this repository's credentials.",
+      "urlCreatesRepository": "Miabi adds this URL to Git repositories and attaches it to the app. For a private repository, add a credential there.",
+      "urlMatchesRepository": "This URL is already in Git repositories as {name}; the app will use it."
     },
     "nodeHintContainer": "The app runs on this node. Pin it before its first deploy; a deployed container can't move nodes yet.",
     "nodeHintService": "Swarm runs every task on this node, and redeploys pick up a changed pin.",
@@ -1081,6 +1089,20 @@
     "serviceHint": "Runs as a Swarm service on the workspace overlay network with {n} replica. | Runs as a Swarm service on the workspace overlay network with {n} replicas.",
     "creating": "Creating…",
     "createApplication": "Create application"
+  },
+  "buildOptions": {
+    "sourcePath": "Source path",
+    "sourcePathHint": "Folder inside the repository to build from, for a monorepo. Leave empty for the repository root.",
+    "dockerfileOptions": "Dockerfile options",
+    "dockerfile": "Dockerfile",
+    "dockerfileHint": "Relative to the source path. Defaults to Dockerfile.",
+    "target": "Target stage",
+    "targetHint": "Builds one stage of a multi-stage Dockerfile.",
+    "buildArgs": "Build args",
+    "argName": "Build arg name",
+    "argValue": "Build arg value",
+    "addArg": "Add build arg",
+    "buildArgsHint": "A value containing {ref} is passed as a build secret: read it with {mount}. It is never stored in the image."
   },
   "audit": {
     "action": "Action",
@@ -2417,7 +2439,10 @@
     "namePlaceholder": "e.g. acme/api",
     "sshPrivateKey": "SSH private key",
     "accessToken": "Access token",
-    "addRepository": "Add repository"
+    "addRepository": "Add repository",
+    "autoCreated": "Auto-created",
+    "autoCreatedHint": "Created when the application {app} was given this URL.",
+    "unusedBadge": "Unused"
   },
   "gitops": {
     "action": {
@@ -3259,7 +3284,8 @@
       "volumeAttached": "Volume attached",
       "primaryPortSet": "Primary port set to {port}",
       "routeEnabled": "Route {name} enabled",
-      "routeDisabled": "Route {name} disabled"
+      "routeDisabled": "Route {name} disabled",
+      "repositoryCreated": "repository {name} was added to Git repositories"
     },
     "branding": {
       "imagesMayBeAtMost": "Images may be at most {formatSize}."

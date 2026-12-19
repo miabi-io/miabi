@@ -1943,6 +1943,16 @@ func (s *Service) snapshot(ctx context.Context, workspaceID uint) (*declarative.
 		stackNameByID[stacks[i].ID] = stacks[i].Name
 	}
 
+	repoNameByID := map[uint]string{}
+	if s.gitRepos != nil {
+		repos, err := s.gitRepos.List(workspaceID)
+		if err != nil {
+			return nil, fmt.Errorf("snapshot git repositories: %w", err)
+		}
+		for i := range repos {
+			repoNameByID[repos[i].ID] = repos[i].Name
+		}
+	}
 	apps, err := s.apps.List(workspaceID)
 	if err != nil {
 		return nil, fmt.Errorf("snapshot apps: %w", err)
@@ -1955,6 +1965,9 @@ func (s *Service) snapshot(ctx context.Context, workspaceID uint) (*declarative.
 		}
 		ext, pub := s.exposedPorts(workspaceID, full.ID)
 		r := appResource(full, ext, pub, volNameByID, regNameByID, cfgNameByID)
+		if src := r.Application.Source; src != nil && full.GitRepositoryID != nil {
+			src.Repository = repoNameByID[*full.GitRepositoryID]
+		}
 		if full.PinnedServerID != 0 && s.storage != nil && r.Application != nil {
 			if r.Application.Placement == nil {
 				r.Application.Placement = &declarative.ApplicationPlacementSpec{}
@@ -2254,13 +2267,8 @@ func appResource(app *models.Application, ext, pub map[int]bool, volNameByID, re
 	// A git app is described by its source; the generated image tag means nothing in a manifest.
 	if app.SourceType == models.AppSourceGit {
 		spec.Image, spec.Tag, spec.Digest = "", "", ""
-		spec.Source = &declarative.SourceSpec{
-			Git: app.GitRepo, Ref: app.GitRef,
-			Builder: app.Builder, Buildpacks: app.Buildpacks, BuildEnv: app.BuildEnv,
-		}
-		if app.BuildMethod != "" && app.BuildMethod != models.BuildAuto {
-			spec.Source.BuildMethod = string(app.BuildMethod)
-		}
+		spec.Source = &declarative.SourceSpec{Git: app.GitRepo, Ref: app.GitRef, Path: app.SourcePath}
+		spec.Source.Build = buildSpecOf(app)
 	}
 	// A deleted credential's dangling id reads as anonymous rather than inventing a name.
 	if app.RegistryID != nil {
@@ -3118,6 +3126,10 @@ func (s *Service) applyApplication(ctx context.Context, workspaceID uint, ch dec
 	if err != nil {
 		return err
 	}
+	repoID, err := s.resolveGitRepository(workspaceID, ch.Name, spec)
+	if err != nil {
+		return err
+	}
 	switch ch.Action {
 	case declarative.ActionCreate:
 		// A mount that fails after Create leaves an app without it, and later plans then read as in sync.
@@ -3126,6 +3138,7 @@ func (s *Service) applyApplication(ctx context.Context, workspaceID uint, ch dec
 		}
 		in := s.createInput(ctx, desired.Metadata, spec)
 		in.RegistryID = regID
+		in.GitRepositoryID = repoID
 		in.StackID = stackID
 		target, err := s.placeApp(ctx, workspaceID, ch.Name, spec, refs)
 		if err != nil {
@@ -3171,12 +3184,15 @@ func (s *Service) applyApplication(ctx context.Context, workspaceID uint, ch dec
 		if src := spec.Source; src != nil {
 			app.SourceType = models.AppSourceGit
 			app.Image, app.Tag = "", ""
-			app.GitRepo, app.GitRef = src.Git, src.Ref
-			app.BuildMethod = models.AppBuildMethod(src.BuildMethod)
-			app.Builder, app.Buildpacks, app.BuildEnv = src.Builder, src.Buildpacks, src.BuildEnv
+			app.GitRepo, app.GitRef, app.GitRepositoryID = src.Git, src.Ref, repoID
+			app.BuildMethod = models.AppBuildMethod(src.BuildMethod())
+			app.Builder, app.Buildpacks, app.BuildEnv = src.Builder(), src.Buildpacks(), src.BuildpackEnv()
+			app.SourcePath, app.Dockerfile = src.Path, src.DockerfileFile()
+			app.BuildTarget, app.BuildArgs = src.BuildTarget(), src.BuildArgs()
 		} else if app.SourceType == models.AppSourceGit {
 			app.SourceType = models.AppSourceImage
-			app.GitRepo, app.GitRef, app.Builder, app.Buildpacks, app.BuildEnv = "", "", "", nil, nil
+			app.GitRepo, app.GitRef, app.GitRepositoryID, app.Builder, app.Buildpacks, app.BuildEnv = "", "", nil, "", nil, nil
+			app.SourcePath, app.Dockerfile, app.BuildTarget, app.BuildArgs = "", "", "", nil
 		}
 		// Dropping spec.registry clears the credential instead of silently keeping the old one.
 		app.RegistryID = regID
@@ -3297,6 +3313,39 @@ func (s *Service) resolveRegistry(workspaceID uint, appName string, spec *declar
 			ErrInvalidManifest, appName, spec.Registry)
 	}
 	return &reg.ID, nil
+}
+
+// A bundle-declared repository is applied before the app, so by now it exists or the name is a typo.
+func (s *Service) resolveGitRepository(workspaceID uint, appName string, spec *declarative.ApplicationSpec) (*uint, error) {
+	if spec == nil || spec.Source == nil || spec.Source.Repository == "" {
+		return nil, nil
+	}
+	if s.gitRepos == nil {
+		return nil, fmt.Errorf("%w: %s", ErrUnsupportedKind, declarative.KindGitRepository)
+	}
+	g, err := s.gitRepos.GetByName(workspaceID, spec.Source.Repository)
+	if err != nil {
+		return nil, fmt.Errorf("%w: application %q: unknown repository %q (declare it as a GitRepository resource, or create it in the workspace first)",
+			ErrInvalidManifest, appName, spec.Source.Repository)
+	}
+	return &g.ID, nil
+}
+
+func buildSpecOf(app *models.Application) *declarative.BuildSpec {
+	b := &declarative.BuildSpec{}
+	if app.BuildMethod != "" && app.BuildMethod != models.BuildAuto {
+		b.Method = string(app.BuildMethod)
+	}
+	if app.Dockerfile != "" || app.BuildTarget != "" || len(app.BuildArgs) > 0 {
+		b.Dockerfile = &declarative.DockerfileBuildSpec{File: app.Dockerfile, Target: app.BuildTarget, Args: app.BuildArgs}
+	}
+	if app.Builder != "" || len(app.Buildpacks) > 0 || len(app.BuildEnv) > 0 {
+		b.Buildpack = &declarative.BuildpackBuildSpec{Builder: app.Builder, Buildpacks: app.Buildpacks, Env: app.BuildEnv}
+	}
+	if b.Method == "" && b.Dockerfile == nil && b.Buildpack == nil {
+		return nil
+	}
+	return b
 }
 
 func (s *Service) reconcileExposure(ctx context.Context, workspaceID uint, app *models.Application, spec *declarative.ApplicationSpec) error {
@@ -3446,8 +3495,10 @@ func (s *Service) createInput(ctx context.Context, m declarative.Meta, spec *dec
 		in.SourceType = models.AppSourceGit
 		in.Image, in.Tag = "", ""
 		in.GitRepo, in.GitRef = src.Git, src.Ref
-		in.BuildMethod = models.AppBuildMethod(src.BuildMethod)
-		in.Builder, in.Buildpacks, in.BuildEnv = src.Builder, src.Buildpacks, src.BuildEnv
+		in.BuildMethod = models.AppBuildMethod(src.BuildMethod())
+		in.Builder, in.Buildpacks, in.BuildEnv = src.Builder(), src.Buildpacks(), src.BuildpackEnv()
+		in.SourcePath, in.Dockerfile = src.Path, src.DockerfileFile()
+		in.BuildTarget, in.BuildArgs = src.BuildTarget(), src.BuildArgs()
 	}
 	if spec.Resources != nil {
 		in.MemoryBytes, _ = spec.Resources.MemoryBytes()

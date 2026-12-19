@@ -22,6 +22,7 @@ package runners
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/jkaninda/logger"
@@ -46,11 +47,39 @@ type BuildInputs struct {
 	Registry         string // registry host
 	Build            *proto.BuildConfig
 	RequiredLabels   []string // runner selection constraints (arch/…); usually empty
+	RequiredFeatures []string
+	MinVersion       string
+	// Secrets are resolved build-secret values, masked in every log line.
+	Secrets []string
+}
+
+// MinBuildOptionsRunner is the first runner release advertising FeatureBuildOptions.
+const MinBuildOptionsRunner = "v0.5.0"
+
+// BuildRequirements is what a runner must support to honour cfg instead of silently dropping part of it.
+func BuildRequirements(cfg *proto.BuildConfig) (features []string, minVersion string) {
+	if cfg == nil {
+		return nil, ""
+	}
+	pathOnPack := strings.TrimSpace(cfg.Context) != "" && cfg.Method != "dockerfile"
+	if strings.TrimSpace(cfg.Target) != "" || len(cfg.BuildSecrets) > 0 || pathOnPack {
+		features = append(features, proto.FeatureBuildOptions)
+	}
+	if len(cfg.Platforms) > 0 {
+		features = append(features, proto.FeatureMultiPlatform)
+	}
+	if strings.TrimSpace(cfg.Context) != "" || strings.TrimSpace(cfg.Dockerfile) != "" || len(cfg.BuildArgs) > 0 {
+		minVersion = minBuildInputsVersion
+	}
+	return features, minVersion
 }
 
 // RunBuild persists nothing and leases under LeaseKindBuild so it never collides with a pipeline run.
 func (d *Dispatcher) RunBuild(ctx context.Context, in BuildInputs, subjectUserID uint, onLog func(string)) (string, error) {
-	rn, err := d.runners.SelectRunner(runner.Job{WorkspaceID: in.WorkspaceID, RequiredLabels: in.RequiredLabels})
+	rn, err := d.runners.SelectRunner(runner.Job{
+		WorkspaceID: in.WorkspaceID, RequiredLabels: in.RequiredLabels,
+		RequiredFeatures: in.RequiredFeatures, MinVersion: in.MinVersion,
+	})
 	if err != nil {
 		return "", err // ErrNoRunner → caller queues
 	}
@@ -132,6 +161,7 @@ func buildOnlyJobSpec(in BuildInputs, creds *JobCredentials, deadline time.Time)
 	if creds != nil {
 		secrets = creds.Secrets()
 	}
+	secrets = append(secrets, in.Secrets...)
 	return spec, append(secrets, sourceURLSecrets(in.SourceURL)...)
 }
 

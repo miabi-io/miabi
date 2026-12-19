@@ -988,7 +988,14 @@
       "redeploy": "重新部署 {name}"
     },
     "releaseTitle": "版本 v{version}",
-    "createdAt": "建立於 {date}"
+    "createdAt": "建立於 {date}",
+    "repoCheck": {
+      "title": "無法連線至儲存庫 {name}：",
+      "failed": "上次連線檢查失敗。",
+      "configure": "新增憑證",
+      "recheck": "重新檢查",
+      "ok": "儲存庫可以連線。"
+    }
   },
   "apps": {
     "browseMarketplace": "瀏覽應用程式市集",
@@ -1029,7 +1036,6 @@
       "none": "無",
       "optional": "（選填）",
       "optionalAdvanced": "（選填，進階）",
-      "optionalOverrides": "（選填，會覆寫已儲存的儲存庫）",
       "pipelineAdopted": "部署會執行這些步驟，而不是直接建置。git 中的檔案仍是唯一的真實來源，請在該處編輯並 push。",
       "pipelineInvalid": "找到 {file}，但它無效：{error}。在您修正之前，應用程式會直接建置。",
       "pipelineSkipped": "應用程式會直接建置與部署，略過上述步驟。",
@@ -1037,7 +1043,6 @@
       "portNamePlaceholder": "名稱（選填）",
       "portProtocol": "連接埠協定",
       "portsFromDockerfile": "取自儲存庫 Dockerfile 中的 EXPOSE 行。",
-      "publicUrl": "公開 URL（無已儲存的儲存庫）",
       "registryCredential": "映像檔倉庫認證",
       "registryNone": "公開／無",
       "removePort": "移除連接埠",
@@ -1052,7 +1057,6 @@
       "sourceGit": "Git 儲存庫",
       "sourceImage": "Docker 映像檔",
       "tag": "標籤",
-      "usesSaved": "使用已儲存儲存庫的 URL 與認證。",
       "resourcesRequired": "此工作區的方案要求每個應用程式都設定 CPU 與記憶體上限。",
       "memoryRequired": "此工作區的方案要求每個應用程式都設定記憶體上限。CPU 為共用，因此 CPU 上限為選填。",
       "primaryPort": "主要",
@@ -1061,7 +1065,11 @@
       "runsWhen": "{when}執行",
       "builtIn": "內建：{uses}",
       "noPipelineDockerfile": "沒有管線檔案：此應用程式會從其 Dockerfile 建置並部署。",
-      "noPipelineBuildpacks": "沒有管線檔案：此應用程式會使用 Cloud Native Buildpacks 建置並部署。"
+      "noPipelineBuildpacks": "沒有管線檔案：此應用程式會使用 Cloud Native Buildpacks 建置並部署。",
+      "enterUrl": "輸入儲存庫 URL",
+      "usesRepository": "使用此儲存庫的憑證複製 {url}。",
+      "urlCreatesRepository": "Miabi 會將此 URL 加入 Git 儲存庫並連結到應用程式。若為私人儲存庫，請在那裡加入憑證。",
+      "urlMatchesRepository": "此 URL 已以 {name} 存在於 Git 儲存庫中，應用程式將使用它。"
     },
     "nodeHintContainer": "應用程式在此節點上執行。請在首次部署前固定；已部署的容器目前還無法移動到其他節點。",
     "nodeHintService": "Swarm 會在此節點上執行所有任務，重新部署時會套用變更後的固定設定。",
@@ -1081,6 +1089,20 @@
     "serviceHint": "以 Swarm 服務的形式在工作區 overlay 網路上執行，具 {n} 個副本。 | 以 Swarm 服務的形式在工作區 overlay 網路上執行，具 {n} 個副本。",
     "creating": "建立中…",
     "createApplication": "建立應用程式"
+  },
+  "buildOptions": {
+    "sourcePath": "來源路徑",
+    "sourcePathHint": "儲存庫中用於建置的資料夾，適用於 monorepo。留空則使用儲存庫根目錄。",
+    "dockerfileOptions": "Dockerfile 選項",
+    "dockerfile": "Dockerfile",
+    "dockerfileHint": "相對於來源路徑。預設為 Dockerfile。",
+    "target": "目標階段",
+    "targetHint": "建置多階段 Dockerfile 中的其中一個階段。",
+    "buildArgs": "建置參數",
+    "argName": "建置參數名稱",
+    "argValue": "建置參數值",
+    "addArg": "新增建置參數",
+    "buildArgsHint": "包含 {ref} 的值會以建置密鑰傳入：使用 {mount} 讀取。它絕不會儲存在映像檔中。"
   },
   "audit": {
     "action": "動作",
@@ -2417,7 +2439,10 @@
     "namePlaceholder": "例如 acme/api",
     "sshPrivateKey": "SSH 私密金鑰",
     "accessToken": "存取權杖",
-    "addRepository": "新增儲存庫"
+    "addRepository": "新增儲存庫",
+    "autoCreated": "自動建立",
+    "autoCreatedHint": "在應用程式 {app} 使用此 URL 時建立。",
+    "unusedBadge": "未使用"
   },
   "gitops": {
     "action": {
@@ -3259,7 +3284,8 @@
       "volumeAttached": "已連結磁碟區",
       "primaryPortSet": "主要連接埠已設為 {port}",
       "routeEnabled": "已啟用路由 {name}",
-      "routeDisabled": "已停用路由 {name}"
+      "routeDisabled": "已停用路由 {name}",
+      "repositoryCreated": "已將儲存庫 {name} 加入 Git 儲存庫"
     },
     "branding": {
       "imagesMayBeAtMost": "圖片大小不得超過 {formatSize}。"

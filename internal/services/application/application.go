@@ -126,6 +126,10 @@ type CreateInput struct {
 	Builder         string
 	Buildpacks      []string
 	BuildEnv        map[string]string
+	SourcePath      string
+	Dockerfile      string
+	BuildTarget     string
+	BuildArgs       map[string]string
 	RegistryID      *uint
 	GitRepositoryID *uint
 	StackID         *uint
@@ -197,6 +201,7 @@ type Service struct {
 	serverInfo    ServerInfo
 	nodeNamer     NodeNamer
 	gitopsNamer   GitOpsNamer
+	gitRepos      GitRepositories
 	workspaces    WorkspaceInfo
 	portBindings  *repositories.PortBindingRepository
 	quota         *quota.Service
@@ -1096,6 +1101,8 @@ func (s *Service) Create(workspaceID uint, in CreateInput) (*models.Application,
 		Image:     in.Image, Tag: in.Tag, GitRepo: in.GitRepo, GitRef: in.GitRef,
 		BuildMethod: buildMethodForSource(in.SourceType, in.BuildMethod),
 		Builder:     in.Builder, Buildpacks: in.Buildpacks, BuildEnv: in.BuildEnv,
+		SourcePath: cleanBuildPath(in.SourcePath), Dockerfile: cleanBuildPath(in.Dockerfile),
+		BuildTarget: strings.TrimSpace(in.BuildTarget), BuildArgs: in.BuildArgs,
 		RegistryID: in.RegistryID, GitRepositoryID: in.GitRepositoryID, StackID: in.StackID,
 		Command: in.Command, Entrypoint: in.Entrypoint, Port: in.Port,
 		MemoryBytes: in.MemoryBytes, NanoCPUs: in.NanoCPUs,
@@ -1144,6 +1151,13 @@ func (s *Service) Create(workspaceID uint, in CreateInput) (*models.Application,
 		delete(app.Metadata, models.MetaRuntimeAutoService)
 	}
 	if err := s.checkCompute(app, app.Replicas); err != nil {
+		return nil, err
+	}
+	if err := validateBuildOptions(app); err != nil {
+		return nil, err
+	}
+	// Last before the insert, so a refused create leaves no repository behind.
+	if _, _, err := s.resolveGitRepository(app, nil); err != nil {
 		return nil, err
 	}
 	if err := s.apps.Create(app); err != nil {
@@ -1492,6 +1506,20 @@ func (s *Service) Update(app *models.Application) error {
 		return err
 	}
 	app.BuildMethod = buildMethodForSource(app.SourceType, app.BuildMethod)
+	app.SourcePath, app.Dockerfile = cleanBuildPath(app.SourcePath), cleanBuildPath(app.Dockerfile)
+	app.BuildTarget = strings.TrimSpace(app.BuildTarget)
+	if err := validateBuildOptions(app); err != nil {
+		return err
+	}
+	if app.SourceType == models.AppSourceGit && s.gitRepos != nil {
+		var prev *models.Application
+		if app.ID != 0 {
+			prev, _ = s.apps.FindByID(app.ID)
+		}
+		if _, _, err := s.resolveGitRepository(app, prev); err != nil {
+			return err
+		}
+	}
 	mem, cpu, err := s.quota.ResolveAppResources(app.WorkspaceID, app.MemoryBytes, app.NanoCPUs)
 	if err != nil {
 		return err

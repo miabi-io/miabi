@@ -1114,6 +1114,14 @@ export interface GitRepository {
   connection_error?: string
   connection_checked_at?: string
   created_at?: string
+  /** Who clones this repository; an empty list marks a repository nothing uses any more. */
+  used_by?: GitRepositoryUser[]
+}
+
+export interface GitRepositoryUser {
+  kind: 'application' | 'gitsource' | 'pipeline'
+  id: number
+  name: string
 }
 
 /** `unknown` = never checked (or the target changed since). */
@@ -1493,6 +1501,12 @@ export interface Application {
   builder?: string
   buildpacks?: string[]
   build_env?: Record<string, string>
+  /** Build context inside the repository; dockerfile is relative to it. */
+  source_path?: string
+  dockerfile?: string
+  build_target?: string
+  /** A value with a `${{ secrets.NAME }}` reference is passed as a build secret, not a build arg. */
+  build_args?: Record<string, string>
   registry_id?: number | null
   git_repository_id?: number | null
   stack_id?: number | null

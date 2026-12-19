@@ -368,6 +368,13 @@ type Application struct {
 	Builder     string            `json:"builder,omitempty"`
 	Buildpacks  []string          `json:"buildpacks,omitempty" gorm:"serializer:json"`
 	BuildEnv    map[string]string `json:"build_env,omitempty" gorm:"serializer:json"`
+	// SourcePath is the build context inside the repository; empty is the root.
+	SourcePath string `json:"source_path,omitempty"`
+	// Dockerfile is relative to SourcePath; empty is "Dockerfile".
+	Dockerfile  string `json:"dockerfile,omitempty"`
+	BuildTarget string `json:"build_target,omitempty"`
+	// A value holding a ${{ secrets.x }} reference becomes a BuildKit secret, never a --build-arg.
+	BuildArgs map[string]string `json:"build_args,omitempty" gorm:"serializer:json"`
 
 	// Part of the registry cache ref, so a bump points builds at a new ref rather than deleting anything.
 	CacheGeneration uint `json:"cache_generation" gorm:"not null;default:0"`

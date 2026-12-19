@@ -59,7 +59,7 @@ func TestEntrypointChangesConverge(t *testing.T) {
 
 func TestEntrypointRefusedOnBuildpackBuilds(t *testing.T) {
 	_, err := d.Parse([]byte("apiVersion: miabi.io/v1\nkind: Application\nmetadata: { name: web }\nspec:\n  source: { git: https://x/y, buildMethod: buildpack }\n  entrypoint: [/tini]\n"))
-	if err == nil || !strings.Contains(err.Error(), "buildMethod: buildpack") {
+	if err == nil || !strings.Contains(err.Error(), "method: buildpack") {
 		t.Errorf("error = %v", err)
 	}
 	if _, err := d.Parse([]byte("apiVersion: miabi.io/v1\nkind: Application\nmetadata: { name: web }\nspec:\n  source: { git: https://x/y, buildMethod: dockerfile }\n  entrypoint: [/tini]\n")); err != nil {
