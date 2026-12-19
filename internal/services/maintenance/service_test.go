@@ -194,8 +194,11 @@ func TestHeldSyncsReplayWhenTheWindowEnds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !f.svc.HoldSync(7) || !f.svc.HoldSync(7) {
+	if !f.svc.HoldSync(7) {
 		t.Fatal("sync not held while work is paused")
+	}
+	if !f.svc.HoldSync(7) {
+		t.Fatal("a repeated hold of the same source must still report held")
 	}
 	if _, err := f.svc.End(ctx, w.ID, Actor{}); err != nil {
 		t.Fatal(err)
