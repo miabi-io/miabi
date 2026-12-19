@@ -19,16 +19,16 @@ import (
 // The portal signs these presets into tokens, so Professional and Business are pinned flag by flag.
 func TestPaidTierPresets(t *testing.T) {
 	cases := []struct {
-		tier         string
-		flags        []string
-		plans, nodes int
+		tier  string
+		flags []string
+		plans int
 	}{
 		{TierProfessional, []string{
 			FlagMultiSSO, FlagSSOHiddenProvider,
 			FlagAuditLog, FlagAuditExport, FlagPlatformBackup, FlagRecoveryPoints,
 			FlagRegistryS3, FlagPlatformRunners,
 			FlagAnalyticsExport, FlagSecurityProfile, FlagProFeatures,
-		}, 5, 5},
+		}, 5},
 		{TierBusiness, []string{
 			FlagMultiSSO, FlagSSOHiddenProvider,
 			FlagAuditLog, FlagAuditExport, FlagPlatformBackup, FlagRecoveryPoints, FlagAnnouncements,
@@ -38,8 +38,8 @@ func TestPaidTierPresets(t *testing.T) {
 			FlagCustomRoles, FlagResourcePolicies,
 			FlagDatabaseSizes, FlagQuotaOverride, FlagUserWorkspaceLimit, FlagUserWorkspaceMembershipLimit,
 			FlagPlacementPolicy, FlagSecurityPolicies, FlagBusinessFeatures,
-		}, 15, 10},
-		{TierEnterprise, includedFlags(), -1, -1},
+		}, 15},
+		{TierEnterprise, includedFlags(), -1},
 	}
 	for _, tc := range cases {
 		p, ok := TierByName(tc.tier)
@@ -49,8 +49,11 @@ func TestPaidTierPresets(t *testing.T) {
 		if !slices.Equal(p.Flags, tc.flags) {
 			t.Errorf("%s flags = %v, want %v", tc.tier, p.Flags, tc.flags)
 		}
-		if p.Limits[LimitPlanLimit] != tc.plans || p.Limits[LimitNodeAllowance] != tc.nodes {
-			t.Errorf("%s limits = %v, want plans %d, nodes %d", tc.tier, p.Limits, tc.plans, tc.nodes)
+		if p.Limits[LimitPlanLimit] != tc.plans {
+			t.Errorf("%s plan cap = %d, want %d", tc.tier, p.Limits[LimitPlanLimit], tc.plans)
+		}
+		if _, ok := p.Limits[LimitNodeAllowance]; ok {
+			t.Errorf("%s sets %s; the allowance is sold per licence and comes only from the token", tc.tier, LimitNodeAllowance)
 		}
 	}
 	if len(Tiers) != 3 {

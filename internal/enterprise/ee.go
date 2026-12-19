@@ -148,7 +148,7 @@ type Tier struct {
 	Limits map[string]int
 }
 
-// Tiers mirrors the customer portal's pkg/tiers; keep both in lockstep.
+// Tiers mirrors the flags and plan caps of the customer portal's pkg/tiers; node allowances are set only there.
 var Tiers = []Tier{
 	{
 		Name: TierProfessional,
@@ -160,8 +160,7 @@ var Tiers = []Tier{
 			FlagAnalyticsExport, FlagSecurityProfile, FlagProFeatures,
 		},
 		Limits: map[string]int{
-			LimitPlanLimit:     5,
-			LimitNodeAllowance: 5,
+			LimitPlanLimit: 5,
 		},
 	},
 	{
@@ -178,8 +177,7 @@ var Tiers = []Tier{
 			FlagPlacementPolicy, FlagSecurityPolicies, FlagBusinessFeatures,
 		},
 		Limits: map[string]int{
-			LimitPlanLimit:     15,
-			LimitNodeAllowance: 10,
+			LimitPlanLimit: 15,
 		},
 	},
 	{
@@ -187,8 +185,7 @@ var Tiers = []Tier{
 		Desc:  "Multi-tenancy, resilience and compliance, priced for your organization",
 		Flags: includedFlags(),
 		Limits: map[string]int{
-			LimitPlanLimit:     -1,
-			LimitNodeAllowance: -1,
+			LimitPlanLimit: -1,
 		},
 	},
 }
