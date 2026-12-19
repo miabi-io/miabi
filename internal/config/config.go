@@ -186,9 +186,6 @@ type Config struct {
 	// InternalNetwork is empty on a Docker Compose install, leaving ProxyNetwork as the only fabric.
 	InternalNetwork string
 
-	// APIKeyScopeEnforcement empty means enforce; warn and off are an operator's explicit, temporary choice.
-	APIKeyScopeEnforcement string
-
 	// ControlURL is where remote nodes reach the control plane; falls back to ApiBaseURL when unset.
 	ControlURL string
 	// RegistrationEnabled is fixed at boot: opening sign-up lets strangers create accounts, so it belongs to the deployment.
@@ -556,7 +553,6 @@ func New() *Config {
 		ProxyNetwork:               goutils.Env("MIABI_PROXY_NETWORK", goutils.Env("MIABI_GOMA_NETWORK", "miabi-proxy")),
 		ProxySubnet:                goutils.Env("MIABI_PROXY_SUBNET", ""),
 		InternalNetwork:            goutils.Env("MIABI_INTERNAL_NETWORK", "miabi-internal"),
-		APIKeyScopeEnforcement:     goutils.Env("MIABI_API_KEY_SCOPE_ENFORCEMENT", ""),
 		ControlURL:                 goutils.Env("MIABI_CONTROL_URL", goutils.Env("MIABI_API_URL", "")),
 		RegistrationEnabled:        goutils.EnvBool("MIABI_REGISTRATION_ENABLED", false),
 		RequireEmailVerification:   goutils.Env("MIABI_REQUIRE_EMAIL_VERIFICATION", ""),

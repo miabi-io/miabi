@@ -26,38 +26,8 @@ import (
 	"github.com/miabi-io/miabi/internal/models"
 )
 
-// Warn and off exist only as an operator's explicit choice, to migrate keys that rely on scopes they lack.
-type ScopeMode string
-
-const (
-	// ScopeModeOff skips the check entirely — the behaviour before scopes were enforced.
-	ScopeModeOff  ScopeMode = "off"
-	ScopeModeWarn ScopeMode = "warn"
-	// ScopeModeEnforce refuses a request whose key lacks the scope.
-	ScopeModeEnforce ScopeMode = "enforce"
-)
-
-// Lets a client see the coming break in its own responses, not only the operator's audit log.
+// Names the missing scope so a client can tell which scope its key needs.
 const ScopeViolationHeader = "X-Miabi-Scope-Required"
-
-// ParseScopeMode falls back to warn for anything unrecognised: a typo must not disable a security control.
-func ParseScopeMode(s string) ScopeMode {
-	switch ScopeMode(strings.ToLower(strings.TrimSpace(s))) {
-	case ScopeModeOff:
-		return ScopeModeOff
-	case ScopeModeEnforce:
-		return ScopeModeEnforce
-	default:
-		return ScopeModeWarn
-	}
-}
-
-func ResolveScopeMode(configured string) (ScopeMode, string) {
-	if strings.TrimSpace(configured) != "" {
-		return ParseScopeMode(configured), "configured"
-	}
-	return ScopeModeEnforce, "default"
-}
 
 // ScopeViolation describes a request whose API key did not carry the scope its route requires.
 type ScopeViolation struct {
@@ -68,12 +38,11 @@ type ScopeViolation struct {
 	Method   string
 	Path     string
 	IP       string
-	Enforced bool
 }
 
 // RequireScope applies to API-key callers only; sessions are governed by workspace RBAC.
-func RequireScope(mode ScopeMode, required string, report func(ScopeViolation)) okapi.Middleware {
-	if mode == ScopeModeOff || required == "" {
+func RequireScope(required string, report func(ScopeViolation)) okapi.Middleware {
+	if required == "" {
 		return func(c *okapi.Context) error { return c.Next() }
 	}
 	return func(c *okapi.Context) error {
@@ -93,15 +62,10 @@ func RequireScope(mode ScopeMode, required string, report func(ScopeViolation)) 
 				Method:   c.Request().Method,
 				Path:     c.Request().URL.Path,
 				IP:       c.RealIP(),
-				Enforced: mode == ScopeModeEnforce,
 			})
 		}
-		if mode == ScopeModeEnforce {
-			c.SetHeader(ScopeViolationHeader, required)
-			return c.AbortForbidden("API key missing required scope: " + required)
-		}
 		c.SetHeader(ScopeViolationHeader, required)
-		return c.Next()
+		return c.AbortForbidden("API key missing required scope: " + required)
 	}
 }
 

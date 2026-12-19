@@ -162,8 +162,6 @@ type Router struct {
 	v1           *okapi.Group
 	authenticate okapi.Middleware
 	scope        okapi.Middleware
-	// scopeMode is the API-key scope enforcement posture applied to every route by register().
-	scopeMode middlewares.ScopeMode
 	// audit records scope violations so warn mode leaves evidence an operator can act on.
 	audit            *audit.Logger
 	systemAdmin      okapi.Middleware
@@ -306,11 +304,6 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 	portBindingRepo := repositories.NewPortBindingRepository(db)
 	appEventRepo := repositories.NewAppEventRepository(db)
 	settingRepo := repositories.NewSettingRepository(db)
-	scopeMode, scopeWhy := middlewares.ResolveScopeMode(cfg.APIKeyScopeEnforcement)
-	if scopeMode != middlewares.ScopeModeEnforce {
-		logger.Warn("API key scopes are not enforced: keys can do more than their scopes allow. Review api_key.scope_violation audit entries, then set MIABI_API_KEY_SCOPE_ENFORCEMENT=enforce",
-			"mode", scopeMode, "why", scopeWhy)
-	}
 	oauthRepo := repositories.NewOAuthProviderRepository(db)
 
 	sessionStore := session.NewStore(redisClient)
@@ -1522,7 +1515,6 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 		authenticate: middlewares.Authenticate(jwtAuth, apiKeyService, userRepo, appRepo),
 		scope: middlewares.WorkspaceScope(workspaceRepo, customRoleRepo, restrictionService,
 			&middlewares.SystemUnlock{Users: userRepo, Gate: elevationService}, appRepo),
-		scopeMode:       scopeMode,
 		audit:           auditLogger,
 		maintenance:     maintenanceService,
 		systemAdmin:     middlewares.RequireSystemAdmin(userRepo, elevationService),
