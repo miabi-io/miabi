@@ -4,6 +4,7 @@ import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useRoute, useRouter } from 'vue-router'
 import { useWorkspaceStore } from '@/stores/workspace'
+import { useImageRef } from '@/composables/useImageRef'
 import { useNotificationStore } from '@/stores/notification'
 import { jobApi, usageApi, type CronJobInput } from '@/api/resources'
 import { appApi } from '@/api/apps'
@@ -14,6 +15,7 @@ import AppModal from '@/components/AppModal.vue'
 import JobEnvEditor from '@/components/JobEnvEditor.vue'
 
 const ws = useWorkspaceStore()
+const imageRef = useImageRef()
 const { t } = useI18n()
 const notify = useNotificationStore()
 const { currentWorkspaceId } = storeToRefs(ws)
@@ -627,7 +629,7 @@ const noApps = computed(() => apps.value.length === 0)
           <button class="btn-icon btn-icon-muted" :aria-label="$t('shell.close')" @click="logModal = null"><span class="mdi mdi-close"></span></button>
         </div>
         <div class="modal-body">
-          <div class="text-muted text-sm" style="margin-bottom: 8px; font-family: monospace">{{ logModal.image }} · {{ cmd(logModal.command) }}</div>
+          <div class="text-muted text-sm" style="margin-bottom: 8px; font-family: monospace">{{ imageRef(logModal.image) }} · {{ cmd(logModal.command) }}</div>
           <pre class="log-view">{{ logModal.logs || (logModal.status === 'pending' ? $t('jobs.waitingToStart') : $t('jobs.noOutput')) }}</pre>
           <p v-if="logModal.error" class="text-sm" style="color: var(--danger-600); margin-top: 8px">{{ logModal.error }}</p>
         </div>

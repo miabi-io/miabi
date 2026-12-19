@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { storeToRefs } from 'pinia'
 import { useRoute, useRouter } from 'vue-router'
 import { useWorkspaceStore } from '@/stores/workspace'
+import { useImageRef } from '@/composables/useImageRef'
 import { useNotificationStore } from '@/stores/notification'
 import { pipelineApi } from '@/api/pipelines'
 import { imageApi } from '@/api/images'
@@ -13,6 +14,7 @@ import { statusMeta } from './status'
 import type { Image, PipelineDefinition, PipelineRun, PipelineRunStatus, PipelineStepLogHistory } from '@/api/types'
 
 const ws = useWorkspaceStore()
+const imageRef = useImageRef()
 const { t } = useI18n()
 const notify = useNotificationStore()
 const route = useRoute()
@@ -407,8 +409,8 @@ onBeforeUnmount(() => { stopStream(); if (ticker) clearInterval(ticker) })
           <div class="image-field">
             <span class="image-label">{{ $t('pipelines.reference') }}</span>
             <span class="image-val">
-              <span class="mono">{{ image.repository }}<template v-if="image.tag">:{{ image.tag }}</template></span>
-              <button class="btn-icon btn-icon-muted copy-inline" :title="$t('pipelines.copy')" @click="copyVal(`${image.repository}${image.tag ? ':' + image.tag : ''}`)"><span class="mdi mdi-content-copy"></span></button>
+              <span class="mono">{{ imageRef(image.repository) }}<template v-if="image.tag">:{{ image.tag }}</template></span>
+              <button class="btn-icon btn-icon-muted copy-inline" :title="$t('pipelines.copy')" @click="copyVal(`${imageRef(image.repository)}${image.tag ? ':' + image.tag : ''}`)"><span class="mdi mdi-content-copy"></span></button>
             </span>
           </div>
           <div class="image-field">

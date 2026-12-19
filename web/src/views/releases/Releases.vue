@@ -3,6 +3,7 @@ import { ref, watch, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { storeToRefs } from 'pinia'
 import { useWorkspaceStore } from '@/stores/workspace'
+import { useImageRef } from '@/composables/useImageRef'
 import { useNotificationStore } from '@/stores/notification'
 import { releaseApi } from '@/api/releases'
 import { environmentApi } from '@/api/environments'
@@ -12,6 +13,7 @@ import type { WorkspaceRelease, Environment, EnvApproval } from '@/api/types'
 import AppModal from '@/components/AppModal.vue'
 
 const ws = useWorkspaceStore()
+const imageRef = useImageRef()
 const { t } = useI18n()
 const notify = useNotificationStore()
 const { currentWorkspaceId } = storeToRefs(ws)
@@ -154,7 +156,7 @@ function short(s?: string) { return s ? s.replace(/^sha256:/, '').slice(0, 12) :
                 <span v-if="r.active" class="badge badge-success" style="margin-left:6px">{{ $t('releases.active') }}</span>
                 <span v-if="r.pinned" class="badge badge-neutral" style="margin-left:4px">{{ $t('releases.pinned') }}</span>
               </td>
-              <td class="cell-sub mono">{{ r.image }}</td>
+              <td class="cell-sub mono">{{ imageRef(r.image) }}</td>
               <td class="cell-sub mono">
                 <span v-if="r.digest" :title="$t('releases.digest')">@{{ short(r.digest) }}</span>
                 <span v-if="r.commit" :title="$t('releases.commit')"> · {{ r.commit.slice(0, 7) }}</span>

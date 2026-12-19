@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useWorkspaceStore } from '@/stores/workspace'
+import { useImageRef } from '@/composables/useImageRef'
 import { useNotificationStore } from '@/stores/notification'
 import { appApi, isPipelineRun, type ExternalAccess, type GPUKind, type ManagedEnvPreview, type PipelineRunAccepted, type SetSourceInput } from '@/api/apps'
 import { locationApi, type LocationNode } from '@/api/locations'
@@ -60,6 +61,7 @@ function strategyHint(s: DeployStrategy | undefined): string {
 const route = useRoute()
 const router = useRouter()
 const ws = useWorkspaceStore()
+const imageRef = useImageRef()
 const { t } = useI18n()
 const notify = useNotificationStore()
 
@@ -2327,7 +2329,7 @@ async function detachDatabase(d: AppDatabase) {
             <div class="text-muted text-sm">
               <span class="mdi" :class="app.source_type === 'git' ? 'mdi-git' : 'mdi-docker'"></span>
               <router-link v-if="app.source_type === 'git' && app.git_repository_id" class="prov-link" :to="{ name: 'git-repository', params: { id: app.git_repository_id } }">{{ app.git_repo }}</router-link>
-              <template v-else>{{ app.image || app.git_repo }}</template>
+              <template v-else>{{ imageRef(app.image) || app.git_repo }}</template>
               <!-- A service's replicas are spread by the scheduler, so its placement is shown in the overview. -->
               <template v-if="!isService && app.server_name"> · <span class="mdi mdi-server-network"></span> <span :title="app.node">{{ app.server_name }}</span></template>
               <template v-else-if="isService && nodePlacement.length"> · <span class="mdi mdi-server-network"></span> {{ nodePlacementLabel }}</template>
@@ -2869,7 +2871,7 @@ async function detachDatabase(d: AppDatabase) {
                   ><span class="mdi mdi-cog-outline"></span></button>
                   <div v-if="d.error" class="dep-err" :class="{ 'dep-err-full': streamingId === d.id }" :title="d.error"><span class="mdi mdi-alert-circle-outline"></span> {{ d.error }}</div>
                 </td>
-                <td class="cell-sub mono trunc" :title="d.image">{{ d.image || '—' }}</td>
+                <td class="cell-sub mono trunc" :title="imageRef(d.image)">{{ imageRef(d.image) || '—' }}</td>
                 <!-- A person when one asked for it, otherwise what did: pipeline, auto, reconcile. -->
                 <td class="cell-sub trunc" :title="d.triggered_by_name || d.trigger">
                   <template v-if="d.triggered_by_name">{{ d.triggered_by_name }}</template>
@@ -2895,7 +2897,7 @@ async function detachDatabase(d: AppDatabase) {
               <span v-if="selectedDeployment.strategy">{{ selectedDeployment.strategy }}</span>
               <span>{{ selectedDeployment.triggered_by_name || selectedDeployment.trigger }}</span>
               <span :title="fmtDateTime(selectedDeployment.created_at)">{{ relTime(selectedDeployment.created_at) }}</span>
-              <code class="trunc" :title="selectedDeployment.image">{{ selectedDeployment.image }}</code>
+              <code class="trunc" :title="imageRef(selectedDeployment.image)">{{ imageRef(selectedDeployment.image) }}</code>
             </p>
           </div>
         </div>
@@ -3414,7 +3416,7 @@ async function detachDatabase(d: AppDatabase) {
           <tbody>
             <tr v-for="r in releases" :key="r.id" class="row-clickable" @click="releaseDetail = r">
               <td class="cell-title">v{{ r.version }}<code v-if="r.image_tag" class="image-tag" :title="$t('versioning.imageTagTitle')">{{ r.image_tag }}</code></td>
-              <td class="text-muted">{{ r.image }}</td>
+              <td class="text-muted">{{ imageRef(r.image) }}</td>
               <td>
                 <span v-if="r.active" class="badge badge-success badge-dot">{{ $t('appDetail.active') }}</span>
                 <span v-if="r.pinned" class="badge badge-info" style="margin-left: 4px"><span class="mdi mdi-pin" style="font-size: 12px"></span>{{ $t('appDetail.pinned') }}</span>
@@ -3472,7 +3474,7 @@ async function detachDatabase(d: AppDatabase) {
               <span class="mdi" :class="app.source_type === 'git' ? 'mdi-git' : 'mdi-docker'"></span>
               {{ app.source_type === 'git' ? $t('appDetail.source.git') : $t('appDetail.source.image') }}
             </span>
-            <code v-if="app.source_type === 'image'" class="source-ref">{{ app.image }}:{{ app.tag || 'latest' }}</code>
+            <code v-if="app.source_type === 'image'" class="source-ref">{{ imageRef(app.image) }}:{{ app.tag || 'latest' }}</code>
             <code v-else class="source-ref">{{ app.git_repo || '—' }}<span v-if="app.git_ref" class="text-muted"> @ {{ app.git_ref }}</span></code>
           </div>
           <p v-if="imageManaged && template" class="form-hint source-managed">
@@ -4546,7 +4548,7 @@ async function detachDatabase(d: AppDatabase) {
         <div class="modal-body">
           <div class="dns-field">
             <span class="dns-field-label">{{ $t('appDetail.image') }}</span>
-            <span class="dns-field-value">{{ releaseDetail.image }}</span>
+            <span class="dns-field-value">{{ imageRef(releaseDetail.image) }}</span>
           </div>
           <div class="dns-field">
             <span class="dns-field-label">{{ $t('appDetail.container') }}</span>
