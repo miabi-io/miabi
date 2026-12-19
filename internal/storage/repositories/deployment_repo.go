@@ -20,6 +20,8 @@
 package repositories
 
 import (
+	"time"
+
 	"github.com/miabi-io/miabi/internal/models"
 	"gorm.io/gorm"
 )
@@ -124,6 +126,26 @@ func (r *DeploymentRepository) LatestSucceededByApp(appID uint) (*models.Deploym
 		return nil, err
 	}
 	return &out, nil
+}
+
+// LastSucceededAt reads every app's latest successful deploy in one query, for list views.
+func (r *DeploymentRepository) LastSucceededAt(appIDs []uint) (map[uint]time.Time, error) {
+	out := map[uint]time.Time{}
+	if len(appIDs) == 0 {
+		return out, nil
+	}
+	var rows []struct {
+		ApplicationID uint
+		At            time.Time
+	}
+	err := r.db.Model(&models.Deployment{}).
+		Select("application_id, MAX(COALESCE(finished_at, created_at)) AS at").
+		Where("application_id IN ? AND status = ?", appIDs, models.DeploymentSucceeded).
+		Group("application_id").Scan(&rows).Error
+	for _, row := range rows {
+		out[row.ApplicationID] = row.At
+	}
+	return out, err
 }
 
 // A pending deploy numbered below this was superseded and should step aside rather than wait.

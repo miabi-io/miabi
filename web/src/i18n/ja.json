@@ -1003,7 +1003,8 @@
   "apps": {
     "browseMarketplace": "マーケットプレイスを参照",
     "col": {
-      "source": "ソース"
+      "source": "ソース",
+      "lastDeployed": "最終デプロイ"
     },
     "created": "アプリケーションを作成しました — 環境を設定してからデプロイしてください",
     "deployFirst": "最初のアプリケーションをデプロイ",
@@ -1091,7 +1092,22 @@
     "noMatch": "「{search}」に一致するアプリケーションはありません。",
     "serviceHint": "ワークスペースのオーバーレイネットワーク上で、{n} 個のレプリカを持つ Swarm サービスとして実行されます。 | ワークスペースのオーバーレイネットワーク上で、{n} 個のレプリカを持つ Swarm サービスとして実行されます。",
     "creating": "作成中…",
-    "createApplication": "アプリケーションを作成"
+    "createApplication": "アプリケーションを作成",
+    "neverDeployed": "未実行",
+    "group": {
+      "label": "グループ化",
+      "none": "なし",
+      "stack": "スタック",
+      "statusOption": "ステータス",
+      "noStack": "スタックなし",
+      "unknownStack": "スタック #{id}",
+      "status": {
+        "failing": "要対応",
+        "busy": "処理中",
+        "stopped": "停止中",
+        "running": "稼働中"
+      }
+    }
   },
   "buildOptions": {
     "sourcePath": "ソースパス",
@@ -6262,5 +6278,20 @@
       "expected": "再開予定：{time}",
       "checkAgain": "再確認"
     }
+  },
+  "pins": {
+    "pin": "{name} をピン留め",
+    "unpin": "{name} のピン留めを解除",
+    "pinTitle": "一覧の先頭にピン留め",
+    "unpinTitle": "あなた用にピン留め中 · クリックで解除",
+    "failed": "ピン留めを更新できませんでした",
+    "dashboardTitle": "ピン留め",
+    "kind": {
+      "application": "アプリケーション",
+      "database": "データベース",
+      "volume": "ボリューム",
+      "stack": "スタック"
+    },
+    "limitTitle": "ワークスペースごとにピン留めできるのは {max} 件までです。先にどれかのピン留めを外してください。"
   }
 }

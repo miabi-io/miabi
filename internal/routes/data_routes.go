@@ -65,8 +65,9 @@ func (r *Router) databaseRoutes() []okapi.RouteDefinition {
 			Path:        base,
 			Group:       g,
 			Middlewares: scoped(models.WorkspaceRoleViewer),
-			Handler:     r.h.database.List,
+			Handler:     okapi.H(r.h.database.List),
 			Summary:     "List database instances",
+			Request:     &handlers.ListDatabasesRequest{},
 			Response:    &dto.Response[[]models.DatabaseInstance]{},
 		},
 		{
@@ -385,8 +386,9 @@ func (r *Router) volumeRoutes() []okapi.RouteDefinition {
 			Path:        base,
 			Group:       g,
 			Middlewares: scoped(models.WorkspaceRoleViewer),
-			Handler:     r.h.volume.List,
+			Handler:     okapi.H(r.h.volume.List),
 			Summary:     "List volumes",
+			Request:     &handlers.ListVolumesRequest{},
 			Response:    &dto.Response[[]models.Volume]{},
 		},
 		{

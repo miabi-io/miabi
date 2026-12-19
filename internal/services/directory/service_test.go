@@ -67,7 +67,7 @@ func newTestDB(t *testing.T) *gorm.DB {
 		t.Fatalf("open db: %v", err)
 	}
 	// models.Workspace has a Postgres-only uuid default sqlite rejects, so tests use a fixed workspace id.
-	if err := db.AutoMigrate(&models.User{}, &models.WorkspaceMember{},
+	if err := db.AutoMigrate(&models.User{}, &models.WorkspaceMember{}, &models.UserPin{},
 		&models.LDAPConfig{}, &models.LDAPGroupMapping{}, &workspaceRow{}); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}

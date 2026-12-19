@@ -66,7 +66,7 @@ func seed(t *testing.T, owned int, override *int, global int, entitled bool) *Se
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
-	if err := db.AutoMigrate(&wsRow{}, &memberRow{}, &userRow{}); err != nil {
+	if err := db.AutoMigrate(&wsRow{}, &memberRow{}, &userRow{}, &models.UserPin{}); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
 	db.Create(&userRow{ID: 1, WorkspaceLimit: override})
@@ -149,7 +149,7 @@ func seedJoined(t *testing.T, joined int, override *int, global int, entitled bo
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
-	if err := db.AutoMigrate(&wsRow{}, &memberRow{}, &userRow{}); err != nil {
+	if err := db.AutoMigrate(&wsRow{}, &memberRow{}, &userRow{}, &models.UserPin{}); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
 	db.Create(&userRow{ID: 1, WorkspaceMembershipLimit: override})

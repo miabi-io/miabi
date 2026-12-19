@@ -18,9 +18,9 @@ function managedParam(o: SecretOwnership): boolean | undefined {
 }
 
 export const secretApi = {
-  list: (ws: number, search = '', page = 0, size = 20, ownership: SecretOwnership = 'all') =>
+  list: (ws: number, search = '', page = 0, size = 20, ownership: SecretOwnership = 'all', sort?: string) =>
     api.get<PageableResponse<Secret>>(base(ws), {
-      params: { search: search || undefined, page, size, managed: managedParam(ownership) },
+      params: { search: search || undefined, page, size, managed: managedParam(ownership), sort: sort || undefined },
     }),
   create: (ws: number, input: SecretInput) => api.post<ApiResponse<Secret>>(base(ws), input),
   update: (ws: number, id: number, input: SecretInput) => api.put<ApiResponse<Secret>>(`${base(ws)}/${id}`, input),

@@ -1478,6 +1478,7 @@ export interface AppLiveSummary {
 export interface Application {
   // Advisory notes returned by a create or update that still succeeded.
   warnings?: string[]
+  last_deployed_at?: string | null // latest successful deploy; list responses only
   live?: AppLiveSummary
   id: number
   workspace_id: number

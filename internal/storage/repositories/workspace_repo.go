@@ -345,14 +345,24 @@ func (r *WorkspaceRepository) SetMemberCustomRole(workspaceID, userID, customRol
 		Updates(map[string]any{"role": baseRole, "custom_role_id": customRoleID}).Error
 }
 
+// Pins go with the membership: they would otherwise come back if the user rejoined later.
 func (r *WorkspaceRepository) RemoveMember(workspaceID, userID uint) error {
-	return r.db.Where("workspace_id = ? AND user_id = ?", workspaceID, userID).
-		Delete(&models.WorkspaceMember{}).Error
+	return r.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Where("workspace_id = ? AND user_id = ?", workspaceID, userID).Delete(&models.UserPin{}).Error; err != nil {
+			return err
+		}
+		return tx.Where("workspace_id = ? AND user_id = ?", workspaceID, userID).Delete(&models.WorkspaceMember{}).Error
+	})
 }
 
 // RemoveAllMemberships drops a user from every workspace.
 func (r *WorkspaceRepository) RemoveAllMemberships(userID uint) error {
-	return r.db.Where("user_id = ?", userID).Delete(&models.WorkspaceMember{}).Error
+	return r.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Where("user_id = ?", userID).Delete(&models.UserPin{}).Error; err != nil {
+			return err
+		}
+		return tx.Where("user_id = ?", userID).Delete(&models.WorkspaceMember{}).Error
+	})
 }
 
 // ListManagedBy returns a user's memberships granted by the named SSO provider's group sync.

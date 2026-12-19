@@ -1003,7 +1003,8 @@
   "apps": {
     "browseMarketplace": "Explorar el Marketplace",
     "col": {
-      "source": "Origen"
+      "source": "Origen",
+      "lastDeployed": "Último despliegue"
     },
     "created": "Aplicación creada: configura su entorno y despliégala",
     "deployFirst": "Despliega tu primera aplicación",
@@ -1091,7 +1092,22 @@
     "noMatch": "Ninguna aplicación coincide con «{search}».",
     "serviceHint": "Se ejecuta como servicio de Swarm en la red overlay del espacio de trabajo con {n} réplica. | Se ejecuta como servicio de Swarm en la red overlay del espacio de trabajo con {n} réplicas.",
     "creating": "Creando…",
-    "createApplication": "Crear aplicación"
+    "createApplication": "Crear aplicación",
+    "neverDeployed": "Nunca",
+    "group": {
+      "label": "Agrupar por",
+      "none": "Ninguno",
+      "stack": "Stack",
+      "statusOption": "Estado",
+      "noStack": "Sin stack",
+      "unknownStack": "Stack n.º {id}",
+      "status": {
+        "failing": "Requiere atención",
+        "busy": "En curso",
+        "stopped": "Detenidas",
+        "running": "En ejecución"
+      }
+    }
   },
   "buildOptions": {
     "sourcePath": "Ruta de origen",
@@ -6262,5 +6278,20 @@
       "expected": "Regreso previsto: {time}",
       "checkAgain": "Comprobar de nuevo"
     }
+  },
+  "pins": {
+    "pin": "Fijar {name}",
+    "unpin": "Dejar de fijar {name}",
+    "pinTitle": "Fijar arriba en tus listas",
+    "unpinTitle": "Fijado para ti · haz clic para dejar de fijar",
+    "failed": "No se pudo actualizar el fijado",
+    "dashboardTitle": "Fijados",
+    "kind": {
+      "application": "Aplicación",
+      "database": "Base de datos",
+      "volume": "Volumen",
+      "stack": "Stack"
+    },
+    "limitTitle": "Puedes fijar hasta {max} recursos por espacio de trabajo; deja de fijar uno primero."
   }
 }

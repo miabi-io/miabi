@@ -133,10 +133,17 @@ func (h *VolumeHandler) Create(c *okapi.Context, req *VolumeCreateRequest) error
 	return created(c, v)
 }
 
-func (h *VolumeHandler) List(c *okapi.Context) error {
+type ListVolumesRequest struct {
+	Sort string `query:"sort" enum:"name,-name,size,-size,node,-node,created_at,-created_at" description:"Order by this field, - prefixed for descending; absent keeps newest first"`
+}
+
+func (h *VolumeHandler) List(c *okapi.Context, req *ListVolumesRequest) error {
 	vols, err := h.svc.List(middlewares.WorkspaceID(c))
 	if err != nil {
 		return c.AbortInternalServerError("failed to list volumes", err)
+	}
+	if !sortList(c, vols, req.Sort, volumeSortFields) {
+		return nil
 	}
 	return ok(c, vols)
 }

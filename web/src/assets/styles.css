@@ -1375,3 +1375,13 @@ input[type="radio"]:focus-visible {
     width: 100%; 
   }
 }
+.sort-btn { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 2px; }
+.pin-btn { background: none; border: 0; padding: 2px; cursor: pointer; color: var(--text-muted); opacity: 0; transition: opacity 0.15s; }
+tr:hover .pin-btn, .pin-btn:focus-visible, .pin-btn.is-pinned { opacity: 1; }
+.pin-btn.is-pinned { color: var(--primary-600); }
+.pin-btn[aria-disabled="true"] { cursor: not-allowed; }
+tr:hover .pin-btn[aria-disabled="true"] { opacity: 0.4; }
+.group-by { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
+.group-by .form-input { width: auto; padding-top: 4px; padding-bottom: 4px; }
+.group-row td { background: var(--bg-secondary); padding-top: 6px; padding-bottom: 6px; }
+.group-toggle { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }

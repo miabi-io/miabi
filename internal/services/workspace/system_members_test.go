@@ -82,7 +82,7 @@ func seedSystem(t *testing.T, users []sysUserRow, members []sysMemberRow, owner 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := db.AutoMigrate(&sysWorkspaceRow{}, &sysMemberRow{}, &sysUserRow{}); err != nil {
+	if err := db.AutoMigrate(&sysWorkspaceRow{}, &sysMemberRow{}, &sysUserRow{}, &models.UserPin{}); err != nil {
 		t.Fatal(err)
 	}
 	db.Create(&sysWorkspaceRow{ID: sysWS, Name: "system", System: true, OwnerID: owner})

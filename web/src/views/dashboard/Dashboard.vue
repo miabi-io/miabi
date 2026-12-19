@@ -16,6 +16,7 @@ import AppsTable from './AppsTable.vue'
 import EventsTimeline from './EventsTimeline.vue'
 import InvitationsCard from './InvitationsCard.vue'
 import OverviewStats from './OverviewStats.vue'
+import PinnedStrip from './PinnedStrip.vue'
 import QuickActions from './QuickActions.vue'
 import ResourcesCard from './ResourcesCard.vue'
 import StacksTable from './StacksTable.vue'
@@ -202,6 +203,7 @@ watch(
 
     <template v-else-if="overview">
       <OverviewStats :overview="overview" />
+      <PinnedStrip :workspace-id="currentWorkspaceId" />
 
       <!-- What the workspace is serving, then what it is spending. -->
       <AnalyticsOverview v-if="currentWorkspaceId" :workspace-id="currentWorkspaceId" />

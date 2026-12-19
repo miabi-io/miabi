@@ -21,6 +21,12 @@ import LocationPicker from '@/components/LocationPicker.vue'
 import AppModal from '@/components/AppModal.vue'
 import BuildOptionsFields, { type BuildOptions } from '@/components/BuildOptionsFields.vue'
 import { buildOptionsInput, emptyBuildOptions } from '@/utils/buildOptions'
+import { useListSort } from '@/composables/useListSort'
+import { statusRank, timeValue } from '@/utils/listSort'
+import { relativeTime } from '@/utils/time'
+import { usePinStore } from '@/stores/pins'
+import SortHeader from '@/components/SortHeader.vue'
+import PinButton from '@/components/PinButton.vue'
 
 const ws = useWorkspaceStore()
 const { t } = useI18n()
@@ -43,6 +49,65 @@ const filteredApps = computed(() => {
     (a.server_name || '').toLowerCase().includes(q),
   )
 })
+const pins = usePinStore()
+watch(currentWorkspaceId, (id) => { void pins.load(id) }, { immediate: true })
+
+const liveStatus = (a: Application) => appStatus(a.status, a.live?.status)
+const sorter = useListSort(filteredApps, {
+  list: 'apps',
+  defaultSort: 'name',
+  descFirst: ['last_deployed_at', 'created_at'],
+  columns: {
+    name: (a) => a.display_name || a.name,
+    node: (a) => a.server_name,
+    status: (a) => statusRank(liveStatus(a)),
+    last_deployed_at: (a) => timeValue(a.last_deployed_at),
+    created_at: (a) => timeValue(a.created_at),
+  },
+  pinned: (a) => pins.isPinned('application', a.id),
+  tiebreak: (a) => a.name,
+})
+
+type GroupBy = 'none' | 'stack' | 'status'
+const GROUP_KEY = 'miabi.group.apps'
+const COLLAPSED_KEY = 'miabi.group.apps.collapsed'
+function readJSON<T>(key: string, fallback: T): T {
+  try { return JSON.parse(localStorage.getItem(key) ?? '') as T } catch { return fallback }
+}
+const groupBy = ref<GroupBy>(['stack', 'status'].includes(readJSON(GROUP_KEY, 'none')) ? readJSON<GroupBy>(GROUP_KEY, 'none') : 'none')
+const collapsed = ref(new Set<string>(readJSON<string[]>(COLLAPSED_KEY, [])))
+watch(groupBy, (g) => { try { localStorage.setItem(GROUP_KEY, JSON.stringify(g)) } catch { /* the choice lasts for this visit */ } })
+function toggleGroup(key: string) {
+  const next = new Set(collapsed.value)
+  if (next.has(key)) next.delete(key)
+  else next.add(key)
+  collapsed.value = next
+  try { localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...next])) } catch { /* the choice lasts for this visit */ }
+}
+
+const STATUS_GROUPS = ['failing', 'busy', 'stopped', 'running'] as const
+interface AppGroup { key: string; label: string; apps: Application[] }
+const groups = computed<AppGroup[]>(() => {
+  const list = sorter.sorted.value
+  if (groupBy.value === 'none') return [{ key: 'all', label: '', apps: list }]
+  if (groupBy.value === 'status') {
+    return STATUS_GROUPS
+      .map((g, rank) => ({ key: `status:${g}`, label: t(`apps.group.status.${g}`), apps: list.filter((a) => statusRank(liveStatus(a)) === rank) }))
+      .filter((g) => g.apps.length > 0)
+  }
+  const byStack = new Map<number, Application[]>()
+  const loose: Application[] = []
+  for (const a of list) {
+    if (a.stack_id) byStack.set(a.stack_id, [...(byStack.get(a.stack_id) ?? []), a])
+    else loose.push(a)
+  }
+  const named = [...byStack.entries()].map(([id, apps]) => {
+    const st = stacks.value.find((x) => x.id === id)
+    return { key: `stack:${id}`, label: st ? (st.display_name || st.name) : t('apps.group.unknownStack', { id }), apps }
+  }).sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true, sensitivity: 'base' }))
+  return loose.length ? [...named, { key: 'stack:none', label: t('apps.group.noStack'), apps: loose }] : named
+})
+
 const registries = ref<Registry[]>([])
 const gitRepos = ref<GitRepository[]>([])
 const networks = ref<Network[]>([])
@@ -386,6 +451,14 @@ function formatCreated(ts?: string) {
             <span class="mdi mdi-magnify"></span>
             <input v-model="search" class="form-input" type="search" :aria-label="$t('apps.searchLabel')" :placeholder="$t('apps.searchPlaceholder')" />
           </div>
+          <label class="group-by text-sm">
+            <span class="text-muted">{{ $t('apps.group.label') }}</span>
+            <select v-model="groupBy" class="form-input form-input-sm">
+              <option value="none">{{ $t('apps.group.none') }}</option>
+              <option value="stack">{{ $t('apps.group.stack') }}</option>
+              <option value="status">{{ $t('apps.group.statusOption') }}</option>
+            </select>
+          </label>
           <span class="text-muted text-sm">{{ $t('apps.countOf', { n: filteredApps.length, total: apps.length }) }}</span>
         </div>
         <div v-if="filteredApps.length === 0" class="empty-state" style="padding: 40px">
@@ -394,11 +467,30 @@ function formatCreated(ts?: string) {
         </div>
         <div v-else class="table-wrapper">
         <table>
-          <thead><tr><th>{{ $t('dashboard.col.application') }}</th><th>{{ $t('apps.col.source') }}</th><th>{{ $t('dashboard.col.node') }}</th><th>{{ $t('dashboard.col.status') }}</th><th class="text-right">{{ $t('dashboard.col.created') }}</th></tr></thead>
-          <tbody>
-            <tr v-for="a in filteredApps" :key="a.id" class="row-clickable" @click="router.push(`/apps/${a.id}`)">
+          <thead>
+            <tr>
+              <SortHeader :sorter="sorter" column="name" :label="$t('dashboard.col.application')" />
+              <th>{{ $t('apps.col.source') }}</th>
+              <SortHeader :sorter="sorter" column="node" :label="$t('dashboard.col.node')" />
+              <SortHeader :sorter="sorter" column="status" :label="$t('dashboard.col.status')" />
+              <SortHeader :sorter="sorter" column="last_deployed_at" :label="$t('apps.col.lastDeployed')" />
+              <SortHeader :sorter="sorter" column="created_at" :label="$t('dashboard.col.created')" align="right" />
+            </tr>
+          </thead>
+          <tbody v-for="g in groups" :key="g.key">
+            <tr v-if="groupBy !== 'none'" class="group-row">
+              <td colspan="6">
+                <button type="button" class="group-toggle" :aria-expanded="!collapsed.has(g.key)" @click="toggleGroup(g.key)">
+                  <span class="mdi" :class="collapsed.has(g.key) ? 'mdi-chevron-right' : 'mdi-chevron-down'" aria-hidden="true"></span>
+                  {{ g.label }} <span class="text-muted">· {{ g.apps.length }}</span>
+                </button>
+              </td>
+            </tr>
+            <template v-if="!collapsed.has(g.key) || groupBy === 'none'">
+            <tr v-for="a in g.apps" :key="a.id" class="row-clickable" @click="router.push(`/apps/${a.id}`)">
               <td>
                 <div class="cell-id">
+                  <PinButton kind="application" :id="a.id" :name="a.display_name || a.name" />
                   <span class="avatar avatar-sm">{{ (a.display_name || a.name).charAt(0).toUpperCase() }}</span>
                   <span class="cell-text">
                     <span class="cell-title">{{ a.display_name || a.name }}</span>
@@ -415,8 +507,10 @@ function formatCreated(ts?: string) {
                 <span v-else>—</span>
               </td>
               <td><span class="badge badge-dot" :class="statusBadge(appStatus(a.status, a.live?.status))">{{ appStatus(a.status, a.live?.status) }}</span></td>
+              <td class="cell-sub" :title="a.last_deployed_at ? new Date(a.last_deployed_at).toLocaleString() : undefined">{{ a.last_deployed_at ? relativeTime(a.last_deployed_at) : $t('apps.neverDeployed') }}</td>
               <td class="cell-sub text-right">{{ formatCreated(a.created_at) }}</td>
             </tr>
+            </template>
           </tbody>
         </table>
         </div>

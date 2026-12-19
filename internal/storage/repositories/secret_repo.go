@@ -24,6 +24,7 @@ import (
 
 	"github.com/miabi-io/miabi/internal/models"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // SecretRepository persists workspace-scoped secrets (the Vault).
@@ -75,7 +76,10 @@ func (r *SecretRepository) ListByWorkspace(workspaceID uint) ([]models.Secret, e
 }
 
 // Ownership is filtered here because the result is paged: a client-side filter would hide rows the count claims.
-func (r *SecretRepository) ListByWorkspacePaged(workspaceID uint, search string, managed *bool, limit, offset int) ([]models.Secret, int64, error) {
+// secretOrder maps an allowed sort field to a fixed column, so request input never reaches SQL.
+var secretOrder = map[string]string{"name": "name", "created_at": "created_at", "updated_at": "updated_at"}
+
+func (r *SecretRepository) ListByWorkspacePaged(workspaceID uint, search string, managed *bool, sortField string, desc bool, limit, offset int) ([]models.Secret, int64, error) {
 	var (
 		secrets []models.Secret
 		total   int64
@@ -89,7 +93,11 @@ func (r *SecretRepository) ListByWorkspacePaged(workspaceID uint, search string,
 		q = q.Where("managed = ?", *managed)
 	}
 	q.Count(&total)
-	if err := q.Order("name ASC").Limit(limit).Offset(offset).Find(&secrets).Error; err != nil {
+	order := clause.OrderByColumn{Column: clause.Column{Name: "name"}}
+	if col, ok := secretOrder[sortField]; ok {
+		order = clause.OrderByColumn{Column: clause.Column{Name: col}, Desc: desc}
+	}
+	if err := q.Order(order).Order("name ASC").Limit(limit).Offset(offset).Find(&secrets).Error; err != nil {
 		return nil, 0, err
 	}
 	return secrets, total, nil

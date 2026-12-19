@@ -115,7 +115,11 @@ func view(d *models.Domain) DomainView {
 	}
 }
 
-func (h *DomainHandler) List(c *okapi.Context) error {
+type ListDomainsRequest struct {
+	Sort string `query:"sort" enum:"name,-name,verified,-verified,created_at,-created_at" description:"Order by this field, - prefixed for descending; absent keeps name order"`
+}
+
+func (h *DomainHandler) List(c *okapi.Context, req *ListDomainsRequest) error {
 	items, err := h.svc.List(middlewares.WorkspaceID(c))
 	if err != nil {
 		return c.AbortInternalServerError("failed to list domains", err)
@@ -123,6 +127,9 @@ func (h *DomainHandler) List(c *okapi.Context) error {
 	out := make([]DomainView, 0, len(items))
 	for i := range items {
 		out = append(out, view(&items[i]))
+	}
+	if !sortList(c, out, req.Sort, domainSortFields) {
+		return nil
 	}
 	return ok(c, out)
 }

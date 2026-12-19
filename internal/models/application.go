@@ -346,6 +346,8 @@ type Application struct {
 	DesiredReplicas *uint64 `json:"desired_replicas,omitempty" gorm:"-"`
 	// Warnings are advisory notes on a create or update that still succeeded.
 	Warnings []string `json:"warnings,omitempty" gorm:"-"`
+	// LastDeployedAt is the latest successful deploy, filled only on list responses.
+	LastDeployedAt *time.Time `json:"last_deployed_at,omitempty" gorm:"-"`
 
 	// Replicas, PlacementConstraints and UpdateConfig apply only to the service runtime.
 	RuntimeKind          RuntimeKind          `json:"runtime_kind" gorm:"not null;default:container"`

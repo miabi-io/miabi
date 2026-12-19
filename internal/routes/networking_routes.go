@@ -244,8 +244,9 @@ func (r *Router) domainRoutes() []okapi.RouteDefinition {
 			Path:        base,
 			Group:       g,
 			Middlewares: scoped(models.WorkspaceRoleViewer),
-			Handler:     r.h.domain.List,
+			Handler:     okapi.H(r.h.domain.List),
 			Summary:     "List domains",
+			Request:     &handlers.ListDomainsRequest{},
 			Response:    &dto.Response[[]handlers.DomainView]{},
 		},
 		{

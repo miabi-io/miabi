@@ -1,5 +1,6 @@
 import type { LocationQuery, LocationQueryRaw } from 'vue-router'
 import type { Route } from '@/api/types'
+import { compareSortValues } from '@/utils/listSort'
 
 export type RouteStatusFilter = '' | 'live' | 'failing' | 'pending' | 'disabled' | 'maintenance'
 export type RouteKindFilter = '' | 'custom' | 'generated'
@@ -91,9 +92,7 @@ export function filterRoutes(routes: Route[], f: RouteFilters, appName: (id: num
     return (r.display_name || r.name).toLowerCase()
   }
   out.sort((a, b) => {
-    const ka = key(a)
-    const kb = key(b)
-    const c = ka < kb ? -1 : ka > kb ? 1 : a.name.localeCompare(b.name)
+    const c = compareSortValues(key(a), key(b), false) || compareSortValues(a.name, b.name, false)
     return f.desc ? -c : c
   })
   return out

@@ -281,7 +281,6 @@ async function confirmRemove() {
 .toolbar-count { margin-left: auto; display: flex; gap: 8px; align-items: center; }
 .link-btn { background: none; border: 0; padding: 0; font: inherit; color: var(--primary-500); cursor: pointer; }
 .link-btn:hover { text-decoration: underline; }
-.sort-btn { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 2px; }
 .route-link { color: var(--text-primary); text-decoration: none; }
 .route-link:hover { color: var(--primary-500); text-decoration: underline; }
 .pager { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 8px; }

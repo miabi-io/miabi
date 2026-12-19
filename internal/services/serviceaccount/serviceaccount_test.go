@@ -37,7 +37,7 @@ func newTestService(t *testing.T) (*Service, *repositories.WorkspaceRepository, 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := db.AutoMigrate(&models.User{}, &models.WorkspaceMember{}, &models.APIKey{}); err != nil {
+	if err := db.AutoMigrate(&models.User{}, &models.WorkspaceMember{}, &models.APIKey{}, &models.UserPin{}); err != nil {
 		t.Fatal(err)
 	}
 	users := repositories.NewUserRepository(db)

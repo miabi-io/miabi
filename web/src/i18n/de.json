@@ -1003,7 +1003,8 @@
   "apps": {
     "browseMarketplace": "Marktplatz durchsuchen",
     "col": {
-      "source": "Quelle"
+      "source": "Quelle",
+      "lastDeployed": "Zuletzt bereitgestellt"
     },
     "created": "Anwendung erstellt – legen Sie ihre Umgebung fest und deployen Sie sie dann",
     "deployFirst": "Ihre erste Anwendung deployen",
@@ -1091,7 +1092,22 @@
     "noMatch": "Keine Anwendungen entsprechen „{search}“.",
     "serviceHint": "Läuft als Swarm-Service im Overlay-Netzwerk des Arbeitsbereichs mit {n} Replikat. | Läuft als Swarm-Service im Overlay-Netzwerk des Arbeitsbereichs mit {n} Replikaten.",
     "creating": "Wird erstellt…",
-    "createApplication": "Anwendung erstellen"
+    "createApplication": "Anwendung erstellen",
+    "neverDeployed": "Nie",
+    "group": {
+      "label": "Gruppieren nach",
+      "none": "Keine",
+      "stack": "Stack",
+      "statusOption": "Status",
+      "noStack": "Ohne Stack",
+      "unknownStack": "Stack #{id}",
+      "status": {
+        "failing": "Erfordert Aufmerksamkeit",
+        "busy": "In Arbeit",
+        "stopped": "Gestoppt",
+        "running": "Läuft"
+      }
+    }
   },
   "buildOptions": {
     "sourcePath": "Quellpfad",
@@ -6262,5 +6278,20 @@
       "expected": "Voraussichtlich zurück: {time}",
       "checkAgain": "Erneut prüfen"
     }
+  },
+  "pins": {
+    "pin": "{name} anheften",
+    "unpin": "{name} lösen",
+    "pinTitle": "Oben in Ihren Listen anheften",
+    "unpinTitle": "Für Sie angeheftet · zum Lösen klicken",
+    "failed": "Anheften konnte nicht geändert werden",
+    "dashboardTitle": "Angeheftet",
+    "kind": {
+      "application": "Anwendung",
+      "database": "Datenbank",
+      "volume": "Volume",
+      "stack": "Stack"
+    },
+    "limitTitle": "Sie können bis zu {max} Ressourcen pro Workspace anheften; lösen Sie zuerst eine."
   }
 }

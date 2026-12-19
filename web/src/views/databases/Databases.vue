@@ -10,6 +10,11 @@ import { useNotificationStore } from '@/stores/notification'
 import { databaseApi, volumeApi } from '@/api/resources'
 import type { DatabaseInstance, DatabaseSize, DatabaseSizeOffer, DBEngine, EngineDefault, DBStatus, StorageClassOption } from '@/api/types'
 import AppModal from '@/components/AppModal.vue'
+import SortHeader from '@/components/SortHeader.vue'
+import PinButton from '@/components/PinButton.vue'
+import { useListSort } from '@/composables/useListSort'
+import { usePinStore } from '@/stores/pins'
+import { statusRank, timeValue } from '@/utils/listSort'
 
 const ws = useWorkspaceStore()
 const { t } = useI18n()
@@ -18,6 +23,23 @@ const router = useRouter()
 const { currentWorkspaceId } = storeToRefs(ws)
 
 const dbs = ref<DatabaseInstance[]>([])
+const pins = usePinStore()
+watch(currentWorkspaceId, (id) => { void pins.load(id) }, { immediate: true })
+const sorter = useListSort(dbs, {
+  list: 'databases',
+  defaultSort: 'name',
+  descFirst: ['size', 'created_at'],
+  columns: {
+    name: (d) => d.display_name || d.name,
+    engine: (d) => `${d.engine} ${d.version ?? ''}`,
+    node: (d) => d.server_name,
+    size: (d) => d.size_bytes,
+    status: (d) => statusRank(d.status),
+    created_at: (d) => timeValue(d.created_at),
+  },
+  pinned: (d) => pins.isPinned('database', d.id),
+  tiebreak: (d) => d.name,
+})
 const loading = ref(false) // first-load spinner only; background updates never toggle it
 const showCreate = ref(false)
 const creating = ref(false)
@@ -222,11 +244,18 @@ function fmtBytes(n?: number): string {
       </div>
       <div v-else class="table-wrapper">
         <table>
-          <thead><tr><th>{{ $t('databases.col.database') }}</th><th>{{ $t('databases.col.engine') }}</th><th>{{ $t('dashboard.col.node') }}</th><th>{{ $t('databases.col.size') }}</th><th>{{ $t('dashboard.col.status') }}</th></tr></thead>
+          <thead><tr>
+            <SortHeader :sorter="sorter" column="name" :label="$t('databases.col.database')" />
+            <SortHeader :sorter="sorter" column="engine" :label="$t('databases.col.engine')" />
+            <SortHeader :sorter="sorter" column="node" :label="$t('dashboard.col.node')" />
+            <SortHeader :sorter="sorter" column="size" :label="$t('databases.col.size')" />
+            <SortHeader :sorter="sorter" column="status" :label="$t('dashboard.col.status')" />
+          </tr></thead>
           <tbody>
-            <tr v-for="d in dbs" :key="d.id" class="row-clickable" @click="router.push(`/databases/${d.id}`)">
+            <tr v-for="d in sorter.sorted.value" :key="d.id" class="row-clickable" @click="router.push(`/databases/${d.id}`)">
               <td>
                 <div class="cell-id">
+                  <PinButton kind="database" :id="d.id" :name="d.display_name || d.name" />
                   <span class="avatar avatar-sm">{{ (d.display_name || d.name).charAt(0).toUpperCase() }}</span>
                   <span class="cell-text">
                     <span class="cell-title">{{ d.display_name || d.name }}

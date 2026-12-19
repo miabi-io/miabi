@@ -1003,7 +1003,8 @@
   "apps": {
     "browseMarketplace": "Explorar o marketplace",
     "col": {
-      "source": "Origem"
+      "source": "Origem",
+      "lastDeployed": "Último deploy"
     },
     "created": "Aplicação criada — defina o ambiente dela e depois implante-a",
     "deployFirst": "Implante sua primeira aplicação",
@@ -1091,7 +1092,22 @@
     "noMatch": "Nenhuma aplicação corresponde a “{search}”.",
     "serviceHint": "Executada como um serviço Swarm na rede overlay do espaço de trabalho com {n} réplica. | Executada como um serviço Swarm na rede overlay do espaço de trabalho com {n} réplicas.",
     "creating": "Criando…",
-    "createApplication": "Criar aplicação"
+    "createApplication": "Criar aplicação",
+    "neverDeployed": "Nunca",
+    "group": {
+      "label": "Agrupar por",
+      "none": "Nenhum",
+      "stack": "Stack",
+      "statusOption": "Status",
+      "noStack": "Sem stack",
+      "unknownStack": "Stack nº {id}",
+      "status": {
+        "failing": "Requer atenção",
+        "busy": "Em andamento",
+        "stopped": "Paradas",
+        "running": "Em execução"
+      }
+    }
   },
   "buildOptions": {
     "sourcePath": "Caminho de origem",
@@ -6262,5 +6278,20 @@
       "expected": "Retorno previsto: {time}",
       "checkAgain": "Verificar novamente"
     }
+  },
+  "pins": {
+    "pin": "Fixar {name}",
+    "unpin": "Desafixar {name}",
+    "pinTitle": "Fixar no topo das suas listas",
+    "unpinTitle": "Fixado para você · clique para desafixar",
+    "failed": "Não foi possível atualizar a fixação",
+    "dashboardTitle": "Fixados",
+    "kind": {
+      "application": "Aplicação",
+      "database": "Banco de dados",
+      "volume": "Volume",
+      "stack": "Stack"
+    },
+    "limitTitle": "Você pode fixar até {max} recursos por workspace; desafixe um primeiro."
   }
 }
