@@ -1256,7 +1256,7 @@
     "replaceRenew": "置き換え（更新）",
     "serial": "シリアル",
     "source": "ソース",
-    "subtitle": "TLS 証明書を一度インポートすれば、任意のルートで選択できます（TLS モード「custom」）。ACME 証明書はゲートウェイによって自動的に発行されます。",
+    "subtitle": "TLS 証明書をインポートして任意のルートで選択するか（TLS モード「custom」）、DNS プロバイダーで検証済みのドメインに証明書を発行します。証明書のないルートには、ゲートウェイが ACME 証明書を自動的に発行します。",
     "unusedHint": "どのルートでも使用されていません。この証明書は安全に削除できます。",
     "validFrom": "有効期間の開始",
     "verifiedOnlyHint": "発行できるのは、DNS プロバイダーが接続された検証済みドメインのみです。",
@@ -2179,7 +2179,7 @@
     "routes": "ルート",
     "settings": "設定",
     "tlsCustom": "カスタム証明書",
-    "txtHint": "DNS ホストにこの {type} レコードを追加してから、「検証」をクリックしてください。反映には数分かかる場合があります。",
+    "txtHint": "この {type} レコードを DNS プロバイダーで追加してから、「検証」をクリックしてください。反映には数分かかる場合があります。",
     "type": "種類",
     "value": "値",
     "verifiedAt": "検証日時",
@@ -2464,7 +2464,7 @@
     "allowEmptyWarning": "有効にすると、すべてのマニフェストを削除するコミットによって、管理対象のリソースがすべて削除されます。パスが存在しない場合は常にエラーになります。",
     "alsoDeleteResources": "このプロジェクトが作成したリソースも削除する",
     "automatic": "自動",
-    "automaticHint": "自動ソースは 3 分ごとのスイープとプッシュ Webhook で調整されます。",
+    "automaticHint": "自動ソースは 3 分ごとの巡回で同期されます。",
     "backToGitops": "GitOps に戻る",
     "clearFilter": "フィルターをクリア",
     "createAGitSource": "Git ソースを作成",
@@ -2983,12 +2983,11 @@
     "username2": "ユーザー名",
     "yaml": "（YAML）",
     "ruleInvalidYaml": "ルールは有効な YAML である必要があります",
-    "editPolicy": "ポリシーを編集",
-    "newPolicy": "新しいセキュリティポリシー",
     "advancedType": "{type}（上級者向け）",
     "needsGateway": "Goma Gateway {version} 以降が必要です。古いゲートウェイでは、これを使用するルートの読み込みに失敗します。",
     "gomaMiddleware": "Goma Gateway ミドルウェア",
-    "namePlaceholder": "例: basic-auth"
+    "namePlaceholder": "例: basic-auth",
+    "editMiddleware": "ミドルウェアを編集"
   },
   "migration": {
     "title": "ロケーション",
@@ -3482,7 +3481,8 @@
       "maintenanceOff": "メンテナンスモードをオフにしました",
       "maintenanceOn": "ルートはメンテナンスモードです",
       "orderSaved": "ミドルウェアの順序を保存しました",
-      "securityUpdated": "ルートのセキュリティを更新しました"
+      "securityUpdated": "ルートのセキュリティを更新しました",
+      "maintenanceSaved": "メンテナンス応答を保存しました"
     },
     "routes": {
       "created": "ルートを作成しました",

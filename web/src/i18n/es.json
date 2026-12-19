@@ -1256,7 +1256,7 @@
     "replaceRenew": "Sustituir (renovar)",
     "serial": "Número de serie",
     "source": "Origen",
-    "subtitle": "Importa un certificado TLS una vez y selecciónalo en cualquier ruta (modo TLS «custom»). El gateway emite automáticamente los certificados ACME.",
+    "subtitle": "Importa un certificado TLS y selecciónalo en cualquier ruta (modo TLS «custom»), o emite uno para un dominio verificado con un proveedor DNS. Las rutas sin certificado reciben automáticamente uno ACME de la puerta de enlace.",
     "unusedHint": "No lo usa ninguna ruta. El certificado puede eliminarse con seguridad.",
     "validFrom": "Válido desde",
     "verifiedOnlyHint": "Solo se pueden emitir certificados para dominios verificados con un proveedor DNS conectado.",
@@ -2464,7 +2464,7 @@
     "allowEmptyWarning": "Con esta opción activada, un commit que quite todos los manifiestos eliminará todos los recursos gestionados. Una ruta inexistente sigue siendo siempre un error.",
     "alsoDeleteResources": "Eliminar también los recursos que creó este proyecto",
     "automatic": "Automática",
-    "automaticHint": "Los orígenes automáticos se reconcilian en la comprobación cada 3 min y con el webhook de push.",
+    "automaticHint": "Las fuentes automáticas se sincronizan en el barrido de cada tres minutos.",
     "backToGitops": "Volver a GitOps",
     "clearFilter": "quitar filtro",
     "createAGitSource": "Crear un origen Git",
@@ -2983,12 +2983,11 @@
     "username2": "Nombre de usuario",
     "yaml": "(YAML)",
     "ruleInvalidYaml": "La regla debe ser YAML válido",
-    "editPolicy": "Editar política",
-    "newPolicy": "Nueva política de seguridad",
     "advancedType": "{type} (avanzado)",
     "needsGateway": "Requiere Goma Gateway {version} o posterior. En un gateway más antiguo, la ruta que lo usa no se carga.",
     "gomaMiddleware": "Middleware de Goma Gateway",
-    "namePlaceholder": "p. ej. basic-auth"
+    "namePlaceholder": "p. ej. basic-auth",
+    "editMiddleware": "Editar middleware"
   },
   "migration": {
     "title": "Ubicación",
@@ -3482,7 +3481,8 @@
       "maintenanceOff": "Modo de mantenimiento desactivado",
       "maintenanceOn": "La ruta está en modo de mantenimiento",
       "orderSaved": "Orden de middlewares guardado",
-      "securityUpdated": "Seguridad de la ruta actualizada"
+      "securityUpdated": "Seguridad de la ruta actualizada",
+      "maintenanceSaved": "Respuesta de mantenimiento guardada"
     },
     "routes": {
       "created": "Ruta creada",

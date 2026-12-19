@@ -1256,7 +1256,7 @@
     "replaceRenew": "Remplacer (renouveler)",
     "serial": "Numéro de série",
     "source": "Source",
-    "subtitle": "Importez un certificat TLS une fois et sélectionnez-le sur n’importe quelle route (mode TLS « personnalisé »). Les certificats ACME sont émis automatiquement par la passerelle.",
+    "subtitle": "Importez un certificat TLS et sélectionnez-le sur n’importe quelle route (mode TLS « custom »), ou émettez-en un pour un domaine vérifié avec un fournisseur DNS. Les routes sans certificat reçoivent automatiquement un certificat ACME de la passerelle.",
     "unusedHint": "N’est utilisé par aucune route. Le certificat peut être supprimé sans risque.",
     "validFrom": "Valide à partir du",
     "verifiedOnlyHint": "Un certificat ne peut être émis que pour un domaine vérifié disposant d’un fournisseur DNS connecté.",
@@ -2179,7 +2179,7 @@
     "routes": "Routes",
     "settings": "Paramètres",
     "tlsCustom": "Certificat personnalisé",
-    "txtHint": "Ajoutez cet enregistrement {type} chez votre hébergeur DNS, puis cliquez sur Vérifier. La propagation peut prendre quelques minutes.",
+    "txtHint": "Ajoutez cet enregistrement {type} chez votre fournisseur DNS, puis cliquez sur Vérifier. La propagation peut prendre quelques minutes.",
     "type": "Type",
     "value": "Valeur",
     "verifiedAt": "Vérifié le",
@@ -2464,7 +2464,7 @@
     "allowEmptyWarning": "Avec cette option, un commit qui supprime tous les manifestes supprimera toutes les ressources gérées. Un chemin manquant reste toujours une erreur.",
     "alsoDeleteResources": "Supprimer aussi les ressources créées par ce projet",
     "automatic": "Automatique",
-    "automaticHint": "Les sources automatiques se réconcilient lors du balayage toutes les 3 minutes et à chaque webhook de push.",
+    "automaticHint": "Les sources automatiques se synchronisent lors du passage toutes les trois minutes.",
     "backToGitops": "Retour à GitOps",
     "clearFilter": "effacer le filtre",
     "createAGitSource": "Créer une source Git",
@@ -2983,12 +2983,11 @@
     "username2": "Nom d’utilisateur",
     "yaml": "(YAML)",
     "ruleInvalidYaml": "La règle doit être du YAML valide",
-    "editPolicy": "Modifier la politique",
-    "newPolicy": "Nouvelle politique de sécurité",
     "advancedType": "{type} (avancé)",
     "needsGateway": "Nécessite Goma Gateway {version} ou plus récent. Sur une passerelle plus ancienne, la route qui l’utilise ne se charge pas.",
     "gomaMiddleware": "Middleware Goma Gateway",
-    "namePlaceholder": "ex. basic-auth"
+    "namePlaceholder": "ex. basic-auth",
+    "editMiddleware": "Modifier le middleware"
   },
   "migration": {
     "title": "Emplacement",
@@ -3482,7 +3481,8 @@
       "maintenanceOff": "Mode maintenance désactivé",
       "maintenanceOn": "La route est en mode maintenance",
       "orderSaved": "Ordre des middlewares enregistré",
-      "securityUpdated": "Sécurité de la route mise à jour"
+      "securityUpdated": "Sécurité de la route mise à jour",
+      "maintenanceSaved": "Réponse de maintenance enregistrée"
     },
     "routes": {
       "created": "Route créée",

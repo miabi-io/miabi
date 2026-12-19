@@ -1256,7 +1256,7 @@
     "replaceRenew": "Sostituisci (rinnova)",
     "serial": "Numero di serie",
     "source": "Origine",
-    "subtitle": "Importa una volta un certificato TLS e selezionalo su qualsiasi route (modalità TLS «custom»). I certificati ACME vengono emessi automaticamente dal gateway.",
+    "subtitle": "Importa un certificato TLS e selezionalo su qualsiasi route (modalità TLS “custom”), oppure emettine uno per un dominio verificato con un provider DNS. Le route senza certificato ne ricevono automaticamente uno ACME dal gateway.",
     "unusedHint": "Non usato da alcuna route. Il certificato può essere eliminato in sicurezza.",
     "validFrom": "Valido dal",
     "verifiedOnlyHint": "Possono essere emessi solo i domini verificati con un provider DNS collegato.",
@@ -2179,7 +2179,7 @@
     "routes": "Route",
     "settings": "Impostazioni",
     "tlsCustom": "Certificato personalizzato",
-    "txtHint": "Aggiungi questo record {type} presso il tuo host DNS, poi fai clic su Verifica. La propagazione può richiedere alcuni minuti.",
+    "txtHint": "Aggiungi questo record {type} presso il tuo provider DNS, poi fai clic su Verifica. La propagazione può richiedere qualche minuto.",
     "type": "Tipo",
     "value": "Valore",
     "verifiedAt": "Verificato il",
@@ -2464,7 +2464,7 @@
     "allowEmptyWarning": "Con questa opzione attiva, un commit che rimuove tutti i manifest eliminerà tutte le risorse gestite. Un percorso mancante resta sempre un errore.",
     "alsoDeleteResources": "Elimina anche le risorse create da questo progetto",
     "automatic": "Automatica",
-    "automaticHint": "Le sorgenti automatiche si riconciliano a ogni controllo ogni 3 minuti e a ogni webhook di push.",
+    "automaticHint": "Le sorgenti automatiche si sincronizzano al controllo ogni tre minuti.",
     "backToGitops": "Torna a GitOps",
     "clearFilter": "rimuovi filtro",
     "createAGitSource": "Crea una sorgente Git",
@@ -2983,12 +2983,11 @@
     "username2": "Nome utente",
     "yaml": "(YAML)",
     "ruleInvalidYaml": "La regola deve essere YAML valido",
-    "editPolicy": "Modifica policy",
-    "newPolicy": "Nuova policy di sicurezza",
     "advancedType": "{type} (avanzato)",
     "needsGateway": "Richiede Goma Gateway {version} o successivo. Su un gateway precedente la route che lo usa non viene caricata.",
     "gomaMiddleware": "Middleware di Goma Gateway",
-    "namePlaceholder": "es. basic-auth"
+    "namePlaceholder": "es. basic-auth",
+    "editMiddleware": "Modifica middleware"
   },
   "migration": {
     "title": "Località",
@@ -3482,7 +3481,8 @@
       "maintenanceOff": "Modalità manutenzione disattivata",
       "maintenanceOn": "La route è in modalità manutenzione",
       "orderSaved": "Ordine dei middleware salvato",
-      "securityUpdated": "Sicurezza della route aggiornata"
+      "securityUpdated": "Sicurezza della route aggiornata",
+      "maintenanceSaved": "Risposta di manutenzione salvata"
     },
     "routes": {
       "created": "Route creata",

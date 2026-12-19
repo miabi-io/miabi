@@ -1256,7 +1256,7 @@
     "replaceRenew": "Substituir (renovar)",
     "serial": "Número de série",
     "source": "Origem",
-    "subtitle": "Importe um certificado TLS uma vez e selecione-o em qualquer rota (modo TLS “custom”). Os certificados ACME são emitidos automaticamente pelo gateway.",
+    "subtitle": "Importe um certificado TLS e selecione-o em qualquer rota (modo TLS “custom”), ou emita um para um domínio verificado com um provedor de DNS. Rotas sem certificado recebem automaticamente um certificado ACME do gateway.",
     "unusedHint": "Não usado por nenhuma rota. O certificado pode ser excluído com segurança.",
     "validFrom": "Válido desde",
     "verifiedOnlyHint": "Só é possível emitir para domínios verificados com um provedor DNS conectado.",
@@ -2464,7 +2464,7 @@
     "allowEmptyWarning": "Com esta opção ativada, um commit que remova todos os manifestos excluirá todos os recursos gerenciados. Um caminho ausente continua sendo sempre um erro.",
     "alsoDeleteResources": "Excluir também os recursos criados por este projeto",
     "automatic": "Automática",
-    "automaticHint": "Origens automáticas são reconciliadas na varredura a cada 3 min e no webhook de push.",
+    "automaticHint": "Fontes automáticas são sincronizadas na varredura a cada três minutos.",
     "backToGitops": "Voltar para GitOps",
     "clearFilter": "limpar filtro",
     "createAGitSource": "Criar uma origem Git",
@@ -2983,12 +2983,11 @@
     "username2": "Nome de usuário",
     "yaml": "(YAML)",
     "ruleInvalidYaml": "A regra deve ser um YAML válido",
-    "editPolicy": "Editar política",
-    "newPolicy": "Nova política de segurança",
     "advancedType": "{type} (avançado)",
     "needsGateway": "Requer Goma Gateway {version} ou mais recente. Em um gateway mais antigo, a rota que o usa não carrega.",
     "gomaMiddleware": "Middleware do Goma Gateway",
-    "namePlaceholder": "ex.: basic-auth"
+    "namePlaceholder": "ex.: basic-auth",
+    "editMiddleware": "Editar middleware"
   },
   "migration": {
     "title": "Localização",
@@ -3482,7 +3481,8 @@
       "maintenanceOff": "Modo de manutenção desativado",
       "maintenanceOn": "A rota está em modo de manutenção",
       "orderSaved": "Ordem dos middlewares salva",
-      "securityUpdated": "Segurança da rota atualizada"
+      "securityUpdated": "Segurança da rota atualizada",
+      "maintenanceSaved": "Resposta de manutenção salva"
     },
     "routes": {
       "created": "Rota criada",

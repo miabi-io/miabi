@@ -1256,7 +1256,7 @@
     "replaceRenew": "Ersetzen (erneuern)",
     "serial": "Seriennummer",
     "source": "Quelle",
-    "subtitle": "Importieren Sie ein TLS-Zertifikat einmal und wählen Sie es auf jeder Route aus (TLS-Modus „custom“). ACME-Zertifikate werden automatisch vom Gateway ausgestellt.",
+    "subtitle": "Importieren Sie ein TLS-Zertifikat und wählen Sie es auf jeder Route aus (TLS-Modus „custom“), oder stellen Sie eines für eine bei einem DNS-Anbieter verifizierte Domain aus. Routen ohne Zertifikat erhalten automatisch ein ACME-Zertifikat vom Gateway.",
     "unusedHint": "Von keiner Route verwendet. Das Zertifikat kann gefahrlos gelöscht werden.",
     "validFrom": "Gültig ab",
     "verifiedOnlyHint": "Nur für verifizierte Domains mit verbundenem DNS-Anbieter kann ausgestellt werden.",
@@ -2464,7 +2464,7 @@
     "allowEmptyWarning": "Ist dies aktiviert, löscht ein Commit, der alle Manifeste entfernt, sämtliche verwalteten Ressourcen. Ein fehlender Pfad ist weiterhin immer ein Fehler.",
     "alsoDeleteResources": "Auch die von diesem Projekt erstellten Ressourcen löschen",
     "automatic": "Automatisch",
-    "automaticHint": "Automatische Quellen werden beim 3-minütigen Durchlauf und per Push-Webhook abgeglichen.",
+    "automaticHint": "Automatische Quellen werden beim dreiminütigen Durchlauf synchronisiert.",
     "backToGitops": "Zurück zu GitOps",
     "clearFilter": "Filter zurücksetzen",
     "createAGitSource": "Git-Quelle erstellen",
@@ -2983,12 +2983,11 @@
     "username2": "Benutzername",
     "yaml": "(YAML)",
     "ruleInvalidYaml": "Die Regel muss gültiges YAML sein",
-    "editPolicy": "Richtlinie bearbeiten",
-    "newPolicy": "Neue Sicherheitsrichtlinie",
     "advancedType": "{type} (erweitert)",
     "needsGateway": "Erfordert Goma Gateway {version} oder neuer. Auf einem älteren Gateway lässt sich die Route, die sie verwendet, nicht laden.",
     "gomaMiddleware": "Goma-Gateway-Middleware",
-    "namePlaceholder": "z. B. basic-auth"
+    "namePlaceholder": "z. B. basic-auth",
+    "editMiddleware": "Middleware bearbeiten"
   },
   "migration": {
     "title": "Standort",
@@ -3482,7 +3481,8 @@
       "maintenanceOff": "Wartungsmodus ausgeschaltet",
       "maintenanceOn": "Route ist im Wartungsmodus",
       "orderSaved": "Middleware-Reihenfolge gespeichert",
-      "securityUpdated": "Routensicherheit aktualisiert"
+      "securityUpdated": "Routensicherheit aktualisiert",
+      "maintenanceSaved": "Wartungsantwort gespeichert"
     },
     "routes": {
       "created": "Route erstellt",

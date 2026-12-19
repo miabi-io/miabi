@@ -309,7 +309,7 @@ async function setSecurity(body: { exploit_protection?: boolean }) {
   }
 }
 
-async function saveMaintenance(enabled: boolean) {
+async function saveMaintenance(enabled: boolean, toggled = true) {
   if (!currentWorkspaceId.value || !item.value) return
   mtBusy.value = true
   try {
@@ -319,7 +319,7 @@ async function saveMaintenance(enabled: boolean) {
       message: mtMessage.value || '',
       html: mtHtml.value.trim(),
     })
-    notify.success(t(enabled ? 'notify.routeDetail.maintenanceOn' : 'notify.routeDetail.maintenanceOff'))
+    notify.success(t(!toggled ? 'notify.routeDetail.maintenanceSaved' : enabled ? 'notify.routeDetail.maintenanceOn' : 'notify.routeDetail.maintenanceOff'))
     await load(true)
   } catch (e) {
     notify.apiError(e)
@@ -658,7 +658,7 @@ Content-Type: {{ previewContentType }}
               <button
                 class="btn btn-primary btn-sm"
                 :disabled="!ws.canEdit || mtBusy || !mtDirty || statusInvalid || htmlTooLarge"
-                @click="saveMaintenance(maintenanceOn)"
+                @click="saveMaintenance(maintenanceOn, false)"
               >
                 {{ mtBusy ? $t('action.saving') : mtDirty ? $t('routes.saveResponse') : $t('routes.savedState') }}
               </button>

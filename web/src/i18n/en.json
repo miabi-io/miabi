@@ -1256,7 +1256,7 @@
     "replaceRenew": "Replace (renew)",
     "serial": "Serial",
     "source": "Source",
-    "subtitle": "Import a TLS certificate once and select it on any route (TLS mode “custom”). ACME certificates are issued automatically by the gateway.",
+    "subtitle": "Import a TLS certificate and select it on any route (TLS mode “custom”), or issue one for a domain verified with a DNS provider. Routes without one get an ACME certificate from the gateway automatically.",
     "unusedHint": "Not used by any route. The certificate can be safely deleted.",
     "validFrom": "Valid from",
     "verifiedOnlyHint": "Only verified domains with a connected DNS provider can be issued.",
@@ -2179,7 +2179,7 @@
     "routes": "Routes",
     "settings": "Settings",
     "tlsCustom": "Custom certificate",
-    "txtHint": "Add this {type} record at your DNS host, then click Verify. Propagation can take a few minutes.",
+    "txtHint": "Add this {type} record at your DNS provider, then click Verify. Propagation can take a few minutes.",
     "type": "Type",
     "value": "Value",
     "verifiedAt": "Verified at",
@@ -2464,7 +2464,7 @@
     "allowEmptyWarning": "With this on, a commit that removes every manifest will delete all managed resources. A missing path is still always an error.",
     "alsoDeleteResources": "Also delete the resources this project created",
     "automatic": "Automatic",
-    "automaticHint": "Automatic sources reconcile on the 3-minute sweep and on push webhook.",
+    "automaticHint": "Automatic sources sync on the three-minute sweep.",
     "backToGitops": "Back to GitOps",
     "clearFilter": "clear filter",
     "createAGitSource": "Create a git source",
@@ -2983,12 +2983,11 @@
     "username2": "Username",
     "yaml": "(YAML)",
     "ruleInvalidYaml": "Rule must be valid YAML",
-    "editPolicy": "Edit policy",
-    "newPolicy": "New security policy",
     "advancedType": "{type} (advanced)",
     "needsGateway": "Needs Goma Gateway {version} or newer. On an older gateway the route using it fails to load.",
     "gomaMiddleware": "Goma Gateway middleware",
-    "namePlaceholder": "e.g. basic-auth"
+    "namePlaceholder": "e.g. basic-auth",
+    "editMiddleware": "Edit middleware"
   },
   "migration": {
     "title": "Location",
@@ -3482,7 +3481,8 @@
       "maintenanceOff": "Maintenance mode turned off",
       "maintenanceOn": "Route is in maintenance mode",
       "orderSaved": "Middleware order saved",
-      "securityUpdated": "Route security updated"
+      "securityUpdated": "Route security updated",
+      "maintenanceSaved": "Maintenance response saved"
     },
     "routes": {
       "created": "Route created",

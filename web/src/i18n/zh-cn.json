@@ -1256,7 +1256,7 @@
     "replaceRenew": "替换（续期）",
     "serial": "序列号",
     "source": "来源",
-    "subtitle": "导入一次 TLS 证书，即可在任意路由上选用（TLS 模式“custom”）。ACME 证书由网关自动签发。",
+    "subtitle": "导入 TLS 证书并在任意路由上选择它（TLS 模式“custom”），或为已通过 DNS 提供商验证的域名签发证书。没有证书的路由会自动从网关获取 ACME 证书。",
     "unusedHint": "未被任何路由使用，可以安全删除此证书。",
     "validFrom": "生效时间",
     "verifiedOnlyHint": "只有已验证且已连接 DNS 提供商的域名才能签发。",
@@ -2179,7 +2179,7 @@
     "routes": "路由",
     "settings": "设置",
     "tlsCustom": "自定义证书",
-    "txtHint": "在您的 DNS 服务商处添加此 {type} 记录，然后点击“验证”。生效可能需要几分钟。",
+    "txtHint": "在 DNS 提供商处添加此 {type} 记录，然后点击“验证”。生效可能需要几分钟。",
     "type": "类型",
     "value": "值",
     "verifiedAt": "验证时间",
@@ -2464,7 +2464,7 @@
     "allowEmptyWarning": "开启后，移除所有清单的提交将删除所有托管资源。路径不存在时仍始终报错。",
     "alsoDeleteResources": "同时删除此项目创建的资源",
     "automatic": "自动",
-    "automaticHint": "自动源会在每 3 分钟一次的巡检以及推送 Webhook 时进行协调。",
+    "automaticHint": "自动源会在每三分钟一次的巡检中同步。",
     "backToGitops": "返回 GitOps",
     "clearFilter": "清除筛选",
     "createAGitSource": "创建 Git 源",
@@ -2983,12 +2983,11 @@
     "username2": "用户名",
     "yaml": "（YAML）",
     "ruleInvalidYaml": "规则必须是有效的 YAML",
-    "editPolicy": "编辑策略",
-    "newPolicy": "新建安全策略",
     "advancedType": "{type}（高级）",
     "needsGateway": "需要 Goma Gateway {version} 或更高版本。在旧版网关上，使用它的路由将无法加载。",
     "gomaMiddleware": "Goma Gateway 中间件",
-    "namePlaceholder": "例如 basic-auth"
+    "namePlaceholder": "例如 basic-auth",
+    "editMiddleware": "编辑中间件"
   },
   "migration": {
     "title": "位置",
@@ -3482,7 +3481,8 @@
       "maintenanceOff": "已关闭维护模式",
       "maintenanceOn": "路由已进入维护模式",
       "orderSaved": "已保存中间件顺序",
-      "securityUpdated": "已更新路由安全设置"
+      "securityUpdated": "已更新路由安全设置",
+      "maintenanceSaved": "维护响应已保存"
     },
     "routes": {
       "created": "已创建路由",

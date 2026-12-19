@@ -32,6 +32,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	cerrdefs "github.com/containerd/errdefs"
 	"github.com/moby/go-archive"
@@ -707,7 +708,7 @@ func (e *engineClient) CopyToVolume(ctx context.Context, volumeName, image, name
 	pr, pw := io.Pipe()
 	go func() {
 		tw := tar.NewWriter(pw)
-		hdr := &tar.Header{Name: name, Mode: 0o644, Size: size, Typeflag: tar.TypeReg}
+		hdr := &tar.Header{Name: name, Mode: 0o644, Size: size, Typeflag: tar.TypeReg, ModTime: time.Now()}
 		if err := tw.WriteHeader(hdr); err != nil {
 			_ = pw.CloseWithError(err)
 			return
