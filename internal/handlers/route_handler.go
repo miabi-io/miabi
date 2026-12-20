@@ -468,6 +468,8 @@ func (h *RouteHandler) mapErr(c *okapi.Context, err error) error {
 		return c.AbortBadRequest(err.Error())
 	case errors.Is(err, route.ErrAppRequired), errors.Is(err, route.ErrExternalAccessDisabled), errors.Is(err, route.ErrMiddlewareRequired):
 		return c.AbortBadRequest(err.Error())
+	case errors.Is(err, route.ErrHostRequired), errors.Is(err, route.ErrAdvancedReservedKey), errors.Is(err, route.ErrAdvancedUnknownKey):
+		return c.AbortBadRequest(err.Error())
 	case errors.Is(err, route.ErrMiddlewareDuplicate), errors.Is(err, route.ErrMaintenanceStatus), errors.Is(err, route.ErrMaintenanceMessage), errors.Is(err, route.ErrMaintenanceHTML):
 		return c.AbortBadRequest(err.Error())
 	case errors.Is(err, route.ErrMiddlewareNotFound):
