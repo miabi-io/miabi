@@ -27,6 +27,7 @@ import (
 	"path"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/jkaninda/logger"
 	"github.com/miabi-io/miabi/internal/docker"
@@ -54,6 +55,37 @@ func (s *Service) helperImage() string {
 // fileMount is where the helper container mounts the target volume.
 const fileMount = "/vol"
 
+// A listing, mkdir or delete takes seconds; a helper that hangs must not hold the request forever.
+const fileHelperTimeout = 2 * time.Minute
+
+// PullImage reaches the registry on every call, and the Files tab lists the volume on each visit.
+func (s *Service) ensureHelperImage(ctx context.Context, dc docker.Client) (string, error) {
+	image := s.helperImage()
+	if present, err := dc.ImageExists(ctx, image); err == nil && present {
+		return image, nil
+	}
+	if err := dc.PullImage(ctx, image, nil); err != nil {
+		return "", fmt.Errorf("pull helper image: %w", err)
+	}
+	return image, nil
+}
+
+// A unique name per run, so a helper left by a run that never finished can't block the next one.
+func (s *Service) runFileHelper(ctx context.Context, dc docker.Client, v *models.Volume, kind, script string) (int, string, error) {
+	ctx, cancel := context.WithTimeout(ctx, fileHelperTimeout)
+	defer cancel()
+	image, err := s.ensureHelperImage(ctx, dc)
+	if err != nil {
+		return -1, "", err
+	}
+	return dc.RunOneShot(ctx, docker.RunSpec{
+		Name:   fmt.Sprintf("mb-%s-%d-%d", kind, v.ID, time.Now().UnixNano()),
+		Image:  image,
+		Cmd:    []string{"sh", "-c", script},
+		Mounts: map[string]string{v.DockerName: fileMount},
+	})
+}
+
 // Config volumes are small, but a stray data volume could hold thousands of files.
 const maxListedFiles = 5000
 
@@ -73,19 +105,13 @@ func (s *Service) ListFiles(ctx context.Context, v *models.Volume) ([]VolumeFile
 	if err != nil {
 		return nil, err
 	}
-	image := s.helperImage()
-	if err := dc.PullImage(ctx, image, nil); err != nil {
-		return nil, fmt.Errorf("pull helper image: %w", err)
-	}
 	// Names are relative to the volume root because find runs with cwd = /vol.
 	script := "cd " + fileMount + " 2>/dev/null && find . -mindepth 1 -exec stat -c '%F|%s|%Y|%n' {} + 2>/dev/null"
-	exit, out, err := dc.RunOneShot(ctx, docker.RunSpec{
-		Name:   fmt.Sprintf("mb-vls-%d", v.ID),
-		Image:  image,
-		Cmd:    []string{"sh", "-c", script},
-		Mounts: map[string]string{v.DockerName: fileMount},
-	})
-	if err != nil || exit != 0 {
+	exit, out, err := s.runFileHelper(ctx, dc, v, "vls", script)
+	if err != nil {
+		return nil, fmt.Errorf("list volume files: %w", err)
+	}
+	if exit != 0 {
 		return nil, fmt.Errorf("list volume files exited %d: %s", exit, strings.TrimSpace(out))
 	}
 	return parseFileListing(out), nil
@@ -139,19 +165,17 @@ func (s *Service) UploadFile(ctx context.Context, v *models.Volume, subdir, file
 	if err != nil {
 		return "", err
 	}
-	image := s.helperImage()
-	if err := dc.PullImage(ctx, image, nil); err != nil {
-		return "", fmt.Errorf("pull helper image: %w", err)
+	image, err := s.ensureHelperImage(ctx, dc)
+	if err != nil {
+		return "", err
 	}
 	// Ensure the target sub-directory exists before landing the file.
 	if dir != "" {
-		exit, out, err := dc.RunOneShot(ctx, docker.RunSpec{
-			Name:   fmt.Sprintf("mb-vmk-%d", v.ID),
-			Image:  image,
-			Cmd:    []string{"sh", "-c", "mkdir -p " + fileMount + "/" + dir},
-			Mounts: map[string]string{v.DockerName: fileMount},
-		})
-		if err != nil || exit != 0 {
+		exit, out, err := s.runFileHelper(ctx, dc, v, "vmk", "mkdir -p "+fileMount+"/"+dir)
+		if err != nil {
+			return "", fmt.Errorf("create directory: %w", err)
+		}
+		if exit != 0 {
 			return "", fmt.Errorf("create directory exited %d: %s", exit, strings.TrimSpace(out))
 		}
 	}
@@ -197,17 +221,8 @@ func (s *Service) DeleteFile(ctx context.Context, v *models.Volume, rel string) 
 	if err != nil {
 		return err
 	}
-	image := s.helperImage()
-	if err := dc.PullImage(ctx, image, nil); err != nil {
-		return fmt.Errorf("pull helper image: %w", err)
-	}
 	target := fileMount + "/" + clean
-	exit, _, err := dc.RunOneShot(ctx, docker.RunSpec{
-		Name:   fmt.Sprintf("mb-vrm-%d", v.ID),
-		Image:  image,
-		Cmd:    []string{"sh", "-c", fmt.Sprintf("test -e %q && rm -rf %q", target, target)},
-		Mounts: map[string]string{v.DockerName: fileMount},
-	})
+	exit, _, err := s.runFileHelper(ctx, dc, v, "vrm", fmt.Sprintf("test -e %q && rm -rf %q", target, target))
 	if err != nil {
 		return err
 	}
