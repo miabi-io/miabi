@@ -61,7 +61,7 @@ func (r *EnvironmentRepository) ExistsByName(workspaceID uint, name string) (boo
 }
 
 func (r *EnvironmentRepository) CreateApproval(a *models.ReleaseApproval) error {
-	return r.db.Create(a).Error
+	return CreateKeepingFalse(r.db, a, Flag("approved", &a.Approved))
 }
 
 // A nil environment counts workspace-level approvals.

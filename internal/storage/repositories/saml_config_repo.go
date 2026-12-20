@@ -31,7 +31,9 @@ func NewSAMLConfigRepository(db *gorm.DB) *SAMLConfigRepository {
 	return &SAMLConfigRepository{db: db}
 }
 
-func (r *SAMLConfigRepository) Create(c *models.SAMLConfig) error { return r.db.Create(c).Error }
+func (r *SAMLConfigRepository) Create(c *models.SAMLConfig) error {
+	return CreateKeepingFalse(r.db, c, Flag("enabled", &c.Enabled))
+}
 func (r *SAMLConfigRepository) Update(c *models.SAMLConfig) error { return r.db.Save(c).Error }
 func (r *SAMLConfigRepository) Delete(id uint) error {
 	return r.db.Delete(&models.SAMLConfig{}, id).Error

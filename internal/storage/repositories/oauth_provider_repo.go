@@ -35,7 +35,7 @@ func NewOAuthProviderRepository(db *gorm.DB) *OAuthProviderRepository {
 }
 
 func (r *OAuthProviderRepository) Create(p *models.OAuthProvider) error {
-	return r.db.Create(p).Error
+	return CreateKeepingFalse(r.db, p, Flag("enabled", &p.Enabled), Flag("auto_register", &p.AutoRegister))
 }
 
 func (r *OAuthProviderRepository) Update(p *models.OAuthProvider) error {

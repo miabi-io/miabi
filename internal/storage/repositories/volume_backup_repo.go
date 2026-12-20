@@ -90,7 +90,7 @@ func (r *VolumeBackupRepository) ListSealed(workspaceID uint) ([]models.VolumeBa
 }
 
 func (r *VolumeBackupRepository) CreateSchedule(s *models.VolumeBackupSchedule) error {
-	return r.db.Create(s).Error
+	return CreateKeepingFalse(r.db, s, Flag("enabled", &s.Enabled))
 }
 
 func (r *VolumeBackupRepository) UpdateSchedule(s *models.VolumeBackupSchedule) error {

@@ -36,7 +36,7 @@ type UserRepository struct {
 func NewUserRepository(db *gorm.DB) *UserRepository { return &UserRepository{db: db} }
 
 func (r *UserRepository) Create(user *models.User) error {
-	return r.db.Create(user).Error
+	return CreateKeepingFalse(r.db, user, Flag("active", &user.Active))
 }
 
 func (r *UserRepository) Update(user *models.User) error {

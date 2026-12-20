@@ -33,7 +33,7 @@ func NewNotificationChannelRepository(db *gorm.DB) *NotificationChannelRepositor
 }
 
 func (r *NotificationChannelRepository) Create(ch *models.NotificationChannel) error {
-	return r.db.Create(ch).Error
+	return CreateKeepingFalse(r.db, ch, Flag("enabled", &ch.Enabled))
 }
 func (r *NotificationChannelRepository) Update(ch *models.NotificationChannel) error {
 	return r.db.Save(ch).Error
