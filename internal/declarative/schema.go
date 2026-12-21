@@ -604,11 +604,11 @@ type JobSpec struct {
 	SpecFP string `yaml:"-" json:"-"`
 }
 
-// DomainSpec wildcard also covers *.name; ownership verification is a runtime action.
+// DomainSpec ownership verification is a runtime action, never declared.
 type DomainSpec struct {
 	// TLS omitted means acme.
 	TLS *DomainTLSSpec `yaml:"tls,omitempty" json:"tls,omitempty"`
-	// Wildcard also claims every subdomain against other workspaces; it does not issue a wildcard certificate.
+	// Wildcard reserves every subdomain so no other workspace can verify one; routing and certificates ignore it.
 	Wildcard bool `yaml:"wildcard,omitempty" json:"wildcard,omitempty"`
 }
 

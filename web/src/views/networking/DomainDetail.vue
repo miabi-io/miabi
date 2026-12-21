@@ -11,6 +11,7 @@ import { copyText } from '@/utils/clipboard'
 import type { DomainDetail, DomainTLSMode, DNSProvider } from '@/api/types'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import AppModal from '@/components/AppModal.vue'
+import DomainWildcardInfo from '@/components/DomainWildcardInfo.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -158,7 +159,7 @@ async function confirmDelete() {
         </button>
         <div>
           <h1>{{ item.name }}</h1>
-          <span class="cell-sub">{{ item.wildcard ? $t('domains.alsoCovers', { name: item.name }) : $t('domains.apexOnly') }}</span>
+          <span class="cell-sub">{{ item.wildcard ? $t('domains.wildcardCell', { name: item.name }) : $t('domains.apexOnly') }}</span>
         </div>
         <span v-if="item.banned" class="badge badge-danger" :title="$t('domains.bannedHint')">
           <span class="mdi mdi-cancel"></span>{{ $t('domainDetail.banned') }}</span>
@@ -266,7 +267,7 @@ async function confirmDelete() {
       <div class="card-header"><h2>{{ $t('domainDetail.settings') }}</h2></div>
       <div class="card-body detail-list">
         <div class="detail-row"><span class="detail-key">{{ $t('domains.form.defaultTls') }}</span><span>{{ item.tls_mode === 'acme' ? t('domains.tls.acme') : t('domainDetail.tlsCustom') }}</span></div>
-        <div class="detail-row"><span class="detail-key">{{ $t('domainDetail.wildcard') }}</span><span>{{ item.wildcard ? $t('domains.yes') : $t('domains.no') }}</span></div>
+        <div class="detail-row"><span class="detail-key">{{ $t('domainDetail.wildcard') }} <DomainWildcardInfo placement="top" /></span><span>{{ item.wildcard ? $t('domains.yes') : $t('domains.no') }}</span></div>
         <div class="detail-row"><span class="detail-key">{{ $t('domainDetail.added') }}</span><span>{{ fmtDate(item.created_at) }}</span></div>
         <div class="detail-row"><span class="detail-key">{{ $t('planDetail.updated') }}</span><span>{{ fmtDate(item.updated_at) }}</span></div>
       </div>
@@ -291,7 +292,10 @@ async function confirmDelete() {
                 <button v-for="t in tlsModes" :key="t.value" type="button" class="tab" :class="{ active: form.tls_mode === t.value }" @click="form.tls_mode = t.value">{{ t.label }}</button>
               </div>
             </div>
-            <label class="check"><input type="checkbox" v-model="form.wildcard" /> <span><i18n-t keypath="domains.form.wildcard" tag="span"><template #host><code>*.{{ item.name }}</code></template></i18n-t></span></label>
+            <div class="wildcard-row">
+              <label class="check"><input type="checkbox" v-model="form.wildcard" /> <span><i18n-t keypath="domains.form.wildcard" tag="span"><template #host><code>*.{{ item.name }}</code></template></i18n-t></span></label>
+              <DomainWildcardInfo placement="top" align="end" />
+            </div>
           </div>
           <div class="modal-footer">
             <button type="button" class="btn btn-secondary" @click="showEdit = false">{{ $t('action.cancel') }}</button>
@@ -316,6 +320,11 @@ async function confirmDelete() {
 </template>
 
 <style scoped>
+.wildcard-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
 .title-group { display: flex; align-items: center; gap: 12px; }
 .title-group h1 { margin: 0; line-height: 1.2; }
 .mono { font-family: 'JetBrains Mono', monospace; font-size: 12px; }

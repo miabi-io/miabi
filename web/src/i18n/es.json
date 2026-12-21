@@ -2202,7 +2202,7 @@
     "type": "Tipo",
     "value": "Valor",
     "verifiedAt": "Verificado el",
-    "wildcard": "Comodín"
+    "wildcard": "Subdominios reservados"
   },
   "domains": {
     "addOne": "Añadir un dominio",
@@ -2227,8 +2227,8 @@
       "defaultTls": "TLS predeterminado",
       "name": "Nombre de dominio",
       "nameFixed": "El nombre no se puede cambiar una vez añadido el dominio. Para cambiarlo, elimina este dominio y añade el correcto.",
-      "nameHint": "El dominio raíz o un subdominio que controles. Un {star} inicial se trata como comodín.",
-      "wildcard": "Comodín: cubre también {host}"
+      "nameHint": "El dominio raíz o un subdominio que controlas. Un {star} inicial también reserva todos los subdominios.",
+      "wildcard": "Reservar todos los subdominios ({host})"
     },
     "grantedByAdmin": "Concedido por un administrador de la plataforma, sin prueba por DNS",
     "keepRecord": "Este es el registro que demuestra la propiedad. Mantenlo: si lo quitas, el dominio deja de estar verificado y sus rutas se desconectan.",
@@ -2261,7 +2261,7 @@
       "days": "comprobado hace {n} d"
     },
     "recordNotFoundYet": "Aún no se ha encontrado el registro DNS: la propagación puede tardar unos minutos.",
-    "wildcardCell": "comodín · *.{name}",
+    "wildcardCell": "subdominios reservados · *.{name}",
     "tlsBadge": {
       "automatic": "automático",
       "custom": "personalizado"
@@ -2275,13 +2275,27 @@
     "recheck": "Volver a comprobar",
     "verify": "Verificar",
     "verifyFailed": "Error de verificación: revisa el registro TXT e inténtalo de nuevo",
-    "alsoCovers": "cubre también *.{name}",
-    "apexOnly": "solo dominio raíz / subdominio",
+    "apexOnly": "subdominios no reservados",
     "bannedBanner": "Bloqueado por un administrador de la plataforma. Sus rutas están desconectadas a la fuerza y no se puede verificar.",
     "bannedBannerReason": "Bloqueado por un administrador de la plataforma: {reason}. Sus rutas están desconectadas a la fuerza y no se puede verificar.",
     "connectedMaintained": "Conectado: Miabi mantiene los registros",
     "yes": "Sí",
-    "no": "No"
+    "no": "No",
+    "wildcardInfo": {
+      "title": "Acerca de reservar subdominios",
+      "does": {
+        "label": "Qué hace",
+        "description": "Ningún otro espacio de trabajo puede verificar un subdominio de este dominio, como api.example.com."
+      },
+      "doesNot": {
+        "label": "Qué no hace",
+        "description": "No emite un certificado wildcard. Para obtener uno, emite un certificado en la página Certificados con la opción *."
+      },
+      "off": {
+        "label": "Desactivado",
+        "description": "Tus rutas siguen sirviendo cualquier subdominio. Otro espacio de trabajo puede verificar un subdominio que aún no has enrutado."
+      }
+    }
   },
   "envVar": {
     "generateLabel": "Generar un valor para esta variable",

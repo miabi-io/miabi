@@ -10,6 +10,7 @@ import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import { copyText } from '@/utils/clipboard'
 import type { Domain, DomainTLSMode, DNSProvider } from '@/api/types'
 import AppModal from '@/components/AppModal.vue'
+import DomainWildcardInfo from '@/components/DomainWildcardInfo.vue'
 import SortHeader from '@/components/SortHeader.vue'
 import { useListSort } from '@/composables/useListSort'
 
@@ -279,7 +280,10 @@ const tlsModes: { value: DomainTLSMode; label: string }[] = [
                 <button v-for="t in tlsModes" :key="t.value" type="button" class="tab" :class="{ active: form.tls_mode === t.value }" @click="form.tls_mode = t.value">{{ t.label }}</button>
               </div>
             </div>
-            <label class="check"><input type="checkbox" v-model="form.wildcard" /> <span><i18n-t keypath="domains.form.wildcard" tag="span"><template #host><code>*.{{ form.name || 'example.com' }}</code></template></i18n-t></span></label>
+            <div class="wildcard-row">
+              <label class="check"><input type="checkbox" v-model="form.wildcard" /> <span><i18n-t keypath="domains.form.wildcard" tag="span"><template #host><code>*.{{ form.name || 'example.com' }}</code></template></i18n-t></span></label>
+              <DomainWildcardInfo placement="top" align="end" />
+            </div>
           </div>
           <div class="modal-footer">
             <button type="button" class="btn btn-secondary" @click="showModal = false">{{ $t('action.cancel') }}</button>
@@ -357,6 +361,11 @@ const tlsModes: { value: DomainTLSMode; label: string }[] = [
 </template>
 
 <style scoped>
+.wildcard-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
 .subtitle { font-size: 13px; color: var(--text-muted); margin-top: 2px; }
 .mono { font-family: 'JetBrains Mono', monospace; }
 .badge .mdi { font-size: 13px; }

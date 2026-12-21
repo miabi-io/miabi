@@ -2202,7 +2202,7 @@
     "type": "類型",
     "value": "值",
     "verifiedAt": "驗證時間",
-    "wildcard": "萬用字元"
+    "wildcard": "已保留子網域"
   },
   "domains": {
     "addOne": "新增網域",
@@ -2227,8 +2227,8 @@
       "defaultTls": "預設 TLS",
       "name": "網域名稱",
       "nameFixed": "網域新增後名稱即固定。若要變更，請刪除此網域並新增正確的網域。",
-      "nameHint": "你所控制的根網域或子網域。開頭的 {star} 會視為萬用字元。",
-      "wildcard": "萬用字元：同時涵蓋 {host}"
+      "nameHint": "您控制的根網域或子網域。以 {star} 開頭時也會保留所有子網域。",
+      "wildcard": "保留所有子網域（{host}）"
     },
     "grantedByAdmin": "由平台管理員授予，未經 DNS 證明",
     "keepRecord": "這是證明擁有權的記錄。請保留此記錄，移除後網域將變為未驗證，其路由也會離線。",
@@ -2261,7 +2261,7 @@
       "days": "{n} 天前檢查"
     },
     "recordNotFoundYet": "尚未找到 DNS 記錄，傳播可能需要幾分鐘。",
-    "wildcardCell": "萬用字元 · *.{name}",
+    "wildcardCell": "已保留子網域 · *.{name}",
     "tlsBadge": {
       "automatic": "自動",
       "custom": "自訂"
@@ -2275,13 +2275,27 @@
     "recheck": "重新檢查",
     "verify": "驗證",
     "verifyFailed": "驗證失敗，請檢查 TXT 記錄後再試一次",
-    "alsoCovers": "同時涵蓋 *.{name}",
-    "apexOnly": "僅限根網域／子網域",
+    "apexOnly": "未保留子網域",
     "bannedBanner": "已被平台管理員停權。其路由已強制離線，且無法驗證。",
     "bannedBannerReason": "已被平台管理員停權：{reason}。其路由已強制離線，且無法驗證。",
     "connectedMaintained": "已連接，由 Miabi 維護記錄",
     "yes": "是",
-    "no": "否"
+    "no": "否",
+    "wildcardInfo": {
+      "title": "關於保留子網域",
+      "does": {
+        "label": "作用",
+        "description": "其他工作區無法驗證此網域的任何子網域，例如 api.example.com。"
+      },
+      "doesNot": {
+        "label": "不會做什麼",
+        "description": "它不會簽發萬用字元憑證。如需萬用字元憑證，請在「憑證」頁面簽發憑證並勾選 *. 選項。"
+      },
+      "off": {
+        "label": "關閉時",
+        "description": "您的路由仍可服務任意子網域。其他工作區可能會驗證您尚未設定路由的子網域。"
+      }
+    }
   },
   "envVar": {
     "generateLabel": "為此變數產生值",

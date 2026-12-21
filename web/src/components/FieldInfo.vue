@@ -1,24 +1,54 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref } from 'vue'
+import { nextTick, onBeforeUnmount, ref } from 'vue'
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     // Each item describes one option of the field.
     items: { label: string; description: string }[]
     title?: string
     placement?: 'top' | 'bottom'
+    align?: 'start' | 'end'
   }>(),
-  { placement: 'bottom' },
+  { placement: 'bottom', align: 'start' },
 )
+
+const GAP = 6
+const MARGIN = 8
 
 const open = ref(false)
 const root = ref<HTMLElement | null>(null)
+const pop = ref<HTMLElement | null>(null)
+const pos = ref<Record<string, string>>({})
 
 function onDocClick(e: MouseEvent) {
-  if (root.value && !root.value.contains(e.target as Node)) close()
+  const t = e.target as Node
+  if (root.value?.contains(t) || pop.value?.contains(t)) return
+  close()
 }
+// Window capture runs before a modal's document capture, so Escape closes only the card, not the modal under it.
 function onKey(e: KeyboardEvent) {
-  if (e.key === 'Escape') close()
+  if (e.key !== 'Escape') return
+  e.stopPropagation()
+  e.preventDefault()
+  close()
+}
+
+// Fixed to the viewport and teleported, so a card or modal with overflow hidden cannot clip it.
+async function place() {
+  const btn = root.value
+  if (!btn) return
+  const r = btn.getBoundingClientRect()
+  const width = Math.min(300, window.innerWidth * 0.8)
+  let left = props.align === 'end' ? r.right - width : r.left
+  left = Math.max(MARGIN, Math.min(left, window.innerWidth - width - MARGIN))
+  pos.value = { left: `${left}px`, width: `${width}px`, top: '0px', visibility: 'hidden' }
+  await nextTick()
+  const h = pop.value?.offsetHeight ?? 0
+  const below = window.innerHeight - r.bottom - GAP
+  const above = r.top - GAP
+  const up = props.placement === 'top' ? above >= h || above >= below : below < h && above > below
+  const top = up ? Math.max(MARGIN, r.top - GAP - h) : r.bottom + GAP
+  pos.value = { left: `${left}px`, width: `${width}px`, top: `${top}px` }
 }
 
 function toggle() {
@@ -26,13 +56,18 @@ function toggle() {
 }
 function openPopover() {
   open.value = true
+  void place()
   document.addEventListener('click', onDocClick, true)
-  document.addEventListener('keydown', onKey)
+  window.addEventListener('keydown', onKey, true)
+  window.addEventListener('scroll', close, true)
+  window.addEventListener('resize', close)
 }
 function close() {
   open.value = false
   document.removeEventListener('click', onDocClick, true)
-  document.removeEventListener('keydown', onKey)
+  window.removeEventListener('keydown', onKey, true)
+  window.removeEventListener('scroll', close, true)
+  window.removeEventListener('resize', close)
 }
 
 onBeforeUnmount(close)
@@ -51,14 +86,16 @@ onBeforeUnmount(close)
     >
       <span class="mdi mdi-information-outline"></span>
     </button>
-    <Transition name="info-fade">
-      <div v-if="open" class="info-pop" :class="`info-pop--${placement}`" @click.stop>
-        <div v-for="it in items" :key="it.label" class="info-row">
-          <span class="info-label">{{ it.label }}</span>
-          <span class="info-desc">{{ it.description }}</span>
+    <Teleport to="body">
+      <Transition name="info-fade">
+        <div v-if="open" ref="pop" class="info-pop" :style="pos" @click.stop>
+          <div v-for="it in items" :key="it.label" class="info-row">
+            <span class="info-label">{{ it.label }}</span>
+            <span class="info-desc">{{ it.description }}</span>
+          </div>
         </div>
-      </div>
-    </Transition>
+      </Transition>
+    </Teleport>
   </span>
 </template>
 
@@ -91,12 +128,10 @@ onBeforeUnmount(close)
   font-size: 16px;
 }
 .info-pop {
-  position: absolute;
-  /* The icon sits near the form's left, so centering would push the card off-screen. */
-  left: 0;
-  z-index: 20;
-  width: 300px;
-  max-width: min(300px, 80vw);
+  position: fixed;
+  /* Above stacked modals (1100), below toasts (2000). */
+  z-index: 1200;
+  max-width: 80vw;
   padding: 12px 14px;
   background: var(--bg-primary);
   border: 1px solid var(--border-primary);
@@ -104,12 +139,6 @@ onBeforeUnmount(close)
   box-shadow: var(--shadow-lg, var(--shadow-md));
   text-align: left;
   white-space: normal;
-}
-.info-pop--bottom {
-  top: calc(100% + 6px);
-}
-.info-pop--top {
-  bottom: calc(100% + 6px);
 }
 .info-row {
   display: flex;

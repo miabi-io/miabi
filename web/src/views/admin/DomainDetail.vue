@@ -147,7 +147,7 @@ load()
             <h1>
               {{ domain.name }}
               <span class="badge" :class="statusBadge(status)">{{ status }}</span>
-              <span v-if="domain.wildcard" class="badge badge-info">wildcard</span>
+              <span v-if="domain.wildcard" class="badge badge-info" title="No other workspace can verify a subdomain; this is not a wildcard certificate">subdomains reserved</span>
             </h1>
             <span class="subline">{{ domain.workspace_name || ('workspace #' + domain.workspace_id) }}</span>
           </div>
