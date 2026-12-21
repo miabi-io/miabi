@@ -2871,6 +2871,9 @@
     "newConfigs": "Neue Configs:",
     "newDedicatedInstance": "Neue dedizierte Instanz",
     "newMount": "neuer Mount",
+    "command": "Befehl",
+    "entrypoint": "Entrypoint",
+    "imageDefault": "Image-Standard",
     "newSettingsToProvide": "Neue anzugebende Einstellungen",
     "newVolumes": "Neue Volumes:",
     "nextPage": "Nächste Seite",
@@ -2981,7 +2984,8 @@
       "changed": "geändert"
     },
     "upgrading": "Upgrade läuft…",
-    "upgradeToVersion": "Upgrade auf v{version}"
+    "upgradeToVersion": "Upgrade auf v{version}",
+    "notInstalled": "mit diesen Einstellungen nicht installiert"
   },
   "metadata": {
     "builtInPlatformManagedRead": "Integriert – von der Plattform verwaltet (schreibgeschützt)",
@@ -3579,7 +3583,8 @@
       "isRequired": "{key} ist erforderlich",
       "needManualReview": "keine Elemente müssen manuell geprüft werden | {n} Element muss manuell geprüft werden | {n} Elemente müssen manuell geprüft werden",
       "updated": "Vorlage aktualisiert",
-      "upgraded": "{name} auf {version} aktualisiert"
+      "upgraded": "{name} auf {version} aktualisiert",
+      "configsUpdated": "keine Konfigurationsdateien aktualisiert | {n} Konfigurationsdatei aktualisiert | {n} Konfigurationsdateien aktualisiert"
     },
     "volumeDetail": {
       "backupDeleted": "Backup gelöscht",
@@ -6323,5 +6328,14 @@
       "stack": "Stack"
     },
     "limitTitle": "Sie können bis zu {max} Ressourcen pro Workspace anheften; lösen Sie zuerst eine."
+  },
+  "templateSecret": {
+    "createSecret": "Secret erstellen",
+    "secretName": "Name des Secrets",
+    "secretValue": "Wert",
+    "createdOnInstall": "Wird vor der Installation im Tresor des Workspaces gespeichert; die Vorlage behält eine Referenz, nie den Wert.",
+    "referenced": "Die Installation behält eine Referenz: Wird das Secret rotiert, übernimmt die Anwendung es beim nächsten Deployment.",
+    "invalidName": "{name} ist kein gültiger Secret-Name (Buchstaben, Ziffern, - und _, beginnend mit einem Buchstaben).",
+    "valueRequired": "Gib einen Wert für das neue Secret {name} ein."
   }
 }

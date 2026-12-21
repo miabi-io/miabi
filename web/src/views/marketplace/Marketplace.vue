@@ -289,7 +289,7 @@ async function confirmUninstall() {
         </div>
         <a
           class="btn btn-ghost contribute-link"
-          href="https://github.com/miabi-io/marketplace/blob/main/CONTRIBUTING.md"
+          href="https://docs.miabi.io/marketplace/creating-a-template/#contributing-to-the-catalog"
           target="_blank"
           rel="noopener noreferrer"
           :title="$t('marketplace.contributeHint')"
@@ -331,7 +331,7 @@ async function confirmUninstall() {
             v-if="tab === 'community'"
             class="btn btn-secondary"
             style="margin-top: 12px"
-            href="https://github.com/miabi-io/marketplace/blob/main/CONTRIBUTING.md"
+            href="https://docs.miabi.io/marketplace/creating-a-template/#contributing-to-the-catalog"
             target="_blank"
             rel="noopener noreferrer"
           >

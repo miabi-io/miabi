@@ -20,6 +20,12 @@
 // Package manifest defines the miabi.io/v1 Template format and its parsing, validation and interpolation.
 package manifest
 
+import (
+	"slices"
+	"strconv"
+	"strings"
+)
+
 // APIVersion / Kind are the only accepted document identifiers.
 const (
 	APIVersion = "miabi.io/v1"
@@ -56,6 +62,8 @@ const (
 	InputBool     InputType = "bool"
 	InputSelect   InputType = "select"
 	InputNumber   InputType = "number"
+	// InputSecret answers with a workspace secret name and renders as a reference to it, never its value.
+	InputSecret InputType = "secret"
 )
 
 // Manifest is one version of a template.
@@ -135,19 +143,45 @@ type Volume struct {
 }
 
 type AppSpec struct {
-	Name          string            `yaml:"name" json:"name"`
-	Primary       bool              `yaml:"primary,omitempty" json:"primary,omitempty"`
-	Image         string            `yaml:"image" json:"image"`
-	Tag           string            `yaml:"tag,omitempty" json:"tag,omitempty"`
-	Command       []string          `yaml:"command,omitempty" json:"command,omitempty"`
-	Entrypoint    []string          `yaml:"entrypoint,omitempty" json:"entrypoint,omitempty"`
-	RestartPolicy string            `yaml:"restartPolicy,omitempty" json:"restartPolicy,omitempty"`
-	Ports         []Port            `yaml:"ports,omitempty" json:"ports,omitempty"`
-	Env           map[string]string `yaml:"env,omitempty" json:"env,omitempty"`
-	SecretEnv     []string          `yaml:"secretEnv,omitempty" json:"secretEnv,omitempty"`
-	Mounts        []Mount           `yaml:"mounts,omitempty" json:"mounts,omitempty"`
-	Resources     *Resources        `yaml:"resources,omitempty" json:"resources,omitempty"`
-	Healthcheck   *Healthcheck      `yaml:"healthcheck,omitempty" json:"healthcheck,omitempty"`
+	Name          string   `yaml:"name" json:"name"`
+	Primary       bool     `yaml:"primary,omitempty" json:"primary,omitempty"`
+	Image         string   `yaml:"image" json:"image"`
+	Tag           string   `yaml:"tag,omitempty" json:"tag,omitempty"`
+	Command       []string `yaml:"command,omitempty" json:"command,omitempty"`
+	Entrypoint    []string `yaml:"entrypoint,omitempty" json:"entrypoint,omitempty"`
+	RestartPolicy string   `yaml:"restartPolicy,omitempty" json:"restartPolicy,omitempty"`
+	// Strategy is recreate or rolling; recreate for apps that can't share their data with a second copy.
+	Strategy    string            `yaml:"strategy,omitempty" json:"strategy,omitempty"`
+	Ports       []Port            `yaml:"ports,omitempty" json:"ports,omitempty"`
+	Env         map[string]string `yaml:"env,omitempty" json:"env,omitempty"`
+	SecretEnv   []string          `yaml:"secretEnv,omitempty" json:"secretEnv,omitempty"`
+	Mounts      []Mount           `yaml:"mounts,omitempty" json:"mounts,omitempty"`
+	Resources   *Resources        `yaml:"resources,omitempty" json:"resources,omitempty"`
+	Healthcheck *Healthcheck      `yaml:"healthcheck,omitempty" json:"healthcheck,omitempty"`
+	When        *Condition        `yaml:"when,omitempty" json:"when,omitempty"`
+}
+
+// Condition enables an application from an input: a bool input when neither Equals nor In is set.
+type Condition struct {
+	Input  string   `yaml:"input" json:"input"`
+	Equals string   `yaml:"equals,omitempty" json:"equals,omitempty"`
+	In     []string `yaml:"in,omitempty" json:"in,omitempty"`
+}
+
+func (c *Condition) Met(inputs map[string]string) bool {
+	if c == nil {
+		return true
+	}
+	v := strings.TrimSpace(inputs[c.Input])
+	switch {
+	case c.Equals != "":
+		return v == c.Equals
+	case len(c.In) > 0:
+		return slices.Contains(c.In, v)
+	default:
+		b, _ := strconv.ParseBool(v)
+		return b
+	}
 }
 
 // Port is a container port the application listens on.

@@ -2871,6 +2871,9 @@
     "newConfigs": "Nouvelles configurations :",
     "newDedicatedInstance": "Nouvelle instance dédiée",
     "newMount": "nouveau montage",
+    "command": "commande",
+    "entrypoint": "entrypoint",
+    "imageDefault": "celle de l’image",
     "newSettingsToProvide": "Nouveaux paramètres à fournir",
     "newVolumes": "Nouveaux volumes :",
     "nextPage": "Page suivante",
@@ -2981,7 +2984,8 @@
       "changed": "modifiée"
     },
     "upgrading": "Mise à niveau…",
-    "upgradeToVersion": "Mettre à niveau vers v{version}"
+    "upgradeToVersion": "Mettre à niveau vers v{version}",
+    "notInstalled": "non installé avec ces réglages"
   },
   "metadata": {
     "builtInPlatformManagedRead": "Intégré — géré par la plateforme (lecture seule)",
@@ -3579,7 +3583,8 @@
       "isRequired": "{key} est requis",
       "needManualReview": "aucun élément à revoir manuellement | {n} élément à revoir manuellement | {n} éléments à revoir manuellement",
       "updated": "Modèle mis à jour",
-      "upgraded": "{name} mis à niveau vers {version}"
+      "upgraded": "{name} mis à niveau vers {version}",
+      "configsUpdated": "aucun fichier de configuration mis à jour | {n} fichier de configuration mis à jour | {n} fichiers de configuration mis à jour"
     },
     "volumeDetail": {
       "backupDeleted": "Sauvegarde supprimée",
@@ -6323,5 +6328,14 @@
       "stack": "Stack"
     },
     "limitTitle": "Vous pouvez épingler jusqu'à {max} ressources par espace de travail ; désépinglez-en une d'abord."
+  },
+  "templateSecret": {
+    "createSecret": "Créer un secret",
+    "secretName": "Nom du secret",
+    "secretValue": "Valeur",
+    "createdOnInstall": "Enregistré dans le coffre de l'espace de travail avant l'installation ; le modèle en garde une référence, jamais la valeur.",
+    "referenced": "L'installation garde une référence : une rotation du secret met l'application à jour à son prochain déploiement.",
+    "invalidName": "{name} n'est pas un nom de secret valide (lettres, chiffres, - et _, commençant par une lettre).",
+    "valueRequired": "Saisissez une valeur pour le nouveau secret {name}."
   }
 }

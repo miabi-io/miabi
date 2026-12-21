@@ -2871,6 +2871,9 @@
     "newConfigs": "新配置：",
     "newDedicatedInstance": "新建专用实例",
     "newMount": "新挂载",
+    "command": "命令",
+    "entrypoint": "入口点",
+    "imageDefault": "镜像默认值",
     "newSettingsToProvide": "需要提供的新设置",
     "newVolumes": "新卷：",
     "nextPage": "下一页",
@@ -2981,7 +2984,8 @@
       "changed": "已更改"
     },
     "upgrading": "升级中…",
-    "upgradeToVersion": "升级到 v{version}"
+    "upgradeToVersion": "升级到 v{version}",
+    "notInstalled": "按当前设置不会安装"
   },
   "metadata": {
     "builtInPlatformManagedRead": "内置：由平台管理（只读）",
@@ -3579,7 +3583,8 @@
       "isRequired": "{key} 为必填项",
       "needManualReview": "没有需要手动审核的项 | {n} 项需要手动审核 | {n} 项需要手动审核",
       "updated": "已更新模板",
-      "upgraded": "已将 {name} 升级到 {version}"
+      "upgraded": "已将 {name} 升级到 {version}",
+      "configsUpdated": "未更新配置文件 | 已更新 {n} 个配置文件 | 已更新 {n} 个配置文件"
     },
     "volumeDetail": {
       "backupDeleted": "已删除备份",
@@ -6323,5 +6328,14 @@
       "stack": "Stack"
     },
     "limitTitle": "每个工作区最多可置顶 {max} 个资源；请先取消置顶一个。"
+  },
+  "templateSecret": {
+    "createSecret": "创建密钥",
+    "secretName": "密钥名称",
+    "secretValue": "值",
+    "createdOnInstall": "安装前保存到工作区保险库；模板只保留引用，从不保留值。",
+    "referenced": "安装只保留引用：轮换密钥后，应用会在下次部署时使用新值。",
+    "invalidName": "{name} 不是有效的密钥名称（字母、数字、- 和 _，以字母开头）。",
+    "valueRequired": "请为新密钥 {name} 输入值。"
   }
 }

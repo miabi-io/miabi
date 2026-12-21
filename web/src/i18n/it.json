@@ -2871,6 +2871,9 @@
     "newConfigs": "Nuove configurazioni:",
     "newDedicatedInstance": "Nuova istanza dedicata",
     "newMount": "nuovo mount",
+    "command": "comando",
+    "entrypoint": "entrypoint",
+    "imageDefault": "predefinito dell’immagine",
     "newSettingsToProvide": "Nuove impostazioni da fornire",
     "newVolumes": "Nuovi volumi:",
     "nextPage": "Pagina successiva",
@@ -2981,7 +2984,8 @@
       "changed": "modificata"
     },
     "upgrading": "Aggiornamento…",
-    "upgradeToVersion": "Aggiorna alla v{version}"
+    "upgradeToVersion": "Aggiorna alla v{version}",
+    "notInstalled": "non installato con queste impostazioni"
   },
   "metadata": {
     "builtInPlatformManagedRead": "Integrato: gestito dalla piattaforma (sola lettura)",
@@ -3579,7 +3583,8 @@
       "isRequired": "{key} è obbligatorio",
       "needManualReview": "nessun elemento da verificare manualmente | {n} elemento da verificare manualmente | {n} elementi da verificare manualmente",
       "updated": "Modello aggiornato",
-      "upgraded": "{name} aggiornato a {version}"
+      "upgraded": "{name} aggiornato a {version}",
+      "configsUpdated": "nessun file di configurazione aggiornato | {n} file di configurazione aggiornato | {n} file di configurazione aggiornati"
     },
     "volumeDetail": {
       "backupDeleted": "Backup eliminato",
@@ -6323,5 +6328,14 @@
       "stack": "Stack"
     },
     "limitTitle": "Puoi fissare fino a {max} risorse per workspace; sbloccane prima una."
+  },
+  "templateSecret": {
+    "createSecret": "Crea un secret",
+    "secretName": "Nome del secret",
+    "secretValue": "Valore",
+    "createdOnInstall": "Salvato nel vault del workspace prima dell'installazione; il template conserva un riferimento, mai il valore.",
+    "referenced": "L'installazione conserva un riferimento: ruotando il secret, l'applicazione lo riceve al prossimo deploy.",
+    "invalidName": "{name} non è un nome di secret valido (lettere, cifre, - e _, iniziando con una lettera).",
+    "valueRequired": "Inserisci un valore per il nuovo secret {name}."
   }
 }

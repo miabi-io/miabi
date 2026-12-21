@@ -2871,6 +2871,9 @@
     "newConfigs": "Novas configurações:",
     "newDedicatedInstance": "Nova instância dedicada",
     "newMount": "nova montagem",
+    "command": "comando",
+    "entrypoint": "entrypoint",
+    "imageDefault": "padrão da imagem",
     "newSettingsToProvide": "Novas configurações a fornecer",
     "newVolumes": "Novos volumes:",
     "nextPage": "Próxima página",
@@ -2981,7 +2984,8 @@
       "changed": "alterada"
     },
     "upgrading": "Atualizando…",
-    "upgradeToVersion": "Atualizar para a v{version}"
+    "upgradeToVersion": "Atualizar para a v{version}",
+    "notInstalled": "não instalado com estas configurações"
   },
   "metadata": {
     "builtInPlatformManagedRead": "Integrado — gerenciado pela plataforma (somente leitura)",
@@ -3579,7 +3583,8 @@
       "isRequired": "{key} é obrigatório",
       "needManualReview": "nenhum item precisa de revisão manual | {n} item precisa de revisão manual | {n} itens precisam de revisão manual",
       "updated": "Modelo atualizado",
-      "upgraded": "{name} atualizado para {version}"
+      "upgraded": "{name} atualizado para {version}",
+      "configsUpdated": "nenhum arquivo de configuração atualizado | {n} arquivo de configuração atualizado | {n} arquivos de configuração atualizados"
     },
     "volumeDetail": {
       "backupDeleted": "Backup excluído",
@@ -6323,5 +6328,14 @@
       "stack": "Stack"
     },
     "limitTitle": "Você pode fixar até {max} recursos por workspace; desafixe um primeiro."
+  },
+  "templateSecret": {
+    "createSecret": "Criar um secret",
+    "secretName": "Nome do secret",
+    "secretValue": "Valor",
+    "createdOnInstall": "Salvo no cofre do workspace antes da instalação; o template mantém uma referência, nunca o valor.",
+    "referenced": "A instalação mantém uma referência: ao rotacionar o secret, a aplicação o recebe no próximo deploy.",
+    "invalidName": "{name} não é um nome de secret válido (letras, dígitos, - e _, começando com uma letra).",
+    "valueRequired": "Informe um valor para o novo secret {name}."
   }
 }
