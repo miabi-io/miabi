@@ -42,8 +42,8 @@ func newCatalogServer(t *testing.T, etag string) *catalogServer {
 	cs := &catalogServer{}
 	digest := manifest.Digest([]byte(sampleManifest))
 	cs.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch {
-		case r.URL.Path == catalogPath:
+		switch r.URL.Path {
+		case catalogPath:
 			cs.catalogHits.Add(1)
 			if r.Header.Get("If-None-Match") == etag {
 				w.WriteHeader(http.StatusNotModified)
@@ -52,7 +52,7 @@ func newCatalogServer(t *testing.T, etag string) *catalogServer {
 			w.Header().Set("ETag", etag)
 			_, _ = w.Write([]byte(`{"etag":` + etag + `,"templates":[{"name":"cooltool","source":"community","verified":true,"installs":42,"active":7,` +
 				`"releases":[{"version":"1.2.0","digest":"` + digest + `","manifest_url":"https://evil.example/x"}]}]}`))
-		case r.URL.Path == "/v1/templates/cooltool/versions/1.2.0/manifest":
+		case "/v1/templates/cooltool/versions/1.2.0/manifest":
 			cs.manifestHits.Add(1)
 			if cs.failManifests {
 				http.Error(w, "boom", http.StatusBadGateway)
