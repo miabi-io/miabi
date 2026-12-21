@@ -373,8 +373,12 @@ func (s *Service) install(ctx context.Context, workspaceID uint, in InstallInput
 	}
 	if len(m.Databases) > 0 {
 		// The synchronous path stays non-blocking (report is nil).
-		if report != nil && len(result.Databases) > 0 {
-			s.waitForDatabases(ctx, workspaceID, result.Databases, report)
+		if report != nil && (len(result.Databases) > 0 || len(dbModels) > 0) {
+			logical := make([]*models.Database, 0, len(dbModels))
+			for _, d := range dbModels {
+				logical = append(logical, d)
+			}
+			s.waitForDatabases(ctx, workspaceID, result.Databases, logical, report)
 		}
 		report.phase(PhaseDatabases, PhaseDone)
 	}
