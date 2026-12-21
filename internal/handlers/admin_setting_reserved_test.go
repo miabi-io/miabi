@@ -34,6 +34,8 @@ func TestReservedSettingsAreHiddenFromTheGenericList(t *testing.T) {
 		"brand.signin_notice",
 		"cluster_name",
 		"maintenance_mode",
+		"marketplace_url",
+		"license.node_usage",
 	}
 	for _, key := range reserved {
 		if !isReservedSetting(key) {
