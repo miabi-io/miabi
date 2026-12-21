@@ -143,6 +143,7 @@ const routes = [
       { path: 'announcements', name: 'admin-announcements', component: () => import('@/views/admin/Announcements.vue'), meta: { title: 'Announcements', admin: true } },
       { path: 'migration', name: 'admin-migration', component: () => import('@/views/admin/Migration.vue'), meta: { title: 'Migration', admin: true } },
       { path: 'maintenance', name: 'admin-maintenance', component: () => import('@/views/admin/Maintenance.vue'), meta: { title: 'Maintenance', admin: true } },
+      { path: 'marketplace', name: 'admin-marketplace', component: () => import('@/views/admin/Marketplace.vue'), meta: { title: 'Marketplace', admin: true } },
       { path: 'platform-backup', name: 'admin-platform-backup', component: () => import('@/views/admin/PlatformBackup.vue'), meta: { title: 'Platform Backup', admin: true } },
       { path: 'registry', name: 'admin-registry', component: () => import('@/views/admin/Registry.vue'), meta: { title: 'Container Registry', admin: true } },
       { path: 'settings', name: 'admin-settings', component: () => import('@/views/admin/Settings.vue'), meta: { title: 'Platform Settings', admin: true } },

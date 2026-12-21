@@ -225,6 +225,7 @@ func Run(db *gorm.DB) error {
 		&models.TemplateSource{},
 		&models.Template{},
 		&models.TemplateInstall{},
+		&models.TemplateInstallEvent{},
 		&models.Domain{},
 		&models.DNSProvider{},
 		&models.DNSRecord{},

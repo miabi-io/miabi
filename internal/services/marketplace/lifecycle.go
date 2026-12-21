@@ -192,6 +192,9 @@ func (s *Service) Uninstall(ctx context.Context, workspaceID, installID uint) (*
 
 	if err := s.installs.Delete(rec.ID); err != nil {
 		res.err("install record", fmt.Sprintf("#%d", rec.ID), err)
+	} else {
+		s.logEvent(models.TemplateInstallEvent{InstallID: rec.ID, WorkspaceID: workspaceID, TemplateName: rec.TemplateName,
+			Source: rec.Source, Version: rec.Version, Action: models.TemplateUninstalled, Reason: models.UninstallByUser})
 	}
 	return res, nil
 }

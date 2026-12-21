@@ -93,6 +93,13 @@ func (r *WorkspaceRepository) Delete(id uint) error {
 			}
 		}
 
+		// The install history outlives the workspace, so its installs end as uninstalled rather than vanishing.
+		if err := tx.Exec(`INSERT INTO template_install_events (occurred_at, install_id, workspace_id, template_name, source, version, from_version, action, reason, error)
+SELECT ?, id, workspace_id, template_name, source, version, '', ?, ?, '' FROM template_installs WHERE workspace_id = ?`,
+			time.Now().UTC(), models.TemplateUninstalled, models.UninstallWorkspaceDelete, id).Error; err != nil {
+			return err
+		}
+
 		// Children first, then the tables they reference, ending at the workspace row.
 		type del struct {
 			model any

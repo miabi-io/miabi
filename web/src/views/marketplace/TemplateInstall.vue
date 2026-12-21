@@ -15,7 +15,7 @@ import { submitTemplateURL } from '@/utils/marketplaceSubmit'
 import { copyText } from '@/utils/clipboard'
 
 const route = useRoute()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const router = useRouter()
 const ws = useWorkspaceStore()
 const notify = useNotificationStore()
@@ -562,13 +562,15 @@ onUnmounted(stopJobStream)
               <span v-else class="mdi" :class="isMdi(entry.icon) ? entry.icon : fallbackIcon()"></span>
             </span>
             <div>
-              <span class="badge" :class="entry.source === 'custom' ? 'badge-warning' : 'badge-success'">
-                {{ entry.source === 'custom' ? $t('marketplace.source.custom') : $t('marketplace.source.official') }}
+              <span class="badge" :class="{ 'badge-warning': entry.source === 'custom', 'badge-info': entry.source === 'community', 'badge-success': entry.source === 'official' }">
+                {{ $t(`marketplace.source.${entry.source}`) }}
               </span>
+              <span v-if="entry.verified" class="badge badge-success" style="margin-left: 6px" :title="$t('marketplace.verifiedHint')"><span class="mdi mdi-shield-check-outline"></span> {{ $t('marketplace.verified') }}</span>
               <span class="badge badge-neutral" style="margin-left: 6px">{{ entry.category }}</span>
             </div>
           </div>
           <p class="info-desc">{{ entry.description }}</p>
+          <p v-if="entry.installs" class="cell-sub">{{ $t('marketplace.installsTitle', { installs: entry.installs.toLocaleString(locale), active: (entry.active ?? 0).toLocaleString(locale) }) }}</p>
 
           <div class="info-section">
             <div class="info-label">{{ $t('marketplace.version') }}</div>

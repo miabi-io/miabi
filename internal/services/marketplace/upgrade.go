@@ -225,6 +225,12 @@ func (s *Service) upgradeNode(workspaceID uint, appIDs []uint) uint {
 
 // Changed or removed env, new databases and structural app changes are only warnings, never applied.
 func (s *Service) ApplyUpgrade(ctx context.Context, workspaceID, installID uint, target string, newInputs map[string]string) (*UpgradeApplyResult, error) {
+	res, err := s.applyUpgrade(ctx, workspaceID, installID, target, newInputs)
+	s.recordUpgrade(workspaceID, installID, res, err)
+	return res, err
+}
+
+func (s *Service) applyUpgrade(ctx context.Context, workspaceID, installID uint, target string, newInputs map[string]string) (*UpgradeApplyResult, error) {
 	rec, newM, oldM, byName, info, err := s.resolveUpgrade(workspaceID, installID, target)
 	if err != nil {
 		return nil, err

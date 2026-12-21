@@ -60,6 +60,9 @@ const (
 
 	// Observe is the default because it acts on nothing.
 	KeyControlManagerMode = "control_manager_mode"
+
+	// KeyMarketplaceURL empty means the official marketplace.
+	KeyMarketplaceURL = "marketplace_url"
 )
 
 // Joins are unlimited because a user can't join unasked, and member quotas already bound that.
@@ -84,6 +87,7 @@ var defaults = []models.Setting{
 	{Key: KeyCustomLabelsEnabled, Value: "true", Type: models.SettingTypeBool},
 	{Key: KeyRepoPipelinesEnabled, Value: "true", Type: models.SettingTypeBool},
 	{Key: KeyControlManagerMode, Value: "enforce", Type: models.SettingTypeString},
+	{Key: KeyMarketplaceURL, Value: "", Type: models.SettingTypeString},
 }
 
 // Provider caches settings in memory and exposes typed getters.

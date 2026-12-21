@@ -21,6 +21,8 @@ package repositories
 
 import (
 	"errors"
+	"sort"
+	"time"
 
 	"github.com/miabi-io/miabi/internal/models"
 	"gorm.io/gorm"
@@ -145,4 +147,140 @@ func (r *TemplateInstallRepository) Update(t *models.TemplateInstall) error {
 
 func (r *TemplateInstallRepository) Delete(id uint) error {
 	return r.db.Delete(&models.TemplateInstall{}, id).Error
+}
+
+func (r *TemplateInstallRepository) RecordEvent(e *models.TemplateInstallEvent) error {
+	if e.OccurredAt.IsZero() {
+		e.OccurredAt = time.Now().UTC()
+	}
+	return r.db.Create(e).Error
+}
+
+// PruneEvents keeps installed events, because the telemetry install count is cumulative and must never go down.
+func (r *TemplateInstallRepository) PruneEvents(before time.Time) (int64, error) {
+	res := r.db.Where("occurred_at < ? AND action <> ?", before, models.TemplateInstalled).Delete(&models.TemplateInstallEvent{})
+	return res.RowsAffected, res.Error
+}
+
+type TemplateUsage struct {
+	TemplateName string
+	Active       int64
+	Installs     int64
+}
+
+func (r *TemplateInstallRepository) UsageBySource(sources []string) ([]TemplateUsage, error) {
+	type row struct {
+		TemplateName string
+		N            int64
+	}
+	var active, installs []row
+	if err := r.db.Model(&models.TemplateInstall{}).Select("template_name, COUNT(*) AS n").
+		Where("source IN ?", sources).Group("template_name").Scan(&active).Error; err != nil {
+		return nil, err
+	}
+	if err := r.db.Model(&models.TemplateInstallEvent{}).Select("template_name, COUNT(*) AS n").
+		Where("source IN ? AND action = ?", sources, models.TemplateInstalled).Group("template_name").Scan(&installs).Error; err != nil {
+		return nil, err
+	}
+	byName := map[string]*TemplateUsage{}
+	get := func(name string) *TemplateUsage {
+		if u, ok := byName[name]; ok {
+			return u
+		}
+		u := &TemplateUsage{TemplateName: name}
+		byName[name] = u
+		return u
+	}
+	for _, a := range active {
+		get(a.TemplateName).Active = a.N
+	}
+	for _, i := range installs {
+		get(i.TemplateName).Installs = i.N
+	}
+	out := make([]TemplateUsage, 0, len(byName))
+	for _, u := range byName {
+		out = append(out, *u)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].TemplateName < out[j].TemplateName })
+	return out, nil
+}
+
+type TemplateEventCount struct {
+	TemplateName string
+	Action       models.TemplateInstallAction
+	N            int64
+}
+
+func (r *TemplateInstallRepository) EventCountsSince(since time.Time) ([]TemplateEventCount, error) {
+	var out []TemplateEventCount
+	err := r.db.Model(&models.TemplateInstallEvent{}).
+		Select("template_name, action, COUNT(*) AS n").
+		Where("occurred_at >= ?", since).Group("template_name, action").Scan(&out).Error
+	return out, err
+}
+
+func (r *TemplateInstallRepository) ListAll() ([]models.TemplateInstall, error) {
+	var out []models.TemplateInstall
+	err := r.db.Order("created_at DESC").Find(&out).Error
+	return out, err
+}
+
+func (r *TemplateInstallRepository) ListByTemplate(name string) ([]models.TemplateInstall, error) {
+	var out []models.TemplateInstall
+	err := r.db.Where("template_name = ?", name).Order("created_at DESC").Find(&out).Error
+	return out, err
+}
+
+// LiveResourceIDs returns the applications and logical databases that still exist, to tell live installs from orphaned ones.
+func (r *TemplateInstallRepository) LiveResourceIDs() (apps, dbs map[uint]bool, err error) {
+	var appIDs, dbIDs []uint
+	if err = r.db.Model(&models.Application{}).Pluck("id", &appIDs).Error; err != nil {
+		return nil, nil, err
+	}
+	if err = r.db.Model(&models.Database{}).Pluck("id", &dbIDs).Error; err != nil {
+		return nil, nil, err
+	}
+	apps, dbs = make(map[uint]bool, len(appIDs)), make(map[uint]bool, len(dbIDs))
+	for _, id := range appIDs {
+		apps[id] = true
+	}
+	for _, id := range dbIDs {
+		dbs[id] = true
+	}
+	return apps, dbs, nil
+}
+
+func (r *TemplateInstallRepository) EventsForTemplate(name string, since time.Time) ([]models.TemplateInstallEvent, error) {
+	var out []models.TemplateInstallEvent
+	err := r.db.Where("template_name = ? AND occurred_at >= ?", name, since).Order("occurred_at ASC").Find(&out).Error
+	return out, err
+}
+
+func (r *TemplateInstallRepository) PageEvents(name string, limit, offset int) ([]models.TemplateInstallEvent, int64, error) {
+	q := r.db.Model(&models.TemplateInstallEvent{}).Where("template_name = ?", name)
+	var total int64
+	if err := q.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	var out []models.TemplateInstallEvent
+	err := q.Order("occurred_at DESC, id DESC").Limit(limit).Offset(offset).Find(&out).Error
+	return out, total, err
+}
+
+func (r *TemplateInstallRepository) WorkspaceNames(ids []uint) (map[uint]string, error) {
+	out := map[uint]string{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	var rows []struct {
+		ID   uint
+		Name string
+	}
+	if err := r.db.Model(&models.Workspace{}).Select("id, name").Where("id IN ?", ids).Scan(&rows).Error; err != nil {
+		return nil, err
+	}
+	for _, w := range rows {
+		out[w.ID] = w.Name
+	}
+	return out, nil
 }

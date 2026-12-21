@@ -25,8 +25,7 @@ const (
 	// OfficialMarketplaceURL is also the fallback an unlicensed install is held to with a custom marketplace.
 	OfficialMarketplaceURL = "https://marketplace.miabi.io"
 
-	marketplaceURL = OfficialMarketplaceURL
-	miabiLogDir    = "/var/lib/miabi/logs"
+	miabiLogDir = "/var/lib/miabi/logs"
 )
 
 // DefaultGomaImage is the gateway image this build provisions and is tested against.

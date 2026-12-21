@@ -23,6 +23,7 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/miabi-io/miabi/internal/models"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 )
@@ -78,6 +79,10 @@ func newWorkspaceCascadeDB(t *testing.T) *WorkspaceRepository {
 	exec("CREATE TABLE backups (id INTEGER PRIMARY KEY, database_id INTEGER)")
 	exec("CREATE TABLE application_networks (application_id INTEGER, network_id INTEGER)")
 	exec("CREATE TABLE database_instance_networks (database_instance_id INTEGER, network_id INTEGER)")
+	exec("DROP TABLE template_installs")
+	exec("CREATE TABLE template_installs (id INTEGER PRIMARY KEY, workspace_id INTEGER, template_name TEXT, source TEXT, version TEXT)")
+	exec(`CREATE TABLE template_install_events (id INTEGER PRIMARY KEY, occurred_at DATETIME, install_id INTEGER, workspace_id INTEGER,
+		template_name TEXT, source TEXT, version TEXT, from_version TEXT, action TEXT, reason TEXT, error TEXT)`)
 	return NewWorkspaceRepository(db)
 }
 
@@ -120,6 +125,13 @@ func TestWorkspaceDeleteCascade(t *testing.T) {
 
 	if err := repo.Delete(1); err != nil {
 		t.Fatalf("Delete(1): %v", err)
+	}
+	var events []models.TemplateInstallEvent
+	if err := repo.db.Find(&events).Error; err != nil {
+		t.Fatal(err)
+	}
+	if len(events) != 1 || events[0].WorkspaceID != 1 || events[0].Action != models.TemplateUninstalled || events[0].Reason != models.UninstallWorkspaceDelete {
+		t.Errorf("workspace deletion should leave one uninstalled event, got %+v", events)
 	}
 
 	allTables := append([]string{"workspaces", "backups", "application_networks", "database_instance_networks"}, wsScoped...)

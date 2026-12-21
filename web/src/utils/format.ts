@@ -1,3 +1,7 @@
+export function fmtCount(n: number, locale = 'en'): string {
+  return new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(n)
+}
+
 // Human-readable byte size, e.g. 1536 -> "1.5 KB".
 export function fmtSize(n?: number | null): string {
   if (!n || n <= 0) return '0 B'

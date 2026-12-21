@@ -195,8 +195,8 @@ func newTestDB(t *testing.T) *gorm.DB {
 		"backup_schedules": "workspace_id", "volume_backups": "volume_id", "volume_backup_schedules": "workspace_id", "dns_records": "domain_id",
 		"pipeline_step_runs": "pipeline_run_id", "pipeline_runs": "workspace_id", "images": "workspace_id",
 		"stack_env_vars": "stack_id", "webhook_deliveries": "workspace_id", "release_approvals": "workspace_id",
-		"environments":      "workspace_id",
-		"template_installs": "workspace_id", "routes": "workspace_id", "certificates": "workspace_id",
+		"environments": "workspace_id",
+		"routes":       "workspace_id", "certificates": "workspace_id",
 		"domains": "workspace_id", "dns_providers": "workspace_id", "registries": "workspace_id",
 		"git_repositories": "workspace_id", "git_sources": "workspace_id", "networks": "workspace_id",
 		"secrets": "workspace_id", "middlewares": "workspace_id", "webhooks": "workspace_id",
@@ -208,6 +208,15 @@ func newTestDB(t *testing.T) *gorm.DB {
 	}
 	for tbl, col := range cascadeTables {
 		if err := db.Exec(fmt.Sprintf("CREATE TABLE IF NOT EXISTS %s (id INTEGER PRIMARY KEY, %s INTEGER)", tbl, col)).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	// The cascade copies template installs into the install history, so both need their real columns.
+	for _, ddl := range []string{
+		"CREATE TABLE template_installs (id INTEGER PRIMARY KEY, workspace_id INTEGER, template_name TEXT, source TEXT, version TEXT)",
+		"CREATE TABLE template_install_events (id INTEGER PRIMARY KEY, occurred_at DATETIME, install_id INTEGER, workspace_id INTEGER, template_name TEXT, source TEXT, version TEXT, from_version TEXT, action TEXT, reason TEXT, error TEXT)",
+	} {
+		if err := db.Exec(ddl).Error; err != nil {
 			t.Fatal(err)
 		}
 	}

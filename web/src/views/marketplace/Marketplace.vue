@@ -9,9 +9,10 @@ import type { CatalogEntry, TemplateInstallView, UninstallResult } from '@/api/m
 import AppModal from '@/components/AppModal.vue'
 import { submitTemplateURL, manifestName } from '@/utils/marketplaceSubmit'
 import { copyText } from '@/utils/clipboard'
+import { fmtCount } from '@/utils/format'
 
 const route = useRoute()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const tc = (key: string, n: number) => t(key, n)
 const router = useRouter()
 const ws = useWorkspaceStore()
@@ -349,6 +350,7 @@ async function confirmUninstall() {
                   <span v-else class="mdi" :class="isMdi(t.icon) ? t.icon : fallbackIcon(t)"></span>
                 </span>
                 <div class="template-tags">
+                  <span v-if="t.verified" class="badge badge-success" :title="$t('marketplace.verifiedHint')"><span class="mdi mdi-shield-check-outline"></span> {{ $t('marketplace.verified') }}</span>
                   <span class="badge" :class="sourceBadge(t.source).cls">{{ sourceBadge(t.source).label }}</span>
                   <span class="badge badge-neutral">{{ t.category }}</span>
                 </div>
@@ -358,7 +360,7 @@ async function confirmUninstall() {
               <div class="template-provision"><span class="mdi mdi-cube-scan"></span> {{ provisionSummary(t) }}</div>
               <div class="template-foot">
                 <div class="template-meta">
-                  <span class="cell-sub">v{{ t.version }}</span>
+                  <span class="cell-sub">v{{ t.version }}<template v-if="t.installs"> · <span :title="$t('marketplace.installsTitle', { installs: t.installs.toLocaleString(locale), active: (t.active ?? 0).toLocaleString(locale) })">{{ $t('marketplace.installCount', { count: fmtCount(t.installs, locale) }) }}</span></template></span>
                   <span v-if="t.author" class="cell-sub template-author">{{ $t('appDetail.byName', { name: t.author.name }) }}</span>
                 </div>
                 <button v-if="ws.canEdit" class="btn btn-sm btn-primary" @click.stop="openInstall(t)">{{ $t('marketplace.install') }}</button>

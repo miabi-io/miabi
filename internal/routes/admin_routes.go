@@ -30,6 +30,7 @@ import (
 	"github.com/miabi-io/miabi/internal/services/account"
 	"github.com/miabi-io/miabi/internal/services/billing"
 	"github.com/miabi-io/miabi/internal/services/controlmanager"
+	"github.com/miabi-io/miabi/internal/services/marketplace"
 	"github.com/miabi-io/miabi/internal/services/netfabric"
 	"github.com/miabi-io/miabi/internal/services/platformbackup"
 	"github.com/miabi-io/miabi/internal/services/recovery"
@@ -1308,6 +1309,64 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Response:    &dto.Response[dto.MessageData]{},
 		},
 
+		{
+			Method:      http.MethodGet,
+			Path:        "/marketplace/settings",
+			Group:       g,
+			Middlewares: admin,
+			Handler:     r.h.adminMarketplace.GetSettings,
+			Summary:     "Marketplace source, sync status and whether the URL can be changed",
+			Response:    &dto.Response[handlers.MarketplaceSettings]{},
+		},
+		{
+			Method:      http.MethodPut,
+			Path:        "/marketplace/settings",
+			Group:       g,
+			Middlewares: sensitive,
+			Handler:     okapi.H(r.h.adminMarketplace.UpdateSettings),
+			Summary:     "Change the marketplace URL (a custom marketplace needs the private_registry entitlement)",
+			Request:     &handlers.UpdateMarketplaceSettingsRequest{},
+			Response:    &dto.Response[handlers.MarketplaceSettings]{},
+		},
+		{
+			Method:      http.MethodPost,
+			Path:        "/marketplace/sync",
+			Group:       g,
+			Middlewares: admin,
+			Handler:     r.h.adminMarketplace.Sync,
+			Summary:     "Sync the marketplace catalog now",
+			Response:    &dto.Response[handlers.MarketplaceSettings]{},
+		},
+		{
+			Method:      http.MethodGet,
+			Path:        "/marketplace/insights",
+			Group:       g,
+			Middlewares: admin,
+			Handler:     okapi.H(r.h.adminMarketplace.Insights),
+			Summary:     "Template usage on this platform: active, orphaned, outdated, installs, uninstalls, upgrades, failures",
+			Request:     &handlers.MarketplaceInsightsRequest{},
+			Response:    &dto.Response[marketplace.Insights]{},
+		},
+		{
+			Method:      http.MethodGet,
+			Path:        "/marketplace/insights/{name}",
+			Group:       g,
+			Middlewares: admin,
+			Handler:     okapi.H(r.h.adminMarketplace.TemplateInsight),
+			Summary:     "One template's usage: version spread, daily activity and the installs that run it",
+			Request:     &handlers.MarketplaceTemplateInsightRequest{},
+			Response:    &dto.Response[marketplace.TemplateInsightDetail]{},
+		},
+		{
+			Method:      http.MethodGet,
+			Path:        "/marketplace/insights/{name}/events",
+			Group:       g,
+			Middlewares: admin,
+			Handler:     okapi.H(r.h.adminMarketplace.TemplateEvents),
+			Summary:     "One template's install history, newest first",
+			Request:     &handlers.MarketplaceTemplateEventsRequest{},
+			Response:    &dto.PageableResponse[models.TemplateInstallEvent]{},
+		},
 		// Platform announcements (Enterprise; gated announcements → 402 in CE).
 		{
 			Method:      http.MethodGet,

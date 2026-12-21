@@ -62,6 +62,7 @@ export const adminNavSections: NavSection[] = [
       { key: 'adminNav.platform.platformSettings', name: 'Platform Settings', path: '/admin/settings', icon: 'mdi-cog-outline' },
       { key: 'adminNav.platform.branding', name: 'Branding', path: '/admin/branding', icon: 'mdi-palette-outline' },
       { key: 'adminNav.platform.deploymentConfig', name: 'Deployment Config', path: '/admin/deployment-config', icon: 'mdi-package-variant-closed' },
+      { key: 'adminNav.platform.marketplace', name: 'Marketplace', path: '/admin/marketplace', icon: 'mdi-storefront-outline' },
       { key: 'adminNav.platform.maintenance', name: 'Maintenance', path: '/admin/maintenance', icon: 'mdi-wrench-clock' },
       { key: 'adminNav.platform.platformBackup', name: 'Platform Backup', path: '/admin/platform-backup', icon: 'mdi-cloud-upload-outline' },
       { key: 'adminNav.platform.migration', name: 'Migration', path: '/admin/migration', icon: 'mdi-transfer' },

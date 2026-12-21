@@ -154,6 +154,7 @@
     "platform": {
       "branding": "Branding",
       "deploymentConfig": "Deployment-Konfiguration",
+      "marketplace": "Marketplace",
       "platformBackup": "Plattform-Backup",
       "platformSettings": "Plattformeinstellungen",
       "title": "Plattform",
@@ -2956,7 +2957,11 @@
       "changed": "geändert"
     },
     "upgrading": "Upgrade läuft…",
-    "upgradeToVersion": "Upgrade auf v{version}"
+    "upgradeToVersion": "Upgrade auf v{version}",
+    "verified": "Verifiziert",
+    "verifiedHint": "Vom Upstream-Projekt veröffentlicht",
+    "installCount": "{count} Installationen",
+    "installsTitle": "{installs} Installationen · {active} aktiv"
   },
   "metadata": {
     "builtInPlatformManagedRead": "Integriert – von der Plattform verwaltet (schreibgeschützt)",

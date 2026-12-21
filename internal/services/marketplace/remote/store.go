@@ -52,15 +52,37 @@ type Store struct {
 	denied    bool
 	etag      string
 	syncedAt  time.Time // last successful live sync, 304 included; zero before one
-	generated string    // the bundle's generatedAt
+	lastErr   string
+	generated string // the bundle's generatedAt
 	templates []DecodedTemplate
 	index     map[string]*DecodedTemplate // name -> template
+	manifests map[string]string           // digest -> raw manifest, so a catalog sync fetches only new versions
 }
 
 func New(baseURL string, cache Cache) *Store {
 	s := &Store{configured: baseURL, cache: cache, ttl: defaultTTL, index: map[string]*DecodedTemplate{}}
 	s.resolve()
 	return s
+}
+
+// SetConfigured switches the marketplace without a restart; an empty URL disables syncing.
+func (s *Store) SetConfigured(url string) {
+	s.mu.Lock()
+	s.configured = url
+	s.mu.Unlock()
+	s.resolve()
+}
+
+func (s *Store) Configured() string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.configured
+}
+
+func (s *Store) LastError() string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.lastErr
 }
 
 func (s *Store) SetEntitlements(ee entitlementChecker, officialURL string) {
@@ -122,6 +144,13 @@ func logCustomMarketplaceDenied(configured, fallback string) {
 }
 
 // Enabled reports whether a marketplace URL is configured (sync active).
+// SyncsOfficial reports whether the catalog comes from the official marketplace rather than a private one.
+func (s *Store) SyncsOfficial() bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.activeURL != "" && s.official != "" && sameMarketplace(s.activeURL, s.official)
+}
+
 func (s *Store) Enabled() bool {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -165,8 +194,11 @@ func (s *Store) Sync(ctx context.Context) error {
 		return nil
 	}
 
-	data, newETag, notModified, err := client.Fetch(ctx, etag)
+	data, newETag, notModified, err := client.Fetch(ctx, etag, s.knownManifest)
 	if err != nil {
+		s.mu.Lock()
+		s.lastErr = err.Error()
+		s.mu.Unlock()
 		return err
 	}
 	if notModified {
@@ -186,10 +218,27 @@ func (s *Store) Sync(ctx context.Context) error {
 	return nil
 }
 
+func (s *Store) knownManifest(digest string) (string, bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	raw, ok := s.manifests[digest]
+	return raw, ok
+}
+
 func (s *Store) set(data []byte, etag string) error {
 	tpls, err := decode(data)
 	if err != nil {
 		return err
+	}
+	var b Bundle
+	_ = json.Unmarshal(data, &b)
+	manifests := map[string]string{}
+	for _, t := range b.Templates {
+		for _, v := range t.Versions {
+			if v.Digest != "" && v.Manifest != "" && manifest.Digest([]byte(v.Manifest)) == v.Digest {
+				manifests[v.Digest] = v.Manifest
+			}
+		}
 	}
 	idx := make(map[string]*DecodedTemplate, len(tpls))
 	for i := range tpls {
@@ -200,14 +249,14 @@ func (s *Store) set(data []byte, etag string) error {
 	}
 	_ = json.Unmarshal(data, &meta)
 	s.mu.Lock()
-	s.templates, s.index, s.etag, s.generated = tpls, idx, etag, meta.GeneratedAt
+	s.templates, s.index, s.etag, s.generated, s.manifests = tpls, idx, etag, meta.GeneratedAt, manifests
 	s.mu.Unlock()
 	return nil
 }
 
 func (s *Store) markSynced() {
 	s.mu.Lock()
-	s.syncedAt = time.Now()
+	s.syncedAt, s.lastErr = time.Now(), ""
 	s.mu.Unlock()
 }
 

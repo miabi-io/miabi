@@ -1,5 +1,13 @@
 import { describe, it, expect } from 'vitest'
-import { fmtSize } from './format'
+import { fmtCount, fmtSize } from './format'
+
+describe('fmtCount', () => {
+  it('shortens large install counts', () => {
+    expect(fmtCount(880)).toBe('880')
+    expect(fmtCount(5310)).toBe('5.3K')
+    expect(fmtCount(1_200_000)).toBe('1.2M')
+  })
+})
 
 describe('fmtSize', () => {
   it('scales past KB instead of reporting everything in one unit', () => {

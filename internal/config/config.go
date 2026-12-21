@@ -130,8 +130,10 @@ type Config struct {
 	// DockerHost is informational; the SDK reads DOCKER_HOST from the environment.
 	DockerHost string
 
-	// MarketplaceURL ending in .json is fetched directly, else /v1/export is appended; empty disables syncing.
-	MarketplaceURL string
+	// MarketplaceURLEnv is MIABI_MARKETPLACE_URL as set, which pins the admin console's URL field; empty leaves it editable.
+	MarketplaceURLEnv string
+	// MarketplaceEnabled false turns the marketplace sync off in every edition.
+	MarketplaceEnabled bool
 
 	// GomaProviderDir is Goma's watched route directory; when unset an in-memory proxy is used (dev).
 	GomaProviderDir string
@@ -528,7 +530,8 @@ func New() *Config {
 		WorkerMaxRetries:           goutils.EnvInt("MIABI_WORKER_MAX_RETRIES", 5),
 		WorkerHealthEnabled:        goutils.EnvBool("MIABI_WORKER_HEALTH_ENABLED", true),
 		DockerHost:                 goutils.Env("DOCKER_HOST", "unix:///var/run/docker.sock"),
-		MarketplaceURL:             goutils.Env("MIABI_MARKETPLACE_URL", marketplaceURL),
+		MarketplaceURLEnv:          strings.TrimSpace(os.Getenv("MIABI_MARKETPLACE_URL")),
+		MarketplaceEnabled:         goutils.EnvBool("MIABI_MARKETPLACE_ENABLED", true) && !marketplaceURLBlank(),
 		GomaProviderDir:            goutils.Env("MIABI_GOMA_PROVIDER_DIR", "/etc/goma/providers"),
 		HostProcPath:               goutils.Env("MIABI_HOST_PROC", "/host/proc"),
 		NodeStatsAgent:             goutils.EnvBool("MIABI_NODE_STATS_AGENT", true),
@@ -1007,4 +1010,10 @@ func normalizeMaintenanceMode(v string) string {
 		return "read_only"
 	}
 	return v
+}
+
+// marketplaceURLBlank keeps MIABI_MARKETPLACE_URL set but empty working as the offline kill switch it always was.
+func marketplaceURLBlank() bool {
+	v, set := os.LookupEnv("MIABI_MARKETPLACE_URL")
+	return set && strings.TrimSpace(v) == ""
 }

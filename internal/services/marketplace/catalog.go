@@ -60,6 +60,10 @@ type CatalogEntry struct {
 	DeprecationNote    string   `json:"deprecation_note,omitempty"`
 	ReplacedBy         string   `json:"replaced_by,omitempty"`
 	DeprecatedVersions []string `json:"deprecated_versions,omitempty"`
+	// Verified means the upstream project publishes the template; Installs and Active count every reporting platform.
+	Verified bool  `json:"verified,omitempty"`
+	Installs int64 `json:"installs,omitempty"`
+	Active   int64 `json:"active,omitempty"`
 }
 
 type indexFile struct {

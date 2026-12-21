@@ -94,3 +94,33 @@ type TemplateInstall struct {
 	Inputs    map[string]string `json:"inputs,omitempty" gorm:"serializer:json"`
 	CreatedAt time.Time         `json:"created_at"`
 }
+
+type TemplateInstallAction string
+
+const (
+	TemplateInstalled     TemplateInstallAction = "installed"
+	TemplateUpgraded      TemplateInstallAction = "upgraded"
+	TemplateUninstalled   TemplateInstallAction = "uninstalled"
+	TemplateInstallFailed TemplateInstallAction = "install_failed"
+	TemplateUpgradeFailed TemplateInstallAction = "upgrade_failed"
+)
+
+const (
+	UninstallByUser          = "user"
+	UninstallWorkspaceDelete = "workspace_deleted"
+)
+
+// TemplateInstallEvent is append-only and has no foreign keys, so the history outlives the install and its workspace.
+type TemplateInstallEvent struct {
+	ID           uint                  `json:"id" gorm:"primaryKey"`
+	OccurredAt   time.Time             `json:"occurred_at" gorm:"index;not null"`
+	InstallID    uint                  `json:"install_id" gorm:"index"`
+	WorkspaceID  uint                  `json:"workspace_id" gorm:"index;not null"`
+	TemplateName string                `json:"template_name" gorm:"index;not null"`
+	Source       string                `json:"source"`
+	Version      string                `json:"version"`
+	FromVersion  string                `json:"from_version,omitempty"`
+	Action       TemplateInstallAction `json:"action" gorm:"index;not null"`
+	Reason       string                `json:"reason,omitempty"`
+	Error        string                `json:"error,omitempty" gorm:"type:text"`
+}

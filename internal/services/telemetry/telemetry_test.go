@@ -125,3 +125,43 @@ func TestPayloadDefaults(t *testing.T) {
 		t.Fatalf("unexpected defaults %+v", p)
 	}
 }
+
+func TestSendTemplatesPostsToTheMarketplace(t *testing.T) {
+	var path string
+	var got TemplatePayload
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path = r.URL.Path
+		_ = json.NewDecoder(r.Body).Decode(&got)
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer srv.Close()
+
+	s := New(Options{URL: "http://127.0.0.1:1/installations", TemplatesURL: srv.URL + "/v1/telemetry/templates", Version: "1.8.0", InstallID: "mbi_abc", Enabled: true})
+	s.SetTemplateCounts(func(context.Context) ([]TemplateCount, error) {
+		return []TemplateCount{{Name: "ghost", Active: 2, Installs: 5}}, nil
+	})
+	if err := s.SendTemplates(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if path != "/v1/telemetry/templates" {
+		t.Errorf("posted to %q", path)
+	}
+	if got.InstallationID != InstallationID("mbi_abc") || len(got.Templates) != 1 || got.Templates[0].Installs != 5 {
+		t.Errorf("unexpected payload %+v", got)
+	}
+}
+
+func TestTemplatesDefaultToTheOfficialMarketplace(t *testing.T) {
+	if s := New(Options{}); s.opts.TemplatesURL != TemplatesEndpoint {
+		t.Errorf("templates URL = %q", s.opts.TemplatesURL)
+	}
+}
+
+func TestSendTemplatesHonoursOptOut(t *testing.T) {
+	called := false
+	s := New(Options{URL: "http://127.0.0.1:1/installations", Version: "1.8.0", InstallID: "mbi_abc", Enabled: false})
+	s.SetTemplateCounts(func(context.Context) ([]TemplateCount, error) { called = true; return nil, nil })
+	if err := s.SendTemplates(context.Background()); err != nil || called {
+		t.Fatalf("disabled telemetry must not even count: err=%v called=%v", err, called)
+	}
+}

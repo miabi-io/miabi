@@ -154,6 +154,7 @@
     "platform": {
       "branding": "ブランディング",
       "deploymentConfig": "デプロイ設定",
+      "marketplace": "マーケットプレイス",
       "platformBackup": "プラットフォームのバックアップ",
       "platformSettings": "プラットフォームの設定",
       "title": "プラットフォーム",
@@ -2956,7 +2957,11 @@
       "changed": "変更"
     },
     "upgrading": "アップグレード中…",
-    "upgradeToVersion": "v{version} にアップグレード"
+    "upgradeToVersion": "v{version} にアップグレード",
+    "verified": "検証済み",
+    "verifiedHint": "アップストリームのプロジェクトが公開",
+    "installCount": "{count} 件のインストール",
+    "installsTitle": "インストール {installs} 件 · 稼働中 {active} 件"
   },
   "metadata": {
     "builtInPlatformManagedRead": "組み込み: プラットフォーム管理（読み取り専用）",
