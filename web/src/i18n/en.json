@@ -2202,7 +2202,7 @@
     "type": "Type",
     "value": "Value",
     "verifiedAt": "Verified at",
-    "wildcard": "Wildcard"
+    "wildcard": "Subdomains reserved"
   },
   "domains": {
     "addOne": "Add a domain",
@@ -2227,8 +2227,8 @@
       "defaultTls": "Default TLS",
       "name": "Domain name",
       "nameFixed": "The name is fixed once a domain is added. To change it, delete this domain and add the correct one.",
-      "nameHint": "The apex or a subdomain you control. A leading {star} is treated as wildcard.",
-      "wildcard": "Wildcard — also cover {host}"
+      "nameHint": "The apex or a subdomain you control. A leading {star} also reserves all subdomains.",
+      "wildcard": "Reserve all subdomains ({host})"
     },
     "grantedByAdmin": "Granted by a platform administrator, not proven by DNS",
     "keepRecord": "This is the record that proves ownership. Keep it in place — removing it un-verifies the domain and takes its routes offline.",
@@ -2261,7 +2261,7 @@
       "days": "checked {n}d ago"
     },
     "recordNotFoundYet": "DNS record not found yet — it can take a few minutes to propagate.",
-    "wildcardCell": "wildcard · *.{name}",
+    "wildcardCell": "subdomains reserved · *.{name}",
     "tlsBadge": {
       "automatic": "automatic",
       "custom": "custom"
@@ -2275,13 +2275,27 @@
     "recheck": "Re-check",
     "verify": "Verify",
     "verifyFailed": "Verification failed — check the TXT record and try again",
-    "alsoCovers": "also covers *.{name}",
-    "apexOnly": "apex / subdomain only",
+    "apexOnly": "subdomains not reserved",
     "bannedBanner": "Banned by a platform administrator. Its routes are forced offline and it cannot be verified.",
     "bannedBannerReason": "Banned by a platform administrator: {reason}. Its routes are forced offline and it cannot be verified.",
     "connectedMaintained": "Connected — Miabi maintains the records",
     "yes": "Yes",
-    "no": "No"
+    "no": "No",
+    "wildcardInfo": {
+      "title": "About reserving subdomains",
+      "does": {
+        "label": "What it does",
+        "description": "No other workspace can verify a subdomain of this domain, such as api.example.com."
+      },
+      "doesNot": {
+        "label": "What it doesn't do",
+        "description": "It does not issue a wildcard certificate. To get one, issue a certificate on the Certificates page with the *. option."
+      },
+      "off": {
+        "label": "When off",
+        "description": "Your routes still serve any subdomain. Another workspace may verify a subdomain you have not routed yet."
+      }
+    }
   },
   "envVar": {
     "generateLabel": "Generate a value for this variable",

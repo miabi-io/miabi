@@ -2202,7 +2202,7 @@
     "type": "类型",
     "value": "值",
     "verifiedAt": "验证时间",
-    "wildcard": "通配符"
+    "wildcard": "已保留子域名"
   },
   "domains": {
     "addOne": "添加域名",
@@ -2227,8 +2227,8 @@
       "defaultTls": "默认 TLS",
       "name": "域名",
       "nameFixed": "域名添加后名称即固定。如需更改，请删除此域名并添加正确的域名。",
-      "nameHint": "您控制的顶级域名或子域名。开头的 {star} 视为通配符。",
-      "wildcard": "通配符：同时覆盖 {host}"
+      "nameHint": "您控制的根域名或子域名。以 {star} 开头时也会保留所有子域名。",
+      "wildcard": "保留所有子域名（{host}）"
     },
     "grantedByAdmin": "由平台管理员授予，未经 DNS 证明",
     "keepRecord": "此记录用于证明所有权。请保留它：删除后域名将变为未验证，其路由也将下线。",
@@ -2261,7 +2261,7 @@
       "days": "{n} 天前检查"
     },
     "recordNotFoundYet": "尚未找到 DNS 记录，记录生效可能需要几分钟。",
-    "wildcardCell": "通配符 · *.{name}",
+    "wildcardCell": "已保留子域名 · *.{name}",
     "tlsBadge": {
       "automatic": "自动",
       "custom": "自定义"
@@ -2275,13 +2275,27 @@
     "recheck": "重新检查",
     "verify": "验证",
     "verifyFailed": "验证失败，请检查 TXT 记录后重试",
-    "alsoCovers": "同时覆盖 *.{name}",
-    "apexOnly": "仅限顶级域名 / 子域名",
+    "apexOnly": "未保留子域名",
     "bannedBanner": "已被平台管理员封禁。其路由已被强制下线，且无法进行验证。",
     "bannedBannerReason": "已被平台管理员封禁：{reason}。其路由已被强制下线，且无法进行验证。",
     "connectedMaintained": "已连接：Miabi 维护这些记录",
     "yes": "是",
-    "no": "否"
+    "no": "否",
+    "wildcardInfo": {
+      "title": "关于保留子域名",
+      "does": {
+        "label": "作用",
+        "description": "其他工作区无法验证此域名的任何子域名，例如 api.example.com。"
+      },
+      "doesNot": {
+        "label": "不会做什么",
+        "description": "它不会签发通配符证书。如需通配符证书，请在“证书”页面签发证书并勾选 *. 选项。"
+      },
+      "off": {
+        "label": "关闭时",
+        "description": "您的路由仍可服务任意子域名。其他工作区可能会验证您尚未配置路由的子域名。"
+      }
+    }
   },
   "envVar": {
     "generateLabel": "为此变量生成值",

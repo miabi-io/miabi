@@ -47,7 +47,7 @@ var (
 	ErrChallengeOnlyProvider = errors.New("this DNS provider only solves certificate challenges; it cannot manage a domain's records")
 	ErrDomainBanned          = errors.New("this domain has been banned by a platform administrator")
 	// ErrDomainClaimed: only one workspace may verify a domain platform-wide; registration stays open.
-	ErrDomainClaimed = errors.New("another workspace has already verified this domain or a wildcard that covers it. " +
+	ErrDomainClaimed = errors.New("another workspace has already verified this domain, a subdomain of it, or a domain reserving its subdomains. " +
 		"Ask your platform administrator if this workspace needs to serve it")
 )
 
@@ -161,7 +161,9 @@ type Input struct {
 
 func (in *Input) normalize() {
 	in.Name = strings.ToLower(strings.TrimSpace(in.Name))
-	in.Name = strings.TrimPrefix(in.Name, "*.")
+	if rest, ok := strings.CutPrefix(in.Name, "*."); ok {
+		in.Name, in.Wildcard = rest, true
+	}
 	in.Name = strings.TrimSuffix(in.Name, ".")
 	if in.TLSMode != models.DomainTLSCustom {
 		in.TLSMode = models.DomainTLSACME
@@ -252,8 +254,15 @@ func (s *Service) Update(workspaceID, id uint, in Input) (*models.Domain, error)
 	if in.Name != "" && in.Name != d.Name {
 		return nil, ErrNameImmutable
 	}
+	reserving := d.Verified && !d.Wildcard && in.Wildcard
 	d.TLSMode = in.TLSMode
 	d.Wildcard = in.Wildcard
+	// Verify checks claims only once, so turning the reservation on later must not overlap a subdomain verified elsewhere.
+	if reserving {
+		if err := s.ensureClaimable(d); err != nil {
+			return nil, err
+		}
+	}
 	if err := s.repo.Update(d); err != nil {
 		return nil, err
 	}

@@ -2202,7 +2202,7 @@
     "type": "Type",
     "value": "Valeur",
     "verifiedAt": "Vérifié le",
-    "wildcard": "Joker"
+    "wildcard": "Sous-domaines réservés"
   },
   "domains": {
     "addOne": "Ajouter un domaine",
@@ -2227,8 +2227,8 @@
       "defaultTls": "TLS par défaut",
       "name": "Nom de domaine",
       "nameFixed": "Le nom est figé une fois le domaine ajouté. Pour le changer, supprimez ce domaine et ajoutez le bon.",
-      "nameHint": "L’apex ou un sous-domaine que vous contrôlez. Un {star} en préfixe est traité comme un joker.",
-      "wildcard": "Joker — couvre aussi {host}"
+      "nameHint": "L’apex ou un sous-domaine que vous contrôlez. Un {star} en tête réserve aussi tous les sous-domaines.",
+      "wildcard": "Réserver tous les sous-domaines ({host})"
     },
     "grantedByAdmin": "Accordé par un administrateur de la plateforme, non prouvé par DNS",
     "keepRecord": "C’est l’enregistrement qui prouve la propriété. Laissez-le en place — le retirer annule la vérification du domaine et met ses routes hors ligne.",
@@ -2261,7 +2261,7 @@
       "days": "vérifié il y a {n} j"
     },
     "recordNotFoundYet": "Enregistrement DNS introuvable pour l’instant — la propagation peut prendre quelques minutes.",
-    "wildcardCell": "joker · *.{name}",
+    "wildcardCell": "sous-domaines réservés · *.{name}",
     "tlsBadge": {
       "automatic": "automatique",
       "custom": "personnalisé"
@@ -2275,13 +2275,27 @@
     "recheck": "Revérifier",
     "verify": "Vérifier",
     "verifyFailed": "Échec de la vérification — vérifiez l’enregistrement TXT et réessayez",
-    "alsoCovers": "couvre aussi *.{name}",
-    "apexOnly": "apex / sous-domaine uniquement",
+    "apexOnly": "sous-domaines non réservés",
     "bannedBanner": "Banni par un administrateur de la plateforme. Ses routes sont mises hors ligne de force et il ne peut pas être vérifié.",
     "bannedBannerReason": "Banni par un administrateur de la plateforme : {reason}. Ses routes sont mises hors ligne de force et il ne peut pas être vérifié.",
     "connectedMaintained": "Connecté — Miabi gère les enregistrements",
     "yes": "Oui",
-    "no": "Non"
+    "no": "Non",
+    "wildcardInfo": {
+      "title": "À propos de la réservation des sous-domaines",
+      "does": {
+        "label": "Ce que fait l’option",
+        "description": "Aucun autre espace de travail ne peut vérifier un sous-domaine de ce domaine, comme api.example.com."
+      },
+      "doesNot": {
+        "label": "Ce qu’elle ne fait pas",
+        "description": "Elle n’émet pas de certificat wildcard. Pour en obtenir un, émettez un certificat depuis la page Certificats avec l’option *."
+      },
+      "off": {
+        "label": "Désactivée",
+        "description": "Vos routes servent toujours n’importe quel sous-domaine. Un autre espace de travail peut vérifier un sous-domaine que vous n’avez pas encore routé."
+      }
+    }
   },
   "envVar": {
     "generateLabel": "Générer une valeur pour cette variable",

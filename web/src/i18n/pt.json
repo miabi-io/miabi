@@ -2202,7 +2202,7 @@
     "type": "Tipo",
     "value": "Valor",
     "verifiedAt": "Verificado em",
-    "wildcard": "Curinga"
+    "wildcard": "Subdomínios reservados"
   },
   "domains": {
     "addOne": "Adicionar um domínio",
@@ -2227,8 +2227,8 @@
       "defaultTls": "TLS padrão",
       "name": "Nome do domínio",
       "nameFixed": "O nome não pode ser alterado depois que o domínio é adicionado. Para mudá-lo, exclua este domínio e adicione o correto.",
-      "nameHint": "O domínio raiz ou um subdomínio que você controla. Um {star} inicial é tratado como curinga.",
-      "wildcard": "Curinga — cobrir também {host}"
+      "nameHint": "O domínio raiz ou um subdomínio que você controla. Um {star} no início também reserva todos os subdomínios.",
+      "wildcard": "Reservar todos os subdomínios ({host})"
     },
     "grantedByAdmin": "Concedido por um administrador da plataforma, não comprovado por DNS",
     "keepRecord": "Este é o registro que comprova a propriedade. Mantenha-o — removê-lo cancela a verificação do domínio e deixa as rotas dele offline.",
@@ -2261,7 +2261,7 @@
       "days": "verificado há {n} d"
     },
     "recordNotFoundYet": "Registro DNS ainda não encontrado — a propagação pode levar alguns minutos.",
-    "wildcardCell": "curinga · *.{name}",
+    "wildcardCell": "subdomínios reservados · *.{name}",
     "tlsBadge": {
       "automatic": "automático",
       "custom": "personalizado"
@@ -2275,13 +2275,27 @@
     "recheck": "Verificar novamente",
     "verify": "Verificar",
     "verifyFailed": "Falha na verificação — confira o registro TXT e tente novamente",
-    "alsoCovers": "também cobre *.{name}",
-    "apexOnly": "somente domínio raiz / subdomínio",
+    "apexOnly": "subdomínios não reservados",
     "bannedBanner": "Banido por um administrador da plataforma. As rotas dele são forçadas a ficar offline e ele não pode ser verificado.",
     "bannedBannerReason": "Banido por um administrador da plataforma: {reason}. As rotas dele são forçadas a ficar offline e ele não pode ser verificado.",
     "connectedMaintained": "Conectado — o Miabi mantém os registros",
     "yes": "Sim",
-    "no": "Não"
+    "no": "Não",
+    "wildcardInfo": {
+      "title": "Sobre reservar subdomínios",
+      "does": {
+        "label": "O que faz",
+        "description": "Nenhum outro workspace pode verificar um subdomínio deste domínio, como api.example.com."
+      },
+      "doesNot": {
+        "label": "O que não faz",
+        "description": "Não emite um certificado wildcard. Para obter um, emita um certificado na página Certificados com a opção *."
+      },
+      "off": {
+        "label": "Desativado",
+        "description": "Suas rotas continuam servindo qualquer subdomínio. Outro workspace pode verificar um subdomínio que você ainda não roteou."
+      }
+    }
   },
   "envVar": {
     "generateLabel": "Gerar um valor para esta variável",

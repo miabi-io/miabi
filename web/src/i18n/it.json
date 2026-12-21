@@ -2202,7 +2202,7 @@
     "type": "Tipo",
     "value": "Valore",
     "verifiedAt": "Verificato il",
-    "wildcard": "Wildcard"
+    "wildcard": "Sottodomini riservati"
   },
   "domains": {
     "addOne": "Aggiungi un dominio",
@@ -2227,8 +2227,8 @@
       "defaultTls": "TLS predefinito",
       "name": "Nome di dominio",
       "nameFixed": "Il nome non può essere modificato dopo l’aggiunta del dominio. Per cambiarlo, elimina questo dominio e aggiungi quello corretto.",
-      "nameHint": "Il dominio principale o un sottodominio che controlli. Un {star} iniziale viene trattato come wildcard.",
-      "wildcard": "Wildcard: copre anche {host}"
+      "nameHint": "Il dominio principale o un sottodominio che controlli. Un {star} iniziale riserva anche tutti i sottodomini.",
+      "wildcard": "Riserva tutti i sottodomini ({host})"
     },
     "grantedByAdmin": "Concesso da un amministratore della piattaforma, non dimostrato tramite DNS",
     "keepRecord": "Questo è il record che dimostra la proprietà. Lascialo dov’è: rimuoverlo annulla la verifica del dominio e porta offline le sue route.",
@@ -2261,7 +2261,7 @@
       "days": "controllato {n} g fa"
     },
     "recordNotFoundYet": "Record DNS non ancora trovato: la propagazione può richiedere qualche minuto.",
-    "wildcardCell": "wildcard · *.{name}",
+    "wildcardCell": "sottodomini riservati · *.{name}",
     "tlsBadge": {
       "automatic": "automatico",
       "custom": "personalizzato"
@@ -2275,13 +2275,27 @@
     "recheck": "Ricontrolla",
     "verify": "Verifica",
     "verifyFailed": "Verifica non riuscita: controlla il record TXT e riprova",
-    "alsoCovers": "copre anche *.{name}",
-    "apexOnly": "solo dominio principale / sottodominio",
+    "apexOnly": "sottodomini non riservati",
     "bannedBanner": "Bandito da un amministratore della piattaforma. Le sue route sono forzate offline e non può essere verificato.",
     "bannedBannerReason": "Bandito da un amministratore della piattaforma: {reason}. Le sue route sono forzate offline e non può essere verificato.",
     "connectedMaintained": "Collegato: Miabi mantiene i record",
     "yes": "Sì",
-    "no": "No"
+    "no": "No",
+    "wildcardInfo": {
+      "title": "Informazioni sulla riserva dei sottodomini",
+      "does": {
+        "label": "Cosa fa",
+        "description": "Nessun altro workspace può verificare un sottodominio di questo dominio, come api.example.com."
+      },
+      "doesNot": {
+        "label": "Cosa non fa",
+        "description": "Non emette un certificato wildcard. Per ottenerne uno, emetti un certificato dalla pagina Certificati con l’opzione *."
+      },
+      "off": {
+        "label": "Se disattivato",
+        "description": "Le tue route servono comunque qualsiasi sottodominio. Un altro workspace può verificare un sottodominio che non hai ancora instradato."
+      }
+    }
   },
   "envVar": {
     "generateLabel": "Genera un valore per questa variabile",

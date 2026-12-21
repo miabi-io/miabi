@@ -569,7 +569,7 @@
     },
     "DomainSpec": {
       "additionalProperties": false,
-      "description": "DomainSpec wildcard also covers *.name; ownership verification is a runtime action.",
+      "description": "DomainSpec ownership verification is a runtime action, never declared.",
       "properties": {
         "tls": {
           "description": "TLS omitted means acme.",
@@ -588,7 +588,7 @@
           ]
         },
         "wildcard": {
-          "description": "Wildcard also claims every subdomain against other workspaces; it does not issue a wildcard certificate.",
+          "description": "Wildcard reserves every subdomain so no other workspace can verify one; routing and certificates ignore it.",
           "type": "boolean"
         }
       },

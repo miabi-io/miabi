@@ -53,6 +53,19 @@ func TestNormalizeAndValidate(t *testing.T) {
 	}
 }
 
+func TestNormalizeStarReservesSubdomains(t *testing.T) {
+	in := Input{Name: "*.Example.com"}
+	in.normalize()
+	if in.Name != "example.com" || !in.Wildcard {
+		t.Errorf("normalize(*.Example.com) = %q wildcard=%v, want example.com wildcard=true", in.Name, in.Wildcard)
+	}
+	in = Input{Name: "example.com"}
+	in.normalize()
+	if in.Wildcard {
+		t.Error("a plain name must not reserve subdomains")
+	}
+}
+
 func TestNormalizeDefaultsTLS(t *testing.T) {
 	in := Input{Name: "example.com"}
 	in.normalize()

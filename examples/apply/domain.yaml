@@ -6,7 +6,7 @@ metadata: { name: shop.example.com }
 spec:
   tls:
     mode: acme            # acme (Let's Encrypt, default) | custom (cert uploaded out-of-band)
-  wildcard: true          # also claims *.shop.example.com for this workspace
+  wildcard: true          # reserves *.shop.example.com: no other workspace can verify a subdomain
 ---
 # A second owned hostname served with a custom certificate.
 apiVersion: miabi.io/v1

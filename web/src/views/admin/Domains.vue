@@ -125,7 +125,7 @@ onBeforeUnmount(() => {
               <td>
                 <span class="cell-text">
                   <span class="cell-title">{{ d.name }}</span>
-                  <span v-if="d.wildcard" class="cell-sub">wildcard (*.{{ d.name }})</span>
+                  <span v-if="d.wildcard" class="cell-sub" title="No other workspace can verify a subdomain; this is not a wildcard certificate">subdomains reserved (*.{{ d.name }})</span>
                 </span>
               </td>
               <td class="cell-sub">{{ d.workspace_name || ('#' + d.workspace_id) }}</td>
