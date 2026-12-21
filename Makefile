@@ -17,7 +17,16 @@ SCHEMA_FILE ?= miabi.io-v1.schema.json
 INSTALL_SCHEMA_FILE ?= install.miabi.io-v1.schema.json
 PIPELINE_SCHEMA_FILE ?= pipeline.miabi.io-v1.schema.json
 
-.PHONY: run worker build build-probe build-ui build-all dev-ui test lint tidy migrate schema docker docker-rootless compose-up compose-down mwdocs
+# Namespace and principal must match what get-miabi verifies against.
+SIGN_KEY        ?= $(HOME)/.ssh/miabi-installer
+SIGN_NAMESPACE  ?= get.miabi.io
+SIGN_PRINCIPAL  ?= releases@miabi.io
+ALLOWED_SIGNERS ?= deploy/allowed_signers
+INSTALL_SCRIPTS := deploy/install.sh deploy/install-agent.sh deploy/install-runner.sh
+# Apple's ssh-keygen has no FIDO support, so a security-key signature needs Homebrew's.
+SSH_KEYGEN      ?= $(firstword $(wildcard /opt/homebrew/bin/ssh-keygen /usr/local/bin/ssh-keygen) ssh-keygen)
+
+.PHONY: run worker build build-probe build-ui build-all dev-ui test lint tidy migrate schema docker docker-rootless compose-up compose-down mwdocs sign-scripts verify-scripts allowed-signers
 
 run: ## Run the API server
 	go run -tags enterprise -ldflags "$(MIABI_LDFLAGS)" ./cmd/miabi server
@@ -89,3 +98,28 @@ compose-up: ## Start local dev stack (builds app + Postgres + Redis)
 
 compose-down: ## Stop local dev stack
 	docker compose -f compose.dev.yaml down
+
+# Signing stdin into a temp file and moving it avoids ssh-keygen's interactive overwrite prompt.
+sign-scripts: ## Sign the install scripts get.miabi.io serves (needs the release key; touch it for each script)
+	@test -f "$(SIGN_KEY)" || { echo "signing key $(SIGN_KEY) not found; set SIGN_KEY=..." >&2; exit 1; }
+	@for f in $(INSTALL_SCRIPTS); do \
+		echo "signing $$f"; \
+		$(SSH_KEYGEN) -Y sign -n $(SIGN_NAMESPACE) -f "$(SIGN_KEY)" < "$$f" > "$$f.sig.new" || exit 1; \
+		mv "$$f.sig.new" "$$f.sig"; \
+	done
+	@$(MAKE) --no-print-directory verify-scripts
+
+verify-scripts: ## Check each install script against its .sig and deploy/allowed_signers
+	@test -f "$(ALLOWED_SIGNERS)" || { echo "$(ALLOWED_SIGNERS) not found; run make allowed-signers" >&2; exit 1; }
+	@for f in $(INSTALL_SCRIPTS); do \
+		test -f "$$f.sig" || { echo "$$f.sig not found; run make sign-scripts" >&2; exit 1; }; \
+		$(SSH_KEYGEN) -Y verify -f "$(ALLOWED_SIGNERS)" -I $(SIGN_PRINCIPAL) -n $(SIGN_NAMESPACE) \
+			-s "$$f.sig" < "$$f" >/dev/null \
+			|| { echo "$$f does not match $$f.sig; get.miabi.io keeps serving the previous version until it is re-signed (make sign-scripts)" >&2; exit 1; }; \
+		echo "verified $$f"; \
+	done
+
+allowed-signers: ## Write deploy/allowed_signers from $(SIGN_KEY).pub
+	@test -f "$(SIGN_KEY).pub" || { echo "$(SIGN_KEY).pub not found; set SIGN_KEY=..." >&2; exit 1; }
+	@echo "$(SIGN_PRINCIPAL) $$(cut -d' ' -f1,2 "$(SIGN_KEY).pub")" > "$(ALLOWED_SIGNERS)"
+	@echo "wrote $(ALLOWED_SIGNERS):"; cat "$(ALLOWED_SIGNERS)"

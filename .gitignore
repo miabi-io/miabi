@@ -23,3 +23,5 @@ coverage.txt
 
 # GoReleaser output
 /dist/
+# Left behind by an interrupted make sign-scripts.
+deploy/*.sig.new
