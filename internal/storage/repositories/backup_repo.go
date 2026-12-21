@@ -96,7 +96,7 @@ func (r *BackupRepository) ListByDatabase(databaseID uint) ([]models.Backup, err
 }
 
 func (r *BackupRepository) CreateSchedule(s *models.BackupSchedule) error {
-	return r.db.Create(s).Error
+	return CreateKeepingFalse(r.db, s, Flag("enabled", &s.Enabled))
 }
 func (r *BackupRepository) UpdateSchedule(s *models.BackupSchedule) error { return r.db.Save(s).Error }
 func (r *BackupRepository) DeleteSchedule(id uint) error {

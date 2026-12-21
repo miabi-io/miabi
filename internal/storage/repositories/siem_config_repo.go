@@ -32,8 +32,10 @@ func NewSIEMConfigRepository(db *gorm.DB) *SIEMConfigRepository {
 	return &SIEMConfigRepository{db: db}
 }
 
-func (r *SIEMConfigRepository) Create(c *models.SIEMConfig) error { return r.db.Create(c).Error }
-func (r *SIEMConfigRepository) Save(c *models.SIEMConfig) error   { return r.db.Save(c).Error }
+func (r *SIEMConfigRepository) Create(c *models.SIEMConfig) error {
+	return CreateKeepingFalse(r.db, c, Flag("enabled", &c.Enabled))
+}
+func (r *SIEMConfigRepository) Save(c *models.SIEMConfig) error { return r.db.Save(c).Error }
 func (r *SIEMConfigRepository) Delete(id uint) error {
 	return r.db.Delete(&models.SIEMConfig{}, id).Error
 }

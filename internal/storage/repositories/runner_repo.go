@@ -33,7 +33,9 @@ type RunnerRepository struct {
 
 func NewRunnerRepository(db *gorm.DB) *RunnerRepository { return &RunnerRepository{db: db} }
 
-func (r *RunnerRepository) Create(m *models.Runner) error { return r.db.Create(m).Error }
+func (r *RunnerRepository) Create(m *models.Runner) error {
+	return CreateKeepingFalse(r.db, m, Flag("enabled", &m.Enabled))
+}
 func (r *RunnerRepository) Update(m *models.Runner) error { return r.db.Save(m).Error }
 
 func (r *RunnerRepository) Delete(id uint) error {

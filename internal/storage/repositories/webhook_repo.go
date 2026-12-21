@@ -30,7 +30,9 @@ type WebhookRepository struct {
 
 func NewWebhookRepository(db *gorm.DB) *WebhookRepository { return &WebhookRepository{db: db} }
 
-func (r *WebhookRepository) Create(w *models.Webhook) error { return r.db.Create(w).Error }
+func (r *WebhookRepository) Create(w *models.Webhook) error {
+	return CreateKeepingFalse(r.db, w, Flag("enabled", &w.Enabled))
+}
 func (r *WebhookRepository) Update(w *models.Webhook) error { return r.db.Save(w).Error }
 
 // Delete removes a webhook and its delivery history in a single transaction.

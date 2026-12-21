@@ -144,7 +144,7 @@ func (r *JobRepository) PruneCronJobHistory(cronJobID uint, keep int) error {
 }
 
 func (r *JobRepository) CreateCronJob(c *models.CronJob) error {
-	return createKeepingFalse(r.db, c, "enabled", &c.Enabled)
+	return CreateKeepingFalse(r.db, c, Flag("enabled", &c.Enabled))
 }
 func (r *JobRepository) UpdateCronJob(c *models.CronJob) error { return r.db.Save(c).Error }
 
@@ -205,22 +205,7 @@ func (r *JobRepository) DeleteCronJob(id uint) error {
 }
 
 func (r *JobRepository) CreateJobDefinition(d *models.JobDefinition) error {
-	return createKeepingFalse(r.db, d, "wait_for_deploy", &d.WaitForDeploy)
-}
-
-// createKeepingFalse inserts row and then writes a false flag, which GORM leaves out of the insert so the column's default true wins.
-func createKeepingFalse(db *gorm.DB, row any, column string, flag *bool) error {
-	want := *flag
-	return db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Create(row).Error; err != nil {
-			return err
-		}
-		*flag = want
-		if want {
-			return nil
-		}
-		return tx.Model(row).UpdateColumn(column, false).Error
-	})
+	return CreateKeepingFalse(r.db, d, Flag("wait_for_deploy", &d.WaitForDeploy))
 }
 func (r *JobRepository) UpdateJobDefinition(d *models.JobDefinition) error { return r.db.Save(d).Error }
 

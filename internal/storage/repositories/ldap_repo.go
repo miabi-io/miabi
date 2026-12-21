@@ -28,7 +28,9 @@ type LDAPRepository struct{ db *gorm.DB }
 
 func NewLDAPRepository(db *gorm.DB) *LDAPRepository { return &LDAPRepository{db: db} }
 
-func (r *LDAPRepository) Create(c *models.LDAPConfig) error { return r.db.Create(c).Error }
+func (r *LDAPRepository) Create(c *models.LDAPConfig) error {
+	return CreateKeepingFalse(r.db, c, Flag("enabled", &c.Enabled))
+}
 func (r *LDAPRepository) Update(c *models.LDAPConfig) error { return r.db.Save(c).Error }
 func (r *LDAPRepository) Delete(id uint) error {
 	return r.db.Transaction(func(tx *gorm.DB) error {

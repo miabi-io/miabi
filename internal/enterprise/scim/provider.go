@@ -189,7 +189,8 @@ func (p *Provider) getUser(c *okapi.Context, id string) error {
 }
 
 func (p *Provider) createUser(c *okapi.Context) error {
-	var in scimUser
+	// IdPs that omit active on create expect an active user.
+	in := scimUser{Active: true}
 	if err := json.NewDecoder(c.Request().Body).Decode(&in); err != nil {
 		return scimError(c, http.StatusBadRequest, "invalid SCIM payload")
 	}
@@ -208,7 +209,7 @@ func (p *Provider) createUser(c *okapi.Context) error {
 		Role: models.SystemRoleUser, Active: in.Active, EmailVerifiedAt: &now,
 		AuthSource: models.AuthSourceSCIM,
 	}
-	if err := p.db.Create(&u).Error; err != nil {
+	if err := repositories.CreateKeepingFalse(p.db, &u, repositories.Flag("active", &u.Active)); err != nil {
 		return scimError(c, http.StatusConflict, "could not create user")
 	}
 	return c.JSON(http.StatusCreated, toSCIM(&u))
