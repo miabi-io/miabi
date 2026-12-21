@@ -44,7 +44,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: Syntax and shared Docker block
         run: scripts/installers/check-installers.sh
-      # get.miabi.io serves only signed scripts, so a change merged without a fresh signature would never reach users.
+      # get.miabi.io serves only signed scripts
       - name: Signatures match deploy/allowed_signers
         run: make verify-scripts
 
