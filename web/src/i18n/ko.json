@@ -154,6 +154,7 @@
     "platform": {
       "branding": "브랜딩",
       "deploymentConfig": "배포 구성",
+      "marketplace": "마켓플레이스",
       "platformBackup": "플랫폼 백업",
       "platformSettings": "플랫폼 설정",
       "title": "플랫폼",
@@ -2985,6 +2986,10 @@
     },
     "upgrading": "업그레이드하는 중…",
     "upgradeToVersion": "v{version}(으)로 업그레이드",
+    "verified": "인증됨",
+    "verifiedHint": "업스트림 프로젝트가 게시함",
+    "installCount": "설치 {count}회",
+    "installsTitle": "설치 {installs}회 · 활성 {active}개",
     "notInstalled": "이 설정으로는 설치되지 않음"
   },
   "metadata": {

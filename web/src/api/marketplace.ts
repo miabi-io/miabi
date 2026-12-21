@@ -45,6 +45,9 @@ export interface CatalogEntry {
   updated?: string
   deprecated?: boolean
   deprecation_note?: string
+  verified?: boolean
+  installs?: number
+  active?: number
   replaced_by?: string
   deprecated_versions?: string[]
 }

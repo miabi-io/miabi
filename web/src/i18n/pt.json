@@ -154,6 +154,7 @@
     "platform": {
       "branding": "Identidade visual",
       "deploymentConfig": "Configuração de implantação",
+      "marketplace": "Marketplace",
       "platformBackup": "Backup da plataforma",
       "platformSettings": "Configurações da plataforma",
       "title": "Plataforma",
@@ -2985,6 +2986,10 @@
     },
     "upgrading": "Atualizando…",
     "upgradeToVersion": "Atualizar para a v{version}",
+    "verified": "Verificado",
+    "verifiedHint": "Publicado pelo projeto original",
+    "installCount": "{count} instalações",
+    "installsTitle": "{installs} instalações · {active} ativas",
     "notInstalled": "não instalado com estas configurações"
   },
   "metadata": {

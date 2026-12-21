@@ -154,6 +154,7 @@
     "platform": {
       "branding": "ブランディング",
       "deploymentConfig": "デプロイ設定",
+      "marketplace": "マーケットプレイス",
       "platformBackup": "プラットフォームのバックアップ",
       "platformSettings": "プラットフォームの設定",
       "title": "プラットフォーム",
@@ -2985,6 +2986,10 @@
     },
     "upgrading": "アップグレード中…",
     "upgradeToVersion": "v{version} にアップグレード",
+    "verified": "検証済み",
+    "verifiedHint": "アップストリームのプロジェクトが公開",
+    "installCount": "{count} 件のインストール",
+    "installsTitle": "インストール {installs} 件 · 稼働中 {active} 件",
     "notInstalled": "この設定ではインストールされません"
   },
   "metadata": {

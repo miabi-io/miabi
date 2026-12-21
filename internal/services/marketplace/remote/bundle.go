@@ -46,6 +46,14 @@ type BundleTemplate struct {
 	Source   string          `json:"source"` // official | community
 	Versions []BundleVersion `json:"versions"`
 	Deprecation
+	Popularity
+}
+
+// Popularity comes only from /v1/catalog; a static export.json leaves it zero.
+type Popularity struct {
+	Verified bool  `json:"verified,omitempty"`
+	Installs int64 `json:"installs,omitempty"`
+	Active   int64 `json:"active,omitempty"`
 }
 
 // Deprecation retires a template: hidden from browsing and new installs, existing installs keep working.
@@ -80,6 +88,7 @@ type DecodedTemplate struct {
 	Source   string
 	Versions []DecodedVersion
 	Deprecation
+	Popularity
 }
 
 type DecodedVersion struct {
@@ -100,7 +109,7 @@ func decode(data []byte) ([]DecodedTemplate, error) {
 		if t.Source == SourceCommunity {
 			source = SourceCommunity
 		}
-		dt := DecodedTemplate{Name: t.Name, Source: source, Deprecation: t.Deprecation}
+		dt := DecodedTemplate{Name: t.Name, Source: source, Deprecation: t.Deprecation, Popularity: t.Popularity}
 		for _, v := range t.Versions {
 			raw := []byte(v.Manifest)
 			if v.Digest != "" && manifest.Digest(raw) != v.Digest {

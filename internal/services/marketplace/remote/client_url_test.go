@@ -57,7 +57,7 @@ func TestFetchStaticJSON(t *testing.T) {
 	defer srv.Close()
 
 	c := NewClient(srv.URL + "/export.json")
-	_, got, notModified, err := c.Fetch(context.Background(), "")
+	_, got, notModified, err := c.Fetch(context.Background(), "", nil)
 	if err != nil || notModified {
 		t.Fatalf("first fetch: notModified=%v err=%v", notModified, err)
 	}
@@ -67,7 +67,7 @@ func TestFetchStaticJSON(t *testing.T) {
 	if got != etag {
 		t.Fatalf("etag = %q, want %q", got, etag)
 	}
-	if _, _, nm, err := c.Fetch(context.Background(), etag); err != nil || !nm {
+	if _, _, nm, err := c.Fetch(context.Background(), etag, nil); err != nil || !nm {
 		t.Fatalf("conditional fetch should be 304: notModified=%v err=%v", nm, err)
 	}
 }

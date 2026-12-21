@@ -273,6 +273,7 @@ type routerHandlers struct {
 	resourcePolicy      *handlers.ResourcePolicyHandler
 	siemAdmin           *handlers.SIEMAdminHandler
 	adminAnnouncement   *handlers.AdminAnnouncementHandler
+	adminMarketplace    *handlers.AdminMarketplaceHandler
 	adminMaintenance    *handlers.AdminMaintenanceHandler
 	adminDatabaseSize   *handlers.AdminDatabaseSizeHandler
 	adminStorageClass   *handlers.AdminStorageClassHandler
@@ -315,6 +316,7 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 		settings.KeyWorkspaceCreation:        cfg.WorkspaceCreation,
 		settings.KeyInvitationSignupEnabled:  cfg.InvitationSignupEnabled,
 		settings.KeyControlManagerMode:       cfg.ControlManagerMode,
+		settings.KeyMarketplaceURL:           cfg.MarketplaceURLEnv,
 	})
 	// Pinned values are written back, so a console mode the env no longer sets would otherwise outlive it uncleared.
 	if cfg.WorkspaceCreation != models.WorkspaceCreationConsole {
@@ -1003,16 +1005,39 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 
 	placementService.SetOrgs(organizationService)
 	placer := handlers.NewPlacer(placementService, userRepo)
-	marketplaceService := marketplace.NewService(appService, databaseService, storageService, stackService, repositories.NewTemplateInstallRepository(db), repositories.NewTemplateRepository(db))
+	templateInstallRepo := repositories.NewTemplateInstallRepository(db)
+	marketplaceService := marketplace.NewService(appService, databaseService, storageService, stackService, templateInstallRepo, repositories.NewTemplateRepository(db))
+	if cronManager != nil {
+		if err := cronManager.RegisterTask("template_install_events_prune", 1, "Template install history retention prune", "30 3 * * *", func() error {
+			n, err := templateInstallRepo.PruneEvents(time.Now().AddDate(0, -13, 0))
+			if err == nil && n > 0 {
+				logger.Info("pruned template install events", "count", n)
+			}
+			return err
+		}); err != nil {
+			logger.Warn("failed to schedule template install history prune", "error", err)
+		}
+	}
 	marketplaceService.SetRoutes(routeService)
 	marketplaceService.SetPlacer(placementService)
 	dockerImportService.SetPlacer(placementService)
 	marketplaceService.SetConfigs(configService)
 	marketplaceService.SetSecrets(secretService)
 	marketplaceService.SetEventBus(bus) // live install-progress SSE
-	marketplaceRemote := marketremote.New(cfg.MarketplaceURL, marketremote.NewRedisCache(redisClient))
+	marketplaceRemote := marketremote.New(marketplaceSourceURL(cfg, settingsProvider), marketremote.NewRedisCache(redisClient))
 	marketplaceRemote.SetEntitlements(ee, config.OfficialMarketplaceURL)
 	marketplaceService.SetRemote(marketplaceRemote)
+	telemetryService.SetTemplateCounts(func(context.Context) ([]telemetry.TemplateCount, error) {
+		usage, err := marketplaceService.PublicUsage()
+		if err != nil {
+			return nil, err
+		}
+		out := make([]telemetry.TemplateCount, 0, len(usage))
+		for _, u := range usage {
+			out = append(out, telemetry.TemplateCount{Name: u.Name, Active: u.Active, Installs: u.Installs})
+		}
+		return out, nil
+	})
 	if marketplaceRemote.Enabled() {
 		// Serve the cached bundle first so startup never blocks on the network.
 		if err := marketplaceRemote.LoadCache(context.Background()); err != nil {
@@ -1653,6 +1678,7 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 			resourcePolicy:    handlers.NewResourcePolicyHandler(resourcePolicyRepo, workspaceRepo, ee, auditLogger),
 			siemAdmin:         handlers.NewSIEMAdminHandler(siemConfigRepo, siemStreamer, ee, auditLogger),
 			adminAnnouncement: handlers.NewAdminAnnouncementHandler(announcementService, announcementRepo, userRepo, ee, auditLogger),
+			adminMarketplace:  handlers.NewAdminMarketplaceHandler(marketplaceService, marketplaceRemote, settingRepo, settingsProvider, ee, auditLogger, cfg.MarketplaceEnabled),
 			adminMaintenance:  handlers.NewAdminMaintenanceHandler(maintenanceService, db, maintenanceInspector, userRepo),
 			adminDatabaseSize: handlers.NewAdminDatabaseSizeHandler(databaseSizeRepo, ee, auditLogger),
 			adminStorageClass: handlers.NewAdminStorageClassHandler(storageClassService, auditLogger),
@@ -2155,6 +2181,16 @@ func engineSupportsAutoIPv6(version string) bool {
 	return err == nil && n >= 26
 }
 
+func marketplaceSourceURL(cfg *config.Config, sp *settings.Provider) string {
+	if !cfg.MarketplaceEnabled {
+		return ""
+	}
+	if u := strings.TrimSpace(sp.String(settings.KeyMarketplaceURL, "")); u != "" {
+		return u
+	}
+	return config.OfficialMarketplaceURL
+}
+
 func registerTelemetry(cronManager *cronpkg.Manager, svc *telemetry.Service) {
 	if !svc.Enabled() {
 		logger.Debug("anonymous telemetry is disabled")
@@ -2168,6 +2204,9 @@ func registerTelemetry(cronManager *cronpkg.Manager, svc *telemetry.Service) {
 			defer cancel()
 			if err := svc.Send(ctx, telemetry.EventDaily); err != nil {
 				logger.Debug("telemetry daily event not sent", "error", err)
+			}
+			if err := svc.SendTemplates(ctx); err != nil {
+				logger.Debug("telemetry template report not sent", "error", err)
 			}
 			return nil
 		}); err != nil {

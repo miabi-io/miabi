@@ -38,6 +38,12 @@ import (
 
 const Endpoint = "https://miabi.io/api/v1/telemetry/installations"
 
+// TemplatesEndpoint is the official marketplace, which publishes the counts; never an admin's own catalog.
+const TemplatesEndpoint = "https://marketplace.miabi.io/v1/telemetry/templates"
+
+// maxTemplates mirrors the receiver's cap, so a large catalog never gets the whole report rejected.
+const maxTemplates = 500
+
 // SchemaVersion is the payload format the receiver validates against.
 const SchemaVersion = 1
 
@@ -72,21 +78,38 @@ type Payload struct {
 	Arch           string `json:"arch"`
 }
 
+// TemplateCount is one template's usage on this platform; Installs is cumulative so a lost or repeated report changes nothing.
+type TemplateCount struct {
+	Name     string `json:"name"`
+	Active   int64  `json:"active"`
+	Installs int64  `json:"installs"`
+}
+
+// TemplatePayload is the daily template report, sent beside the daily event under the same opt-out.
+type TemplatePayload struct {
+	Schema         int             `json:"schema"`
+	InstallationID string          `json:"installation_id"`
+	Templates      []TemplateCount `json:"templates"`
+}
+
 // The funcs are read at send time so a licence install or swarm change applies without a restart.
 type Options struct {
-	URL       string
-	Version   string
-	InstallID string
-	Enabled   bool
-	Edition   func() string
-	Platform  func() string
-	Redis     redis.Cmdable
+	URL          string
+	TemplatesURL string
+	Version      string
+	InstallID    string
+	Enabled      bool
+	Edition      func() string
+	Platform     func() string
+	Redis        redis.Cmdable
 }
 
 // Service builds and sends telemetry events.
 type Service struct {
-	opts   Options
-	client *client.Client
+	opts      Options
+	client    *client.Client
+	templates *client.Client
+	counts    func(ctx context.Context) ([]TemplateCount, error)
 }
 
 // New builds the service.
@@ -94,13 +117,59 @@ func New(opts Options) *Service {
 	if opts.URL == "" {
 		opts.URL = Endpoint
 	}
+	if opts.TemplatesURL == "" {
+		opts.TemplatesURL = TemplatesEndpoint
+	}
 	return &Service{
 		opts: opts,
 		client: client.New(opts.URL,
 			client.WithTimeout(httpTimeout),
 			client.WithUserAgent("miabi/"+opts.Version),
 		),
+		templates: client.New(opts.TemplatesURL,
+			client.WithTimeout(httpTimeout),
+			client.WithUserAgent("miabi/"+opts.Version),
+		),
 	}
+}
+
+// SetTemplateCounts wires the marketplace, which is built after telemetry.
+func (s *Service) SetTemplateCounts(fn func(ctx context.Context) ([]TemplateCount, error)) {
+	s.counts = fn
+}
+
+// TemplatePayload builds the template report exactly as it would be sent; nil when there is nothing to report.
+func (s *Service) TemplatePayload(ctx context.Context) (*TemplatePayload, error) {
+	if s.counts == nil {
+		return nil, nil
+	}
+	counts, err := s.counts(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if len(counts) > maxTemplates {
+		counts = counts[:maxTemplates]
+	}
+	return &TemplatePayload{Schema: SchemaVersion, InstallationID: InstallationID(s.opts.InstallID), Templates: counts}, nil
+}
+
+// SendTemplates posts the template report when telemetry is enabled.
+func (s *Service) SendTemplates(ctx context.Context) error {
+	if !s.Enabled() {
+		return nil
+	}
+	p, err := s.TemplatePayload(ctx)
+	if err != nil || p == nil {
+		return err
+	}
+	resp, err := s.templates.Post("").WithContext(ctx).JSONBody(p).Do()
+	if err != nil {
+		return err
+	}
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		return fmt.Errorf("telemetry templates endpoint returned %d", resp.StatusCode)
+	}
+	return nil
 }
 
 // InstallationID derives the anonymous id sent for an Install ID.

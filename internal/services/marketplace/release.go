@@ -91,6 +91,7 @@ func (s *Service) decorate(e CatalogEntry) CatalogEntry {
 		}
 	}
 	e.Deprecated, e.DeprecationNote, e.ReplacedBy = t.Deprecated, t.DeprecationNote, t.ReplacedBy
+	e.Verified, e.Installs, e.Active = t.Verified, t.Installs, t.Active
 	e.DeprecatedVersions = nil
 	for _, v := range t.Versions {
 		if v.Version == e.Version {

@@ -154,6 +154,7 @@
     "platform": {
       "branding": "品牌",
       "deploymentConfig": "部署配置",
+      "marketplace": "应用市场",
       "platformBackup": "平台备份",
       "platformSettings": "平台设置",
       "title": "平台",
@@ -2985,6 +2986,10 @@
     },
     "upgrading": "升级中…",
     "upgradeToVersion": "升级到 v{version}",
+    "verified": "已验证",
+    "verifiedHint": "由上游项目发布",
+    "installCount": "{count} 次安装",
+    "installsTitle": "{installs} 次安装 · {active} 个活跃",
     "notInstalled": "按当前设置不会安装"
   },
   "metadata": {

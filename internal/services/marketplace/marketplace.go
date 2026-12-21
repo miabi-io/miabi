@@ -281,8 +281,16 @@ func (s *Service) Install(ctx context.Context, workspaceID uint, in InstallInput
 	return s.install(ctx, workspaceID, in, nil)
 }
 
-// report is nil on the synchronous path.
 func (s *Service) install(ctx context.Context, workspaceID uint, in InstallInput, report *reporter) (*InstallResult, error) {
+	res, err := s.installOnce(ctx, workspaceID, in, report)
+	if err != nil && !isUserError(err) {
+		s.recordFailure(workspaceID, in, err)
+	}
+	return res, err
+}
+
+// report is nil on the synchronous path.
+func (s *Service) installOnce(ctx context.Context, workspaceID uint, in InstallInput, report *reporter) (*InstallResult, error) {
 	version := in.Version
 	if version == "" {
 		version = s.installable(workspaceID, in.Name)
@@ -788,6 +796,8 @@ func (s *Service) record(workspaceID uint, source string, m *manifest.Manifest, 
 	if err := s.installs.Create(rec); err != nil {
 		return 0
 	}
+	s.logEvent(models.TemplateInstallEvent{InstallID: rec.ID, WorkspaceID: workspaceID, TemplateName: rec.TemplateName,
+		Source: source, Version: rec.Version, Action: models.TemplateInstalled})
 	return rec.ID
 }
 
