@@ -69,6 +69,9 @@ type Service struct {
 	// nil makes a template declaring configs fail validation rather than install half of itself.
 	configs *configsvc.Service
 
+	// nil skips the pre-flight check; deploy still fails on a missing secret.
+	secrets SecretLookup
+
 	// nil = embedded-only catalog (no sync).
 	remote RemoteCatalog
 
@@ -81,6 +84,12 @@ type Service struct {
 }
 
 func (s *Service) SetConfigs(c *configsvc.Service) { s.configs = c }
+
+type SecretLookup interface {
+	ExistsByName(workspaceID uint, name string) bool
+}
+
+func (s *Service) SetSecrets(l SecretLookup) { s.secrets = l }
 
 func NewService(apps *application.Service, dbs *database.Service, volumes *storage.Service, stacks *stack.Service, installs *repositories.TemplateInstallRepository, templates TemplateStore) *Service {
 	return &Service{apps: apps, dbs: dbs, volumes: volumes, stacks: stacks, installs: installs, templates: templates, jobs: map[string]*InstallJob{}}
@@ -291,6 +300,11 @@ func (s *Service) install(ctx context.Context, workspaceID uint, in InstallInput
 	if err != nil {
 		return nil, err
 	}
+	full := m
+	m = m.Active(inputs)
+	if err := s.checkSecrets(workspaceID, m, inputs); err != nil {
+		return nil, err
+	}
 
 	result := &InstallResult{Template: m.Metadata.Name, DisplayName: displayName(m, in.DisplayName), Version: m.Metadata.Version}
 
@@ -397,7 +411,7 @@ func (s *Service) install(ctx context.Context, workspaceID uint, in InstallInput
 	// Create all apps first so every network alias is known before env renders; apps reference each other by alias.
 	report.phase(PhaseApps, PhaseActive)
 	created := make([]*models.Application, 0, len(m.Applications))
-	appViews := map[string]manifest.AppView{}
+	appViews := disabledViews(full, m)
 	for _, spec := range m.Applications {
 		app, err := s.createApp(workspaceID, m, spec, result.DisplayName, stackID, targetNode, pins[spec.Name], source == SourceOfficial)
 		if err != nil {
@@ -455,7 +469,7 @@ func (s *Service) install(ctx context.Context, workspaceID uint, in InstallInput
 	}
 
 	report.phase(PhaseConfig, PhaseActive)
-	r := manifest.NewRenderer(manifest.Context{Inputs: inputs, Databases: dbViews, Applications: appViews})
+	r := manifest.NewRenderer(manifest.Context{Inputs: m.RenderInputs(inputs), Databases: dbViews, Applications: appViews})
 
 	// An app-level var with the same key wins.
 	if result.Stack != nil && m.Stack != nil && len(m.Stack.Env) > 0 {
@@ -798,6 +812,9 @@ func resolveInputs(m *manifest.Manifest, given map[string]string) (all, kept map
 		if v == "" && in.Required {
 			return nil, nil, fmt.Errorf("%w: %s", ErrMissingInput, in.Key)
 		}
+		if v != "" && in.Type == manifest.InputSecret && !manifest.ValidSecretName(v) {
+			return nil, nil, fmt.Errorf("%w: %s is not a valid secret name", ErrInvalidInput, in.Key)
+		}
 		if v != "" && in.Pattern != "" {
 			ok, _ := regexp.MatchString(in.Pattern, v)
 			if !ok {
@@ -810,6 +827,33 @@ func resolveInputs(m *manifest.Manifest, given map[string]string) (all, kept map
 		}
 	}
 	return all, kept, nil
+}
+
+// Checked before anything is created: a missing secret only fails at deploy, after volumes and databases exist.
+func (s *Service) checkSecrets(workspaceID uint, m *manifest.Manifest, inputs map[string]string) error {
+	if s.secrets == nil {
+		return nil
+	}
+	for _, name := range m.SecretNames(inputs) {
+		if !s.secrets.ExistsByName(workspaceID, name) {
+			return fmt.Errorf("%w: secret %q does not exist in this workspace", ErrInvalidInput, name)
+		}
+	}
+	return nil
+}
+
+func disabledViews(full, active *manifest.Manifest) map[string]manifest.AppView {
+	on := map[string]bool{}
+	for _, a := range active.Applications {
+		on[a.Name] = true
+	}
+	views := map[string]manifest.AppView{}
+	for _, a := range full.Applications {
+		if !on[a.Name] {
+			views[a.Name] = manifest.AppView{Disabled: true}
+		}
+	}
+	return views
 }
 
 func connView(c database.ConnectionInfo) manifest.ConnView {

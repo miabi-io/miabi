@@ -2970,7 +2970,8 @@
       "changed": "changed"
     },
     "upgrading": "Upgrading…",
-    "upgradeToVersion": "Upgrade to v{version}"
+    "upgradeToVersion": "Upgrade to v{version}",
+    "notInstalled": "not installed with these settings"
   },
   "metadata": {
     "builtInPlatformManagedRead": "Built-in — platform-managed (read-only)",
@@ -3566,7 +3567,8 @@
       "isRequired": "{key} is required",
       "needManualReview": "no items need manual review | {n} item needs manual review | {n} items need manual review",
       "updated": "Template updated",
-      "upgraded": "Upgraded {name} to {version}"
+      "upgraded": "Upgraded {name} to {version}",
+      "configsUpdated": "no config files updated | {n} config file updated | {n} config files updated"
     },
     "volumeDetail": {
       "backupDeleted": "Backup deleted",
@@ -6307,5 +6309,14 @@
       "stack": "Stack"
     },
     "limitTitle": "You can pin up to {max} resources in a workspace; unpin one first."
+  },
+  "templateSecret": {
+    "createSecret": "Create a secret",
+    "secretName": "Secret name",
+    "secretValue": "Value",
+    "createdOnInstall": "Saved to the workspace vault before the install; the template keeps a reference, never the value.",
+    "referenced": "The install keeps a reference: rotating the secret updates the app on its next deploy.",
+    "invalidName": "{name} is not a valid secret name (letters, digits, - and _, starting with a letter).",
+    "valueRequired": "Enter a value for the new secret {name}."
   }
 }

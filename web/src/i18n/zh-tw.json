@@ -2970,7 +2970,8 @@
       "changed": "已變更"
     },
     "upgrading": "更新中…",
-    "upgradeToVersion": "更新至 v{version}"
+    "upgradeToVersion": "更新至 v{version}",
+    "notInstalled": "依目前設定不會安裝"
   },
   "metadata": {
     "builtInPlatformManagedRead": "內建：由平台管理（唯讀）",
@@ -3566,7 +3567,8 @@
       "isRequired": "{key} 為必填",
       "needManualReview": "沒有項目需要手動審查 | {n} 個項目需要手動審查 | {n} 個項目需要手動審查",
       "updated": "已更新範本",
-      "upgraded": "已將 {name} 升級至 {version}"
+      "upgraded": "已將 {name} 升級至 {version}",
+      "configsUpdated": "未更新設定檔 | 已更新 {n} 個設定檔 | 已更新 {n} 個設定檔"
     },
     "volumeDetail": {
       "backupDeleted": "已刪除備份",
@@ -6307,5 +6309,14 @@
       "stack": "Stack"
     },
     "limitTitle": "每個工作區最多可釘選 {max} 個資源；請先取消釘選一個。"
+  },
+  "templateSecret": {
+    "createSecret": "建立密鑰",
+    "secretName": "密鑰名稱",
+    "secretValue": "值",
+    "createdOnInstall": "安裝前儲存到工作區保險庫；範本只保留參照，從不保留值。",
+    "referenced": "安裝只保留參照：輪替密鑰後，應用程式會在下次部署時使用新值。",
+    "invalidName": "{name} 不是有效的密鑰名稱（字母、數字、- 和 _，以字母開頭）。",
+    "valueRequired": "請為新密鑰 {name} 輸入值。"
   }
 }

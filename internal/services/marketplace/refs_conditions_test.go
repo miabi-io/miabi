@@ -1,0 +1,100 @@
+// Copyright (c) 2026 Jonas Kaninda.
+//
+// This file is part of Miabi.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package marketplace
+
+import (
+	"errors"
+	"testing"
+
+	"github.com/miabi-io/miabi/internal/services/marketplace/manifest"
+)
+
+type fakeSecrets map[string]bool
+
+func (f fakeSecrets) ExistsByName(_ uint, name string) bool { return f[name] }
+
+func secretTemplate(t *testing.T) *manifest.Manifest {
+	t.Helper()
+	m, err := manifest.Parse([]byte(`
+apiVersion: miabi.io/v1
+kind: Template
+metadata: {name: demo, displayName: Demo, version: 1.0.0}
+inputs:
+  - {key: smtp, type: secret, required: true}
+  - {key: workers, type: bool, default: "true"}
+applications:
+  - name: web
+    image: demo
+    env: {SMTP: "{{ .inputs.smtp }}", KEY: "${{ secrets.API_KEY }}"}
+  - name: worker
+    image: demo
+    when: {input: workers}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return m
+}
+
+func TestResolveInputsKeepsSecretName(t *testing.T) {
+	m := secretTemplate(t)
+	all, kept, err := resolveInputs(m, map[string]string{"smtp": "MAIL_PW"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if all["smtp"] != "MAIL_PW" || kept["smtp"] != "MAIL_PW" {
+		t.Fatalf("all %v kept %v", all, kept)
+	}
+	if _, _, err := resolveInputs(m, map[string]string{"smtp": "not a name"}); !errors.Is(err, ErrInvalidInput) {
+		t.Fatalf("got %v", err)
+	}
+}
+
+func TestCheckSecrets(t *testing.T) {
+	m := secretTemplate(t)
+	s := &Service{secrets: fakeSecrets{"MAIL_PW": true}}
+	err := s.checkSecrets(1, m, map[string]string{"smtp": "MAIL_PW"})
+	if !errors.Is(err, ErrInvalidInput) {
+		t.Fatalf("missing API_KEY should fail, got %v", err)
+	}
+	s.secrets = fakeSecrets{"MAIL_PW": true, "API_KEY": true}
+	if err := s.checkSecrets(1, m, map[string]string{"smtp": "MAIL_PW"}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestUpgradeInputs(t *testing.T) {
+	m := secretTemplate(t)
+	got := upgradeInputs(m, map[string]string{"smtp": "OLD"}, map[string]string{"smtp": " ", "extra": "x"})
+	if got["smtp"] != "OLD" || got["workers"] != "true" || got["extra"] != "x" {
+		t.Fatalf("got %v", got)
+	}
+	if a := m.Active(upgradeInputs(m, map[string]string{"workers": "false"}, nil)); len(a.Applications) != 1 {
+		t.Fatalf("stored answer should disable the worker, got %d apps", len(a.Applications))
+	}
+}
+
+func TestDisabledViews(t *testing.T) {
+	m := secretTemplate(t)
+	v := disabledViews(m, m.Active(map[string]string{"workers": "false"}))
+	if len(v) != 1 || !v["worker"].Disabled {
+		t.Fatalf("got %v", v)
+	}
+}

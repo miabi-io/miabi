@@ -23,6 +23,7 @@ import (
 	"context"
 	"fmt"
 	"github.com/miabi-io/miabi/internal/services/placement"
+	"maps"
 	"strings"
 
 	"github.com/jkaninda/logger"
@@ -78,13 +79,14 @@ type upgradeInfo struct {
 
 // UpgradeApplyResult records what an apply actually did, per item.
 type UpgradeApplyResult struct {
-	FromVersion string   `json:"from_version"`
-	ToVersion   string   `json:"to_version"`
-	AppsBumped  []string `json:"apps_bumped"` // apps whose image/env changed + redeployed
-	EnvApplied  []string `json:"env_applied"` // "app:KEY" env values set
-	NewVolumes  []string `json:"new_volumes"` // volumes created
-	NewConfigs  []string `json:"new_configs"` // configs created
-	Warnings    []string `json:"warnings"`    // items surfaced but not applied
+	FromVersion    string   `json:"from_version"`
+	ToVersion      string   `json:"to_version"`
+	AppsBumped     []string `json:"apps_bumped"` // apps whose image/env changed + redeployed
+	EnvApplied     []string `json:"env_applied"` // "app:KEY" env values set
+	NewVolumes     []string `json:"new_volumes"` // volumes created
+	NewConfigs     []string `json:"new_configs"` // configs created
+	ConfigsUpdated []string `json:"configs_updated"`
+	Warnings       []string `json:"warnings"` // items surfaced but not applied
 }
 
 // target "" means the latest installable version, or the furthest one a requiresFrom rule lets the install reach.
@@ -124,6 +126,9 @@ func (s *Service) resolveUpgrade(workspaceID, installID uint, target string) (re
 	}
 	// Tolerate a pruned old version by diffing against an empty manifest.
 	old, _, _ := s.resolveManifest(workspaceID, rec.TemplateName, rec.Version)
+	if old != nil {
+		old = old.Active(rec.Inputs)
+	}
 
 	// AppIDs line up with the installed manifest's Applications because apps were created in that order.
 	byName = map[string]uint{}
@@ -133,8 +138,8 @@ func (s *Service) resolveUpgrade(workspaceID, installID uint, target string) (re
 				byName[app.Name] = rec.AppIDs[i]
 			}
 		}
-	} else if len(rec.AppIDs) == len(m.Applications) {
-		for i, app := range m.Applications {
+	} else if active := m.Active(rec.Inputs); len(rec.AppIDs) == len(active.Applications) {
+		for i, app := range active.Applications {
 			byName[app.Name] = rec.AppIDs[i]
 		}
 	}
@@ -146,6 +151,7 @@ func (s *Service) PlanUpgrade(workspaceID, installID uint, target string) (*Upgr
 	if err != nil {
 		return nil, err
 	}
+	newM = newM.Active(upgradeInputs(newM, rec.Inputs, nil))
 	plan := &UpgradePlan{
 		FromVersion:   rec.Version,
 		ToVersion:     newM.Metadata.Version,
@@ -230,22 +236,21 @@ func (s *Service) ApplyUpgrade(ctx context.Context, workspaceID, installID uint,
 		return nil, err
 	}
 	res := &UpgradeApplyResult{
-		FromVersion: rec.Version,
-		ToVersion:   newM.Metadata.Version,
-		AppsBumped:  []string{},
-		EnvApplied:  []string{},
-		NewVolumes:  []string{},
-		NewConfigs:  []string{},
-		Warnings:    []string{},
+		FromVersion:    rec.Version,
+		ToVersion:      newM.Metadata.Version,
+		AppsBumped:     []string{},
+		EnvApplied:     []string{},
+		NewVolumes:     []string{},
+		NewConfigs:     []string{},
+		ConfigsUpdated: []string{},
+		Warnings:       []string{},
 	}
 
-	// Merge any newly-answered inputs over the stored ones (used to render added env).
-	inputs := map[string]string{}
-	for k, v := range rec.Inputs {
-		inputs[k] = v
-	}
-	for k, v := range newInputs {
-		inputs[k] = v
+	inputs := upgradeInputs(newM, rec.Inputs, newInputs)
+	fullNew := newM
+	newM = newM.Active(inputs)
+	if err := s.checkSecrets(workspaceID, newM, inputs); err != nil {
+		return nil, err
 	}
 
 	volIDs := map[string]uint{}
@@ -272,13 +277,13 @@ func (s *Service) ApplyUpgrade(ctx context.Context, workspaceID, installID uint,
 	newApps := specsByName(newM)
 
 	// App aliases feed the env and config-file interpolation that references siblings.
-	appViews := map[string]manifest.AppView{}
+	appViews := disabledViews(fullNew, newM)
 	for name, appID := range byName {
 		if app, gerr := s.apps.Get(workspaceID, appID); gerr == nil {
 			appViews[name] = manifest.AppView{Alias: appAlias(app)}
 		}
 	}
-	renderer := manifest.NewRenderer(manifest.Context{Inputs: inputs, Applications: appViews})
+	renderer := manifest.NewRenderer(manifest.Context{Inputs: newM.RenderInputs(inputs), Applications: appViews})
 
 	// An existing config is never rewritten: it may have been edited since.
 	cfgIDs := s.upgradeConfigs(workspaceID, rec, oldM, newM, renderer, res)
@@ -393,12 +398,16 @@ func (s *Service) ApplyUpgrade(ctx context.Context, workspaceID, installID uint,
 	s.applyStackEnv(workspaceID, rec, oldM, newM, byName, renderer, deployed, res)
 
 	rec.Version = newM.Metadata.Version
-	if len(newInputs) > 0 {
-		if rec.Inputs == nil {
-			rec.Inputs = map[string]string{}
+	if rec.Inputs == nil {
+		rec.Inputs = map[string]string{}
+	}
+	// A new input left to its default is stored too, so a later version evaluates the same choice.
+	for _, in := range fullNew.Inputs {
+		if _, stored := rec.Inputs[in.Key]; stored || in.Type == manifest.InputPassword || in.Generate {
+			continue
 		}
-		for k, v := range newInputs {
-			rec.Inputs[k] = v
+		if v := inputs[in.Key]; v != "" {
+			rec.Inputs[in.Key] = v
 		}
 	}
 	if uerr := s.installs.Update(rec); uerr != nil {
@@ -406,6 +415,43 @@ func (s *Service) ApplyUpgrade(ctx context.Context, workspaceID, installID uint,
 		return res, uerr
 	}
 	return res, nil
+}
+
+// Only a config still holding the old version's rendering is rewritten, so an edit made since install is never lost.
+func (s *Service) updateUnedited(workspaceID uint, cur *models.Config, oc, nc manifest.Config, r *manifest.Renderer) bool {
+	was, err := r.RenderFiles(oc.Name, oc.Files, oc.Delimiters)
+	if err != nil {
+		return false
+	}
+	data, err := s.configs.Data(cur)
+	if err != nil || !maps.Equal(was, data) {
+		return false
+	}
+	next, err := r.RenderFiles(nc.Name, nc.Files, nc.Delimiters)
+	if err != nil {
+		return false
+	}
+	_, err = s.configs.Update(workspaceID, cur.ID, configsvc.Input{Data: next, Mode: nc.Mode, Delimiters: nc.Delimiters}, nil)
+	return err == nil
+}
+
+// Answers win over stored inputs; an input new in this version and left unanswered takes its default, as on install.
+func upgradeInputs(newM *manifest.Manifest, stored, answered map[string]string) map[string]string {
+	out := map[string]string{}
+	for _, in := range newM.Inputs {
+		if in.Default != "" {
+			out[in.Key] = in.Default
+		}
+	}
+	for k, v := range stored {
+		out[k] = v
+	}
+	for k, v := range answered {
+		if strings.TrimSpace(v) != "" {
+			out[k] = v
+		}
+	}
+	return out
 }
 
 func (s *Service) upgradeConfigs(workspaceID uint, rec *models.TemplateInstall, oldM, newM *manifest.Manifest, renderer *manifest.Renderer, res *UpgradeApplyResult) map[string]uint {
@@ -441,6 +487,10 @@ func (s *Service) upgradeConfigs(workspaceID uint, rec *models.TemplateInstall, 
 				continue
 			}
 			ids[c.Name] = cur.ID
+			if !sameFiles(oc.Files, c.Files) && s.updateUnedited(workspaceID, cur, oc, c, renderer) {
+				res.ConfigsUpdated = append(res.ConfigsUpdated, cur.Name)
+				continue
+			}
 			if !sameFiles(oc.Files, c.Files) {
 				res.Warnings = append(res.Warnings, fmt.Sprintf("config %q changed in the template — review and apply manually (kept current content)", cur.Name))
 			}
@@ -708,7 +758,7 @@ func diffConfigs(oldM, newM *manifest.Manifest, warnings *[]string) []string {
 		case !existed:
 			out = append(out, c.Name)
 		case !sameFiles(oc.Files, c.Files):
-			*warnings = append(*warnings, fmt.Sprintf("config %q changed in this version — review and apply manually (current content is kept)", c.Name))
+			*warnings = append(*warnings, fmt.Sprintf("config %q changed in this version — applied if unedited since install, otherwise review and apply manually", c.Name))
 		}
 	}
 	for name := range oldCfgs {

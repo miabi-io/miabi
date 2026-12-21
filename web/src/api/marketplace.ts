@@ -6,7 +6,7 @@ export interface TemplateInput {
   key: string
   label?: string
   help?: string
-  type?: 'string' | 'password' | 'bool' | 'select' | 'number'
+  type?: 'string' | 'password' | 'bool' | 'select' | 'number' | 'secret'
   default?: string
   placeholder?: string
   pattern?: string
@@ -83,7 +83,23 @@ export interface TemplateManifest {
   databases?: ManifestDatabase[]
   volumes?: { name: string }[]
   configs?: ManifestConfig[]
-  applications?: { name: string; image: string; tag?: string }[]
+  stack?: { env?: Record<string, string> }
+  applications?: ManifestApp[]
+}
+
+export interface AppCondition {
+  input: string
+  equals?: string
+  in?: string[]
+}
+
+export interface ManifestApp {
+  name: string
+  image: string
+  tag?: string
+  env?: Record<string, string>
+  mounts?: { volume?: string; config?: string; path: string }[]
+  when?: AppCondition
 }
 
 export interface TemplateDetail {
@@ -195,12 +211,7 @@ export interface UpgradeAppChange {
   new_mounts: string[]
 }
 
-export interface UpgradeInput {
-  key: string
-  label?: string
-  help?: string
-  required?: boolean
-}
+export type UpgradeInput = TemplateInput
 
 export interface UpgradePlan {
   from_version: string
@@ -233,6 +244,7 @@ export interface UpgradeApplyResult {
   env_applied: string[]
   new_volumes: string[]
   new_configs: string[]
+  configs_updated?: string[]
   warnings: string[]
 }
 

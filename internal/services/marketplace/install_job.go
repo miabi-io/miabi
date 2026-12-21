@@ -192,7 +192,12 @@ func (s *Service) StartInstall(workspaceID uint, in InstallInput) (InstallJob, e
 	if err := s.checkInstallable(m.Metadata.Name, source, m.Metadata.Version); err != nil {
 		return InstallJob{}, err
 	}
-	if _, _, err := resolveInputs(m, in.Inputs); err != nil {
+	inputs, _, err := resolveInputs(m, in.Inputs)
+	if err != nil {
+		return InstallJob{}, err
+	}
+	m = m.Active(inputs)
+	if err := s.checkSecrets(workspaceID, m, inputs); err != nil {
 		return InstallJob{}, err
 	}
 

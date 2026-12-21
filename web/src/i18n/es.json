@@ -2970,7 +2970,8 @@
       "changed": "modificada"
     },
     "upgrading": "Actualizando…",
-    "upgradeToVersion": "Actualizar a v{version}"
+    "upgradeToVersion": "Actualizar a v{version}",
+    "notInstalled": "no se instala con esta configuración"
   },
   "metadata": {
     "builtInPlatformManagedRead": "Integrado: gestionado por la plataforma (solo lectura)",
@@ -3566,7 +3567,8 @@
       "isRequired": "{key} es obligatorio",
       "needManualReview": "ningún elemento requiere revisión manual | {n} elemento requiere revisión manual | {n} elementos requieren revisión manual",
       "updated": "Plantilla actualizada",
-      "upgraded": "{name} actualizado a {version}"
+      "upgraded": "{name} actualizado a {version}",
+      "configsUpdated": "ningún archivo de configuración actualizado | {n} archivo de configuración actualizado | {n} archivos de configuración actualizados"
     },
     "volumeDetail": {
       "backupDeleted": "Copia de seguridad eliminada",
@@ -6307,5 +6309,14 @@
       "stack": "Stack"
     },
     "limitTitle": "Puedes fijar hasta {max} recursos por espacio de trabajo; deja de fijar uno primero."
+  },
+  "templateSecret": {
+    "createSecret": "Crear un secreto",
+    "secretName": "Nombre del secreto",
+    "secretValue": "Valor",
+    "createdOnInstall": "Se guarda en la bóveda del espacio de trabajo antes de la instalación; la plantilla conserva una referencia, nunca el valor.",
+    "referenced": "La instalación conserva una referencia: al rotar el secreto, la aplicación lo toma en su próximo despliegue.",
+    "invalidName": "{name} no es un nombre de secreto válido (letras, dígitos, - y _, empezando por una letra).",
+    "valueRequired": "Introduce un valor para el nuevo secreto {name}."
   }
 }

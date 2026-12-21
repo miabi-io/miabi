@@ -2970,7 +2970,8 @@
       "changed": "変更"
     },
     "upgrading": "アップグレード中…",
-    "upgradeToVersion": "v{version} にアップグレード"
+    "upgradeToVersion": "v{version} にアップグレード",
+    "notInstalled": "この設定ではインストールされません"
   },
   "metadata": {
     "builtInPlatformManagedRead": "組み込み: プラットフォーム管理（読み取り専用）",
@@ -3566,7 +3567,8 @@
       "isRequired": "{key} は必須です",
       "needManualReview": "手動レビューが必要な項目はありません | {n} 個の項目に手動レビューが必要です | {n} 個の項目に手動レビューが必要です",
       "updated": "テンプレートを更新しました",
-      "upgraded": "{name} を {version} にアップグレードしました"
+      "upgraded": "{name} を {version} にアップグレードしました",
+      "configsUpdated": "更新された設定ファイルはありません | {n} 個の設定ファイルを更新しました | {n} 個の設定ファイルを更新しました"
     },
     "volumeDetail": {
       "backupDeleted": "バックアップを削除しました",
@@ -6307,5 +6309,14 @@
       "stack": "スタック"
     },
     "limitTitle": "ワークスペースごとにピン留めできるのは {max} 件までです。先にどれかのピン留めを外してください。"
+  },
+  "templateSecret": {
+    "createSecret": "シークレットを作成",
+    "secretName": "シークレット名",
+    "secretValue": "値",
+    "createdOnInstall": "インストール前にワークスペースのボールトに保存されます。テンプレートが保持するのは参照のみで、値は保持しません。",
+    "referenced": "インストールは参照のみを保持します。シークレットをローテーションすると、次回のデプロイでアプリに反映されます。",
+    "invalidName": "{name} は有効なシークレット名ではありません（英字で始まる英数字、-、_）。",
+    "valueRequired": "新しいシークレット {name} の値を入力してください。"
   }
 }
