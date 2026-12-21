@@ -239,38 +239,51 @@ func (s *Service) runInstall(job *InstallJob, workspaceID uint, in InstallInput)
 	s.finishJob(job, JobSucceeded, result, "")
 }
 
-// Instances come up async, so without this apps would deploy against an unready database; failures still resolve.
-func (s *Service) waitForDatabases(ctx context.Context, workspaceID uint, insts []*models.DatabaseInstance, rep *reporter) {
+// Bounds the wait for roles on a running instance; the database service gives up on its own DDL after 90s.
+const databaseRoleGrace = 2 * time.Minute
+
+// An instance reports running before its pending databases get their role, so apps wait on both; failures still resolve.
+func (s *Service) waitForDatabases(ctx context.Context, workspaceID uint, insts []*models.DatabaseInstance, logical []*models.Database, rep *reporter) {
 	names := make(map[uint]string, len(insts))
 	ids := make([]uint, 0, len(insts))
 	for _, in := range insts {
 		ids = append(ids, in.ID)
 		names[in.ID] = in.Name
 	}
+	instance := func(id uint) (models.DBStatus, bool) {
+		inst, err := s.dbs.Get(workspaceID, id)
+		if err != nil {
+			return "", false
+		}
+		return inst.Status, true
+	}
+	db := func(id uint) (*models.Database, bool) {
+		d, err := s.dbs.GetDatabase(workspaceID, id)
+		return d, err == nil
+	}
 
 	ticker := time.NewTicker(2 * time.Second)
 	defer ticker.Stop()
+	var rolesSince time.Time
 	for {
-		pending, pendingName := 0, ""
-		for _, id := range ids {
-			inst, err := s.dbs.Get(workspaceID, id)
-			if err != nil {
-				continue
+		w := pendingDatabases(ids, logical, instance, db)
+		switch {
+		case w.instances == 1 && names[w.instanceID] != "":
+			rep.note("Provisioning " + names[w.instanceID] + "…")
+		case w.instances == 1:
+			rep.note("Provisioning a database…")
+		case w.instances > 1:
+			rep.note(fmt.Sprintf("Provisioning %d databases…", w.instances))
+		case w.roles > 0:
+			if rolesSince.IsZero() {
+				rolesSince = time.Now()
 			}
-			switch inst.Status {
-			case models.DBStatusRunning, models.DBStatusFailed, models.DBStatusStopped:
-			default:
-				pending++
-				pendingName = names[id]
+			if time.Since(rolesSince) > databaseRoleGrace {
+				return
 			}
-		}
-		if pending == 0 {
+			rep.note("Creating database users…")
+		default:
 			return
-		}
-		if pending == 1 {
-			rep.note("Provisioning " + pendingName + "…")
-		} else {
-			rep.note(fmt.Sprintf("Provisioning %d databases…", pending))
 		}
 		select {
 		case <-ctx.Done():
@@ -278,6 +291,45 @@ func (s *Service) waitForDatabases(ctx context.Context, workspaceID uint, insts 
 		case <-ticker.C:
 		}
 	}
+}
+
+type databaseWait struct {
+	instances  int
+	instanceID uint
+	roles      int
+}
+
+// A provisioning database on an instance that isn't up yet waits with the instance, not against the role grace.
+func pendingDatabases(instIDs []uint, logical []*models.Database, instance func(uint) (models.DBStatus, bool), db func(uint) (*models.Database, bool)) databaseWait {
+	var w databaseWait
+	settled := func(st models.DBStatus) bool {
+		return st == models.DBStatusRunning || st == models.DBStatusFailed || st == models.DBStatusStopped
+	}
+	waiting := make(map[uint]bool, len(instIDs))
+	for _, id := range instIDs {
+		if st, ok := instance(id); ok && !settled(st) {
+			waiting[id] = true
+			w.instances++
+			w.instanceID = id
+		}
+	}
+	for _, l := range logical {
+		d, ok := db(l.ID)
+		if !ok || d.Status != models.DBStatusProvisioning {
+			continue
+		}
+		st, ok := instance(d.InstanceID)
+		switch {
+		case !ok || st == models.DBStatusFailed || st == models.DBStatusStopped:
+		case st == models.DBStatusRunning:
+			w.roles++
+		case !waiting[d.InstanceID]:
+			waiting[d.InstanceID] = true
+			w.instances++
+			w.instanceID = d.InstanceID
+		}
+	}
+	return w
 }
 
 // waitForDeploy never fails the install: a failed deploy still resolves the job so the UI opens the app.
