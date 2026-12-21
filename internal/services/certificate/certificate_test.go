@@ -32,6 +32,7 @@ import (
 	"time"
 
 	"github.com/miabi-io/miabi/internal/models"
+	"github.com/miabi-io/miabi/internal/services/crypto"
 	"github.com/miabi-io/miabi/internal/storage/repositories"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
@@ -54,8 +55,8 @@ func TestHostMatches(t *testing.T) {
 		{[]string{"app.example.com"}, "", false},
 	}
 	for _, c := range cases {
-		if got := hostMatches(c.sans, c.host); got != c.want {
-			t.Errorf("hostMatches(%v, %q) = %v, want %v", c.sans, c.host, got, c.want)
+		if got := models.NamesCover(c.sans, c.host); got != c.want {
+			t.Errorf("NamesCover(%v, %q) = %v, want %v", c.sans, c.host, got, c.want)
 		}
 	}
 }
@@ -320,5 +321,84 @@ func TestFailManagedSchedulesRetry(t *testing.T) {
 	}
 	if due, _ := s.ListRetryDue(time.Now().Add(2 * time.Hour)); len(due) != 2 {
 		t.Fatalf("due later: %d", len(due))
+	}
+}
+
+type fakeDomainRefs struct{ list []models.Domain }
+
+func (f *fakeDomainRefs) ListByCertificate(uint, uint) ([]models.Domain, error) { return f.list, nil }
+
+func TestDeleteRefusesACertificateADomainServes(t *testing.T) {
+	db, err := gorm.Open(sqlite.Open("file:"+t.Name()+"?mode=memory&cache=shared"), &gorm.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.AutoMigrate(&models.Certificate{}); err != nil {
+		t.Fatal(err)
+	}
+	cert := &models.Certificate{WorkspaceID: 1, Name: "wildcard"}
+	if err := db.Create(cert).Error; err != nil {
+		t.Fatal(err)
+	}
+	s := NewService(repositories.NewCertificateRepository(db))
+	refs := &fakeDomainRefs{list: []models.Domain{{Name: "shop.example.com"}}}
+	s.SetDomainRefs(refs)
+	if err := s.Delete(1, cert.ID); !errors.Is(err, ErrInUse) {
+		t.Fatalf("err = %v, want ErrInUse", err)
+	}
+	refs.list = nil
+	if err := s.Delete(1, cert.ID); err != nil {
+		t.Fatalf("delete once no domain uses it: %v", err)
+	}
+}
+
+func TestBeginManagedWithoutAProvider(t *testing.T) {
+	db, err := gorm.Open(sqlite.Open("file:"+t.Name()+"?mode=memory&cache=shared"), &gorm.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.AutoMigrate(&models.Certificate{}); err != nil {
+		t.Fatal(err)
+	}
+	s := NewService(repositories.NewCertificateRepository(db))
+	c, err := s.BeginManaged(1, "shop", nil, true, []string{"shop.example.com"})
+	if err != nil || c.DNSProviderID != nil {
+		t.Fatalf("provider-less row = %+v, %v", c, err)
+	}
+	pid := uint(7)
+	c, err = s.BeginManaged(1, "shop", &pid, true, []string{"shop.example.com"})
+	if err != nil || c.DNSProviderID == nil || *c.DNSProviderID != 7 {
+		t.Fatalf("re-request with a provider = %+v, %v", c, err)
+	}
+	pid = 9
+	if *c.DNSProviderID != 7 {
+		t.Error("the row aliases the caller's provider id")
+	}
+}
+
+func TestReplaceSlugsARename(t *testing.T) {
+	db, err := gorm.Open(sqlite.Open("file:"+t.Name()+"?mode=memory&cache=shared"), &gorm.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.AutoMigrate(&models.Certificate{}); err != nil {
+		t.Fatal(err)
+	}
+	crypto.Init("test-master-key-for-replace")
+	s := NewService(repositories.NewCertificateRepository(db))
+	certPEM, keyPEM := genCert(t, "shop.example.com", []string{"shop.example.com"})
+	c, err := s.Import(1, "shop", "", certPEM, keyPEM)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Import(1, "taken", "", certPEM, keyPEM); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Replace(1, c.ID, "Shop.Example.com", certPEM, keyPEM)
+	if err != nil || got.Name != "shop-example-com" {
+		t.Fatalf("rename = %+v, %v", got, err)
+	}
+	if _, err := s.Replace(1, c.ID, "taken", certPEM, keyPEM); !errors.Is(err, ErrNameTaken) {
+		t.Fatalf("rename onto another certificate = %v", err)
 	}
 }

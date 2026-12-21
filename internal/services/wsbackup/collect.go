@@ -809,7 +809,7 @@ func (s *Service) collectRouting(workspaceID uint, st *wsbundle.State, report *m
 	for i := range domains {
 		d := &domains[i]
 		entry := wsbundle.Domain{
-			Name: d.Name, TLSMode: string(d.TLSMode), Wildcard: d.Wildcard,
+			Name: d.Name, TLSMode: string(d.TLSMode), Wildcard: d.Wildcard, Certificate: d.CertificateName,
 		}
 		if d.DNSProviderID != nil {
 			entry.DNSProvider = provName[*d.DNSProviderID]

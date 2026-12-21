@@ -63,6 +63,14 @@ func TestExamplesParse(t *testing.T) {
 	}
 
 	// App port-exposure bundle.
+	if cb, derr := os.ReadFile(filepath.Join(examplesDir, "apply", "certificate.yaml")); derr != nil {
+		t.Fatalf("read certificate.yaml: %v", derr)
+	} else if certSet, perr := d.Parse(cb); perr != nil {
+		t.Fatalf("parse apply/certificate.yaml: %v", perr)
+	} else if len(certSet.ByKind(d.KindCertificate)) != 2 {
+		t.Error("certificate.yaml should declare an issued and an imported Certificate")
+	}
+
 	if pb, derr := os.ReadFile(filepath.Join(examplesDir, "apply", "app-ports.yaml")); derr != nil {
 		t.Fatalf("read app-ports.yaml: %v", derr)
 	} else if _, perr := d.Parse(pb); perr != nil {

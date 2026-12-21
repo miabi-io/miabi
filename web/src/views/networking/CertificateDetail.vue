@@ -22,6 +22,7 @@ const { currentWorkspaceId } = storeToRefs(ws)
 const certId = computed(() => Number(route.params.id))
 const item = ref<Certificate | null>(null)
 const usedBy = ref<{ id: number; name: string }[]>([])
+const usedByDomains = ref<{ id: number; name: string }[]>([])
 const loading = ref(false)
 
 async function load() {
@@ -31,6 +32,7 @@ async function load() {
   try {
     item.value = (await certificateApi.get(wid, certId.value)).data.data
     usedBy.value = (await certificateApi.usage(wid, certId.value)).data.data ?? []
+    usedByDomains.value = (await certificateApi.usageDomains(wid, certId.value)).data.data ?? []
   } catch (e) {
     notify.apiError(e)
     router.replace('/certificates')
@@ -185,7 +187,10 @@ async function confirmDelete() {
     <div class="card">
       <div class="card-header"><h2>{{ $t('volumes.usedBy') }}</h2></div>
       <div class="card-body">
-        <div v-if="usedBy.length" class="used-list">
+        <div v-if="usedBy.length || usedByDomains.length" class="used-list">
+          <router-link v-for="d in usedByDomains" :key="`d${d.id}`" :to="`/domains/${d.id}`" class="used-row">
+            <span class="mdi mdi-web"></span> {{ d.name }} <span class="text-muted">· {{ $t('certificates.usedByDomain') }}</span>
+          </router-link>
           <router-link v-for="r in usedBy" :key="r.id" :to="`/routes/${r.id}`" class="used-row">
             <span class="mdi mdi-routes"></span> {{ r.name }}
           </router-link>

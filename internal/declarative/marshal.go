@@ -88,6 +88,8 @@ func (r Resource) spec() any {
 		return r.GitSource
 	case r.GitRepository != nil:
 		return r.GitRepository
+	case r.Certificate != nil:
+		return r.Certificate
 	default:
 		return nil
 	}

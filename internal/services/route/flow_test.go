@@ -205,8 +205,8 @@ func TestPathRelation(t *testing.T) {
 func TestCertCovers(t *testing.T) {
 	cert := &models.Certificate{CommonName: "example.com", DNSNames: []string{"*.example.com"}}
 	for host, want := range map[string]bool{"example.com": true, "a.example.com": true, "a.b.example.com": false, "example.org": false} {
-		if got := certCovers(cert, host); got != want {
-			t.Errorf("certCovers(%q) = %v, want %v", host, got, want)
+		if got := cert.Covers(host); got != want {
+			t.Errorf("Covers(%q) = %v, want %v", host, got, want)
 		}
 	}
 }

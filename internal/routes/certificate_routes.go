@@ -30,7 +30,7 @@ import (
 )
 
 func (r *Router) certificateRoutes() []okapi.RouteDefinition {
-	g := r.v1.Group("/workspaces").WithTagInfo(okapi.GroupTag{Name: "Certificates", Description: "Imported TLS certificates (bring-your-own; ACME is handled by Goma)."})
+	g := r.v1.Group("/workspaces").WithTagInfo(okapi.GroupTag{Name: "Certificates", Description: "TLS certificates: imported (bring your own) or issued by Miabi through a DNS provider."})
 	scoped := func(min models.WorkspaceRole) []okapi.Middleware {
 		return []okapi.Middleware{r.authenticate, r.scope, middlewares.RequireRole(min)}
 	}
@@ -95,6 +95,15 @@ func (r *Router) certificateRoutes() []okapi.RouteDefinition {
 			Handler:     r.h.certificate.Usage,
 			Summary:     "List routes referencing a certificate",
 			Response:    &dto.Response[[]handlers.CertificateUsageRoute]{},
+		},
+		{
+			Method:      http.MethodGet,
+			Path:        base + "/{certID}/usage/domains",
+			Group:       g,
+			Middlewares: scoped(models.WorkspaceRoleViewer),
+			Handler:     r.h.certificate.UsageDomains,
+			Summary:     "List domains serving a certificate to their routes",
+			Response:    &dto.Response[[]handlers.CertificateUsageDomain]{},
 		},
 		{
 			Method:      http.MethodPut,

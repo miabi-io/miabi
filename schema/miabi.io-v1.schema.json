@@ -229,6 +229,60 @@
       },
       "type": "object"
     },
+    "CertificateACMESpec": {
+      "additionalProperties": false,
+      "properties": {
+        "autoRenew": {
+          "description": "AutoRenew renews the certificate before it expires; omitted means true.",
+          "type": "boolean"
+        },
+        "domain": {
+          "description": "Domain is a Domain in this workspace; it needs a DNS provider and verified ownership before issuance starts.",
+          "type": "string"
+        },
+        "wildcard": {
+          "description": "Wildcard also requests *.domain. Unrelated to the Domain's wildcard, which reserves subdomains.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "domain"
+      ],
+      "type": "object"
+    },
+    "CertificateImportSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "certificate": {
+          "description": "Certificate is the PEM chain: the leaf first, then intermediates. Never the private key.",
+          "type": "string"
+        },
+        "keySecretRef": {
+          "description": "KeySecretRef is the Secret or SealedSecret holding the PEM private key.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "certificate",
+        "keySecretRef"
+      ],
+      "type": "object"
+    },
+    "CertificateSpec": {
+      "additionalProperties": false,
+      "description": "CertificateSpec sets exactly one of acme and import; the source cannot change after create.",
+      "properties": {
+        "acme": {
+          "$ref": "#/$defs/CertificateACMESpec",
+          "description": "ACME is issued and renewed by Miabi through the domain's DNS provider (DNS-01)."
+        },
+        "import": {
+          "$ref": "#/$defs/CertificateImportSpec",
+          "description": "Import is a certificate you bring; its private key comes from the vault."
+        }
+      },
+      "type": "object"
+    },
     "ConfigSpec": {
       "additionalProperties": false,
       "description": "ConfigSpec values are interpolated like env, so a config can carry a rendered database password.",
@@ -598,6 +652,10 @@
       "additionalProperties": false,
       "description": "DomainTLSSpec also accepts the old string form (tls: acme|custom).",
       "properties": {
+        "certificate": {
+          "description": "Certificate is served by every route under the domain that sets no TLS of its own; it implies mode custom.",
+          "type": "string"
+        },
         "mode": {
           "description": "Mode is the default certificate policy for routes under the domain.",
           "enum": [
@@ -1477,6 +1535,48 @@
       "if": {
         "properties": {
           "kind": {
+            "const": "Certificate"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "then": {
+        "allOf": [
+          {
+            "properties": {
+              "spec": {
+                "$ref": "#/$defs/CertificateSpec"
+              }
+            }
+          },
+          {
+            "properties": {
+              "spec": {
+                "description": "A certificate is either issued by Miabi (acme) or brought by you (import) — set exactly one.",
+                "oneOf": [
+                  {
+                    "required": [
+                      "acme"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "import"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
             "const": "Config"
           }
         },
@@ -1788,6 +1888,7 @@
       "description": "The resource kind. Decides which fields `spec` accepts.",
       "enum": [
         "Application",
+        "Certificate",
         "Config",
         "CronJob",
         "Database",

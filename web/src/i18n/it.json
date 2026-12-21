@@ -1292,7 +1292,8 @@
     "failedHint": "L’ultimo tentativo non è riuscito. Una modifica DNS può impiegare alcuni minuti per raggiungere tutti i resolver: riprova quando il record della challenge è visibile, oppure controlla la connessione del provider DNS del dominio.",
     "renewTitle": "Rinnovare questo certificato?",
     "renewConfirm": "Viene richiesto ora un nuovo certificato tramite il provider DNS del dominio. Quello attuale resta in uso finché non arriva. Le autorità di certificazione limitano la frequenza di emissione per gli stessi nomi, quindi rinnova solo quando serve.",
-    "nextRetry": "Miabi riprova da solo {when}."
+    "nextRetry": "Miabi riprova da solo {when}.",
+    "usedByDomain": "servito alle sue route"
   },
   "changePassword": {
     "atLeastCharacters": "Almeno {n} caratteri",
@@ -2202,7 +2203,17 @@
     "type": "Tipo",
     "value": "Valore",
     "verifiedAt": "Verificato il",
-    "wildcard": "Sottodomini riservati"
+    "wildcard": "Sottodomini riservati",
+    "certificate": "Certificato",
+    "certCovers": "Copre anche",
+    "certNotIssued": "Non ancora emesso",
+    "certInheritHint": "Le route di questo dominio servono questo certificato, a meno che non definiscano un proprio TLS. Una route con un host che non copre riceve un certificato ACME dal gateway.",
+    "certDetach": "Scollega",
+    "certNoneHint": "Le route di questo dominio ricevono certificati ACME dal gateway. Collega un certificato per servirlo su tutte le route del dominio.",
+    "certPick": "Scegli un certificato…",
+    "certAttach": "Collega",
+    "certNoCandidates": "Ancora nessun certificato per questo dominio. Emettine o importane uno in {link}.",
+    "acmeDetaches": "Passare ad ACME scollega il certificato {name}."
   },
   "domains": {
     "addOne": "Aggiungi un dominio",
@@ -3371,7 +3382,9 @@
       "providerCleared": "Ripristinato il DNS manuale",
       "providerLinked": "Provider DNS collegato: ora la verifica è automatica",
       "updated": "Dominio aggiornato",
-      "verified": "{name} verificato"
+      "verified": "{name} verificato",
+      "certificateAttached": "Certificato collegato",
+      "certificateDetached": "Certificato scollegato"
     },
     "environments": {
       "created": "Ambiente creato",
@@ -4573,7 +4586,8 @@
         "custom": "Certificato {name}",
         "external": "Certificato del cluster",
         "acme": "ACME, emesso dal gateway",
-        "acmeProvider": "ACME tramite {provider}"
+        "acmeProvider": "ACME tramite {provider}",
+        "domain": "Certificato {name}, dal dominio {domain}"
       },
       "allMethods": "tutti",
       "exploitProtection": "protezione dagli exploit",
@@ -4657,7 +4671,8 @@
         "weight": "Tutti gli altri",
         "image": "Immagine",
         "health": "Stato",
-        "target": "Destinazione"
+        "target": "Destinazione",
+        "tlsNote": "Nota TLS"
       },
       "host": {
         "external": "Host generato sul dominio esterno del cluster",
@@ -4801,7 +4816,8 @@
     "previewBrowser": "Browser",
     "saveResponse": "Salva risposta",
     "savedState": "Salvato",
-    "enable": "Attiva"
+    "enable": "Attiva",
+    "inheritsCertificate": "Serve il certificato {name}, ereditato dal dominio {domain}."
   },
   "runners": {
     "addARunner": "Aggiungi un runner",

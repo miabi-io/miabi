@@ -24,6 +24,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -35,6 +36,7 @@ import (
 	"github.com/miabi-io/miabi/internal/services/crypto"
 	"github.com/miabi-io/miabi/internal/services/dnsprovider"
 	"github.com/miabi-io/miabi/internal/services/quota"
+	"github.com/miabi-io/miabi/internal/slug"
 	"github.com/miabi-io/miabi/internal/storage/repositories"
 )
 
@@ -54,6 +56,8 @@ const (
 	staleIssuing = maxPropagation + issueOverhead + 2*time.Minute
 	// challengeTTL is the TTL of the _acme-challenge TXT records we write.
 	challengeTTL = 60 * time.Second
+	// waitRetry re-checks a certificate waiting on its domain; the domain hook usually issues it sooner.
+	waitRetry = 15 * time.Minute
 )
 
 // Service issues + renews managed certificates.
@@ -117,15 +121,85 @@ func (s *Service) request(workspaceID, domainID uint, name string, includeWildca
 	if includeWildcard {
 		names = append(names, "*."+d.Name)
 	}
-	if strings.TrimSpace(name) == "" {
-		name = d.Name
-	}
-	cert, err := s.certs.BeginManaged(workspaceID, name, *d.DNSProviderID, autoRenew, names)
+	name = slug.Make(name, slug.Make(d.Name, ""))
+	cert, err := s.certs.BeginManaged(workspaceID, name, d.DNSProviderID, autoRenew, names)
 	if err != nil {
 		return nil, err
 	}
 	go s.issue(workspaceID, cert.ID, names, d.DNSProviderID)
 	return cert, nil
+}
+
+// Declare converges a declared certificate; one whose domain is not ready yet waits for it instead of failing the apply.
+func (s *Service) Declare(workspaceID uint, name, domain string, wildcard, autoRenew bool) (*models.Certificate, error) {
+	if s.quota.Enabled() {
+		if err := s.quota.Require(workspaceID, quota.CapDNSProviders); err != nil {
+			return nil, err
+		}
+	}
+	name = slug.Make(name, "")
+	names := []string{domain}
+	if wildcard {
+		names = append(names, "*."+domain)
+	}
+	if c, err := s.certs.GetByName(workspaceID, name); err == nil {
+		if c.Source != models.CertSourceACME {
+			return nil, certificate.ErrNameTaken
+		}
+		if slices.Equal(namesOf(*c), names) {
+			if err := s.certs.SetAutoRenew(workspaceID, c.ID, autoRenew); err != nil {
+				return nil, err
+			}
+			return s.certs.Get(workspaceID, c.ID)
+		}
+	}
+	d, derr := s.zoneDomain(workspaceID, domain)
+	var pid *uint
+	if derr == nil {
+		pid = d.DNSProviderID
+	}
+	cert, err := s.certs.BeginManaged(workspaceID, name, pid, autoRenew, names)
+	if err != nil {
+		return nil, err
+	}
+	switch {
+	case derr != nil:
+	case !d.Verified:
+		derr = ErrDomainNotVerified
+	case d.DNSProviderID == nil:
+		derr = ErrNoProvider
+	default:
+		go s.issue(workspaceID, cert.ID, names, d.DNSProviderID)
+		return cert, nil
+	}
+	s.fail(workspaceID, cert.ID, derr)
+	return s.certs.Get(workspaceID, cert.ID)
+}
+
+// DomainIssuable issues the workspace's failed certificates under a domain that just became verified or gained a provider.
+func (s *Service) DomainIssuable(workspaceID uint, domain string) {
+	certs, err := s.certs.List(workspaceID)
+	if err != nil {
+		return
+	}
+	domain = strings.ToLower(domain)
+	for i := range certs {
+		c := certs[i]
+		if c.Source != models.CertSourceACME || c.Status != models.CertStatusFailed {
+			continue
+		}
+		names := namesOf(c)
+		if len(names) == 0 {
+			continue
+		}
+		if z, err := s.zoneDomain(workspaceID, names[0]); err != nil || strings.ToLower(z.Name) != domain {
+			continue
+		}
+		logger.Info("managedcert: domain ready, issuing", "cert", c.ID, "name", c.Name, "domain", domain)
+		if _, err := s.reissue(workspaceID, c.ID); err != nil && !errors.Is(err, certificate.ErrIssuing) {
+			s.fail(workspaceID, c.ID, err)
+		}
+	}
 }
 
 // Sequential since there are few.
@@ -142,7 +216,7 @@ func (s *Service) RenewDue() {
 		}
 		logger.Info("managedcert: renewing", "cert", c.ID, "name", c.Name, "not_after", c.NotAfter)
 		names := namesOf(c)
-		if _, err := s.certs.BeginManaged(c.WorkspaceID, c.Name, providerID(c), c.AutoRenew, names); err != nil {
+		if _, err := s.certs.BeginManaged(c.WorkspaceID, c.Name, c.DNSProviderID, c.AutoRenew, names); err != nil {
 			logger.Warn("managedcert: begin renew failed", "cert", c.ID, "error", err)
 			continue
 		}
@@ -277,7 +351,17 @@ func (s *Service) issue(workspaceID, certID uint, names []string, providerID *ui
 	logger.Info("managedcert: issued", "cert", certID, "names", names)
 }
 
+// beforeCA is a failure the CA never saw, so it spends none of the CA's failed-validation budget.
+func beforeCA(err error) bool {
+	return errors.Is(err, ErrDomainNotVerified) || errors.Is(err, ErrNoProvider) || errors.Is(err, ErrDomainNotFound)
+}
+
 func (s *Service) fail(workspaceID, certID uint, cause error) {
+	if beforeCA(cause) {
+		logger.Info("managedcert: waiting on its domain", "cert", certID, "reason", cause)
+		_ = s.certs.WaitManaged(workspaceID, certID, cause.Error(), time.Now().Add(waitRetry))
+		return
+	}
 	logger.Warn("managedcert: issuance failed", "cert", certID, "error", cause)
 	retry := retryDelay
 	if c, err := s.certs.Get(workspaceID, certID); err == nil && !retriesItself(*c) {
@@ -371,11 +455,4 @@ func (s *Service) account() (*acme.Account, error) {
 		logger.Warn("managedcert: persist acme account failed", "error", cerr)
 	}
 	return &acme.Account{Email: s.email, Key: key, Registration: reg}, nil
-}
-
-func providerID(c models.Certificate) uint {
-	if c.DNSProviderID == nil {
-		return 0
-	}
-	return *c.DNSProviderID
 }

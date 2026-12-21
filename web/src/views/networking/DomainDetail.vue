@@ -7,8 +7,10 @@ import { useWorkspaceStore } from '@/stores/workspace'
 import { useNotificationStore } from '@/stores/notification'
 import { domainApi, type DomainInput } from '@/api/domains'
 import { dnsProviderApi } from '@/api/dns'
+import { certificateApi } from '@/api/certificates'
+import { expiryBadge, fmtDate as fmtCertDate } from '@/utils/certificate'
 import { copyText } from '@/utils/clipboard'
-import type { DomainDetail, DomainTLSMode, DNSProvider } from '@/api/types'
+import type { DomainDetail, DomainTLSMode, DNSProvider, Certificate } from '@/api/types'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import AppModal from '@/components/AppModal.vue'
 import DomainWildcardInfo from '@/components/DomainWildcardInfo.vue'
@@ -23,6 +25,7 @@ const { currentWorkspaceId } = storeToRefs(ws)
 const domainId = computed(() => Number(route.params.id))
 const item = ref<DomainDetail | null>(null)
 const dnsProviders = ref<DNSProvider[]>([])
+const certificates = ref<Certificate[]>([])
 const loading = ref(false)
 const verifying = ref(false)
 
@@ -33,6 +36,7 @@ async function load() {
   try {
     item.value = (await domainApi.get(wid, domainId.value)).data.data
     dnsProviders.value = (await dnsProviderApi.list(wid)).data.data ?? []
+    certificates.value = (await certificateApi.list(wid)).data.data ?? []
   } catch (e) {
     notify.apiError(e)
     router.replace('/domains')
@@ -100,6 +104,38 @@ async function setProvider(raw: string) {
     notify.success(t(pid ? 'notify.domainDetail.providerLinked' : 'notify.domainDetail.providerCleared'))
     load()
   } catch (e) { notify.apiError(e) }
+}
+
+// --- Certificate ---
+
+// The server's attach rule: one of the names is the domain, *.domain or a name under it.
+function certNames(c: Certificate): string[] {
+  return c.requested_names?.length ? c.requested_names : [c.common_name, ...(c.dns_names ?? [])].filter(Boolean)
+}
+function fitsDomain(c: Certificate, name: string): boolean {
+  const d = name.toLowerCase()
+  return certNames(c).some((n) => {
+    const base = n.toLowerCase().replace(/^\*\./, '')
+    return base === d || base.endsWith('.' + d)
+  })
+}
+const candidates = computed(() => (item.value ? certificates.value.filter((c) => fitsDomain(c, item.value!.name)) : []))
+const attached = computed(() => certificates.value.find((c) => c.id === item.value?.certificate_id) ?? null)
+const coversWildcard = computed(() => !!attached.value && !!item.value && certNames(attached.value).some((n) => n.toLowerCase() === `*.${item.value!.name.toLowerCase()}`))
+const pickedCert = ref('')
+const attaching = ref(false)
+
+async function setCertificate(id: number | null) {
+  const wid = currentWorkspaceId.value
+  if (!wid || !item.value) return
+  attaching.value = true
+  try {
+    await domainApi.setCertificate(wid, item.value.id, id)
+    notify.success(t(id ? 'notify.domainDetail.certificateAttached' : 'notify.domainDetail.certificateDetached'))
+    pickedCert.value = ''
+    load()
+  } catch (e) { notify.apiError(e) }
+  finally { attaching.value = false }
 }
 
 async function copy(v: string) {
@@ -249,6 +285,47 @@ async function confirmDelete() {
     </div>
 
     <div class="card mb-4">
+      <div class="card-header"><h2>{{ $t('domainDetail.certificate') }}</h2></div>
+      <div class="card-body">
+        <template v-if="item.certificate_id">
+          <div class="detail-list">
+            <div class="detail-row">
+              <span class="detail-key">{{ $t('domainDetail.certificate') }}</span>
+              <router-link :to="`/certificates/${item.certificate_id}`" class="mono">{{ item.certificate_name || attached?.name }}</router-link>
+            </div>
+            <div v-if="coversWildcard" class="detail-row">
+              <span class="detail-key">{{ $t('domainDetail.certCovers') }}</span>
+              <span class="mono">*.{{ item.name }}</span>
+            </div>
+            <div v-if="attached" class="detail-row">
+              <span class="detail-key">{{ $t('certificates.expires') }}</span>
+              <span v-if="attached.status === 'issuing'" class="badge badge-warning"><span class="mdi mdi-loading mdi-spin"></span>{{ $t('certificates.issuing') }}</span>
+              <span v-else-if="attached.status === 'failed' || !attached.dns_names?.length" class="badge badge-danger">{{ $t('domainDetail.certNotIssued') }}</span>
+              <span v-else><span class="badge badge-dot" :class="expiryBadge(attached).cls">{{ expiryBadge(attached).text }}</span> <span class="text-muted">{{ fmtCertDate(attached.not_after) }}</span></span>
+            </div>
+          </div>
+          <p class="note" style="margin: 12px 0 0">{{ $t('domainDetail.certInheritHint') }}</p>
+          <div v-if="ws.canEdit" class="flex items-center gap-2" style="margin-top: 12px">
+            <button class="btn btn-secondary btn-sm" :disabled="attaching" @click="setCertificate(null)"><span class="mdi mdi-link-variant-off"></span>{{ $t('domainDetail.certDetach') }}</button>
+          </div>
+        </template>
+        <template v-else>
+          <p class="note">{{ $t('domainDetail.certNoneHint') }}</p>
+          <div v-if="ws.canEdit && candidates.length" class="flex items-center gap-2">
+            <select v-model="pickedCert" class="form-input form-input-sm">
+              <option value="">{{ $t('domainDetail.certPick') }}</option>
+              <option v-for="c in candidates" :key="c.id" :value="String(c.id)">{{ c.display_name || c.name }} · {{ certNames(c).join(', ') }}</option>
+            </select>
+            <button class="btn btn-primary btn-sm" :disabled="!pickedCert || attaching" @click="setCertificate(Number(pickedCert))">{{ $t('domainDetail.certAttach') }}</button>
+          </div>
+          <p v-else-if="ws.canEdit" class="text-muted text-sm" style="margin: 0">
+            <i18n-t keypath="domainDetail.certNoCandidates" tag="span"><template #link><router-link to="/certificates">{{ $t('nav.networking.certificates') }}</router-link></template></i18n-t>
+          </p>
+        </template>
+      </div>
+    </div>
+
+    <div class="card mb-4">
       <div class="card-header"><h2>{{ $t('domainDetail.routes') }}</h2></div>
       <div class="card-body">
         <div v-if="item.routes.length" class="used-list">
@@ -291,6 +368,7 @@ async function confirmDelete() {
               <div class="tabs" style="margin-bottom: 0">
                 <button v-for="t in tlsModes" :key="t.value" type="button" class="tab" :class="{ active: form.tls_mode === t.value }" @click="form.tls_mode = t.value">{{ t.label }}</button>
               </div>
+              <p v-if="form.tls_mode === 'acme' && item.certificate_id" class="form-hint">{{ $t('domainDetail.acmeDetaches', { name: item.certificate_name }) }}</p>
             </div>
             <div class="wildcard-row">
               <label class="check"><input type="checkbox" v-model="form.wildcard" /> <span><i18n-t keypath="domains.form.wildcard" tag="span"><template #host><code>*.{{ item.name }}</code></template></i18n-t></span></label>

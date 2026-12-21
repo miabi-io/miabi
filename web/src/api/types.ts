@@ -1942,7 +1942,7 @@ export interface RouteFlow {
     external?: boolean
     cert_covers?: boolean
   }[]
-  tls: { mode: 'acme' | 'custom' | 'external' | 'none'; provider?: string; certificate_id?: number; certificate_name?: string; not_after?: string }
+  tls: { mode: 'acme' | 'custom' | 'domain' | 'external' | 'none'; provider?: string; certificate_id?: number; certificate_name?: string; not_after?: string; domain?: string; note?: string }
   gateway: { kind: 'platform' | 'cluster' | 'edge'; server_id?: number; server_name?: string; cluster?: string }
   chain: {
     id?: number
@@ -2081,6 +2081,13 @@ export interface Route {
   status_reason?: string
   synced_at?: string | null
   has_custom_cert: boolean
+  // What the gateway serves: the route's own certificate, or one inherited from its domain.
+  effective_certificate_id?: number | null
+  effective_certificate_name?: string
+  certificate_source?: 'route' | 'domain'
+  certificate_domain?: string
+  // Why the domain's certificate was not inherited.
+  certificate_note?: string
   // The IPv4 address, or the IPv6 one when there is none.
   dns_target?: string
   dns_target_ipv6?: string
@@ -2113,6 +2120,7 @@ export interface Certificate {
   auto_renew?: boolean
   status?: 'active' | 'issuing' | 'failed'
   last_error?: string
+  metadata?: Record<string, string>
   created_at?: string
   updated_at?: string
 }
@@ -3759,6 +3767,9 @@ export interface Domain {
   challenge_value: string
   dns_provider_id?: number | null
   automated?: boolean
+  // Served by every route under the domain that sets no TLS of its own.
+  certificate_id?: number | null
+  certificate_name?: string
   // Served despite no ownership proof because the workspace is privileged; computed per request, never stored.
   serving_unverified?: boolean
   created_at: string

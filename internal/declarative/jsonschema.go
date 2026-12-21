@@ -60,6 +60,13 @@ func JSONSchema() ([]byte, error) {
 			},
 			"description": "An application either pulls an image or builds one from source — set exactly one of image and source.",
 		},
+		KindCertificate: {
+			"oneOf": []any{
+				map[string]any{"required": []string{"acme"}},
+				map[string]any{"required": []string{"import"}},
+			},
+			"description": "A certificate is either issued by Miabi (acme) or brought by you (import) — set exactly one.",
+		},
 	}
 
 	specFor := map[Kind]any{
@@ -80,6 +87,7 @@ func JSONSchema() ([]byte, error) {
 		KindJob:              JobSpec{},
 		KindGitSource:        GitSourceSpec{},
 		KindGitRepository:    GitRepositorySpec{},
+		KindCertificate:      CertificateSpec{},
 	}
 	branches := make([]any, 0, len(kinds))
 	for _, k := range kinds {

@@ -45,6 +45,10 @@ const (
 	EdgeRun EdgeType = "run"
 	// EdgeRepository is Application or GitSource -> GitRepository (the credential it clones with).
 	EdgeRepository EdgeType = "repository"
+	// EdgeCertificate is Route or Domain -> Certificate (tls.certificate).
+	EdgeCertificate EdgeType = "certificate"
+	// EdgeIssuedFor is Certificate -> Domain (acme.domain).
+	EdgeIssuedFor EdgeType = "issued-for"
 )
 
 type Edge struct {
@@ -120,6 +124,16 @@ func Edges(set *ResourceSet) []Edge {
 		case r.GitRepository != nil:
 			add(KindGitRepository, name, KindSecret, r.GitRepository.SecretRef, EdgeSecret)
 			add(KindGitRepository, name, KindSealedSecret, r.GitRepository.SecretRef, EdgeSecret)
+		case r.Certificate != nil:
+			if a := r.Certificate.ACME; a != nil {
+				add(KindCertificate, name, KindDomain, a.Domain, EdgeIssuedFor)
+			}
+			if im := r.Certificate.Import; im != nil {
+				add(KindCertificate, name, KindSecret, im.KeySecretRef, EdgeSecret)
+				add(KindCertificate, name, KindSealedSecret, im.KeySecretRef, EdgeSecret)
+			}
+		case r.Domain != nil:
+			add(KindDomain, name, KindCertificate, r.Domain.TLSCertificate(), EdgeCertificate)
 		case r.CronJob != nil:
 			add(KindCronJob, name, KindApplication, r.CronJob.App, EdgeSchedule)
 			add(KindCronJob, name, KindRegistry, r.CronJob.Registry, EdgeRegistry)
@@ -128,6 +142,7 @@ func Edges(set *ResourceSet) []Edge {
 			add(KindJob, name, KindRegistry, r.Job.Registry, EdgeRegistry)
 		case r.Route != nil:
 			add(KindRoute, name, KindApplication, r.Route.App, EdgeRoute)
+			add(KindRoute, name, KindCertificate, r.Route.TLSCertificate(), EdgeCertificate)
 			for _, mw := range r.Route.Middlewares {
 				add(KindRoute, name, KindMiddleware, mw, EdgeMiddleware)
 			}

@@ -10,6 +10,7 @@ import { appApi } from '@/api/apps'
 import { domainApi } from '@/api/domains'
 import { parseYaml, toYaml } from '@/utils/yaml'
 import { checkHosts, routeUrls, type HostCheck } from '@/utils/hostChecks'
+import { inheritedCertificate } from '@/utils/certificate'
 import { useDirtyGuard } from '@/composables/useModal'
 import AppModal from '@/components/AppModal.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
@@ -211,6 +212,7 @@ const hostChecks = computed<HostCheck[]>(() =>
   formMode.value === 'simple' ? checkHosts(splitCsv(form.value.hosts), domainsKnown.value ? domains.value : null) : [],
 )
 const hostErrors = computed(() => hostChecks.value.filter((c) => c.level === 'error'))
+const inherited = computed(() => inheritedCertificate(splitCsv(form.value.hosts), domains.value, certificates.value))
 const previewUrls = computed(() =>
   formMode.value === 'simple' ? routeUrls(splitCsv(form.value.hosts), form.value.path, form.value.tls_mode !== 'none') : [],
 )
@@ -490,6 +492,10 @@ async function save() {
             <option value="custom">{{ $t('domains.tls.custom') }}</option>
             <option value="none">{{ $t('apps.form.none') }}</option>
           </select>
+          <p v-if="form.tls_mode === 'acme' && inherited" class="form-hint">
+            <span class="mdi mdi-certificate-outline"></span>
+            {{ $t('routes.inheritsCertificate', { name: inherited.cert.name, domain: inherited.domain }) }}
+          </p>
         </div>
         <div v-if="form.tls_mode === 'custom'" class="form-group">
           <label class="form-label">{{ $t('routes.certificate') }}</label>

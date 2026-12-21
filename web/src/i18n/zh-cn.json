@@ -1292,7 +1292,8 @@
     "failedHint": "上次尝试失败。DNS 更改可能需要几分钟才能传播到所有解析器：请在质询记录可见后重试，或检查该域名的 DNS 提供商连接。",
     "renewTitle": "续期此证书？",
     "renewConfirm": "现在将通过该域名的 DNS 提供商申请新证书。新证书签发前，当前证书会继续使用。证书颁发机构会限制同一名称的签发频率，请仅在需要时续期。",
-    "nextRetry": "Miabi 会在 {when} 自动重试。"
+    "nextRetry": "Miabi 会在 {when} 自动重试。",
+    "usedByDomain": "供其路由使用"
   },
   "changePassword": {
     "atLeastCharacters": "至少 {n} 个字符",
@@ -2202,7 +2203,17 @@
     "type": "类型",
     "value": "值",
     "verifiedAt": "验证时间",
-    "wildcard": "已保留子域名"
+    "wildcard": "已保留子域名",
+    "certificate": "证书",
+    "certCovers": "同时覆盖",
+    "certNotIssued": "尚未签发",
+    "certInheritHint": "此域名下的路由会使用此证书，除非它们设置了自己的 TLS。若路由的某个主机不在证书覆盖范围内，则由网关签发 ACME 证书。",
+    "certDetach": "解除关联",
+    "certNoneHint": "此域名下的路由由网关签发 ACME 证书。关联一个证书后，域名下的所有路由都将使用它。",
+    "certPick": "选择证书…",
+    "certAttach": "关联",
+    "certNoCandidates": "此域名还没有证书。请在 {link} 中签发或导入一个。",
+    "acmeDetaches": "切换为 ACME 会解除证书 {name} 的关联。"
   },
   "domains": {
     "addOne": "添加域名",
@@ -3371,7 +3382,9 @@
       "providerCleared": "已恢复为手动 DNS",
       "providerLinked": "已关联 DNS 提供商，验证现已自动进行",
       "updated": "已更新域名",
-      "verified": "已验证 {name}"
+      "verified": "已验证 {name}",
+      "certificateAttached": "已关联证书",
+      "certificateDetached": "已解除证书关联"
     },
     "environments": {
       "created": "已创建环境",
@@ -4573,7 +4586,8 @@
         "custom": "证书 {name}",
         "external": "集群证书",
         "acme": "ACME，由网关签发",
-        "acmeProvider": "通过 {provider} 使用 ACME"
+        "acmeProvider": "通过 {provider} 使用 ACME",
+        "domain": "证书 {name}，来自域名 {domain}"
       },
       "allMethods": "全部",
       "exploitProtection": "漏洞攻击防护",
@@ -4657,7 +4671,8 @@
         "weight": "其余所有人",
         "image": "镜像",
         "health": "健康状态",
-        "target": "目标"
+        "target": "目标",
+        "tlsNote": "TLS 说明"
       },
       "host": {
         "external": "集群外部域名上的生成主机",
@@ -4801,7 +4816,8 @@
     "previewBrowser": "浏览器",
     "saveResponse": "保存响应",
     "savedState": "已保存",
-    "enable": "启用"
+    "enable": "启用",
+    "inheritsCertificate": "使用证书 {name}，继承自域名 {domain}。"
   },
   "runners": {
     "addARunner": "添加 Runner",

@@ -67,6 +67,7 @@ const maintenanceHTMLMax = 64 << 10
 
 type CertResolver interface {
 	Resolve(workspaceID, id uint) (certPEM, keyPEM string, err error)
+	Get(workspaceID, id uint) (*models.Certificate, error)
 }
 
 type Service struct {
@@ -562,6 +563,23 @@ func (s *Service) Update(ctx context.Context, workspaceID, id uint, in Input) (*
 	return strip(rt), nil
 }
 
+// DetachCertificate returns a custom-TLS route to gateway ACME, so the certificate it served can be deleted.
+func (s *Service) DetachCertificate(ctx context.Context, workspaceID, id uint) error {
+	rt, err := s.routes.FindInWorkspace(workspaceID, id)
+	if err != nil {
+		return ErrNotFound
+	}
+	if rt.CertificateID == nil {
+		return nil
+	}
+	rt.TLSMode, rt.CertificateID = models.RouteTLSACME, nil
+	if err := s.routes.Update(rt); err != nil {
+		return err
+	}
+	_ = s.SyncRoute(ctx, rt.ApplicationID)
+	return nil
+}
+
 func (s *Service) SetEnabled(ctx context.Context, workspaceID, id uint, enabled bool) (*models.Route, error) {
 	rt, err := s.routes.FindInWorkspace(workspaceID, id)
 	if err != nil {
@@ -878,6 +896,7 @@ func (s *Service) SyncWorkspaceProxy(ctx context.Context, workspaceID uint) erro
 
 	edgeServers := map[uint]struct{}{}
 	extCerts := map[uint]externalCert{}
+	certs := certCache{}
 	for i := range apps {
 
 		app, err := s.apps.FindByID(apps[i].ID)
@@ -902,10 +921,8 @@ func (s *Service) SyncWorkspaceProxy(ctx context.Context, workspaceID uint) erro
 			rr := renderedRoute(rt, gatewayBackends(app, port), !serve)
 			s.applySuspension(&rr)
 			// A cert rides only a route the gateway will actually serve.
-			if pair, ok := s.certPair(rt); ok && serve {
-				rr.Certs = []proxy.CertPair{pair}
-			} else if serve {
-				s.withExternalCert(&rr, rt, app, extCerts)
+			if serve {
+				s.applyServedCert(&rr, rt, app, domains, certs, extCerts)
 			}
 			renderedRoutes = append(renderedRoutes, rr)
 			pending = append(pending, routeStatus{rt: rt, status: status, reason: reason})
@@ -1043,6 +1060,7 @@ func (s *Service) enrichDNS(rt *models.Route) {
 		rt.DNSRecords = append(rt.DNSRecords, addr.AddressRecords(h, routed, false)...)
 	}
 	rt.Backends = s.displayBackends(app, routePort(rt, app))
+	s.annotateCert(rt, s.workspaceDomains(rt.WorkspaceID))
 }
 
 func (s *Service) displayBackends(app *models.Application, port int) []string {
@@ -1227,6 +1245,7 @@ func (s *Service) renderBundle(apps []models.Application, serverID uint) ([]prox
 	domainCache := map[uint][]models.Domain{}
 	privCache := map[uint]bool{}
 	extCerts := map[uint]externalCert{}
+	certs := certCache{}
 	now := time.Now()
 	var renderedRoutes []proxy.RenderedRoute
 	for i := range apps {
@@ -1258,10 +1277,8 @@ func (s *Service) renderBundle(apps []models.Application, serverID uint) ([]prox
 			rr := renderedRoute(rt, gatewayBackends(app, routePort(rt, app)), !serve)
 			s.applySuspension(&rr)
 			// Only a served route carries its cert.
-			if pair, ok := s.certPair(rt); ok && serve {
-				rr.Certs = []proxy.CertPair{pair}
-			} else if serve {
-				s.withExternalCert(&rr, rt, app, extCerts)
+			if serve {
+				s.applyServedCert(&rr, rt, app, domains, certs, extCerts)
 			}
 			renderedRoutes = append(renderedRoutes, rr)
 
@@ -1307,17 +1324,6 @@ func (s *Service) bundleApps(serverID uint) ([]models.Application, error) {
 		}
 	}
 	return s.apps.ListByServer(serverID)
-}
-
-func (s *Service) certPair(rt *models.Route) (proxy.CertPair, bool) {
-	if rt.TLSMode != models.RouteTLSCustom || rt.CertificateID == nil || s.certs == nil {
-		return proxy.CertPair{}, false
-	}
-	cert, key, err := s.certs.Resolve(rt.WorkspaceID, *rt.CertificateID)
-	if err != nil || cert == "" {
-		return proxy.CertPair{}, false
-	}
-	return proxy.CertPair{CertPEM: cert, KeyPEM: key}, true
 }
 
 func (s *Service) applyCert(rt *models.Route, _ Input) error {

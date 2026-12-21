@@ -299,6 +299,16 @@ func (r *Router) domainRoutes() []okapi.RouteDefinition {
 			Response:    &dto.Response[handlers.DomainView]{},
 		},
 		{
+			Method:      http.MethodPut,
+			Path:        base + "/{domainID}/certificate",
+			Group:       g,
+			Middlewares: scoped(models.WorkspaceRoleDeveloper),
+			Handler:     okapi.H(r.h.domain.SetCertificate),
+			Summary:     "Attach or detach the certificate served by routes under the domain",
+			Request:     &handlers.SetDomainCertificateRequest{},
+			Response:    &dto.Response[handlers.DomainView]{},
+		},
+		{
 			Method:      http.MethodDelete,
 			Path:        base + "/{domainID}",
 			Group:       g,

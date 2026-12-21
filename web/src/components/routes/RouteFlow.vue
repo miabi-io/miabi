@@ -182,6 +182,7 @@ const tlsText = computed(() => {
   if (!tls) return ''
   if (tls.mode === 'none') return t('routes.flow.tls.none')
   if (tls.mode === 'custom') return t('routes.flow.tls.custom', { name: tls.certificate_name || `#${tls.certificate_id}` })
+  if (tls.mode === 'domain') return t('routes.flow.tls.domain', { name: tls.certificate_name || `#${tls.certificate_id}`, domain: tls.domain })
   if (tls.mode === 'external') return t('routes.flow.tls.external')
   return tls.provider ? t('routes.flow.tls.acmeProvider', { provider: tls.provider }) : t('routes.flow.tls.acme')
 })
@@ -433,6 +434,7 @@ const details = computed<{ title: string; rows: DetailRow[]; link?: { label: str
       const rows: DetailRow[] = [
         { label: t('routes.flow.d.gateway'), value: gatewayTitle.value + (f.gateway.server_name && f.gateway.kind !== 'edge' ? ` · ${f.gateway.server_name}` : '') },
         { label: 'TLS', value: tlsText.value + (f.tls.not_after ? ` · ${t('routes.flow.expires', { date: new Date(f.tls.not_after).toLocaleDateString() })}` : ''), to: f.tls.certificate_id ? `/certificates/${f.tls.certificate_id}` : undefined },
+        ...(f.tls.note ? [{ label: t('routes.flow.d.tlsNote'), value: f.tls.note }] : []),
         { label: t('routes.path'), value: f.route.rewrite ? `${f.route.path} → ${f.route.rewrite}` : f.route.path },
         { label: t('routes.methods'), value: f.route.methods.length ? f.route.methods.join(', ') : t('routes.flow.allMethods') },
         { label: t('routes.flow.d.exploit'), value: f.route.exploit_protection ? t('routes.flow.on') : t('routes.flow.off') },

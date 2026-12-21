@@ -105,6 +105,12 @@ func (r *DomainRepository) ListVerifiedElsewhere(excludeWorkspaceID uint) ([]mod
 	return out, err
 }
 
+func (r *DomainRepository) ListByCertificate(workspaceID, certID uint) ([]models.Domain, error) {
+	var out []models.Domain
+	err := r.db.Where("workspace_id = ? AND certificate_id = ?", workspaceID, certID).Order("name ASC").Find(&out).Error
+	return out, err
+}
+
 func (r *DomainRepository) ExistsByName(workspaceID uint, name string) (bool, error) {
 	var count int64
 	err := r.db.Model(&models.Domain{}).

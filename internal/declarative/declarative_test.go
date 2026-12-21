@@ -435,7 +435,7 @@ spec:
 	actual.Add(d.Resource{
 		APIVersion: d.APIVersion, Kind: d.KindDomain,
 		Metadata: d.Meta{Name: "shop.example.com"},
-		Domain:   &d.DomainSpec{TLS: d.DomainTLSOf("custom"), Wildcard: true},
+		Domain:   &d.DomainSpec{TLS: d.DomainTLSOf("custom", ""), Wildcard: true},
 	})
 	plan := d.BuildPlan(set, actual, d.PlanOptions{})
 	_, u, _, _ := plan.Counts()
@@ -477,13 +477,13 @@ func TestDomainTLSBlockConverges(t *testing.T) {
 		live.Add(d.Resource{
 			APIVersion: d.APIVersion, Kind: d.KindDomain,
 			Metadata: d.Meta{Name: "shop.example.com"},
-			Domain:   &d.DomainSpec{TLS: d.DomainTLSOf(c.live)},
+			Domain:   &d.DomainSpec{TLS: d.DomainTLSOf(c.live, "")},
 		})
 		if plan := d.BuildPlan(domainDoc(c.spec), live, d.PlanOptions{}); plan.HasChanges() {
 			t.Errorf("%s: planned a change against live %s: %+v", name, c.live, plan.Changes)
 		}
 	}
-	if d.DomainTLSOf("acme") != nil {
+	if d.DomainTLSOf("acme", "") != nil {
 		t.Error("an acme domain must export without a tls block")
 	}
 }

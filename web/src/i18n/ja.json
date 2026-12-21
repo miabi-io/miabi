@@ -1292,7 +1292,8 @@
     "failedHint": "前回の試行は失敗しました。DNS の変更がすべてのリゾルバーに反映されるまで数分かかることがあります。チャレンジレコードが見えるようになってから再試行するか、ドメインの DNS プロバイダー接続を確認してください。",
     "renewTitle": "この証明書を更新しますか？",
     "renewConfirm": "ドメインの DNS プロバイダー経由で新しい証明書を今すぐ要求します。届くまでは現在の証明書が使われ続けます。認証局は同じ名前の発行頻度を制限しているため、必要なときだけ更新してください。",
-    "nextRetry": "Miabi は {when} に自動で再試行します。"
+    "nextRetry": "Miabi は {when} に自動で再試行します。",
+    "usedByDomain": "配下のルートに配信"
   },
   "changePassword": {
     "atLeastCharacters": "{n} 文字以上",
@@ -2202,7 +2203,17 @@
     "type": "種類",
     "value": "値",
     "verifiedAt": "検証日時",
-    "wildcard": "サブドメインの予約"
+    "wildcard": "サブドメインの予約",
+    "certificate": "証明書",
+    "certCovers": "追加の対象",
+    "certNotIssued": "未発行",
+    "certInheritHint": "このドメイン配下のルートは、独自の TLS を設定していない限りこの証明書を配信します。証明書が対象としないホストを持つルートには、ゲートウェイが ACME 証明書を発行します。",
+    "certDetach": "解除",
+    "certNoneHint": "このドメイン配下のルートはゲートウェイから ACME 証明書を受け取ります。証明書を紐付けると、ドメイン配下のすべてのルートでそれを配信します。",
+    "certPick": "証明書を選択…",
+    "certAttach": "紐付け",
+    "certNoCandidates": "このドメインの証明書はまだありません。{link} で発行またはインポートしてください。",
+    "acmeDetaches": "ACME に切り替えると証明書 {name} の紐付けが解除されます。"
   },
   "domains": {
     "addOne": "ドメインを追加",
@@ -3371,7 +3382,9 @@
       "providerCleared": "手動 DNS に戻しました",
       "providerLinked": "DNS プロバイダーをリンクしました。検証は自動で行われます",
       "updated": "ドメインを更新しました",
-      "verified": "{name} を検証しました"
+      "verified": "{name} を検証しました",
+      "certificateAttached": "証明書を紐付けました",
+      "certificateDetached": "証明書の紐付けを解除しました"
     },
     "environments": {
       "created": "環境を作成しました",
@@ -4573,7 +4586,8 @@
         "custom": "証明書 {name}",
         "external": "クラスター証明書",
         "acme": "ACME（ゲートウェイが発行）",
-        "acmeProvider": "{provider} 経由の ACME"
+        "acmeProvider": "{provider} 経由の ACME",
+        "domain": "証明書 {name}（ドメイン {domain} から）"
       },
       "allMethods": "すべて",
       "exploitProtection": "エクスプロイト保護",
@@ -4657,7 +4671,8 @@
         "weight": "その他すべて",
         "image": "イメージ",
         "health": "ヘルス",
-        "target": "ターゲット"
+        "target": "ターゲット",
+        "tlsNote": "TLS に関する注記"
       },
       "host": {
         "external": "クラスターの外部ドメイン上の生成ホスト",
@@ -4801,7 +4816,8 @@
     "previewBrowser": "ブラウザー",
     "saveResponse": "レスポンスを保存",
     "savedState": "保存済み",
-    "enable": "有効化"
+    "enable": "有効化",
+    "inheritsCertificate": "ドメイン {domain} から継承した証明書 {name} を配信します。"
   },
   "runners": {
     "addARunner": "ランナーを追加",

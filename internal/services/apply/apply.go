@@ -46,6 +46,7 @@ import (
 	"github.com/miabi-io/miabi/internal/services/domain"
 	"github.com/miabi-io/miabi/internal/services/gitrepo"
 	"github.com/miabi-io/miabi/internal/services/job"
+	"github.com/miabi-io/miabi/internal/services/managedcert"
 	middlewaresvc "github.com/miabi-io/miabi/internal/services/middleware"
 	"github.com/miabi-io/miabi/internal/services/node"
 	"github.com/miabi-io/miabi/internal/services/placement"
@@ -98,8 +99,10 @@ type Service struct {
 	// Locations never share a network, and a location's nodes share one only in a swarm; nil means not clustered.
 	cluster ClusterCap
 	placer  Placer
-	// Certificates carry a private key so they are not declarable; nil leaves tls: custom unresolvable.
+	// nil leaves tls.certificate unresolvable and kind: Certificate unsupported.
 	certificates *certificatesvc.Service
+	// managedCerts issues kind: Certificate with an acme source.
+	managedCerts *managedcert.Service
 	// nil makes a declared middleware fail loudly instead of silently vanishing from its routes.
 	middlewares *middlewaresvc.Service
 	// jobs converges kinds CronJob and Job.
@@ -542,12 +545,23 @@ func refuseImmutable(ch declarative.Change) error {
 			return fmt.Errorf("%w: database %q is on instance %q; moving it to %q would move its data. Delete it and apply again",
 				ErrInvalidManifest, ch.Name, f.From, f.To)
 		}
+		if f.Field == "source" && ch.Kind == declarative.KindCertificate {
+			return fmt.Errorf("%w: certificate %q is %s; it cannot become %s. Delete it and apply again",
+				ErrInvalidManifest, ch.Name, certSourceLabel(f.From), certSourceLabel(f.To))
+		}
 		if f.Field == "storage.class" {
 			return fmt.Errorf("%w: %s %q is on storage class %q; moving it to %q would relocate its data. Delete it and apply again, or migrate it",
 				ErrInvalidManifest, strings.ToLower(string(ch.Kind)), ch.Name, f.From, f.To)
 		}
 	}
 	return nil
+}
+
+func certSourceLabel(src string) string {
+	if src == "acme" {
+		return "issued by Miabi (acme)"
+	}
+	return "imported"
 }
 
 // Size is a soft quota number; shrinking is refused so a manifest can't undo a console expansion.
@@ -639,6 +653,8 @@ type runState struct {
 	addressChanged map[uint]int
 	// deferred apps deploy after the Jobs rank, so a beforeRelease Job declared with them exists when their deploy runs.
 	deferred []*models.Application
+	// domainLinks attach certificates declared in the same run, which did not exist when their domain applied.
+	domainLinks []domainLink
 }
 
 func withRunState(ctx context.Context) (context.Context, *runState) {
@@ -901,6 +917,7 @@ func (s *Service) Apply(ctx context.Context, workspaceID uint, manifests []byte,
 		}
 		res.Applied++
 	}
+	res.Failures = append(res.Failures, s.linkDeferredDomains(ctx, workspaceID, run)...)
 	res.Failures = append(res.Failures, s.deployDeferred(run, desired, res.Failures)...)
 	res.Failures = append(res.Failures, s.redeployChanged(workspaceID, run)...)
 	// Derived from the raw manifest because the change loop has already resolved env templates.
@@ -934,6 +951,7 @@ func (s *Service) ApplyResource(ctx context.Context, workspaceID uint, manifests
 			return res, nil
 		}
 		res.Applied++
+		res.Failures = append(res.Failures, s.linkDeferredDomains(ctx, workspaceID, run)...)
 		res.Failures = append(res.Failures, s.deployDeferred(run, desired, nil)...)
 		res.Failures = append(res.Failures, s.redeployChanged(workspaceID, run)...)
 		// Keep database↔app links in sync when the applied resource is an app/db.
@@ -2137,13 +2155,9 @@ func (s *Service) snapshot(ctx context.Context, workspaceID uint) (*declarative.
 	}
 
 	// Map certificate ids back to names or every custom-TLS route would read as drift.
-	certNameByID := map[uint]string{}
-	if s.certificates != nil {
-		if certs, cerr := s.certificates.List(workspaceID); cerr == nil {
-			for i := range certs {
-				certNameByID[certs[i].ID] = certs[i].Name
-			}
-		}
+	certNameByID, err := s.snapshotCertificates(workspaceID, set)
+	if err != nil {
+		return nil, err
 	}
 
 	routes, err := s.routes.List(workspaceID)
@@ -2173,11 +2187,15 @@ func (s *Service) snapshot(ctx context.Context, workspaceID uint) (*declarative.
 	}
 	for i := range domains {
 		d := domains[i]
+		cert := ""
+		if d.CertificateID != nil {
+			cert = certNameByID[*d.CertificateID]
+		}
 		// Domains have no managed-by label, so a GitOps prune treats them as user-owned and never deletes them.
 		set.Add(declarative.Resource{
 			APIVersion: declarative.APIVersion, Kind: declarative.KindDomain,
 			Metadata: declarative.Meta{Name: d.Name},
-			Domain:   &declarative.DomainSpec{TLS: declarative.DomainTLSOf(string(d.TLSMode)), Wildcard: d.Wildcard},
+			Domain:   &declarative.DomainSpec{TLS: declarative.DomainTLSOf(string(d.TLSMode), cert), Wildcard: d.Wildcard},
 		})
 	}
 	if err := s.snapshotJobs(workspaceID, set, appSlugByID, regNameByID); err != nil {
@@ -2397,7 +2415,9 @@ func (s *Service) execute(ctx context.Context, workspaceID uint, ch declarative.
 	case declarative.KindRoute:
 		return s.applyRoute(ctx, workspaceID, ch, desired)
 	case declarative.KindDomain:
-		return s.applyDomain(workspaceID, ch, desired)
+		return s.applyDomain(ctx, workspaceID, ch, desired, set)
+	case declarative.KindCertificate:
+		return s.applyCertificate(ctx, workspaceID, ch, desired, set)
 	case declarative.KindRegistry:
 		return s.applyRegistry(ctx, workspaceID, ch, desired)
 	case declarative.KindConfig:
@@ -2418,26 +2438,32 @@ func (s *Service) execute(ctx context.Context, workspaceID uint, ch declarative.
 }
 
 // Verification is a runtime action, so a freshly applied domain starts unverified.
-func (s *Service) applyDomain(workspaceID uint, ch declarative.Change, desired declarative.Resource) error {
+func (s *Service) applyDomain(ctx context.Context, workspaceID uint, ch declarative.Change, desired declarative.Resource, set *declarative.ResourceSet) error {
 	switch ch.Action {
 	case declarative.ActionCreate:
-		_, err := s.domains.Create(workspaceID, domain.Input{
+		d, err := s.domains.Create(workspaceID, domain.Input{
 			Name:     ch.Name,
 			TLSMode:  models.DomainTLSMode(desired.Domain.TLSMode()),
 			Wildcard: desired.Domain.Wildcard,
 		})
-		return err
+		if err != nil {
+			return err
+		}
+		return s.linkDomainCertificate(ctx, workspaceID, d, desired.Domain, set)
 	case declarative.ActionUpdate:
 		d, err := s.findDomain(workspaceID, ch.Name)
 		if err != nil {
 			return err
 		}
-		_, err = s.domains.Update(workspaceID, d.ID, domain.Input{
+		d, err = s.domains.Update(workspaceID, d.ID, domain.Input{
 			Name:     ch.Name,
 			TLSMode:  models.DomainTLSMode(desired.Domain.TLSMode()),
 			Wildcard: desired.Domain.Wildcard,
 		})
-		return err
+		if err != nil {
+			return err
+		}
+		return s.linkDomainCertificate(ctx, workspaceID, d, desired.Domain, set)
 	case declarative.ActionDelete:
 		d, err := s.findDomain(workspaceID, ch.Name)
 		if err != nil {
@@ -2853,8 +2879,7 @@ func (s *Service) resolveCertificate(workspaceID uint, routeName string, spec *d
 			return &id, nil
 		}
 	}
-	return nil, fmt.Errorf("%w: route %q references certificate %q, which does not exist in this workspace — "+
-		"import it first (certificates hold a private key, so they are not declarable in a manifest)",
+	return nil, fmt.Errorf("%w: route %q references certificate %q, which does not exist in this workspace; declare a Certificate or import one",
 		ErrInvalidManifest, routeName, cert)
 }
 
