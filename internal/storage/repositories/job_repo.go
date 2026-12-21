@@ -143,7 +143,9 @@ func (r *JobRepository) PruneCronJobHistory(cronJobID uint, keep int) error {
 	return r.db.Delete(&models.Job{}, ids).Error
 }
 
-func (r *JobRepository) CreateCronJob(c *models.CronJob) error { return r.db.Create(c).Error }
+func (r *JobRepository) CreateCronJob(c *models.CronJob) error {
+	return CreateKeepingFalse(r.db, c, Flag("enabled", &c.Enabled))
+}
 func (r *JobRepository) UpdateCronJob(c *models.CronJob) error { return r.db.Save(c).Error }
 
 // Writes only last_run_at so a tick can't revert a concurrent edit to the rest of the row.
@@ -203,7 +205,7 @@ func (r *JobRepository) DeleteCronJob(id uint) error {
 }
 
 func (r *JobRepository) CreateJobDefinition(d *models.JobDefinition) error {
-	return r.db.Create(d).Error
+	return CreateKeepingFalse(r.db, d, Flag("wait_for_deploy", &d.WaitForDeploy))
 }
 func (r *JobRepository) UpdateJobDefinition(d *models.JobDefinition) error { return r.db.Save(d).Error }
 

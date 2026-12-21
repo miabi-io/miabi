@@ -35,7 +35,9 @@ func NewStorageClassRepository(db *gorm.DB) *StorageClassRepository {
 	return &StorageClassRepository{db: db}
 }
 
-func (r *StorageClassRepository) Create(c *models.StorageClass) error { return r.db.Create(c).Error }
+func (r *StorageClassRepository) Create(c *models.StorageClass) error {
+	return CreateKeepingFalse(r.db, c, Flag("enabled", &c.Enabled))
+}
 func (r *StorageClassRepository) Update(c *models.StorageClass) error { return r.db.Save(c).Error }
 
 func (r *StorageClassRepository) Delete(id uint) error {

@@ -134,6 +134,11 @@ type CertificateUsageRoute struct {
 	Name string `json:"name"`
 }
 
+type CertificateUsageDomain struct {
+	ID   uint   `json:"id"`
+	Name string `json:"name"`
+}
+
 func (h *CertificateHandler) List(c *okapi.Context, req *CertificateListRequest) error {
 	wsID := middlewares.WorkspaceID(c)
 	if req.Host != "" {
@@ -166,6 +171,22 @@ func (h *CertificateHandler) Usage(c *okapi.Context) error {
 	out := make([]CertificateUsageRoute, 0, len(routes))
 	for i := range routes {
 		out = append(out, CertificateUsageRoute{ID: routes[i].ID, Name: routes[i].Name})
+	}
+	return ok(c, out)
+}
+
+func (h *CertificateHandler) UsageDomains(c *okapi.Context) error {
+	wsID := middlewares.WorkspaceID(c)
+	if _, err := h.svc.Get(wsID, h.id(c)); err != nil {
+		return h.mapErr(c, err)
+	}
+	domains, err := h.svc.UsageDomains(wsID, h.id(c))
+	if err != nil {
+		return h.mapErr(c, err)
+	}
+	out := make([]CertificateUsageDomain, 0, len(domains))
+	for i := range domains {
+		out = append(out, CertificateUsageDomain{ID: domains[i].ID, Name: domains[i].Name})
 	}
 	return ok(c, out)
 }

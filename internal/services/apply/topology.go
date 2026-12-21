@@ -268,6 +268,13 @@ func (s *Service) resolveLive(workspaceID uint, kind declarative.Kind, name stri
 			node.LiveID, node.Slug = def.ID, def.Name
 			node.Health = string(s.jobs.LastRunStatus(def))
 		}
+	case declarative.KindCertificate:
+		if s.certificates == nil {
+			return
+		}
+		if c, err := s.certificates.GetByName(workspaceID, name); err == nil {
+			node.LiveID, node.Slug, node.Health = c.ID, c.Name, c.Status
+		}
 	case declarative.KindGitRepository:
 		if s.gitRepos == nil {
 			return

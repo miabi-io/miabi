@@ -5,8 +5,8 @@ kind: Domain
 metadata: { name: shop.example.com }
 spec:
   tls:
-    mode: acme            # acme (Let's Encrypt, default) | custom (cert uploaded out-of-band)
-  wildcard: true          # also claims *.shop.example.com for this workspace
+    mode: acme            # acme (Let's Encrypt, default) | custom (with tls.certificate, see certificate.yaml)
+  wildcard: true          # reserves *.shop.example.com: no other workspace can verify a subdomain
 ---
 # A second owned hostname served with a custom certificate.
 apiVersion: miabi.io/v1
@@ -53,7 +53,7 @@ spec:
   app: shop-web
   port: 8080
 ---
-# Import the cert/key out of band, never in a manifest; tls.certificate names it.
+# tls.certificate names a Certificate: declared (see certificate.yaml) or imported in the console.
 apiVersion: miabi.io/v1
 kind: Route
 metadata: { name: shop-custom-cert }

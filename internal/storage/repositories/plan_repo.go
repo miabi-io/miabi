@@ -34,14 +34,14 @@ func NewPlanRepository(db *gorm.DB) *PlanRepository { return &PlanRepository{db:
 
 // GORM swaps zero values for column defaults on insert, so non-zero-default columns are written back explicitly.
 func (r *PlanRepository) Create(p *models.Plan) error {
-	allowService, dbCPU, dbMem := p.AllowServiceRuntime, p.MaxDatabaseCPUCores, p.MaxDatabaseMemoryMB
+	active, allowService, dbCPU, dbMem := p.IsActive, p.AllowServiceRuntime, p.MaxDatabaseCPUCores, p.MaxDatabaseMemoryMB
 	return r.db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Create(p).Error; err != nil {
 			return err
 		}
-		p.AllowServiceRuntime, p.MaxDatabaseCPUCores, p.MaxDatabaseMemoryMB = allowService, dbCPU, dbMem
+		p.IsActive, p.AllowServiceRuntime, p.MaxDatabaseCPUCores, p.MaxDatabaseMemoryMB = active, allowService, dbCPU, dbMem
 		return tx.Model(&models.Plan{}).Where("id = ?", p.ID).UpdateColumns(map[string]any{
-			"allow_service_runtime": allowService, "max_database_cpu_cores": dbCPU, "max_database_memory_mb": dbMem,
+			"is_active": active, "allow_service_runtime": allowService, "max_database_cpu_cores": dbCPU, "max_database_memory_mb": dbMem,
 		}).Error
 	})
 }

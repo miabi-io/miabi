@@ -1,0 +1,78 @@
+# Certificates: one issued by Miabi for a domain, one you bring. Neither puts a private key in the manifest.
+
+apiVersion: miabi.io/v1
+kind: Domain
+metadata: { name: shop.example.com }
+spec:
+  tls:
+    certificate: shop-wildcard   # every route under the domain serves it unless it sets TLS of its own
+---
+# Issued and renewed through the domain's DNS provider (DNS-01); it waits while the domain is unverified.
+apiVersion: miabi.io/v1
+kind: Certificate
+metadata: { name: shop-wildcard }
+spec:
+  acme:
+    domain: shop.example.com
+    wildcard: true             # also *.shop.example.com; unrelated to the Domain's wildcard, which reserves subdomains
+    autoRenew: true            # the default
+---
+apiVersion: miabi.io/v1
+kind: Domain
+metadata: { name: partner.example.com }
+---
+# Seal your own: miabi secrets seal partner-key < partner.key
+apiVersion: miabi.io/v1
+kind: SealedSecret
+metadata: { name: partner-key }
+spec:
+  value: sealed:v1:0:YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBMU0wzZUovUEY2MHVtNU00TTNrN2k2Sm9ya2xQK0IzSUZxVmtsaGpjcUZRCm5ENU1IR1d5WjJBZnE4NHdCUzcrNHJSNTdUMFowL0p1V0NtenFlV3U4UVEKLS0tIFp5L3JYYis4Y2hXOUk0cHY4T1lHenhDMmpQSTZKL0IyQlNkd3F0Z1ZPancKp94exhWXCIljAupEcclvu34sVjOg/+++EsXFQ/aL9jJi20UMGRr6KXvrTNVp6JStxk09oy8kXZw4cx04ZWwsqF+Ad4zbt7RsttU=
+---
+# Bring your own: the public chain inline (leaf first), the private key from the vault.
+apiVersion: miabi.io/v1
+kind: Certificate
+metadata: { name: partner }
+spec:
+  import:
+    keySecretRef: partner-key
+    certificate: |
+      -----BEGIN CERTIFICATE-----
+      MIIBkDCCATagAwIBAgIURvYyli7IQthH4XR2R4W+LDfIHNIwCgYIKoZIzj0EAwIw
+      HjEcMBoGA1UEAwwTcGFydG5lci5leGFtcGxlLmNvbTAeFw0yNjEyMjEwNTIzMzBa
+      Fw0zNjEyMTgwNTIzMzBaMB4xHDAaBgNVBAMME3BhcnRuZXIuZXhhbXBsZS5jb20w
+      WTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAQvXsQMESEdhLfILd264aR+JR5e5McL
+      dn6QTTJ/EkqJkvM+/kbQHg5lx63nVPmuDG+RVvinMQhokUrS9ZbkbE4So1IwUDAd
+      BgNVHQ4EFgQUgxsonZ3+OR8ivtrVMG7rXERw4VQwDwYDVR0TAQH/BAUwAwEB/zAe
+      BgNVHREEFzAVghNwYXJ0bmVyLmV4YW1wbGUuY29tMAoGCCqGSM49BAMCA0gAMEUC
+      IQCDMYlCygCgn6+CTORbPguq/BwzmLofqn3JJA7Ikg8x+QIgEg/cYe5V6TVQvfZs
+      C9820Sv3GHvjnJLgNbAlODoxBuE=
+      -----END CERTIFICATE-----
+---
+apiVersion: miabi.io/v1
+kind: Application
+metadata: { name: shop-web }
+spec:
+  image: miabi/guestbook
+  tag: "1.0.0"
+  ports:
+    - { name: http, container: 8080 }
+---
+# Inherits shop-wildcard from its domain.
+apiVersion: miabi.io/v1
+kind: Route
+metadata: { name: shop-web }
+spec:
+  hosts: [shop.example.com, www.shop.example.com]
+  app: shop-web
+  port: http
+---
+# A route's own certificate beats its domain's.
+apiVersion: miabi.io/v1
+kind: Route
+metadata: { name: shop-partner }
+spec:
+  hosts: [partner.example.com]
+  app: shop-web
+  port: http
+  tls:
+    certificate: partner

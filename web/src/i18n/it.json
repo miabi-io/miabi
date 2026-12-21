@@ -1293,7 +1293,8 @@
     "failedHint": "L’ultimo tentativo non è riuscito. Una modifica DNS può impiegare alcuni minuti per raggiungere tutti i resolver: riprova quando il record della challenge è visibile, oppure controlla la connessione del provider DNS del dominio.",
     "renewTitle": "Rinnovare questo certificato?",
     "renewConfirm": "Viene richiesto ora un nuovo certificato tramite il provider DNS del dominio. Quello attuale resta in uso finché non arriva. Le autorità di certificazione limitano la frequenza di emissione per gli stessi nomi, quindi rinnova solo quando serve.",
-    "nextRetry": "Miabi riprova da solo {when}."
+    "nextRetry": "Miabi riprova da solo {when}.",
+    "usedByDomain": "servito alle sue route"
   },
   "changePassword": {
     "atLeastCharacters": "Almeno {n} caratteri",
@@ -2203,7 +2204,17 @@
     "type": "Tipo",
     "value": "Valore",
     "verifiedAt": "Verificato il",
-    "wildcard": "Wildcard"
+    "wildcard": "Sottodomini riservati",
+    "certificate": "Certificato",
+    "certCovers": "Copre anche",
+    "certNotIssued": "Non ancora emesso",
+    "certInheritHint": "Le route di questo dominio servono questo certificato, a meno che non definiscano un proprio TLS. Una route con un host che non copre riceve un certificato ACME dal gateway.",
+    "certDetach": "Scollega",
+    "certNoneHint": "Le route di questo dominio ricevono certificati ACME dal gateway. Collega un certificato per servirlo su tutte le route del dominio.",
+    "certPick": "Scegli un certificato…",
+    "certAttach": "Collega",
+    "certNoCandidates": "Ancora nessun certificato per questo dominio. Emettine o importane uno in {link}.",
+    "acmeDetaches": "Passare ad ACME scollega il certificato {name}."
   },
   "domains": {
     "addOne": "Aggiungi un dominio",
@@ -2228,8 +2239,8 @@
       "defaultTls": "TLS predefinito",
       "name": "Nome di dominio",
       "nameFixed": "Il nome non può essere modificato dopo l’aggiunta del dominio. Per cambiarlo, elimina questo dominio e aggiungi quello corretto.",
-      "nameHint": "Il dominio principale o un sottodominio che controlli. Un {star} iniziale viene trattato come wildcard.",
-      "wildcard": "Wildcard: copre anche {host}"
+      "nameHint": "Il dominio principale o un sottodominio che controlli. Un {star} iniziale riserva anche tutti i sottodomini.",
+      "wildcard": "Riserva tutti i sottodomini ({host})"
     },
     "grantedByAdmin": "Concesso da un amministratore della piattaforma, non dimostrato tramite DNS",
     "keepRecord": "Questo è il record che dimostra la proprietà. Lascialo dov’è: rimuoverlo annulla la verifica del dominio e porta offline le sue route.",
@@ -2262,7 +2273,7 @@
       "days": "controllato {n} g fa"
     },
     "recordNotFoundYet": "Record DNS non ancora trovato: la propagazione può richiedere qualche minuto.",
-    "wildcardCell": "wildcard · *.{name}",
+    "wildcardCell": "sottodomini riservati · *.{name}",
     "tlsBadge": {
       "automatic": "automatico",
       "custom": "personalizzato"
@@ -2276,13 +2287,27 @@
     "recheck": "Ricontrolla",
     "verify": "Verifica",
     "verifyFailed": "Verifica non riuscita: controlla il record TXT e riprova",
-    "alsoCovers": "copre anche *.{name}",
-    "apexOnly": "solo dominio principale / sottodominio",
+    "apexOnly": "sottodomini non riservati",
     "bannedBanner": "Bandito da un amministratore della piattaforma. Le sue route sono forzate offline e non può essere verificato.",
     "bannedBannerReason": "Bandito da un amministratore della piattaforma: {reason}. Le sue route sono forzate offline e non può essere verificato.",
     "connectedMaintained": "Collegato: Miabi mantiene i record",
     "yes": "Sì",
-    "no": "No"
+    "no": "No",
+    "wildcardInfo": {
+      "title": "Informazioni sulla riserva dei sottodomini",
+      "does": {
+        "label": "Cosa fa",
+        "description": "Nessun altro workspace può verificare un sottodominio di questo dominio, come api.example.com."
+      },
+      "doesNot": {
+        "label": "Cosa non fa",
+        "description": "Non emette un certificato wildcard. Per ottenerne uno, emetti un certificato dalla pagina Certificati con l’opzione *."
+      },
+      "off": {
+        "label": "Se disattivato",
+        "description": "Le tue route servono comunque qualsiasi sottodominio. Un altro workspace può verificare un sottodominio che non hai ancora instradato."
+      }
+    }
   },
   "envVar": {
     "generateLabel": "Genera un valore per questa variabile",
@@ -2847,6 +2872,9 @@
     "newConfigs": "Nuove configurazioni:",
     "newDedicatedInstance": "Nuova istanza dedicata",
     "newMount": "nuovo mount",
+    "command": "comando",
+    "entrypoint": "entrypoint",
+    "imageDefault": "predefinito dell’immagine",
     "newSettingsToProvide": "Nuove impostazioni da fornire",
     "newVolumes": "Nuovi volumi:",
     "nextPage": "Pagina successiva",
@@ -2961,7 +2989,8 @@
     "verified": "Verificato",
     "verifiedHint": "Pubblicato dal progetto originale",
     "installCount": "{count} installazioni",
-    "installsTitle": "{installs} installazioni · {active} attive"
+    "installsTitle": "{installs} installazioni · {active} attive",
+    "notInstalled": "non installato con queste impostazioni"
   },
   "metadata": {
     "builtInPlatformManagedRead": "Integrato: gestito dalla piattaforma (sola lettura)",
@@ -3362,7 +3391,9 @@
       "providerCleared": "Ripristinato il DNS manuale",
       "providerLinked": "Provider DNS collegato: ora la verifica è automatica",
       "updated": "Dominio aggiornato",
-      "verified": "{name} verificato"
+      "verified": "{name} verificato",
+      "certificateAttached": "Certificato collegato",
+      "certificateDetached": "Certificato scollegato"
     },
     "environments": {
       "created": "Ambiente creato",
@@ -3557,7 +3588,8 @@
       "isRequired": "{key} è obbligatorio",
       "needManualReview": "nessun elemento da verificare manualmente | {n} elemento da verificare manualmente | {n} elementi da verificare manualmente",
       "updated": "Modello aggiornato",
-      "upgraded": "{name} aggiornato a {version}"
+      "upgraded": "{name} aggiornato a {version}",
+      "configsUpdated": "nessun file di configurazione aggiornato | {n} file di configurazione aggiornato | {n} file di configurazione aggiornati"
     },
     "volumeDetail": {
       "backupDeleted": "Backup eliminato",
@@ -4564,7 +4596,8 @@
         "custom": "Certificato {name}",
         "external": "Certificato del cluster",
         "acme": "ACME, emesso dal gateway",
-        "acmeProvider": "ACME tramite {provider}"
+        "acmeProvider": "ACME tramite {provider}",
+        "domain": "Certificato {name}, dal dominio {domain}"
       },
       "allMethods": "tutti",
       "exploitProtection": "protezione dagli exploit",
@@ -4648,7 +4681,8 @@
         "weight": "Tutti gli altri",
         "image": "Immagine",
         "health": "Stato",
-        "target": "Destinazione"
+        "target": "Destinazione",
+        "tlsNote": "Nota TLS"
       },
       "host": {
         "external": "Host generato sul dominio esterno del cluster",
@@ -4792,7 +4826,8 @@
     "previewBrowser": "Browser",
     "saveResponse": "Salva risposta",
     "savedState": "Salvato",
-    "enable": "Attiva"
+    "enable": "Attiva",
+    "inheritsCertificate": "Serve il certificato {name}, ereditato dal dominio {domain}."
   },
   "runners": {
     "addARunner": "Aggiungi un runner",
@@ -6298,5 +6333,14 @@
       "stack": "Stack"
     },
     "limitTitle": "Puoi fissare fino a {max} risorse per workspace; sbloccane prima una."
+  },
+  "templateSecret": {
+    "createSecret": "Crea un secret",
+    "secretName": "Nome del secret",
+    "secretValue": "Valore",
+    "createdOnInstall": "Salvato nel vault del workspace prima dell'installazione; il template conserva un riferimento, mai il valore.",
+    "referenced": "L'installazione conserva un riferimento: ruotando il secret, l'applicazione lo riceve al prossimo deploy.",
+    "invalidName": "{name} non è un nome di secret valido (lettere, cifre, - e _, iniziando con una lettera).",
+    "valueRequired": "Inserisci un valore per il nuovo secret {name}."
   }
 }

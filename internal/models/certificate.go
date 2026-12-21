@@ -19,7 +19,10 @@
 
 package models
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 // Certificate sources.
 const (
@@ -66,6 +69,37 @@ type Certificate struct {
 	IssueAttempts int        `json:"issue_attempts" gorm:"not null;default:0"`
 	NextRetryAt   *time.Time `json:"next_retry_at,omitempty" gorm:"index"`
 
+	// Metadata carries the managed-by and GitOps source labels a declarative prune is scoped by.
+	Metadata Metadata `json:"metadata,omitempty" gorm:"serializer:json"`
+
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// Covers reports whether the certificate's common name or a SAN matches host.
+func (c *Certificate) Covers(host string) bool {
+	return NamesCover(append([]string{c.CommonName}, c.DNSNames...), host)
+}
+
+// NamesCover matches host exactly or by a wildcard, which covers exactly one label: *.example.com covers a.example.com, not a.b.example.com.
+func NamesCover(names []string, host string) bool {
+	host = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(host)), ".")
+	if host == "" {
+		return false
+	}
+	for _, n := range names {
+		n = strings.ToLower(strings.TrimSpace(n))
+		if n == "" {
+			continue
+		}
+		if n == host {
+			return true
+		}
+		if rest, ok := strings.CutPrefix(n, "*."); ok {
+			if i := strings.IndexByte(host, '.'); i > 0 && host[i+1:] == rest {
+				return true
+			}
+		}
+	}
+	return false
 }

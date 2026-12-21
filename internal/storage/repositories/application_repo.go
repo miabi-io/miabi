@@ -29,6 +29,7 @@ import (
 
 	"github.com/miabi-io/miabi/internal/models"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type ApplicationRepository struct {
@@ -43,8 +44,9 @@ func (r *ApplicationRepository) Create(app *models.Application) error {
 	return r.db.Create(app).Error
 }
 
+// Update writes only the app's own columns: saving preloaded associations would resurrect env vars or ports deleted since the load.
 func (r *ApplicationRepository) Update(app *models.Application) error {
-	return r.db.Save(app).Error
+	return r.db.Omit(clause.Associations).Save(app).Error
 }
 
 // History rows (deployments, releases, events, metrics) have no FK and would otherwise orphan.

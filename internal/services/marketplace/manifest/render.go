@@ -24,6 +24,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"math/big"
+	"strconv"
 	"strings"
 	"text/template"
 )
@@ -44,9 +45,10 @@ type Context struct {
 	Applications map[string]AppView  // by application name
 }
 
-// AppView exposes a sibling application's stable network alias.
+// AppView exposes a sibling application's stable network alias; a disabled one has none.
 type AppView struct {
-	Alias string `json:"alias"`
+	Alias    string `json:"alias"`
+	Disabled bool   `json:"disabled,omitempty"`
 }
 
 // Renderer interpolates manifest strings against a Context.
@@ -79,7 +81,7 @@ func (r *Renderer) data() map[string]any {
 	}
 	apps := map[string]map[string]string{}
 	for name, a := range r.ctx.Applications {
-		apps[name] = map[string]string{"alias": a.Alias}
+		apps[name] = map[string]string{"alias": a.Alias, "enabled": strconv.FormatBool(!a.Disabled)}
 	}
 	return map[string]any{
 		"inputs":       r.ctx.Inputs,
@@ -104,10 +106,11 @@ var funcMap = template.FuncMap{
 
 // A missing key is a hard error: no silent empty env.
 func (r *Renderer) RenderString(name, s string) (string, error) {
-	if !strings.Contains(s, "{{") {
-		return s, nil // fast path: no interpolation
+	masked, refs := maskRefs(s)
+	if !strings.Contains(masked, "{{") {
+		return s, nil
 	}
-	t, err := template.New(name).Funcs(funcMap).Option("missingkey=error").Parse(s)
+	t, err := template.New(name).Funcs(funcMap).Option("missingkey=error").Parse(masked)
 	if err != nil {
 		return "", fmt.Errorf("template %s: %w", name, err)
 	}
@@ -115,7 +118,7 @@ func (r *Renderer) RenderString(name, s string) (string, error) {
 	if err := t.Execute(&b, r.data()); err != nil {
 		return "", fmt.Errorf("render %s: %w", name, err)
 	}
-	return b.String(), nil
+	return unmaskRefs(b.String(), refs), nil
 }
 
 // Custom delimiters keep files whose own syntax uses {{ }} (Prometheus, Grafana) from being mangled.
@@ -127,11 +130,12 @@ func (r *Renderer) RenderFiles(config string, files map[string]string, delimiter
 	out := make(map[string]string, len(files))
 	for k, v := range files {
 		name := config + ".files." + k
-		if !strings.Contains(v, left) {
+		masked, refs := maskRefs(v)
+		if !strings.Contains(masked, left) {
 			out[k] = v
 			continue
 		}
-		t, err := template.New(name).Delims(left, right).Funcs(funcMap).Option("missingkey=error").Parse(v)
+		t, err := template.New(name).Delims(left, right).Funcs(funcMap).Option("missingkey=error").Parse(masked)
 		if err != nil {
 			return nil, fmt.Errorf("template %s: %w", name, err)
 		}
@@ -139,7 +143,7 @@ func (r *Renderer) RenderFiles(config string, files map[string]string, delimiter
 		if err := t.Execute(&b, r.data()); err != nil {
 			return nil, fmt.Errorf("render %s: %w", name, err)
 		}
-		out[k] = b.String()
+		out[k] = unmaskRefs(b.String(), refs)
 	}
 	return out, nil
 }

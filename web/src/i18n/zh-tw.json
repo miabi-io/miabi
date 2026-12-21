@@ -1293,7 +1293,8 @@
     "failedHint": "上次嘗試失敗。DNS 變更可能需要幾分鐘才能傳播到所有解析器：請在驗證記錄可見後重試，或檢查該網域的 DNS 供應商連線。",
     "renewTitle": "續期此憑證？",
     "renewConfirm": "現在會透過該網域的 DNS 供應商申請新憑證。新憑證簽發前，目前的憑證會繼續使用。憑證頒發機構會限制相同名稱的簽發頻率，請僅在需要時續期。",
-    "nextRetry": "Miabi 會在 {when} 自動重試。"
+    "nextRetry": "Miabi 會在 {when} 自動重試。",
+    "usedByDomain": "供其路由使用"
   },
   "changePassword": {
     "atLeastCharacters": "至少 {n} 個字元",
@@ -2203,7 +2204,17 @@
     "type": "類型",
     "value": "值",
     "verifiedAt": "驗證時間",
-    "wildcard": "萬用字元"
+    "wildcard": "已保留子網域",
+    "certificate": "憑證",
+    "certCovers": "同時涵蓋",
+    "certNotIssued": "尚未簽發",
+    "certInheritHint": "此網域下的路由會使用此憑證，除非它們設定了自己的 TLS。若路由的某個主機不在憑證涵蓋範圍內，則由閘道簽發 ACME 憑證。",
+    "certDetach": "解除關聯",
+    "certNoneHint": "此網域下的路由由閘道簽發 ACME 憑證。關聯一個憑證後，網域下的所有路由都會使用它。",
+    "certPick": "選擇憑證…",
+    "certAttach": "關聯",
+    "certNoCandidates": "此網域還沒有憑證。請在 {link} 中簽發或匯入一個。",
+    "acmeDetaches": "切換為 ACME 會解除憑證 {name} 的關聯。"
   },
   "domains": {
     "addOne": "新增網域",
@@ -2228,8 +2239,8 @@
       "defaultTls": "預設 TLS",
       "name": "網域名稱",
       "nameFixed": "網域新增後名稱即固定。若要變更，請刪除此網域並新增正確的網域。",
-      "nameHint": "你所控制的根網域或子網域。開頭的 {star} 會視為萬用字元。",
-      "wildcard": "萬用字元：同時涵蓋 {host}"
+      "nameHint": "您控制的根網域或子網域。以 {star} 開頭時也會保留所有子網域。",
+      "wildcard": "保留所有子網域（{host}）"
     },
     "grantedByAdmin": "由平台管理員授予，未經 DNS 證明",
     "keepRecord": "這是證明擁有權的記錄。請保留此記錄，移除後網域將變為未驗證，其路由也會離線。",
@@ -2262,7 +2273,7 @@
       "days": "{n} 天前檢查"
     },
     "recordNotFoundYet": "尚未找到 DNS 記錄，傳播可能需要幾分鐘。",
-    "wildcardCell": "萬用字元 · *.{name}",
+    "wildcardCell": "已保留子網域 · *.{name}",
     "tlsBadge": {
       "automatic": "自動",
       "custom": "自訂"
@@ -2276,13 +2287,27 @@
     "recheck": "重新檢查",
     "verify": "驗證",
     "verifyFailed": "驗證失敗，請檢查 TXT 記錄後再試一次",
-    "alsoCovers": "同時涵蓋 *.{name}",
-    "apexOnly": "僅限根網域／子網域",
+    "apexOnly": "未保留子網域",
     "bannedBanner": "已被平台管理員停權。其路由已強制離線，且無法驗證。",
     "bannedBannerReason": "已被平台管理員停權：{reason}。其路由已強制離線，且無法驗證。",
     "connectedMaintained": "已連接，由 Miabi 維護記錄",
     "yes": "是",
-    "no": "否"
+    "no": "否",
+    "wildcardInfo": {
+      "title": "關於保留子網域",
+      "does": {
+        "label": "作用",
+        "description": "其他工作區無法驗證此網域的任何子網域，例如 api.example.com。"
+      },
+      "doesNot": {
+        "label": "不會做什麼",
+        "description": "它不會簽發萬用字元憑證。如需萬用字元憑證，請在「憑證」頁面簽發憑證並勾選 *. 選項。"
+      },
+      "off": {
+        "label": "關閉時",
+        "description": "您的路由仍可服務任意子網域。其他工作區可能會驗證您尚未設定路由的子網域。"
+      }
+    }
   },
   "envVar": {
     "generateLabel": "為此變數產生值",
@@ -2847,6 +2872,9 @@
     "newConfigs": "新設定檔：",
     "newDedicatedInstance": "新的專用執行個體",
     "newMount": "新掛載",
+    "command": "命令",
+    "entrypoint": "進入點",
+    "imageDefault": "映像預設值",
     "newSettingsToProvide": "需要提供的新設定",
     "newVolumes": "新磁碟區：",
     "nextPage": "下一頁",
@@ -2961,7 +2989,8 @@
     "verified": "已驗證",
     "verifiedHint": "由上游專案發布",
     "installCount": "{count} 次安裝",
-    "installsTitle": "{installs} 次安裝 · {active} 個使用中"
+    "installsTitle": "{installs} 次安裝 · {active} 個使用中",
+    "notInstalled": "依目前設定不會安裝"
   },
   "metadata": {
     "builtInPlatformManagedRead": "內建：由平台管理（唯讀）",
@@ -3362,7 +3391,9 @@
       "providerCleared": "已還原為手動 DNS",
       "providerLinked": "已連結 DNS 供應商，驗證將自動進行",
       "updated": "已更新網域",
-      "verified": "已驗證 {name}"
+      "verified": "已驗證 {name}",
+      "certificateAttached": "已關聯憑證",
+      "certificateDetached": "已解除憑證關聯"
     },
     "environments": {
       "created": "已建立環境",
@@ -3557,7 +3588,8 @@
       "isRequired": "{key} 為必填",
       "needManualReview": "沒有項目需要手動審查 | {n} 個項目需要手動審查 | {n} 個項目需要手動審查",
       "updated": "已更新範本",
-      "upgraded": "已將 {name} 升級至 {version}"
+      "upgraded": "已將 {name} 升級至 {version}",
+      "configsUpdated": "未更新設定檔 | 已更新 {n} 個設定檔 | 已更新 {n} 個設定檔"
     },
     "volumeDetail": {
       "backupDeleted": "已刪除備份",
@@ -4564,7 +4596,8 @@
         "custom": "憑證 {name}",
         "external": "叢集憑證",
         "acme": "ACME，由閘道簽發",
-        "acmeProvider": "透過 {provider} 的 ACME"
+        "acmeProvider": "透過 {provider} 的 ACME",
+        "domain": "憑證 {name}，來自網域 {domain}"
       },
       "allMethods": "全部",
       "exploitProtection": "漏洞攻擊防護",
@@ -4648,7 +4681,8 @@
         "weight": "其餘所有人",
         "image": "映像檔",
         "health": "健康狀態",
-        "target": "目標"
+        "target": "目標",
+        "tlsNote": "TLS 說明"
       },
       "host": {
         "external": "叢集外部網域上產生的主機",
@@ -4792,7 +4826,8 @@
     "previewBrowser": "瀏覽器",
     "saveResponse": "儲存回應",
     "savedState": "已儲存",
-    "enable": "啟用"
+    "enable": "啟用",
+    "inheritsCertificate": "使用憑證 {name}，繼承自網域 {domain}。"
   },
   "runners": {
     "addARunner": "新增 Runner",
@@ -6298,5 +6333,14 @@
       "stack": "Stack"
     },
     "limitTitle": "每個工作區最多可釘選 {max} 個資源；請先取消釘選一個。"
+  },
+  "templateSecret": {
+    "createSecret": "建立密鑰",
+    "secretName": "密鑰名稱",
+    "secretValue": "值",
+    "createdOnInstall": "安裝前儲存到工作區保險庫；範本只保留參照，從不保留值。",
+    "referenced": "安裝只保留參照：輪替密鑰後，應用程式會在下次部署時使用新值。",
+    "invalidName": "{name} 不是有效的密鑰名稱（字母、數字、- 和 _，以字母開頭）。",
+    "valueRequired": "請為新密鑰 {name} 輸入值。"
   }
 }

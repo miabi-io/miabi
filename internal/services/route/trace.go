@@ -206,6 +206,10 @@ func buildTrace(f *Flow, app *models.Application, mws map[string]*models.Middlew
 	if scheme == "https" && f.TLS.Mode == "none" {
 		tr.step(TraceStageGateway, "tls_off", TraceNote, "This route has TLS off, so HTTPS gets no certificate of its own.", nil)
 	}
+	if scheme == "https" && f.TLS.Mode == "domain" {
+		tr.step(TraceStageGateway, "tls_domain", TraceNote, "Serves certificate "+f.TLS.CertificateName+", inherited from domain "+f.TLS.Domain+".",
+			map[string]string{"certificate": f.TLS.CertificateName, "domain": f.TLS.Domain})
+	}
 	if f.Route.Suspended {
 		tr.step(TraceStageGateway, "suspended", TraceStop, "The workspace is suspended: the gateway answers with a notice.", nil)
 		return tr.stop("maintenance", 503, "503 with the suspension notice.")

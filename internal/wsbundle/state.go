@@ -447,6 +447,8 @@ type Domain struct {
 	// Lets the target prove ownership without an operator pasting a TXT record.
 	DNSProvider string `json:"dns_provider,omitempty"`
 	Wildcard    bool   `json:"wildcard,omitempty"`
+	// Certificate names the certificate routes under the domain inherit; re-linked after certificates restore.
+	Certificate string `json:"certificate,omitempty"`
 }
 
 // Users are instance-global; password hashes, sessions, 2FA secrets and tokens never travel.

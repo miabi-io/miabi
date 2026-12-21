@@ -461,7 +461,7 @@ func (r *WorkspaceRepository) CreateUserFromInvitation(user *models.User, inv *m
 		if res.RowsAffected != 1 {
 			return ErrInvitationClaimed
 		}
-		if err := tx.Create(user).Error; err != nil {
+		if err := CreateKeepingFalse(tx, user, Flag("active", &user.Active)); err != nil {
 			return err
 		}
 		inv.Status = models.InvitationStatusAccepted

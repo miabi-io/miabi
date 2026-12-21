@@ -116,7 +116,7 @@ func (r *DatabaseBackupSetRepository) ListSealed(workspaceID uint) ([]models.Dat
 
 // CreateSchedule stores a new instance-level set schedule.
 func (r *DatabaseBackupSetRepository) CreateSchedule(s *models.DatabaseBackupSetSchedule) error {
-	return r.db.Create(s).Error
+	return CreateKeepingFalse(r.db, s, Flag("enabled", &s.Enabled))
 }
 
 func (r *DatabaseBackupSetRepository) UpdateSchedule(s *models.DatabaseBackupSetSchedule) error {

@@ -47,7 +47,10 @@ var (
 	ErrChallengeOnlyProvider = errors.New("this DNS provider only solves certificate challenges; it cannot manage a domain's records")
 	ErrDomainBanned          = errors.New("this domain has been banned by a platform administrator")
 	// ErrDomainClaimed: only one workspace may verify a domain platform-wide; registration stays open.
-	ErrDomainClaimed = errors.New("another workspace has already verified this domain or a wildcard that covers it. " +
+	ErrCertificateNotFound = errors.New("certificate not found in this workspace")
+	// ErrCertificateMismatch keeps a domain from serving a certificate made for other names.
+	ErrCertificateMismatch = errors.New("the certificate is not for this domain: none of its names is the domain, *.domain or a name under it")
+	ErrDomainClaimed       = errors.New("another workspace has already verified this domain, a subdomain of it, or a domain reserving its subdomains. " +
 		"Ask your platform administrator if this workspace needs to serve it")
 )
 
@@ -92,6 +95,11 @@ type ProxyResyncer interface {
 	SyncWorkspaceProxy(ctx context.Context, workspaceID uint) error
 }
 
+type CertificateLookup interface {
+	Get(workspaceID, id uint) (*models.Certificate, error)
+	List(workspaceID uint) ([]models.Certificate, error)
+}
+
 type ConsoleDNS interface {
 	ConsoleProviderFor(workspaceID uint, name string) *uint
 }
@@ -104,6 +112,9 @@ type Service struct {
 	resyncer   ProxyResyncer
 	wsPolicy   WorkspacePolicy
 	consoleDNS ConsoleDNS
+	certs      CertificateLookup
+	// onIssuable lets certificates waiting on this domain issue now instead of on their backoff.
+	onIssuable func(workspaceID uint, domain string)
 }
 
 func NewService(repo *repositories.DomainRepository) *Service {
@@ -118,6 +129,72 @@ func (s *Service) SetProxyResyncer(r ProxyResyncer) { s.resyncer = r }
 
 func (s *Service) SetWorkspacePolicy(p WorkspacePolicy) { s.wsPolicy = p }
 
+func (s *Service) SetCertificates(c CertificateLookup) { s.certs = c }
+
+// SetOnIssuable runs when a domain becomes verified or gains a DNS provider.
+func (s *Service) SetOnIssuable(fn func(workspaceID uint, domain string)) { s.onIssuable = fn }
+
+func (s *Service) issuable(d *models.Domain) {
+	if s.onIssuable != nil && d.Verified && !d.Banned && d.DNSProviderID != nil {
+		s.onIssuable(d.WorkspaceID, d.Name)
+	}
+}
+
+// SetCertificate attaches a certificate the routes under the domain serve, or detaches it with nil.
+func (s *Service) SetCertificate(ctx context.Context, workspaceID, id uint, certID *uint) (*models.Domain, error) {
+	d, err := s.Get(workspaceID, id)
+	if err != nil {
+		return nil, err
+	}
+	if certID != nil {
+		if s.certs == nil {
+			return nil, ErrCertificateNotFound
+		}
+		c, err := s.certs.Get(workspaceID, *certID)
+		if err != nil || c.WorkspaceID != workspaceID {
+			return nil, ErrCertificateNotFound
+		}
+		if !CertificateFits(c, d.Name) {
+			return nil, ErrCertificateMismatch
+		}
+		d.CertificateName = c.Name
+	}
+	if sameID(d.CertificateID, certID) && (certID == nil || d.TLSMode == models.DomainTLSCustom) {
+		return d, nil
+	}
+	if certID != nil {
+		d.TLSMode = models.DomainTLSCustom
+	} else {
+		d.CertificateName = ""
+	}
+	d.CertificateID = certID
+	if err := s.repo.Update(d); err != nil {
+		return nil, err
+	}
+	s.resync(ctx, workspaceID)
+	return d, nil
+}
+
+func sameID(a, b *uint) bool {
+	return (a == nil && b == nil) || (a != nil && b != nil && *a == *b)
+}
+
+// CertificateFits reads the requested names first, so a managed certificate still issuing can be attached.
+func CertificateFits(c *models.Certificate, domain string) bool {
+	names := c.RequestedNames
+	if len(names) == 0 {
+		names = append([]string{c.CommonName}, c.DNSNames...)
+	}
+	domain = strings.ToLower(domain)
+	for _, n := range names {
+		n = strings.TrimPrefix(strings.ToLower(strings.TrimSpace(n)), "*.")
+		if n == domain || strings.HasSuffix(n, "."+domain) {
+			return true
+		}
+	}
+	return false
+}
+
 // A missing policy or lookup error reads as not privileged, matching the route service's fail-closed gate.
 func (s *Service) privileged(workspaceID uint) bool {
 	if s.wsPolicy == nil {
@@ -131,8 +208,35 @@ func (s *Service) privileged(workspaceID uint) bool {
 	return p
 }
 
+func (s *Service) annotateCertificates(workspaceID uint, domains []models.Domain) {
+	if s.certs == nil {
+		return
+	}
+	linked := false
+	for i := range domains {
+		linked = linked || domains[i].CertificateID != nil
+	}
+	if !linked {
+		return
+	}
+	certs, err := s.certs.List(workspaceID)
+	if err != nil {
+		return
+	}
+	names := make(map[uint]string, len(certs))
+	for i := range certs {
+		names[certs[i].ID] = certs[i].Name
+	}
+	for i := range domains {
+		if id := domains[i].CertificateID; id != nil {
+			domains[i].CertificateName = names[*id]
+		}
+	}
+}
+
 // Privilege is a serving exemption, never a claim, so this must not verify anything.
 func (s *Service) annotateServing(workspaceID uint, domains []models.Domain) {
+	s.annotateCertificates(workspaceID, domains)
 	if len(domains) == 0 || !s.privileged(workspaceID) {
 		return
 	}
@@ -161,7 +265,9 @@ type Input struct {
 
 func (in *Input) normalize() {
 	in.Name = strings.ToLower(strings.TrimSpace(in.Name))
-	in.Name = strings.TrimPrefix(in.Name, "*.")
+	if rest, ok := strings.CutPrefix(in.Name, "*."); ok {
+		in.Name, in.Wildcard = rest, true
+	}
 	in.Name = strings.TrimSuffix(in.Name, ".")
 	if in.TLSMode != models.DomainTLSCustom {
 		in.TLSMode = models.DomainTLSACME
@@ -216,6 +322,8 @@ func (s *Service) ConnectToProvider(workspaceID uint, p *models.DNSProvider) (in
 		connected++
 		if !d.Verified {
 			pending = append(pending, d.ID)
+		} else {
+			s.issuable(d)
 		}
 	}
 	s.verifyInBackground(workspaceID, pending)
@@ -252,10 +360,25 @@ func (s *Service) Update(workspaceID, id uint, in Input) (*models.Domain, error)
 	if in.Name != "" && in.Name != d.Name {
 		return nil, ErrNameImmutable
 	}
+	reserving := d.Verified && !d.Wildcard && in.Wildcard
 	d.TLSMode = in.TLSMode
 	d.Wildcard = in.Wildcard
+	// Switching to ACME detaches the certificate rather than leaving a link the mode says is unused.
+	detached := in.TLSMode == models.DomainTLSACME && d.CertificateID != nil
+	if detached {
+		d.CertificateID = nil
+	}
+	// Verify checks claims only once, so turning the reservation on later must not overlap a subdomain verified elsewhere.
+	if reserving {
+		if err := s.ensureClaimable(d); err != nil {
+			return nil, err
+		}
+	}
 	if err := s.repo.Update(d); err != nil {
 		return nil, err
+	}
+	if detached {
+		s.resync(context.Background(), workspaceID)
 	}
 	return d, nil
 }
@@ -309,6 +432,7 @@ func (s *Service) SetDNSProvider(workspaceID, id uint, providerID *uint) (*model
 	if err := s.repo.Update(d); err != nil {
 		return nil, err
 	}
+	s.issuable(d)
 	return d, nil
 }
 
@@ -375,6 +499,7 @@ func (s *Service) Verify(ctx context.Context, workspaceID, id uint) (*models.Dom
 		}
 		if !wasVerified {
 			s.resync(ctx, workspaceID)
+			s.issuable(d)
 		}
 		return d, nil
 	}
@@ -453,6 +578,7 @@ func (s *Service) ForceVerify(ctx context.Context, workspaceID, id uint) (*model
 	}
 	if !wasVerified {
 		s.resync(ctx, workspaceID)
+		s.issuable(d)
 	}
 	return d, nil
 }

@@ -1022,6 +1022,7 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 	marketplaceService.SetPlacer(placementService)
 	dockerImportService.SetPlacer(placementService)
 	marketplaceService.SetConfigs(configService)
+	marketplaceService.SetSecrets(secretService)
 	marketplaceService.SetEventBus(bus) // live install-progress SSE
 	marketplaceRemote := marketremote.New(marketplaceSourceURL(cfg, settingsProvider), marketremote.NewRedisCache(redisClient))
 	marketplaceRemote.SetEntitlements(ee, config.OfficialMarketplaceURL)
@@ -1231,7 +1232,20 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 		}
 		return names, err
 	})
+	certificateService.SetDomainRefs(domainRepo)
+	domainService.SetCertificates(certificateService)
+	domainService.SetOnIssuable(func(workspaceID uint, name string) {
+		go managedCertService.DomainIssuable(workspaceID, name)
+	})
 	certificateService.SetOnChange(func(cert *models.Certificate) {
+		// A replaced or renewed certificate otherwise reaches its routes only on the next unrelated sync.
+		routesUsing, rerr := certificateService.Usage(cert.WorkspaceID, cert.ID)
+		domainsUsing, derr := certificateService.UsageDomains(cert.WorkspaceID, cert.ID)
+		if rerr != nil || derr != nil || len(routesUsing)+len(domainsUsing) > 0 {
+			if err := routeService.SyncWorkspaceProxy(context.Background(), cert.WorkspaceID); err != nil {
+				logger.Warn("re-rendering routes after a certificate change failed", "certificate", cert.ID, "error", err)
+			}
+		}
 		list, err := clusterRepo.ListByExternalCertificate(cert.ID)
 		if err != nil {
 			logger.Warn("re-rendering generated URLs after a certificate change failed", "certificate", cert.ID, "error", err)
@@ -1250,6 +1264,7 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 	applyService.SetCluster(clusterService)
 	applyService.SetPlacer(placementService)
 	applyService.SetCertificates(certificateService)
+	applyService.SetManagedCertificates(managedCertService)
 	applyService.SetPortExposure(portBindingService)
 	backupPolicies := apply.BackupPolicies{Schedules: backupRepo, Sets: backupSetRepo, Target: backupSettingsService, Entitlements: ee}
 	if cronManager != nil {

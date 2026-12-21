@@ -33,7 +33,9 @@ type RouteRepository struct {
 
 func NewRouteRepository(db *gorm.DB) *RouteRepository { return &RouteRepository{db: db} }
 
-func (r *RouteRepository) Create(rt *models.Route) error { return r.db.Create(rt).Error }
+func (r *RouteRepository) Create(rt *models.Route) error {
+	return CreateKeepingFalse(r.db, rt, Flag("enabled", &rt.Enabled))
+}
 func (r *RouteRepository) Update(rt *models.Route) error { return r.db.Save(rt).Error }
 
 // UpdateStatus writes only status columns so a reconcile never clobbers a concurrent edit; zero syncedAt keeps synced_at.

@@ -36,7 +36,9 @@ type PipelineRepository struct {
 
 func NewPipelineRepository(db *gorm.DB) *PipelineRepository { return &PipelineRepository{db: db} }
 
-func (r *PipelineRepository) Create(p *models.PipelineDefinition) error { return r.db.Create(p).Error }
+func (r *PipelineRepository) Create(p *models.PipelineDefinition) error {
+	return CreateKeepingFalse(r.db, p, Flag("enabled", &p.Enabled))
+}
 func (r *PipelineRepository) Update(p *models.PipelineDefinition) error { return r.db.Save(p).Error }
 func (r *PipelineRepository) Delete(workspaceID, id uint) error {
 	return r.db.Where("workspace_id = ?", workspaceID).Delete(&models.PipelineDefinition{}, id).Error

@@ -253,6 +253,12 @@ func parseNode(node *yaml.Node) ([]Resource, error) {
 			return nil, specErr(head.Kind, meta.Name, err)
 		}
 		r.GitRepository = &s
+	case KindCertificate:
+		var s CertificateSpec
+		if err := decodeSpec(&head.Spec, &s); err != nil {
+			return nil, specErr(head.Kind, meta.Name, err)
+		}
+		r.Certificate = &s
 	case KindGitSource:
 		var s GitSourceSpec
 		if err := decodeSpec(&head.Spec, &s); err != nil {

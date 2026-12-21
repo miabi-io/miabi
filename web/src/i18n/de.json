@@ -1293,7 +1293,8 @@
     "failedHint": "Der letzte Versuch ist fehlgeschlagen. DNS-Änderungen können einige Minuten brauchen, bis alle Resolver sie sehen: Versuchen Sie es erneut, sobald der Challenge-Eintrag sichtbar ist, oder prüfen Sie die Verbindung zum DNS-Anbieter der Domain.",
     "renewTitle": "Dieses Zertifikat erneuern?",
     "renewConfirm": "Über den DNS-Anbieter der Domain wird jetzt ein neues Zertifikat angefordert. Das aktuelle wird weiter ausgeliefert, bis es da ist. Zertifizierungsstellen begrenzen, wie oft dieselben Namen ausgestellt werden, also erneuern Sie nur bei Bedarf.",
-    "nextRetry": "Miabi versucht es {when} von selbst erneut."
+    "nextRetry": "Miabi versucht es {when} von selbst erneut.",
+    "usedByDomain": "für ihre Routen ausgeliefert"
   },
   "changePassword": {
     "atLeastCharacters": "Mindestens {n} Zeichen",
@@ -2203,7 +2204,17 @@
     "type": "Typ",
     "value": "Wert",
     "verifiedAt": "Verifiziert am",
-    "wildcard": "Wildcard"
+    "wildcard": "Subdomains reserviert",
+    "certificate": "Zertifikat",
+    "certCovers": "Deckt auch ab",
+    "certNotIssued": "Noch nicht ausgestellt",
+    "certInheritHint": "Routen unter dieser Domain liefern dieses Zertifikat aus, sofern sie kein eigenes TLS festlegen. Eine Route mit einem Host, den es nicht abdeckt, erhält ein ACME-Zertifikat vom Gateway.",
+    "certDetach": "Lösen",
+    "certNoneHint": "Routen unter dieser Domain erhalten ACME-Zertifikate vom Gateway. Hängen Sie ein Zertifikat an, um es stattdessen auf allen Routen der Domain auszuliefern.",
+    "certPick": "Zertifikat wählen…",
+    "certAttach": "Anhängen",
+    "certNoCandidates": "Noch kein Zertifikat für diese Domain. Stellen Sie eines unter {link} aus oder importieren Sie es.",
+    "acmeDetaches": "Der Wechsel zu ACME löst das Zertifikat {name}."
   },
   "domains": {
     "addOne": "Domain hinzufügen",
@@ -2228,8 +2239,8 @@
       "defaultTls": "Standard-TLS",
       "name": "Domainname",
       "nameFixed": "Der Name ist nach dem Hinzufügen einer Domain unveränderlich. Um ihn zu ändern, löschen Sie diese Domain und fügen Sie die richtige hinzu.",
-      "nameHint": "Die Apex-Domain oder eine Subdomain, die Sie kontrollieren. Ein führendes {star} wird als Wildcard behandelt.",
-      "wildcard": "Wildcard – auch {host} abdecken"
+      "nameHint": "Die Apex-Domain oder eine Subdomain, die Sie kontrollieren. Ein vorangestelltes {star} reserviert auch alle Subdomains.",
+      "wildcard": "Alle Subdomains reservieren ({host})"
     },
     "grantedByAdmin": "Von einem Plattformadministrator gewährt, nicht per DNS nachgewiesen",
     "keepRecord": "Dieser Eintrag weist die Inhaberschaft nach. Lassen Sie ihn bestehen – wird er entfernt, verliert die Domain ihre Verifizierung und ihre Routen gehen offline.",
@@ -2262,7 +2273,7 @@
       "days": "vor {n} T geprüft"
     },
     "recordNotFoundYet": "DNS-Eintrag noch nicht gefunden – die Verbreitung kann einige Minuten dauern.",
-    "wildcardCell": "Wildcard · *.{name}",
+    "wildcardCell": "Subdomains reserviert · *.{name}",
     "tlsBadge": {
       "automatic": "automatisch",
       "custom": "eigenes"
@@ -2276,13 +2287,27 @@
     "recheck": "Erneut prüfen",
     "verify": "Verifizieren",
     "verifyFailed": "Verifizierung fehlgeschlagen – prüfen Sie den TXT-Eintrag und versuchen Sie es erneut",
-    "alsoCovers": "deckt auch *.{name} ab",
-    "apexOnly": "nur Apex / Subdomain",
+    "apexOnly": "Subdomains nicht reserviert",
     "bannedBanner": "Von einem Plattformadministrator gesperrt. Ihre Routen werden zwangsweise offline genommen, und sie kann nicht verifiziert werden.",
     "bannedBannerReason": "Von einem Plattformadministrator gesperrt: {reason}. Ihre Routen werden zwangsweise offline genommen, und sie kann nicht verifiziert werden.",
     "connectedMaintained": "Verbunden – Miabi pflegt die Einträge",
     "yes": "Ja",
-    "no": "Nein"
+    "no": "Nein",
+    "wildcardInfo": {
+      "title": "Über das Reservieren von Subdomains",
+      "does": {
+        "label": "Was es bewirkt",
+        "description": "Kein anderer Workspace kann eine Subdomain dieser Domain verifizieren, etwa api.example.com."
+      },
+      "doesNot": {
+        "label": "Was es nicht bewirkt",
+        "description": "Es stellt kein Wildcard-Zertifikat aus. Dafür stellen Sie auf der Seite Zertifikate ein Zertifikat mit der Option *. aus."
+      },
+      "off": {
+        "label": "Wenn aus",
+        "description": "Ihre Routen bedienen weiterhin jede Subdomain. Ein anderer Workspace kann eine Subdomain verifizieren, die Sie noch nicht geroutet haben."
+      }
+    }
   },
   "envVar": {
     "generateLabel": "Einen Wert für diese Variable generieren",
@@ -2847,6 +2872,9 @@
     "newConfigs": "Neue Configs:",
     "newDedicatedInstance": "Neue dedizierte Instanz",
     "newMount": "neuer Mount",
+    "command": "Befehl",
+    "entrypoint": "Entrypoint",
+    "imageDefault": "Image-Standard",
     "newSettingsToProvide": "Neue anzugebende Einstellungen",
     "newVolumes": "Neue Volumes:",
     "nextPage": "Nächste Seite",
@@ -2961,7 +2989,8 @@
     "verified": "Verifiziert",
     "verifiedHint": "Vom Upstream-Projekt veröffentlicht",
     "installCount": "{count} Installationen",
-    "installsTitle": "{installs} Installationen · {active} aktiv"
+    "installsTitle": "{installs} Installationen · {active} aktiv",
+    "notInstalled": "mit diesen Einstellungen nicht installiert"
   },
   "metadata": {
     "builtInPlatformManagedRead": "Integriert – von der Plattform verwaltet (schreibgeschützt)",
@@ -3362,7 +3391,9 @@
       "providerCleared": "Auf manuelles DNS zurückgesetzt",
       "providerLinked": "DNS-Anbieter verknüpft – die Verifizierung erfolgt jetzt automatisch",
       "updated": "Domain aktualisiert",
-      "verified": "{name} verifiziert"
+      "verified": "{name} verifiziert",
+      "certificateAttached": "Zertifikat angehängt",
+      "certificateDetached": "Zertifikat gelöst"
     },
     "environments": {
       "created": "Umgebung erstellt",
@@ -3557,7 +3588,8 @@
       "isRequired": "{key} ist erforderlich",
       "needManualReview": "keine Elemente müssen manuell geprüft werden | {n} Element muss manuell geprüft werden | {n} Elemente müssen manuell geprüft werden",
       "updated": "Vorlage aktualisiert",
-      "upgraded": "{name} auf {version} aktualisiert"
+      "upgraded": "{name} auf {version} aktualisiert",
+      "configsUpdated": "keine Konfigurationsdateien aktualisiert | {n} Konfigurationsdatei aktualisiert | {n} Konfigurationsdateien aktualisiert"
     },
     "volumeDetail": {
       "backupDeleted": "Backup gelöscht",
@@ -4564,7 +4596,8 @@
         "custom": "Zertifikat {name}",
         "external": "Cluster-Zertifikat",
         "acme": "ACME, vom Gateway ausgestellt",
-        "acmeProvider": "ACME über {provider}"
+        "acmeProvider": "ACME über {provider}",
+        "domain": "Zertifikat {name}, von Domain {domain}"
       },
       "allMethods": "alle",
       "exploitProtection": "Exploit-Schutz",
@@ -4648,7 +4681,8 @@
         "weight": "Alle anderen",
         "image": "Image",
         "health": "Zustand",
-        "target": "Ziel"
+        "target": "Ziel",
+        "tlsNote": "TLS-Hinweis"
       },
       "host": {
         "external": "Erzeugter Host auf der externen Domain des Clusters",
@@ -4792,7 +4826,8 @@
     "previewBrowser": "Browser",
     "saveResponse": "Antwort speichern",
     "savedState": "Gespeichert",
-    "enable": "Aktivieren"
+    "enable": "Aktivieren",
+    "inheritsCertificate": "Liefert Zertifikat {name} aus, geerbt von Domain {domain}."
   },
   "runners": {
     "addARunner": "Runner hinzufügen",
@@ -6298,5 +6333,14 @@
       "stack": "Stack"
     },
     "limitTitle": "Sie können bis zu {max} Ressourcen pro Workspace anheften; lösen Sie zuerst eine."
+  },
+  "templateSecret": {
+    "createSecret": "Secret erstellen",
+    "secretName": "Name des Secrets",
+    "secretValue": "Wert",
+    "createdOnInstall": "Wird vor der Installation im Tresor des Workspaces gespeichert; die Vorlage behält eine Referenz, nie den Wert.",
+    "referenced": "Die Installation behält eine Referenz: Wird das Secret rotiert, übernimmt die Anwendung es beim nächsten Deployment.",
+    "invalidName": "{name} ist kein gültiger Secret-Name (Buchstaben, Ziffern, - und _, beginnend mit einem Buchstaben).",
+    "valueRequired": "Gib einen Wert für das neue Secret {name} ein."
   }
 }

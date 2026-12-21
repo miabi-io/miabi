@@ -1293,7 +1293,8 @@
     "failedHint": "前回の試行は失敗しました。DNS の変更がすべてのリゾルバーに反映されるまで数分かかることがあります。チャレンジレコードが見えるようになってから再試行するか、ドメインの DNS プロバイダー接続を確認してください。",
     "renewTitle": "この証明書を更新しますか？",
     "renewConfirm": "ドメインの DNS プロバイダー経由で新しい証明書を今すぐ要求します。届くまでは現在の証明書が使われ続けます。認証局は同じ名前の発行頻度を制限しているため、必要なときだけ更新してください。",
-    "nextRetry": "Miabi は {when} に自動で再試行します。"
+    "nextRetry": "Miabi は {when} に自動で再試行します。",
+    "usedByDomain": "配下のルートに配信"
   },
   "changePassword": {
     "atLeastCharacters": "{n} 文字以上",
@@ -2203,7 +2204,17 @@
     "type": "種類",
     "value": "値",
     "verifiedAt": "検証日時",
-    "wildcard": "ワイルドカード"
+    "wildcard": "サブドメインの予約",
+    "certificate": "証明書",
+    "certCovers": "追加の対象",
+    "certNotIssued": "未発行",
+    "certInheritHint": "このドメイン配下のルートは、独自の TLS を設定していない限りこの証明書を配信します。証明書が対象としないホストを持つルートには、ゲートウェイが ACME 証明書を発行します。",
+    "certDetach": "解除",
+    "certNoneHint": "このドメイン配下のルートはゲートウェイから ACME 証明書を受け取ります。証明書を紐付けると、ドメイン配下のすべてのルートでそれを配信します。",
+    "certPick": "証明書を選択…",
+    "certAttach": "紐付け",
+    "certNoCandidates": "このドメインの証明書はまだありません。{link} で発行またはインポートしてください。",
+    "acmeDetaches": "ACME に切り替えると証明書 {name} の紐付けが解除されます。"
   },
   "domains": {
     "addOne": "ドメインを追加",
@@ -2228,8 +2239,8 @@
       "defaultTls": "デフォルトの TLS",
       "name": "ドメイン名",
       "nameFixed": "ドメインを追加した後は名前を変更できません。変更するには、このドメインを削除して正しいドメインを追加してください。",
-      "nameHint": "管理している Apex ドメインまたはサブドメイン。先頭の {star} はワイルドカードとして扱われます。",
-      "wildcard": "ワイルドカード: {host} もカバーする"
+      "nameHint": "管理している Apex ドメインまたはサブドメイン。先頭に {star} を付けると、すべてのサブドメインも予約されます。",
+      "wildcard": "すべてのサブドメインを予約する（{host}）"
     },
     "grantedByAdmin": "DNS による証明ではなく、プラットフォーム管理者により付与されました",
     "keepRecord": "これは所有権を証明するレコードです。そのまま残してください。削除するとドメインが未検証になり、ルートがオフラインになります。",
@@ -2262,7 +2273,7 @@
       "days": "{n} 日前にチェック"
     },
     "recordNotFoundYet": "DNS レコードはまだ見つかりません。反映には数分かかる場合があります。",
-    "wildcardCell": "ワイルドカード · *.{name}",
+    "wildcardCell": "サブドメイン予約済み · *.{name}",
     "tlsBadge": {
       "automatic": "自動",
       "custom": "カスタム"
@@ -2276,13 +2287,27 @@
     "recheck": "再チェック",
     "verify": "検証",
     "verifyFailed": "検証に失敗しました。TXT レコードを確認して再試行してください",
-    "alsoCovers": "*.{name} もカバー",
-    "apexOnly": "Apex / サブドメインのみ",
+    "apexOnly": "サブドメイン未予約",
     "bannedBanner": "プラットフォーム管理者により禁止されています。ルートは強制的にオフラインになり、検証できません。",
     "bannedBannerReason": "プラットフォーム管理者により禁止されています: {reason}。ルートは強制的にオフラインになり、検証できません。",
     "connectedMaintained": "接続済み: Miabi がレコードを維持します",
     "yes": "はい",
-    "no": "いいえ"
+    "no": "いいえ",
+    "wildcardInfo": {
+      "title": "サブドメインの予約について",
+      "does": {
+        "label": "できること",
+        "description": "他のワークスペースは、このドメインのサブドメイン（api.example.com など）を検証できなくなります。"
+      },
+      "doesNot": {
+        "label": "できないこと",
+        "description": "ワイルドカード証明書は発行されません。必要な場合は、証明書ページで *. オプションを付けて証明書を発行してください。"
+      },
+      "off": {
+        "label": "オフの場合",
+        "description": "ルートは引き続き任意のサブドメインを配信します。まだルーティングしていないサブドメインを、他のワークスペースが検証する可能性があります。"
+      }
+    }
   },
   "envVar": {
     "generateLabel": "この変数の値を生成",
@@ -2847,6 +2872,9 @@
     "newConfigs": "新しいコンフィグ:",
     "newDedicatedInstance": "新しい専用インスタンス",
     "newMount": "新しいマウント",
+    "command": "コマンド",
+    "entrypoint": "エントリポイント",
+    "imageDefault": "イメージの既定値",
     "newSettingsToProvide": "入力が必要な新しい設定",
     "newVolumes": "新しいボリューム:",
     "nextPage": "次のページ",
@@ -2961,7 +2989,8 @@
     "verified": "検証済み",
     "verifiedHint": "アップストリームのプロジェクトが公開",
     "installCount": "{count} 件のインストール",
-    "installsTitle": "インストール {installs} 件 · 稼働中 {active} 件"
+    "installsTitle": "インストール {installs} 件 · 稼働中 {active} 件",
+    "notInstalled": "この設定ではインストールされません"
   },
   "metadata": {
     "builtInPlatformManagedRead": "組み込み: プラットフォーム管理（読み取り専用）",
@@ -3362,7 +3391,9 @@
       "providerCleared": "手動 DNS に戻しました",
       "providerLinked": "DNS プロバイダーをリンクしました。検証は自動で行われます",
       "updated": "ドメインを更新しました",
-      "verified": "{name} を検証しました"
+      "verified": "{name} を検証しました",
+      "certificateAttached": "証明書を紐付けました",
+      "certificateDetached": "証明書の紐付けを解除しました"
     },
     "environments": {
       "created": "環境を作成しました",
@@ -3557,7 +3588,8 @@
       "isRequired": "{key} は必須です",
       "needManualReview": "手動レビューが必要な項目はありません | {n} 個の項目に手動レビューが必要です | {n} 個の項目に手動レビューが必要です",
       "updated": "テンプレートを更新しました",
-      "upgraded": "{name} を {version} にアップグレードしました"
+      "upgraded": "{name} を {version} にアップグレードしました",
+      "configsUpdated": "更新された設定ファイルはありません | {n} 個の設定ファイルを更新しました | {n} 個の設定ファイルを更新しました"
     },
     "volumeDetail": {
       "backupDeleted": "バックアップを削除しました",
@@ -4564,7 +4596,8 @@
         "custom": "証明書 {name}",
         "external": "クラスター証明書",
         "acme": "ACME（ゲートウェイが発行）",
-        "acmeProvider": "{provider} 経由の ACME"
+        "acmeProvider": "{provider} 経由の ACME",
+        "domain": "証明書 {name}（ドメイン {domain} から）"
       },
       "allMethods": "すべて",
       "exploitProtection": "エクスプロイト保護",
@@ -4648,7 +4681,8 @@
         "weight": "その他すべて",
         "image": "イメージ",
         "health": "ヘルス",
-        "target": "ターゲット"
+        "target": "ターゲット",
+        "tlsNote": "TLS に関する注記"
       },
       "host": {
         "external": "クラスターの外部ドメイン上の生成ホスト",
@@ -4792,7 +4826,8 @@
     "previewBrowser": "ブラウザー",
     "saveResponse": "レスポンスを保存",
     "savedState": "保存済み",
-    "enable": "有効化"
+    "enable": "有効化",
+    "inheritsCertificate": "ドメイン {domain} から継承した証明書 {name} を配信します。"
   },
   "runners": {
     "addARunner": "ランナーを追加",
@@ -6298,5 +6333,14 @@
       "stack": "スタック"
     },
     "limitTitle": "ワークスペースごとにピン留めできるのは {max} 件までです。先にどれかのピン留めを外してください。"
+  },
+  "templateSecret": {
+    "createSecret": "シークレットを作成",
+    "secretName": "シークレット名",
+    "secretValue": "値",
+    "createdOnInstall": "インストール前にワークスペースのボールトに保存されます。テンプレートが保持するのは参照のみで、値は保持しません。",
+    "referenced": "インストールは参照のみを保持します。シークレットをローテーションすると、次回のデプロイでアプリに反映されます。",
+    "invalidName": "{name} は有効なシークレット名ではありません（英字で始まる英数字、-、_）。",
+    "valueRequired": "新しいシークレット {name} の値を入力してください。"
   }
 }

@@ -10,6 +10,9 @@ import { apiErrorMessage } from '@/api/client'
 import { displayFor, resourceName } from '@/utils/installNames'
 import type { DatabaseInstance } from '@/api/types'
 import AppModal from '@/components/AppModal.vue'
+import TemplateSecretField from '@/components/TemplateSecretField.vue'
+import { secretApi } from '@/api/secrets'
+import { activeParts } from '@/utils/templateConditions'
 import LocationPicker from '@/components/LocationPicker.vue'
 import { submitTemplateURL } from '@/utils/marketplaceSubmit'
 import { copyText } from '@/utils/clipboard'
@@ -36,6 +39,25 @@ const form = ref<{ name: string; inputs: Record<string, string>; placement: Reco
   placement: {},
   location: '',
 })
+// Values of secret inputs whose secret is created just before the install, keyed by input.
+const newSecrets = ref<Record<string, string | null>>({})
+const SECRET_NAME = /^[A-Za-z][A-Za-z0-9_-]{0,62}$/
+
+async function createPendingSecrets(inputs: Record<string, string>, pending: Record<string, string | null>) {
+  if (!ws.currentWorkspaceId) return
+  for (const [key, value] of Object.entries(pending)) {
+    if (!value) continue
+    await secretApi.create(ws.currentWorkspaceId, { name: inputs[key], value })
+    // Created once: a retry after a failed install references it instead.
+    pending[key] = null
+  }
+}
+
+function secretAnswerError(name: string, value: string | null | undefined, label: string): string {
+  if (!name) return t('notify.templateInstall.isRequired', { key: label })
+  if (!SECRET_NAME.test(name)) return t('templateSecret.invalidName', { name })
+  return value === '' ? t('templateSecret.valueRequired', { name }) : ''
+}
 
 // Engines without logical databases always get their own instance; mirrors models.EngineSupportsLogicalDatabases.
 const DEDICATED_ONLY: Record<string, string> = { redis: 'Redis', libsql: 'libSQL' }
@@ -52,6 +74,10 @@ function defaultPlacement(db: ManifestDatabase): string {
     return existing.length ? String(existing[0].id) : 'auto'
   }
   return 'auto'
+}
+
+function argsLabel(args?: string[]): string {
+  return args?.length ? JSON.stringify(args) : t('marketplace.imageDefault')
 }
 
 function isMdi(icon?: string) {
@@ -78,7 +104,7 @@ async function loadDetail() {
     if (!form.value.name) form.value.name = entry.value?.display_name ?? ''
     for (const inp of manifest.value?.inputs ?? []) {
       if (form.value.inputs[inp.key] === undefined)
-        form.value.inputs[inp.key] = inp.default ?? (inp.type === 'bool' ? 'false' : '')
+        form.value.inputs[inp.key] = inp.type === 'secret' ? '' : inp.default ?? (inp.type === 'bool' ? 'false' : '')
     }
     for (const db of manifest.value?.databases ?? []) {
       if (form.value.placement[db.name] === undefined) form.value.placement[db.name] = defaultPlacement(db)
@@ -122,16 +148,22 @@ async function openUpgrade(i: TemplateInstallView) {
   upgradePlan.value = null
   upgradePlanErr.value = ''
   upgradeInputs.value = {}
+  upgradeNewSecrets.value = {}
   try {
     upgradePlan.value = (await marketplaceApi.upgradePlan(ws.currentWorkspaceId, i.id)).data.data
-    for (const inp of upgradePlan.value.new_inputs ?? []) upgradeInputs.value[inp.key] = ''
+    for (const inp of upgradePlan.value.new_inputs ?? []) upgradeInputs.value[inp.key] = inp.type === 'secret' ? '' : inp.default ?? ''
   } catch (e) {
     upgradePlanErr.value = apiErrorMessage(e, t('marketplace.err.upgradePlan'))
   }
 }
 
+const upgradeNewSecrets = ref<Record<string, string | null>>({})
 const upgradeMissingInput = computed(() =>
-  (upgradePlan.value?.new_inputs ?? []).some((inp) => inp.required && !upgradeInputs.value[inp.key]?.trim()),
+  (upgradePlan.value?.new_inputs ?? []).some((inp) =>
+    inp.type === 'secret'
+      ? (inp.required || !!upgradeInputs.value[inp.key]) && !!secretAnswerError(upgradeInputs.value[inp.key] ?? '', upgradeNewSecrets.value[inp.key], inp.key)
+      : inp.required && !upgradeInputs.value[inp.key]?.trim(),
+  ),
 )
 
 async function confirmUpgrade() {
@@ -139,11 +171,13 @@ async function confirmUpgrade() {
   if (!i || !ws.currentWorkspaceId || !upgradePlan.value) return
   upgrading.value = true
   try {
+    await createPendingSecrets(upgradeInputs.value, upgradeNewSecrets.value)
     const res = (await marketplaceApi.upgrade(ws.currentWorkspaceId, i.id, upgradePlan.value.to_version, upgradeInputs.value)).data.data
     const bumped = res.apps_bumped?.length ?? 0
     const warnings = res.warnings?.length ?? 0
     const parts = [t('notify.templateInstall.upgraded', { name: i.template_display_name, version: res.to_version })]
     if (bumped) parts.push(t('notify.templateInstall.appsRedeployed', bumped))
+    if (res.configs_updated?.length) parts.push(t('notify.templateInstall.configsUpdated', res.configs_updated.length))
     if (warnings) parts.push(t('notify.templateInstall.needManualReview', warnings))
     notify.success(parts.join(' · '))
     upgradeTarget.value = null
@@ -197,6 +231,14 @@ const confirmOpen = ref(false)
 function review() {
   if (!entry.value) return
   for (const inp of manifest.value?.inputs ?? []) {
+    if (inp.type === 'secret' && (inp.required || form.value.inputs[inp.key])) {
+      const msg = secretAnswerError(form.value.inputs[inp.key] ?? '', newSecrets.value[inp.key], inp.label || inp.key)
+      if (msg) {
+        notify.error(msg)
+        return
+      }
+      continue
+    }
     if (inp.required && !inp.generate && !form.value.inputs[inp.key]) {
       notify.error(t('notify.templateInstall.isRequired', { key: inp.label || inp.key }))
       return
@@ -259,6 +301,7 @@ interface Provision {
   name: string // as it will appear in the workspace
   sub?: string // short qualifier for the sidebar
   detail?: string // fuller wording for the confirmation dialog
+  off?: boolean // skipped by the current answers
 }
 
 // shortPlacement is placementLabel in a few words, for the sidebar row.
@@ -276,9 +319,11 @@ const provisions = computed<Provision[]>(() => {
   const out: Provision[] = []
   if (!m) return out
 
+  const live = activeParts(m, form.value.inputs)
   const apps = m.applications ?? []
   for (const a of apps) {
     out.push({
+      off: !live.apps.has(a.name),
       icon: 'mdi-cube-outline',
       kind: t('marketplace.kind.app'),
       group: 'app',
@@ -290,6 +335,7 @@ const provisions = computed<Provision[]>(() => {
   const dbs = m.databases ?? []
   for (const d of dbs) {
     out.push({
+      off: !live.databases.has(d.name),
       icon: 'mdi-database-outline',
       kind: t('marketplace.kind.database', { engine: d.engine }),
       group: 'database',
@@ -302,6 +348,7 @@ const provisions = computed<Provision[]>(() => {
 
   for (const v of m.volumes ?? []) {
     out.push({
+      off: !live.volumes.has(v.name),
       icon: 'mdi-harddisk',
       kind: t('marketplace.kind.volume'),
       group: 'volume',
@@ -313,6 +360,7 @@ const provisions = computed<Provision[]>(() => {
   for (const c of m.configs ?? []) {
     const files = Object.keys(c.files ?? {}).length
     out.push({
+      off: !live.configs.has(c.name),
       icon: 'mdi-file-document-outline',
       kind: t('marketplace.kind.config'),
       group: 'config',
@@ -332,6 +380,7 @@ const reviewGroups = computed<Record<string, Provision[]>>(() => {
   }
   const out: Record<string, Provision[]> = {}
   for (const p of provisions.value) {
+    if (p.off) continue
     const key = plural[p.group]
     ;(out[key] ??= []).push(p)
   }
@@ -442,6 +491,7 @@ async function install() {
   if (!e || !ws.currentWorkspaceId) return
   installing.value = true
   try {
+    await createPendingSecrets(form.value.inputs, newSecrets.value)
     // Decode each placement token into an instance pin or a mode override.
     const placements: Record<string, number> = {}
     const placement_modes: Record<string, string> = {}
@@ -584,11 +634,11 @@ onUnmounted(stopJobStream)
           <div class="info-section">
             <div class="info-label">{{ $t('marketplace.provisions') }}</div>
             <ul class="provision-list">
-              <li v-for="(p, i) in provisions" :key="i">
+              <li v-for="(p, i) in provisions" :key="i" :class="{ 'prov-off': p.off }">
                 <span class="mdi" :class="p.icon"></span>
                 <span class="prov-text">
                   <span class="prov-name">{{ p.name }}</span>
-                  <span class="cell-sub">{{ p.kind }}<template v-if="p.sub"> · {{ p.sub }}</template></span>
+                  <span class="cell-sub">{{ p.kind }}<template v-if="p.sub"> · {{ p.sub }}</template><template v-if="p.off"> · {{ $t('marketplace.notInstalled') }}</template></span>
                 </span>
               </li>
             </ul>
@@ -669,6 +719,13 @@ onUnmounted(stopJobStream)
               <select v-if="inp.type === 'select'" v-model="form.inputs[inp.key]" class="form-select" :aria-label="inp.label || inp.key">
                 <option v-for="o in inp.options ?? []" :key="o" :value="o">{{ o }}</option>
               </select>
+              <TemplateSecretField
+                v-else-if="inp.type === 'secret'"
+                v-model="form.inputs[inp.key]"
+                v-model:new-value="newSecrets[inp.key]"
+                :label="inp.label || inp.key"
+                :suggested-name="inp.default"
+              />
               <label v-else-if="inp.type === 'bool'" class="checkbox-row">
                 <input type="checkbox" :checked="form.inputs[inp.key] === 'true'" @change="setBool(inp.key, $event)" />
                 <span class="text-sm">{{ $t('jobs.enabled') }}</span>
@@ -865,7 +922,9 @@ onUnmounted(stopJobStream)
                   <span v-if="e.secret" class="text-muted">{{ $t('marketplace.secret') }}</span>
                 </li>
                 <li v-for="m in a.new_mounts" :key="m">{{ $t('marketplace.newMount') }}<code>{{ m }}</code></li>
-                <li v-if="!a.image_changed && !a.env?.length && !a.new_mounts?.length" class="text-muted">{{ $t('marketplace.noChanges') }}</li>
+                <li v-if="a.command_changed">{{ $t('marketplace.command') }}<code>{{ argsLabel(a.new_command) }}</code></li>
+                <li v-if="a.entrypoint_changed">{{ $t('marketplace.entrypoint') }}<code>{{ argsLabel(a.new_entrypoint) }}</code></li>
+                <li v-if="!a.image_changed && !a.env?.length && !a.new_mounts?.length && !a.command_changed && !a.entrypoint_changed" class="text-muted">{{ $t('marketplace.noChanges') }}</li>
               </ul>
             </div>
 
@@ -876,7 +935,17 @@ onUnmounted(stopJobStream)
               <p class="text-sm" style="font-weight: 600">{{ $t('marketplace.newSettingsToProvide') }}</p>
               <div v-for="inp in upgradePlan.new_inputs" :key="inp.key" class="form-group" style="margin-bottom: 8px">
                 <label class="form-label">{{ inp.label || inp.key }}<span v-if="inp.required" style="color: var(--danger-600)"> *</span></label>
-                <input v-model="upgradeInputs[inp.key]" class="form-input" :placeholder="inp.help || ''" :aria-label="inp.label || inp.key" />
+                <TemplateSecretField
+                  v-if="inp.type === 'secret'"
+                  v-model="upgradeInputs[inp.key]"
+                  v-model:new-value="upgradeNewSecrets[inp.key]"
+                  :label="inp.label || inp.key"
+                  :suggested-name="inp.default"
+                />
+                <select v-else-if="inp.type === 'select'" v-model="upgradeInputs[inp.key]" class="form-select" :aria-label="inp.label || inp.key">
+                  <option v-for="o in inp.options ?? []" :key="o" :value="o">{{ o }}</option>
+                </select>
+                <input v-else v-model="upgradeInputs[inp.key]" class="form-input" :placeholder="inp.help || ''" :aria-label="inp.label || inp.key" />
               </div>
             </div>
 
@@ -991,6 +1060,9 @@ onUnmounted(stopJobStream)
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+.provision-list li.prov-off {
+  opacity: 0.5;
 }
 .provision-list li {
   font-size: 13px;

@@ -1293,7 +1293,8 @@
     "failedHint": "The last attempt failed. DNS changes can take a few minutes to reach every resolver: retry once the challenge record is visible, or check the domain's DNS provider connection.",
     "renewTitle": "Renew this certificate?",
     "renewConfirm": "A new certificate is requested now through the domain's DNS provider. The current one keeps serving until it arrives. Certificate authorities limit how often the same names can be issued, so renew only when needed.",
-    "nextRetry": "Miabi tries again by itself {when}."
+    "nextRetry": "Miabi tries again by itself {when}.",
+    "usedByDomain": "served to its routes"
   },
   "changePassword": {
     "atLeastCharacters": "At least {n} characters",
@@ -2203,7 +2204,17 @@
     "type": "Type",
     "value": "Value",
     "verifiedAt": "Verified at",
-    "wildcard": "Wildcard"
+    "wildcard": "Subdomains reserved",
+    "certificate": "Certificate",
+    "certCovers": "Also covers",
+    "certNotIssued": "Not issued yet",
+    "certInheritHint": "Routes under this domain serve this certificate unless they set TLS of their own. A route with a host it does not cover gets an ACME certificate from the gateway.",
+    "certDetach": "Detach",
+    "certNoneHint": "Routes under this domain get ACME certificates from the gateway. Attach a certificate to serve it on every route under the domain instead.",
+    "certPick": "Choose a certificate…",
+    "certAttach": "Attach",
+    "certNoCandidates": "No certificate for this domain yet. Issue or import one in {link}.",
+    "acmeDetaches": "Switching to ACME detaches certificate {name}."
   },
   "domains": {
     "addOne": "Add a domain",
@@ -2228,8 +2239,8 @@
       "defaultTls": "Default TLS",
       "name": "Domain name",
       "nameFixed": "The name is fixed once a domain is added. To change it, delete this domain and add the correct one.",
-      "nameHint": "The apex or a subdomain you control. A leading {star} is treated as wildcard.",
-      "wildcard": "Wildcard — also cover {host}"
+      "nameHint": "The apex or a subdomain you control. A leading {star} also reserves all subdomains.",
+      "wildcard": "Reserve all subdomains ({host})"
     },
     "grantedByAdmin": "Granted by a platform administrator, not proven by DNS",
     "keepRecord": "This is the record that proves ownership. Keep it in place — removing it un-verifies the domain and takes its routes offline.",
@@ -2262,7 +2273,7 @@
       "days": "checked {n}d ago"
     },
     "recordNotFoundYet": "DNS record not found yet — it can take a few minutes to propagate.",
-    "wildcardCell": "wildcard · *.{name}",
+    "wildcardCell": "subdomains reserved · *.{name}",
     "tlsBadge": {
       "automatic": "automatic",
       "custom": "custom"
@@ -2276,13 +2287,27 @@
     "recheck": "Re-check",
     "verify": "Verify",
     "verifyFailed": "Verification failed — check the TXT record and try again",
-    "alsoCovers": "also covers *.{name}",
-    "apexOnly": "apex / subdomain only",
+    "apexOnly": "subdomains not reserved",
     "bannedBanner": "Banned by a platform administrator. Its routes are forced offline and it cannot be verified.",
     "bannedBannerReason": "Banned by a platform administrator: {reason}. Its routes are forced offline and it cannot be verified.",
     "connectedMaintained": "Connected — Miabi maintains the records",
     "yes": "Yes",
-    "no": "No"
+    "no": "No",
+    "wildcardInfo": {
+      "title": "About reserving subdomains",
+      "does": {
+        "label": "What it does",
+        "description": "No other workspace can verify a subdomain of this domain, such as api.example.com."
+      },
+      "doesNot": {
+        "label": "What it doesn't do",
+        "description": "It does not issue a wildcard certificate. To get one, issue a certificate on the Certificates page with the *. option."
+      },
+      "off": {
+        "label": "When off",
+        "description": "Your routes still serve any subdomain. Another workspace may verify a subdomain you have not routed yet."
+      }
+    }
   },
   "envVar": {
     "generateLabel": "Generate a value for this variable",
@@ -2847,6 +2872,9 @@
     "newConfigs": "New configs:",
     "newDedicatedInstance": "New dedicated instance",
     "newMount": "new mount",
+    "command": "command",
+    "entrypoint": "entrypoint",
+    "imageDefault": "image default",
     "newSettingsToProvide": "New settings to provide",
     "newVolumes": "New volumes:",
     "nextPage": "Next page",
@@ -2961,7 +2989,8 @@
     "verified": "Verified",
     "verifiedHint": "Published by the upstream project",
     "installCount": "{count} installs",
-    "installsTitle": "{installs} installs · {active} active"
+    "installsTitle": "{installs} installs · {active} active",
+    "notInstalled": "not installed with these settings"
   },
   "metadata": {
     "builtInPlatformManagedRead": "Built-in — platform-managed (read-only)",
@@ -3362,7 +3391,9 @@
       "providerCleared": "Reverted to manual DNS",
       "providerLinked": "DNS provider linked — verification is now automatic",
       "updated": "Domain updated",
-      "verified": "{name} verified"
+      "verified": "{name} verified",
+      "certificateAttached": "Certificate attached",
+      "certificateDetached": "Certificate detached"
     },
     "environments": {
       "created": "Environment created",
@@ -3557,7 +3588,8 @@
       "isRequired": "{key} is required",
       "needManualReview": "no items need manual review | {n} item needs manual review | {n} items need manual review",
       "updated": "Template updated",
-      "upgraded": "Upgraded {name} to {version}"
+      "upgraded": "Upgraded {name} to {version}",
+      "configsUpdated": "no config files updated | {n} config file updated | {n} config files updated"
     },
     "volumeDetail": {
       "backupDeleted": "Backup deleted",
@@ -4564,7 +4596,8 @@
         "custom": "Certificate {name}",
         "external": "Cluster certificate",
         "acme": "ACME, issued by the gateway",
-        "acmeProvider": "ACME via {provider}"
+        "acmeProvider": "ACME via {provider}",
+        "domain": "Certificate {name}, from domain {domain}"
       },
       "allMethods": "all",
       "exploitProtection": "exploit protection",
@@ -4648,7 +4681,8 @@
         "weight": "Everyone else",
         "image": "Image",
         "health": "Health",
-        "target": "Target"
+        "target": "Target",
+        "tlsNote": "TLS note"
       },
       "host": {
         "external": "Generated host on the cluster's external domain",
@@ -4792,7 +4826,8 @@
     "previewBrowser": "Browser",
     "saveResponse": "Save response",
     "savedState": "Saved",
-    "enable": "Enable"
+    "enable": "Enable",
+    "inheritsCertificate": "Serves certificate {name}, inherited from domain {domain}."
   },
   "runners": {
     "addARunner": "Add a runner",
@@ -6298,5 +6333,14 @@
       "stack": "Stack"
     },
     "limitTitle": "You can pin up to {max} resources in a workspace; unpin one first."
+  },
+  "templateSecret": {
+    "createSecret": "Create a secret",
+    "secretName": "Secret name",
+    "secretValue": "Value",
+    "createdOnInstall": "Saved to the workspace vault before the install; the template keeps a reference, never the value.",
+    "referenced": "The install keeps a reference: rotating the secret updates the app on its next deploy.",
+    "invalidName": "{name} is not a valid secret name (letters, digits, - and _, starting with a letter).",
+    "valueRequired": "Enter a value for the new secret {name}."
   }
 }

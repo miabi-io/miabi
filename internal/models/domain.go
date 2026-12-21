@@ -76,6 +76,11 @@ type Domain struct {
 	DNSProviderID *uint        `json:"dns_provider_id,omitempty" gorm:"index"`
 	DNSProvider   *DNSProvider `json:"-" gorm:"foreignKey:DNSProviderID;constraint:OnDelete:SET NULL"`
 
+	// CertificateID is served by routes under the domain that set no TLS of its own; resolved at render time, never copied to routes.
+	CertificateID   *uint        `json:"certificate_id,omitempty" gorm:"index"`
+	Certificate     *Certificate `json:"-" gorm:"foreignKey:CertificateID;constraint:OnDelete:SET NULL"`
+	CertificateName string       `json:"certificate_name,omitempty" gorm:"-"`
+
 	ServingUnverified bool `json:"serving_unverified,omitempty" gorm:"-"`
 
 	CreatedAt time.Time `json:"created_at"`

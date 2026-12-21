@@ -19,5 +19,8 @@ export const domainApi = {
   // setDnsProvider links (id) or unlinks (null) a DNS provider for automated DNS.
   setDnsProvider: (ws: number, id: number, providerId: number | null) =>
     api.put<ApiResponse<Domain>>(`${base(ws)}/${id}/dns-provider`, { dns_provider_id: providerId }),
+  // setCertificate attaches the certificate routes under the domain serve, or detaches it with null.
+  setCertificate: (ws: number, id: number, certificateId: number | null) =>
+    api.put<ApiResponse<Domain>>(`${base(ws)}/${id}/certificate`, { certificate_id: certificateId }),
   remove: (ws: number, id: number) => api.delete<ApiResponse<{ message: string }>>(`${base(ws)}/${id}`),
 }
