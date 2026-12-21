@@ -76,6 +76,10 @@ function defaultPlacement(db: ManifestDatabase): string {
   return 'auto'
 }
 
+function argsLabel(args?: string[]): string {
+  return args?.length ? JSON.stringify(args) : t('marketplace.imageDefault')
+}
+
 function isMdi(icon?: string) {
   return !!icon && icon.startsWith('mdi-')
 }
@@ -916,7 +920,9 @@ onUnmounted(stopJobStream)
                   <span v-if="e.secret" class="text-muted">{{ $t('marketplace.secret') }}</span>
                 </li>
                 <li v-for="m in a.new_mounts" :key="m">{{ $t('marketplace.newMount') }}<code>{{ m }}</code></li>
-                <li v-if="!a.image_changed && !a.env?.length && !a.new_mounts?.length" class="text-muted">{{ $t('marketplace.noChanges') }}</li>
+                <li v-if="a.command_changed">{{ $t('marketplace.command') }}<code>{{ argsLabel(a.new_command) }}</code></li>
+                <li v-if="a.entrypoint_changed">{{ $t('marketplace.entrypoint') }}<code>{{ argsLabel(a.new_entrypoint) }}</code></li>
+                <li v-if="!a.image_changed && !a.env?.length && !a.new_mounts?.length && !a.command_changed && !a.entrypoint_changed" class="text-muted">{{ $t('marketplace.noChanges') }}</li>
               </ul>
             </div>
 

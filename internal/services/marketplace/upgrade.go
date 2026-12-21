@@ -24,6 +24,7 @@ import (
 	"fmt"
 	"github.com/miabi-io/miabi/internal/services/placement"
 	"maps"
+	"slices"
 	"strings"
 
 	"github.com/jkaninda/logger"
@@ -48,6 +49,11 @@ type AppChange struct {
 	ImageChanged bool        `json:"image_changed"`
 	Env          []EnvChange `json:"env"`
 	NewMounts    []string    `json:"new_mounts"` // newly-mounted volume names
+	// NewCommand and NewEntrypoint are set when the template changed them; an empty list clears the override.
+	CommandChanged    bool     `json:"command_changed"`
+	NewCommand        []string `json:"new_command,omitempty"`
+	EntrypointChanged bool     `json:"entrypoint_changed"`
+	NewEntrypoint     []string `json:"new_entrypoint,omitempty"`
 }
 
 // UpgradePlan is the preview of upgrading an install from one version to another.
@@ -189,6 +195,29 @@ func (s *Service) PlanUpgrade(workspaceID, installID uint, target string) (*Upgr
 		}
 		ch.Env = diffEnv(os, ns, &plan.Warnings)
 		ch.NewMounts = newMounts(os, ns)
+		var app *models.Application
+		if id, ok := byName[name]; ok {
+			app, _ = s.apps.Get(workspaceID, id)
+		}
+		for _, f := range argFields(app, os, ns) {
+			if slices.Equal(f.was, f.want) {
+				continue
+			}
+			if f.cur != nil {
+				next, kept := templateArgs(*f.cur, f.was, f.want)
+				if kept {
+					plan.Warnings = append(plan.Warnings, keptArgsWarning(f.field, name))
+				}
+				if kept || slices.Equal(next, *f.cur) {
+					continue
+				}
+			}
+			if f.field == "command" {
+				ch.CommandChanged, ch.NewCommand = true, f.want
+			} else {
+				ch.EntrypointChanged, ch.NewEntrypoint = true, f.want
+			}
+		}
 		plan.Apps = append(plan.Apps, ch)
 	}
 	for name := range oldApps {
@@ -317,9 +346,18 @@ func (s *Service) ApplyUpgrade(ctx context.Context, workspaceID, installID uint,
 		if pinChanged := setPin(app, info.pins[name], imageChanged); pinChanged {
 			imageChanged = true
 		}
+		argsChanged := false
+		for _, f := range argFields(app, os, ns) {
+			next, kept := templateArgs(*f.cur, f.was, f.want)
+			if kept {
+				res.Warnings = append(res.Warnings, keptArgsWarning(f.field, name))
+			} else if !slices.Equal(next, *f.cur) {
+				*f.cur, argsChanged = next, true
+			}
+		}
 		if uerr := s.apps.Update(app); uerr != nil {
 			res.Warnings = append(res.Warnings, fmt.Sprintf("update %q: %v", name, uerr))
-		} else if imageChanged {
+		} else if imageChanged || argsChanged {
 			changed = true
 		}
 
@@ -437,6 +475,36 @@ func (s *Service) updateUnedited(workspaceID uint, cur *models.Config, oc, nc ma
 	}
 	_, err = s.configs.Update(workspaceID, cur.ID, configsvc.Input{Data: next, Mode: nc.Mode, Delimiters: nc.Delimiters}, nil)
 	return err == nil
+}
+
+type argField struct {
+	field     string
+	cur       *[]string
+	was, want []string
+}
+
+// argFields pairs the app's command and entrypoint with the old and new template values; cur is nil without an app.
+func argFields(app *models.Application, was, want manifest.AppSpec) []argField {
+	f := []argField{{field: "command", was: was.Command, want: want.Command}, {field: "entrypoint", was: was.Entrypoint, want: want.Entrypoint}}
+	if app != nil {
+		f[0].cur, f[1].cur = &app.Command, &app.Entrypoint
+	}
+	return f
+}
+
+// templateArgs follows a template change only while the app still runs the old template's value, so a console edit wins.
+func templateArgs(cur, was, want []string) (next []string, kept bool) {
+	switch {
+	case slices.Equal(was, want), slices.Equal(cur, want):
+		return cur, false
+	case slices.Equal(cur, was):
+		return want, false
+	}
+	return cur, true
+}
+
+func keptArgsWarning(field, app string) string {
+	return fmt.Sprintf("%s of %q changed in the template, but it was edited since install — kept yours; review and apply manually", field, app)
 }
 
 func strategyOf(a manifest.AppSpec) models.DeployStrategy {

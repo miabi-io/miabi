@@ -21,6 +21,7 @@ package marketplace
 
 import (
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/miabi-io/miabi/internal/services/marketplace/manifest"
@@ -112,5 +113,29 @@ applications:
 `))
 	if err == nil {
 		t.Fatal("canary should be rejected")
+	}
+}
+
+func TestTemplateArgs(t *testing.T) {
+	old, upd, mine := []string{"serve"}, []string{"serve", "--http"}, []string{"debug"}
+	cases := []struct {
+		name           string
+		cur, was, want []string
+		next           []string
+		kept           bool
+	}{
+		{"unchanged template", mine, old, old, mine, false},
+		{"follows template", old, old, upd, upd, false},
+		{"already current", upd, old, upd, upd, false},
+		{"console edit wins", mine, old, upd, mine, true},
+		{"template clears it", old, old, nil, nil, false},
+		{"template adds one", nil, nil, upd, upd, false},
+		{"cleared entrypoint kept", []string{""}, nil, upd, []string{""}, true},
+	}
+	for _, c := range cases {
+		next, kept := templateArgs(c.cur, c.was, c.want)
+		if kept != c.kept || !slices.Equal(next, c.next) {
+			t.Errorf("%s: got %v kept=%v, want %v kept=%v", c.name, next, kept, c.next, c.kept)
+		}
 	}
 }

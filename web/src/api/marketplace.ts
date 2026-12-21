@@ -209,6 +209,10 @@ export interface UpgradeAppChange {
   image_changed: boolean
   env: UpgradeEnvChange[]
   new_mounts: string[]
+  command_changed: boolean
+  new_command?: string[]
+  entrypoint_changed: boolean
+  new_entrypoint?: string[]
 }
 
 export type UpgradeInput = TemplateInput
