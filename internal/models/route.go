@@ -99,6 +99,14 @@ type Route struct {
 
 	// HasCustomCert is a transient flag for responses (never persisted).
 	HasCustomCert bool `json:"has_custom_cert" gorm:"-"`
+	// EffectiveCertificateID is what the gateway serves: the route's own certificate or one inherited from its domain.
+	EffectiveCertificateID   *uint  `json:"effective_certificate_id,omitempty" gorm:"-"`
+	EffectiveCertificateName string `json:"effective_certificate_name,omitempty" gorm:"-"`
+	// CertificateSource is route, domain, or empty for gateway ACME.
+	CertificateSource string `json:"certificate_source,omitempty" gorm:"-"`
+	CertificateDomain string `json:"certificate_domain,omitempty" gorm:"-"`
+	// CertificateNote says why a domain certificate was not inherited.
+	CertificateNote string `json:"certificate_note,omitempty" gorm:"-"`
 
 	// DNSTarget is the IPv4 address, or IPv6 when there is none; transient, populated on read.
 	DNSTarget     string          `json:"dns_target,omitempty" gorm:"-"`

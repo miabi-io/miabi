@@ -55,6 +55,8 @@ const (
 	KindGitSource Kind = "GitSource"
 	// KindGitRepository never carries the token or SSH key; it is read from the vault.
 	KindGitRepository Kind = "GitRepository"
+	// KindCertificate never carries a private key; an imported one reads it from the vault.
+	KindCertificate Kind = "Certificate"
 )
 
 var knownKinds = map[Kind]bool{
@@ -75,6 +77,7 @@ var knownKinds = map[Kind]bool{
 	KindJob:              true,
 	KindGitSource:        true,
 	KindGitRepository:    true,
+	KindCertificate:      true,
 }
 
 // Custom metadata belongs in Labels or Annotations, never as ad-hoc top-level keys.
@@ -109,6 +112,7 @@ type Resource struct {
 	Job              *JobSpec              `yaml:"-" json:"job,omitempty"`
 	GitSource        *GitSourceSpec        `yaml:"-" json:"gitSource,omitempty"`
 	GitRepository    *GitRepositorySpec    `yaml:"-" json:"gitRepository,omitempty"`
+	Certificate      *CertificateSpec      `yaml:"-" json:"certificate,omitempty"`
 }
 
 func (r Resource) Key() string { return string(r.Kind) + "/" + r.Metadata.Name }
@@ -616,6 +620,34 @@ type DomainSpec struct {
 type DomainTLSSpec struct {
 	// Mode is the default certificate policy for routes under the domain.
 	Mode string `yaml:"mode,omitempty" json:"mode,omitempty"`
+	// Certificate is served by every route under the domain that sets no TLS of its own; it implies mode custom.
+	Certificate string `yaml:"certificate,omitempty" json:"certificate,omitempty"`
+}
+
+// CertificateSpec sets exactly one of acme and import; the source cannot change after create.
+type CertificateSpec struct {
+	// ACME is issued and renewed by Miabi through the domain's DNS provider (DNS-01).
+	ACME *CertificateACMESpec `yaml:"acme,omitempty" json:"acme,omitempty"`
+	// Import is a certificate you bring; its private key comes from the vault.
+	Import *CertificateImportSpec `yaml:"import,omitempty" json:"import,omitempty"`
+	// CertFP is derived state stamped on both sides of the diff, never serialized.
+	CertFP string `yaml:"-" json:"-"`
+}
+
+type CertificateACMESpec struct {
+	// Domain is a Domain in this workspace; it needs a DNS provider and verified ownership before issuance starts.
+	Domain string `yaml:"domain" json:"domain"`
+	// Wildcard also requests *.domain. Unrelated to the Domain's wildcard, which reserves subdomains.
+	Wildcard bool `yaml:"wildcard,omitempty" json:"wildcard,omitempty"`
+	// AutoRenew renews the certificate before it expires; omitted means true.
+	AutoRenew *bool `yaml:"autoRenew,omitempty" json:"autoRenew,omitempty"`
+}
+
+type CertificateImportSpec struct {
+	// Certificate is the PEM chain: the leaf first, then intermediates. Never the private key.
+	Certificate string `yaml:"certificate" json:"certificate"`
+	// KeySecretRef is the Secret or SealedSecret holding the PEM private key.
+	KeySecretRef string `yaml:"keySecretRef" json:"keySecretRef"`
 }
 
 // GitSourceSpec webhook secret is generated on create and never declared.

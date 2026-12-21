@@ -211,6 +211,28 @@ func (h *DomainHandler) SetDNSProvider(c *okapi.Context, req *SetDNSProviderRequ
 	return ok(c, view(d))
 }
 
+type SetDomainCertificateRequest struct {
+	Body SetDomainCertificateRequestBody `json:"body"`
+}
+
+type SetDomainCertificateRequestBody struct {
+	CertificateID *uint `json:"certificate_id" description:"The certificate routes under the domain serve; null detaches it"`
+}
+
+func (h *DomainHandler) SetCertificate(c *okapi.Context, req *SetDomainCertificateRequest) error {
+	id, err := uintParam(c, "domainID")
+	if err != nil {
+		return c.AbortBadRequest("invalid domain id")
+	}
+	wsID := middlewares.WorkspaceID(c)
+	d, err := h.svc.SetCertificate(c.Request().Context(), wsID, id, req.Body.CertificateID)
+	if err != nil {
+		return h.mapErr(c, err)
+	}
+	h.record(c, wsID, "domain.certificate", id)
+	return ok(c, view(d))
+}
+
 // Verify checks the domain's ownership TXT record.
 func (h *DomainHandler) Verify(c *okapi.Context) error {
 	id, err := uintParam(c, "domainID")
@@ -245,8 +267,10 @@ func (h *DomainHandler) mapErr(c *okapi.Context, err error) error {
 		return c.AbortBadRequest(err.Error())
 	case errors.Is(err, domain.ErrChallengeOnlyProvider):
 		return c.AbortBadRequest(err.Error())
-	case errors.Is(err, domain.ErrProviderNotFound):
+	case errors.Is(err, domain.ErrProviderNotFound), errors.Is(err, domain.ErrCertificateNotFound):
 		return c.AbortNotFound(err.Error())
+	case errors.Is(err, domain.ErrCertificateMismatch):
+		return c.AbortBadRequest(err.Error())
 	case errors.Is(err, dnsprovider.ErrConflict):
 		return c.AbortWithError(409, err)
 	default:

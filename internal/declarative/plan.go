@@ -112,7 +112,7 @@ func applyRank(k Kind) int {
 	case KindSecret, KindSealedSecret, KindVolume, KindDomain, KindConfig, KindMiddleware, KindDatabaseInstance:
 		// Middlewares come first because a route naming a chain is refused until every middleware in it exists.
 		return 0
-	case KindDatabase, KindStack, KindRegistry, KindGitRepository:
+	case KindDatabase, KindStack, KindRegistry, KindGitRepository, KindCertificate:
 		// Above Secret: its password is usually a secret ref, and same-rank ties order by kind name.
 		return 1
 	case KindApplication:
@@ -228,6 +228,7 @@ func BuildPlan(desired, actual *ResourceSet, opts PlanOptions) *Plan {
 
 	notePreRelease(plan, desired)
 	noteDeprecatedSource(plan, desired)
+	noteDomainCertificates(plan, desired)
 	sortChanges(plan.Changes)
 	return plan
 }
@@ -822,7 +823,10 @@ func specFields(r Resource) map[string]string {
 		}
 	case r.Domain != nil:
 		f["tls"] = r.Domain.TLSMode()
+		f["certificate"] = r.Domain.TLSCertificate()
 		f["wildcard"] = fmt.Sprintf("%t", r.Domain.Wildcard)
+	case r.Certificate != nil:
+		certificateFields(r.Certificate, f)
 	case r.CronJob != nil:
 		cronJobFields(r.CronJob, f)
 	case r.GitRepository != nil:

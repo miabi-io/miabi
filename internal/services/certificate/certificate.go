@@ -42,7 +42,7 @@ var (
 	ErrNameTaken    = errors.New("a certificate with this name already exists")
 	ErrPEMRequired  = errors.New("a certificate and private key are required")
 	ErrInvalidPEM   = errors.New("invalid certificate or key (the key must match the certificate)")
-	ErrInUse        = errors.New("certificate is referenced by one or more routes; detach them first")
+	ErrInUse        = errors.New("certificate is referenced by one or more routes or domains; detach them first")
 	// A custom cert must be tied to a domain the workspace controls.
 	ErrNoDomains = errors.New("add a domain to this workspace before importing a certificate")
 	// Prevents importing a cert for hosts the workspace does not control.
@@ -66,6 +66,10 @@ type RouteRefs interface {
 	RoutesUsingCertificate(workspaceID, certID uint) ([]models.Route, error)
 }
 
+type DomainRefs interface {
+	ListByCertificate(workspaceID, certID uint) ([]models.Domain, error)
+}
+
 // nil disables the domain checks.
 type DomainLister interface {
 	ListByWorkspace(workspaceID uint) ([]models.Domain, error)
@@ -79,6 +83,7 @@ type WorkspacePrivilege interface {
 type Service struct {
 	repo        *repositories.CertificateRepository
 	routes      RouteRefs
+	domainRefs  DomainRefs
 	domains     DomainLister
 	workspaces  WorkspacePrivilege
 	quota       *quota.Service
@@ -93,6 +98,9 @@ func NewService(repo *repositories.CertificateRepository) *Service {
 
 // SetRouteRefs wires the route-usage lookup used for the delete guard and usage.
 func (s *Service) SetRouteRefs(r RouteRefs) { s.routes = r }
+
+// SetDomainRefs wires the domain-usage lookup used for the delete guard and usage.
+func (s *Service) SetDomainRefs(d DomainRefs) { s.domainRefs = d }
 
 // SetDomains wires the registered-domain lister used to gate certificate imports.
 func (s *Service) SetDomains(d DomainLister) { s.domains = d }
@@ -168,6 +176,37 @@ func (s *Service) Get(workspaceID, id uint) (*models.Certificate, error) {
 	return c, nil
 }
 
+func (s *Service) GetByName(workspaceID uint, name string) (*models.Certificate, error) {
+	c, err := s.repo.FindByName(workspaceID, name)
+	if err != nil {
+		return nil, ErrNotFound
+	}
+	return c, nil
+}
+
+// SetMetadata stamps the ownership labels a declarative prune is scoped by.
+func (s *Service) SetMetadata(workspaceID, id uint, md models.Metadata) error {
+	c, err := s.repo.FindInWorkspace(workspaceID, id)
+	if err != nil {
+		return ErrNotFound
+	}
+	c.Metadata = md
+	return s.repo.Update(c)
+}
+
+// SetAutoRenew flips renewal without re-issuing.
+func (s *Service) SetAutoRenew(workspaceID, id uint, on bool) error {
+	c, err := s.repo.FindInWorkspace(workspaceID, id)
+	if err != nil {
+		return ErrNotFound
+	}
+	if c.AutoRenew == on {
+		return nil
+	}
+	c.AutoRenew = on
+	return s.repo.Update(c)
+}
+
 // displayName falls back to the raw name when blank.
 func (s *Service) Import(workspaceID uint, name, displayName, certPEM, keyPEM string) (*models.Certificate, error) {
 	if err := s.quota.Require(workspaceID, quota.CapCustomTLS); err != nil {
@@ -210,6 +249,14 @@ func (s *Service) Import(workspaceID uint, name, displayName, certPEM, keyPEM st
 	return cert, nil
 }
 
+// Rotate is Replace gated like Import, for the declarative path where a rotation is just another write.
+func (s *Service) Rotate(workspaceID, id uint, certPEM, keyPEM string) (*models.Certificate, error) {
+	if err := s.quota.Require(workspaceID, quota.CapCustomTLS); err != nil {
+		return nil, err
+	}
+	return s.Replace(workspaceID, id, "", certPEM, keyPEM)
+}
+
 // A blank name keeps the current name.
 func (s *Service) Replace(workspaceID, id uint, name, certPEM, keyPEM string) (*models.Certificate, error) {
 	cert, err := s.repo.FindInWorkspace(workspaceID, id)
@@ -227,7 +274,14 @@ func (s *Service) Replace(workspaceID, id uint, name, certPEM, keyPEM string) (*
 	if err != nil {
 		return nil, err
 	}
-	if n := strings.TrimSpace(name); n != "" {
+	if n := slug.Make(name, ""); n != "" && n != cert.Name {
+		taken, err := s.repo.ExistsByName(workspaceID, n)
+		if err != nil {
+			return nil, err
+		}
+		if taken {
+			return nil, ErrNameTaken
+		}
 		cert.Name = n
 	}
 	cert.CertPEM = strings.TrimSpace(certPEM)
@@ -240,20 +294,24 @@ func (s *Service) Replace(workspaceID, id uint, name, certPEM, keyPEM string) (*
 	return cert, nil
 }
 
-// Refuses to overwrite an imported cert.
-func (s *Service) BeginManaged(workspaceID uint, name string, dnsProviderID uint, autoRenew bool, names []string) (*models.Certificate, error) {
+// Refuses to overwrite an imported cert; a nil provider records a certificate that waits for its domain to gain one.
+func (s *Service) BeginManaged(workspaceID uint, name string, dnsProviderID *uint, autoRenew bool, names []string) (*models.Certificate, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
 		return nil, ErrNameRequired
 	}
-	pid := dnsProviderID
+	var pid *uint
+	if dnsProviderID != nil {
+		v := *dnsProviderID
+		pid = &v
+	}
 	if existing, err := s.repo.FindByName(workspaceID, name); err == nil {
 		if existing.Source != models.CertSourceACME {
 			return nil, ErrNameTaken // don't clobber an imported cert
 		}
 		existing.Status = models.CertStatusIssuing
 		existing.LastError = ""
-		existing.DNSProviderID = &pid
+		existing.DNSProviderID = pid
 		existing.AutoRenew = autoRenew
 		existing.RequestedNames = names
 		existing.IssueAttempts, existing.NextRetryAt = 0, nil
@@ -265,7 +323,7 @@ func (s *Service) BeginManaged(workspaceID uint, name string, dnsProviderID uint
 	cert := &models.Certificate{
 		WorkspaceID: workspaceID, Name: name,
 		Source: models.CertSourceACME, Status: models.CertStatusIssuing,
-		DNSProviderID: &pid, AutoRenew: autoRenew, RequestedNames: names,
+		DNSProviderID: pid, AutoRenew: autoRenew, RequestedNames: names,
 	}
 	if err := s.repo.Create(cert); err != nil {
 		return nil, err
@@ -318,6 +376,18 @@ func (s *Service) FailManaged(workspaceID, id uint, cause string, retryIn func(a
 	return s.repo.Update(cert)
 }
 
+// WaitManaged marks a managed row failed for a cause outside the CA, so it neither counts as an attempt nor backs off.
+func (s *Service) WaitManaged(workspaceID, id uint, cause string, retryAt time.Time) error {
+	cert, err := s.repo.FindInWorkspace(workspaceID, id)
+	if err != nil {
+		return ErrNotFound
+	}
+	cert.Status = models.CertStatusFailed
+	cert.LastError = cause
+	cert.NextRetryAt = &retryAt
+	return s.repo.Update(cert)
+}
+
 // BeginReissue claims a managed certificate for a new issuance; an attempt older than staleBefore counts as abandoned.
 func (s *Service) BeginReissue(workspaceID, id uint, staleBefore time.Time, dnsProviderID uint, names []string) (*models.Certificate, error) {
 	cert, err := s.repo.FindInWorkspace(workspaceID, id)
@@ -363,6 +433,11 @@ func (s *Service) Delete(workspaceID, id uint) error {
 	} else if len(used) > 0 {
 		return ErrInUse
 	}
+	if used, err := s.UsageDomains(workspaceID, id); err != nil {
+		return err
+	} else if len(used) > 0 {
+		return ErrInUse
+	}
 	if s.clusterRefs != nil {
 		names, err := s.clusterRefs(cert.ID)
 		if err != nil {
@@ -383,6 +458,14 @@ func (s *Service) Usage(workspaceID, id uint) ([]models.Route, error) {
 	return s.routes.RoutesUsingCertificate(workspaceID, id)
 }
 
+// UsageDomains returns the domains serving a certificate to their routes.
+func (s *Service) UsageDomains(workspaceID, id uint) ([]models.Domain, error) {
+	if s.domainRefs == nil {
+		return nil, nil
+	}
+	return s.domainRefs.ListByCertificate(workspaceID, id)
+}
+
 func (s *Service) MatchHost(workspaceID uint, host string) ([]models.Certificate, error) {
 	all, err := s.repo.ListByWorkspace(workspaceID)
 	if err != nil {
@@ -391,7 +474,7 @@ func (s *Service) MatchHost(workspaceID uint, host string) ([]models.Certificate
 	host = strings.ToLower(strings.TrimSpace(host))
 	out := make([]models.Certificate, 0)
 	for i := range all {
-		if hostMatches(all[i].DNSNames, host) {
+		if all[i].Covers(host) {
 			out = append(out, all[i])
 		}
 	}
@@ -533,28 +616,4 @@ func coveringDomain(name string, domains []models.Domain) *models.Domain {
 		}
 	}
 	return nil
-}
-
-// Single-label wildcard only: *.example.com matches app.example.com, not example.com or a.b.example.com.
-func hostMatches(sans []string, host string) bool {
-	if host == "" {
-		return false
-	}
-	for _, san := range sans {
-		san = strings.ToLower(strings.TrimSpace(san))
-		if san == host {
-			return true
-		}
-		if strings.HasPrefix(san, "*.") {
-			suffix := san[1:] // ".example.com"
-			if strings.HasSuffix(host, suffix) {
-				// exactly one extra label before the suffix
-				label := host[:len(host)-len(suffix)]
-				if label != "" && !strings.Contains(label, ".") {
-					return true
-				}
-			}
-		}
-	}
-	return false
 }

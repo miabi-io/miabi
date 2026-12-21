@@ -123,6 +123,8 @@ func (r *Resource) normalize() {
 				g.Auth = "token"
 			}
 		}
+	case r.Certificate != nil:
+		r.Certificate.normalize()
 	case r.GitSource != nil:
 		g := r.GitSource
 		g.Repo, g.Ref, g.Path = strings.TrimSpace(g.Repo), strings.TrimSpace(g.Ref), strings.TrimSpace(g.Path)
@@ -264,6 +266,8 @@ func (r *Resource) validate() error {
 		return r.validateGitSource()
 	case KindGitRepository:
 		return r.validateGitRepository()
+	case KindCertificate:
+		return r.validateCertificate()
 	case KindConfig:
 		return r.validateConfig()
 	case KindMiddleware:
@@ -460,6 +464,14 @@ func (r *Resource) validateDomain() error {
 	}
 	if !validDomainTLS[r.Domain.TLSMode()] {
 		return fmt.Errorf("domain %q: tls.mode must be acme or custom", r.Metadata.Name)
+	}
+	if cert := r.Domain.TLSCertificate(); cert != "" {
+		if r.Domain.TLSMode() == "acme" {
+			return fmt.Errorf("domain %q: tls.certificate %q applies to mode custom, but this domain is mode acme; drop one of them", r.Metadata.Name, cert)
+		}
+		if !nameRe.MatchString(cert) {
+			return fmt.Errorf("domain %q: tls.certificate %q must be a resource name matching %s", r.Metadata.Name, cert, nameRe)
+		}
 	}
 	return nil
 }

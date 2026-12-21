@@ -1292,7 +1292,8 @@
     "failedHint": "The last attempt failed. DNS changes can take a few minutes to reach every resolver: retry once the challenge record is visible, or check the domain's DNS provider connection.",
     "renewTitle": "Renew this certificate?",
     "renewConfirm": "A new certificate is requested now through the domain's DNS provider. The current one keeps serving until it arrives. Certificate authorities limit how often the same names can be issued, so renew only when needed.",
-    "nextRetry": "Miabi tries again by itself {when}."
+    "nextRetry": "Miabi tries again by itself {when}.",
+    "usedByDomain": "served to its routes"
   },
   "changePassword": {
     "atLeastCharacters": "At least {n} characters",
@@ -2202,7 +2203,17 @@
     "type": "Type",
     "value": "Value",
     "verifiedAt": "Verified at",
-    "wildcard": "Subdomains reserved"
+    "wildcard": "Subdomains reserved",
+    "certificate": "Certificate",
+    "certCovers": "Also covers",
+    "certNotIssued": "Not issued yet",
+    "certInheritHint": "Routes under this domain serve this certificate unless they set TLS of their own. A route with a host it does not cover gets an ACME certificate from the gateway.",
+    "certDetach": "Detach",
+    "certNoneHint": "Routes under this domain get ACME certificates from the gateway. Attach a certificate to serve it on every route under the domain instead.",
+    "certPick": "Choose a certificate…",
+    "certAttach": "Attach",
+    "certNoCandidates": "No certificate for this domain yet. Issue or import one in {link}.",
+    "acmeDetaches": "Switching to ACME detaches certificate {name}."
   },
   "domains": {
     "addOne": "Add a domain",
@@ -3371,7 +3382,9 @@
       "providerCleared": "Reverted to manual DNS",
       "providerLinked": "DNS provider linked — verification is now automatic",
       "updated": "Domain updated",
-      "verified": "{name} verified"
+      "verified": "{name} verified",
+      "certificateAttached": "Certificate attached",
+      "certificateDetached": "Certificate detached"
     },
     "environments": {
       "created": "Environment created",
@@ -4573,7 +4586,8 @@
         "custom": "Certificate {name}",
         "external": "Cluster certificate",
         "acme": "ACME, issued by the gateway",
-        "acmeProvider": "ACME via {provider}"
+        "acmeProvider": "ACME via {provider}",
+        "domain": "Certificate {name}, from domain {domain}"
       },
       "allMethods": "all",
       "exploitProtection": "exploit protection",
@@ -4657,7 +4671,8 @@
         "weight": "Everyone else",
         "image": "Image",
         "health": "Health",
-        "target": "Target"
+        "target": "Target",
+        "tlsNote": "TLS note"
       },
       "host": {
         "external": "Generated host on the cluster's external domain",
@@ -4801,7 +4816,8 @@
     "previewBrowser": "Browser",
     "saveResponse": "Save response",
     "savedState": "Saved",
-    "enable": "Enable"
+    "enable": "Enable",
+    "inheritsCertificate": "Serves certificate {name}, inherited from domain {domain}."
   },
   "runners": {
     "addARunner": "Add a runner",

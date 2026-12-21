@@ -150,6 +150,8 @@ func TestRestoreStepsRunInDependencyOrder(t *testing.T) {
 	constraints := []struct{ before, after, why string }{
 		{"domains", "certificates", "importing a certificate validates its names against the workspace's domains"},
 		{"certificates", "routing", "a custom-TLS route names a stored certificate"},
+		{"certificates", "domain-certificates", "a domain links a certificate that must exist"},
+		{"domains", "domain-certificates", "a certificate links to a domain that must exist"},
 		{"volumes", "apps", "an app's mounts name volumes"},
 		{"stacks", "apps", "an app names its stack"},
 		{"credentials", "apps", "an app names its registry and git credentials"},

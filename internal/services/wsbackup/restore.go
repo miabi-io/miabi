@@ -322,6 +322,7 @@ func (r *restoreRun) steps() []restoreStep {
 		{"stacks", r.applyStacks},
 		{"domains", func(context.Context) { r.applyDomains() }},
 		{"certificates", func(context.Context) { r.applyCertificates() }},
+		{"domain-certificates", r.applyDomainCertificates},
 		{"apps", r.applyApps},
 		{"database-links", func(context.Context) { r.applyDatabaseLinks() }},
 		{"routing", r.applyRouting},
@@ -458,6 +459,40 @@ func (r *restoreRun) applyCertificates() {
 			continue
 		}
 		r.add("certificate", c.Name, "created", "")
+	}
+}
+
+// Managed certificates are not restored, so their domains are left for a person to re-issue and attach.
+func (r *restoreRun) applyDomainCertificates(ctx context.Context) {
+	domains := map[string]*models.Domain{}
+	if list, err := r.svc.Domain.List(r.target); err == nil {
+		for i := range list {
+			domains[list[i].Name] = &list[i]
+		}
+	}
+	for _, d := range r.state.Domains {
+		if d.Certificate == "" {
+			continue
+		}
+		target := domains[d.Name]
+		if target == nil {
+			continue
+		}
+		if target.CertificateID != nil {
+			r.add("domain-certificate", d.Name, "skipped", "already has a certificate")
+			continue
+		}
+		cert, err := r.svc.Certificate.GetByName(r.target, d.Certificate)
+		if err != nil {
+			r.add("domain-certificate", d.Name, "skipped",
+				"certificate "+d.Certificate+" is not on this platform; re-issue it here, then attach it to the domain")
+			continue
+		}
+		if _, err := r.svc.Domain.SetCertificate(ctx, r.target, target.ID, &cert.ID); err != nil {
+			r.add("domain-certificate", d.Name, "failed", err.Error())
+			continue
+		}
+		r.add("domain-certificate", d.Name, "created", "serves "+d.Certificate)
 	}
 }
 

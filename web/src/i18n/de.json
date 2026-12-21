@@ -1292,7 +1292,8 @@
     "failedHint": "Der letzte Versuch ist fehlgeschlagen. DNS-Änderungen können einige Minuten brauchen, bis alle Resolver sie sehen: Versuchen Sie es erneut, sobald der Challenge-Eintrag sichtbar ist, oder prüfen Sie die Verbindung zum DNS-Anbieter der Domain.",
     "renewTitle": "Dieses Zertifikat erneuern?",
     "renewConfirm": "Über den DNS-Anbieter der Domain wird jetzt ein neues Zertifikat angefordert. Das aktuelle wird weiter ausgeliefert, bis es da ist. Zertifizierungsstellen begrenzen, wie oft dieselben Namen ausgestellt werden, also erneuern Sie nur bei Bedarf.",
-    "nextRetry": "Miabi versucht es {when} von selbst erneut."
+    "nextRetry": "Miabi versucht es {when} von selbst erneut.",
+    "usedByDomain": "für ihre Routen ausgeliefert"
   },
   "changePassword": {
     "atLeastCharacters": "Mindestens {n} Zeichen",
@@ -2202,7 +2203,17 @@
     "type": "Typ",
     "value": "Wert",
     "verifiedAt": "Verifiziert am",
-    "wildcard": "Subdomains reserviert"
+    "wildcard": "Subdomains reserviert",
+    "certificate": "Zertifikat",
+    "certCovers": "Deckt auch ab",
+    "certNotIssued": "Noch nicht ausgestellt",
+    "certInheritHint": "Routen unter dieser Domain liefern dieses Zertifikat aus, sofern sie kein eigenes TLS festlegen. Eine Route mit einem Host, den es nicht abdeckt, erhält ein ACME-Zertifikat vom Gateway.",
+    "certDetach": "Lösen",
+    "certNoneHint": "Routen unter dieser Domain erhalten ACME-Zertifikate vom Gateway. Hängen Sie ein Zertifikat an, um es stattdessen auf allen Routen der Domain auszuliefern.",
+    "certPick": "Zertifikat wählen…",
+    "certAttach": "Anhängen",
+    "certNoCandidates": "Noch kein Zertifikat für diese Domain. Stellen Sie eines unter {link} aus oder importieren Sie es.",
+    "acmeDetaches": "Der Wechsel zu ACME löst das Zertifikat {name}."
   },
   "domains": {
     "addOne": "Domain hinzufügen",
@@ -3371,7 +3382,9 @@
       "providerCleared": "Auf manuelles DNS zurückgesetzt",
       "providerLinked": "DNS-Anbieter verknüpft – die Verifizierung erfolgt jetzt automatisch",
       "updated": "Domain aktualisiert",
-      "verified": "{name} verifiziert"
+      "verified": "{name} verifiziert",
+      "certificateAttached": "Zertifikat angehängt",
+      "certificateDetached": "Zertifikat gelöst"
     },
     "environments": {
       "created": "Umgebung erstellt",
@@ -4573,7 +4586,8 @@
         "custom": "Zertifikat {name}",
         "external": "Cluster-Zertifikat",
         "acme": "ACME, vom Gateway ausgestellt",
-        "acmeProvider": "ACME über {provider}"
+        "acmeProvider": "ACME über {provider}",
+        "domain": "Zertifikat {name}, von Domain {domain}"
       },
       "allMethods": "alle",
       "exploitProtection": "Exploit-Schutz",
@@ -4657,7 +4671,8 @@
         "weight": "Alle anderen",
         "image": "Image",
         "health": "Zustand",
-        "target": "Ziel"
+        "target": "Ziel",
+        "tlsNote": "TLS-Hinweis"
       },
       "host": {
         "external": "Erzeugter Host auf der externen Domain des Clusters",
@@ -4801,7 +4816,8 @@
     "previewBrowser": "Browser",
     "saveResponse": "Antwort speichern",
     "savedState": "Gespeichert",
-    "enable": "Aktivieren"
+    "enable": "Aktivieren",
+    "inheritsCertificate": "Liefert Zertifikat {name} aus, geerbt von Domain {domain}."
   },
   "runners": {
     "addARunner": "Runner hinzufügen",

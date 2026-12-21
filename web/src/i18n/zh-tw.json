@@ -1292,7 +1292,8 @@
     "failedHint": "上次嘗試失敗。DNS 變更可能需要幾分鐘才能傳播到所有解析器：請在驗證記錄可見後重試，或檢查該網域的 DNS 供應商連線。",
     "renewTitle": "續期此憑證？",
     "renewConfirm": "現在會透過該網域的 DNS 供應商申請新憑證。新憑證簽發前，目前的憑證會繼續使用。憑證頒發機構會限制相同名稱的簽發頻率，請僅在需要時續期。",
-    "nextRetry": "Miabi 會在 {when} 自動重試。"
+    "nextRetry": "Miabi 會在 {when} 自動重試。",
+    "usedByDomain": "供其路由使用"
   },
   "changePassword": {
     "atLeastCharacters": "至少 {n} 個字元",
@@ -2202,7 +2203,17 @@
     "type": "類型",
     "value": "值",
     "verifiedAt": "驗證時間",
-    "wildcard": "已保留子網域"
+    "wildcard": "已保留子網域",
+    "certificate": "憑證",
+    "certCovers": "同時涵蓋",
+    "certNotIssued": "尚未簽發",
+    "certInheritHint": "此網域下的路由會使用此憑證，除非它們設定了自己的 TLS。若路由的某個主機不在憑證涵蓋範圍內，則由閘道簽發 ACME 憑證。",
+    "certDetach": "解除關聯",
+    "certNoneHint": "此網域下的路由由閘道簽發 ACME 憑證。關聯一個憑證後，網域下的所有路由都會使用它。",
+    "certPick": "選擇憑證…",
+    "certAttach": "關聯",
+    "certNoCandidates": "此網域還沒有憑證。請在 {link} 中簽發或匯入一個。",
+    "acmeDetaches": "切換為 ACME 會解除憑證 {name} 的關聯。"
   },
   "domains": {
     "addOne": "新增網域",
@@ -3371,7 +3382,9 @@
       "providerCleared": "已還原為手動 DNS",
       "providerLinked": "已連結 DNS 供應商，驗證將自動進行",
       "updated": "已更新網域",
-      "verified": "已驗證 {name}"
+      "verified": "已驗證 {name}",
+      "certificateAttached": "已關聯憑證",
+      "certificateDetached": "已解除憑證關聯"
     },
     "environments": {
       "created": "已建立環境",
@@ -4573,7 +4586,8 @@
         "custom": "憑證 {name}",
         "external": "叢集憑證",
         "acme": "ACME，由閘道簽發",
-        "acmeProvider": "透過 {provider} 的 ACME"
+        "acmeProvider": "透過 {provider} 的 ACME",
+        "domain": "憑證 {name}，來自網域 {domain}"
       },
       "allMethods": "全部",
       "exploitProtection": "漏洞攻擊防護",
@@ -4657,7 +4671,8 @@
         "weight": "其餘所有人",
         "image": "映像檔",
         "health": "健康狀態",
-        "target": "目標"
+        "target": "目標",
+        "tlsNote": "TLS 說明"
       },
       "host": {
         "external": "叢集外部網域上產生的主機",
@@ -4801,7 +4816,8 @@
     "previewBrowser": "瀏覽器",
     "saveResponse": "儲存回應",
     "savedState": "已儲存",
-    "enable": "啟用"
+    "enable": "啟用",
+    "inheritsCertificate": "使用憑證 {name}，繼承自網域 {domain}。"
   },
   "runners": {
     "addARunner": "新增 Runner",

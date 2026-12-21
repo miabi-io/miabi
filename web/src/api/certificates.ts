@@ -17,6 +17,8 @@ export const certificateApi = {
   get: (ws: number, id: number) => api.get<ApiResponse<Certificate>>(`${base(ws)}/${id}`),
   usage: (ws: number, id: number) =>
     api.get<ApiResponse<{ id: number; name: string }[]>>(`${base(ws)}/${id}/usage`),
+  usageDomains: (ws: number, id: number) =>
+    api.get<ApiResponse<{ id: number; name: string }[]>>(`${base(ws)}/${id}/usage/domains`),
   import: (ws: number, input: CertificateInput) => api.post<ApiResponse<Certificate>>(base(ws), input),
   // issue starts a managed (ACME DNS-01) certificate; returns the issuing row.
   issue: (ws: number, input: IssueCertificateInput) =>

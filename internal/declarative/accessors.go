@@ -306,20 +306,72 @@ func (t *DomainTLSSpec) UnmarshalYAML(n *yaml.Node) error {
 	return decodeSpec(n, (*plain)(t))
 }
 
-// TLSMode is acme or custom.
+// TLSMode is acme or custom; a certificate implies custom.
 func (d *DomainSpec) TLSMode() string {
 	if d.TLS != nil && d.TLS.Mode != "" {
 		return d.TLS.Mode
 	}
+	if d.TLSCertificate() != "" {
+		return "custom"
+	}
 	return "acme"
 }
 
+func (d *DomainSpec) TLSCertificate() string {
+	if d == nil || d.TLS == nil {
+		return ""
+	}
+	return d.TLS.Certificate
+}
+
 // DomainTLSOf builds the block a stored domain exports as; acme, the default, exports as none.
-func DomainTLSOf(mode string) *DomainTLSSpec {
+func DomainTLSOf(mode, certificate string) *DomainTLSSpec {
+	if certificate != "" {
+		return &DomainTLSSpec{Certificate: certificate}
+	}
 	if mode == "" || mode == "acme" {
 		return nil
 	}
 	return &DomainTLSSpec{Mode: mode}
+}
+
+// AutoRenew defaults to true.
+func (a *CertificateACMESpec) AutoRenewOn() bool {
+	return a.AutoRenew == nil || *a.AutoRenew
+}
+
+// Source is acme or import.
+func (c *CertificateSpec) Source() string {
+	if c != nil && c.ACME != nil {
+		return "acme"
+	}
+	return "import"
+}
+
+// Names are what the certificate is for: the ACME names it requests, or the imported leaf's CN and SANs.
+func (c *CertificateSpec) Names() []string {
+	switch {
+	case c == nil:
+		return nil
+	case c.ACME != nil:
+		return ACMENames(c.ACME.Domain, c.ACME.Wildcard)
+	case c.Import != nil:
+		leaf, err := leafOf(c.Import.Certificate)
+		if err != nil {
+			return nil
+		}
+		return append([]string{leaf.Subject.CommonName}, leaf.DNSNames...)
+	}
+	return nil
+}
+
+// ACMENames matches what managed issuance requests, so both sides of a diff agree.
+func ACMENames(domain string, wildcard bool) []string {
+	names := []string{domain}
+	if wildcard {
+		names = append(names, "*."+domain)
+	}
+	return names
 }
 
 // TLSMode is acme, custom or off, read from the block or its old string form.

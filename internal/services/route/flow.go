@@ -107,12 +107,15 @@ type FlowHost struct {
 }
 
 type FlowTLS struct {
-	// Mode is acme (issued by the gateway), custom (a workspace certificate), external (the cluster's generated-URL certificate) or none.
+	// Mode is acme (issued by the gateway), custom (a workspace certificate), domain (its domain's certificate), external (the cluster's generated-URL certificate) or none.
 	Mode            string     `json:"mode"`
 	Provider        string     `json:"provider,omitempty"`
 	CertificateID   *uint      `json:"certificate_id,omitempty"`
 	CertificateName string     `json:"certificate_name,omitempty"`
 	NotAfter        *time.Time `json:"not_after,omitempty"`
+	Domain          string     `json:"domain,omitempty"`
+	// Note says why a domain certificate was not inherited.
+	Note string `json:"note,omitempty"`
 }
 
 type FlowGateway struct {
@@ -175,10 +178,6 @@ type ReleaseHealthReader interface {
 // SetReleaseHealth wires live replica state into Flow (nil-safe; nil = backends carry no health).
 func (s *Service) SetReleaseHealth(r ReleaseHealthReader) { s.health = r }
 
-type certificateGetter interface {
-	Get(workspaceID, id uint) (*models.Certificate, error)
-}
-
 // Flow builds from the same pieces SyncWorkspaceProxy renders, so the drawing matches what the gateway was given.
 func (s *Service) Flow(ctx context.Context, workspaceID, id uint) (*Flow, error) {
 	rt, err := s.routes.FindInWorkspace(workspaceID, id)
@@ -192,13 +191,9 @@ func (s *Service) Flow(ctx context.Context, workspaceID, id uint) (*Flow, error)
 	in := flowInput{
 		rt: rt, app: app, domains: s.workspaceDomains(workspaceID), gated: s.domains != nil,
 		privileged: s.privileged(workspaceID), suspended: s.suspended != nil && s.suspended(workspaceID),
-		tls: s.flowTLS(rt, app), gateway: s.flowGateway(app), releases: map[uint]*models.Release{},
+		gateway: s.flowGateway(app), releases: map[uint]*models.Release{},
 	}
-	if in.tls.Mode == "custom" && rt.CertificateID != nil {
-		if g, ok := s.certs.(certificateGetter); ok {
-			in.cert, _ = g.Get(workspaceID, *rt.CertificateID)
-		}
-	}
+	in.tls, in.cert = s.flowTLS(rt, app, in.domains)
 	if len(rt.Middlewares) > 0 {
 		if in.middlewares, err = s.middlewares.ListByWorkspace(workspaceID); err != nil {
 			return nil, err
@@ -292,7 +287,7 @@ func buildFlow(in flowInput) *Flow {
 			fh.Domain, fh.DomainID, fh.Registered, fh.Verified, fh.Banned = d.Name, d.ID, true, d.Verified, d.Banned
 		}
 		if in.cert != nil {
-			covers := certCovers(in.cert, h)
+			covers := in.cert.Covers(h)
 			fh.CertCovers = &covers
 		}
 		f.Hosts = append(f.Hosts, fh)
@@ -335,35 +330,24 @@ func nonNil(v []string) []string {
 	return v
 }
 
-func (s *Service) flowTLS(rt *models.Route, app *models.Application) FlowTLS {
+func (s *Service) flowTLS(rt *models.Route, app *models.Application, domains []models.Domain) (FlowTLS, *models.Certificate) {
 	switch {
 	case rt.TLSMode == models.RouteTLSNone:
-		return FlowTLS{Mode: "none"}
-	case rt.TLSMode == models.RouteTLSCustom && rt.CertificateID != nil:
-		return FlowTLS{Mode: "custom", CertificateID: rt.CertificateID}
+		return FlowTLS{Mode: "none"}, nil
 	case rt.Generated && s.externalCerts != nil:
 		if _, _, ok := s.externalCerts.ExternalCertificatePair(app.ClusterID); ok {
-			return FlowTLS{Mode: "external"}
+			return FlowTLS{Mode: "external"}, nil
 		}
 	}
-	return FlowTLS{Mode: "acme", Provider: rt.TLSProvider}
-}
-
-func certCovers(cert *models.Certificate, host string) bool {
-	names := append([]string{cert.CommonName}, cert.DNSNames...)
-	for _, n := range names {
-		n = strings.ToLower(strings.TrimSpace(n))
-		if n == host {
-			return true
-		}
-		// A wildcard covers exactly one label: *.example.com covers a.example.com, not a.b.example.com.
-		if rest, ok := strings.CutPrefix(n, "*."); ok {
-			if i := strings.IndexByte(host, '.'); i > 0 && host[i+1:] == rest {
-				return true
-			}
-		}
+	ch := s.resolveCert(rt, domains, certCache{})
+	switch ch.source {
+	case CertFromRoute:
+		return FlowTLS{Mode: "custom", CertificateID: rt.CertificateID}, ch.cert
+	case CertFromDomain:
+		id := ch.cert.ID
+		return FlowTLS{Mode: "domain", CertificateID: &id, Domain: ch.domain}, ch.cert
 	}
-	return false
+	return FlowTLS{Mode: "acme", Provider: rt.TLSProvider, Note: ch.note}, nil
 }
 
 func (s *Service) flowGateway(app *models.Application) FlowGateway {
