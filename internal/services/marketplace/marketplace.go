@@ -627,16 +627,17 @@ func (s *Service) createApp(workspaceID uint, m *manifest.Manifest, spec manifes
 		name = fmt.Sprintf("%s %s", baseName, spec.Name)
 	}
 	in := application.CreateInput{
-		DisplayName:   name,
-		SourceType:    models.AppSourceImage,
-		Icon:          m.Metadata.Icon,
-		Image:         spec.Image,
-		Tag:           spec.Tag,
-		Command:       spec.Command,
-		Entrypoint:    spec.Entrypoint,
-		RestartPolicy: models.RestartPolicy(spec.RestartPolicy),
-		StackID:       stackID,
-		ServerID:      serverID,
+		DisplayName:    name,
+		SourceType:     models.AppSourceImage,
+		Icon:           m.Metadata.Icon,
+		Image:          spec.Image,
+		Tag:            spec.Tag,
+		Command:        spec.Command,
+		Entrypoint:     spec.Entrypoint,
+		RestartPolicy:  models.RestartPolicy(spec.RestartPolicy),
+		DeployStrategy: models.DeployStrategy(spec.Strategy),
+		StackID:        stackID,
+		ServerID:       serverID,
 		// The first deploy reads the row, so the exemption must exist before it is enqueued.
 		OfficialTemplate: official,
 		Metadata: models.SetBuiltin(models.Metadata{},

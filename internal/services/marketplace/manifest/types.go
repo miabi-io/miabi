@@ -143,20 +143,22 @@ type Volume struct {
 }
 
 type AppSpec struct {
-	Name          string            `yaml:"name" json:"name"`
-	Primary       bool              `yaml:"primary,omitempty" json:"primary,omitempty"`
-	Image         string            `yaml:"image" json:"image"`
-	Tag           string            `yaml:"tag,omitempty" json:"tag,omitempty"`
-	Command       []string          `yaml:"command,omitempty" json:"command,omitempty"`
-	Entrypoint    []string          `yaml:"entrypoint,omitempty" json:"entrypoint,omitempty"`
-	RestartPolicy string            `yaml:"restartPolicy,omitempty" json:"restartPolicy,omitempty"`
-	Ports         []Port            `yaml:"ports,omitempty" json:"ports,omitempty"`
-	Env           map[string]string `yaml:"env,omitempty" json:"env,omitempty"`
-	SecretEnv     []string          `yaml:"secretEnv,omitempty" json:"secretEnv,omitempty"`
-	Mounts        []Mount           `yaml:"mounts,omitempty" json:"mounts,omitempty"`
-	Resources     *Resources        `yaml:"resources,omitempty" json:"resources,omitempty"`
-	Healthcheck   *Healthcheck      `yaml:"healthcheck,omitempty" json:"healthcheck,omitempty"`
-	When          *Condition        `yaml:"when,omitempty" json:"when,omitempty"`
+	Name          string   `yaml:"name" json:"name"`
+	Primary       bool     `yaml:"primary,omitempty" json:"primary,omitempty"`
+	Image         string   `yaml:"image" json:"image"`
+	Tag           string   `yaml:"tag,omitempty" json:"tag,omitempty"`
+	Command       []string `yaml:"command,omitempty" json:"command,omitempty"`
+	Entrypoint    []string `yaml:"entrypoint,omitempty" json:"entrypoint,omitempty"`
+	RestartPolicy string   `yaml:"restartPolicy,omitempty" json:"restartPolicy,omitempty"`
+	// Strategy is recreate or rolling; recreate for apps that can't share their data with a second copy.
+	Strategy    string            `yaml:"strategy,omitempty" json:"strategy,omitempty"`
+	Ports       []Port            `yaml:"ports,omitempty" json:"ports,omitempty"`
+	Env         map[string]string `yaml:"env,omitempty" json:"env,omitempty"`
+	SecretEnv   []string          `yaml:"secretEnv,omitempty" json:"secretEnv,omitempty"`
+	Mounts      []Mount           `yaml:"mounts,omitempty" json:"mounts,omitempty"`
+	Resources   *Resources        `yaml:"resources,omitempty" json:"resources,omitempty"`
+	Healthcheck *Healthcheck      `yaml:"healthcheck,omitempty" json:"healthcheck,omitempty"`
+	When        *Condition        `yaml:"when,omitempty" json:"when,omitempty"`
 }
 
 // Condition enables an application from an input: a bool input when neither Equals nor In is set.

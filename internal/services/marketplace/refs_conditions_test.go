@@ -98,3 +98,19 @@ func TestDisabledViews(t *testing.T) {
 		t.Fatalf("got %v", v)
 	}
 }
+
+func TestStrategyOf(t *testing.T) {
+	if strategyOf(manifest.AppSpec{}) != "rolling" || strategyOf(manifest.AppSpec{Strategy: "recreate"}) != "recreate" {
+		t.Fatal("strategyOf")
+	}
+	_, err := manifest.Parse([]byte(`
+apiVersion: miabi.io/v1
+kind: Template
+metadata: {name: demo, displayName: Demo, version: 1.0.0}
+applications:
+  - {name: web, image: demo, strategy: canary}
+`))
+	if err == nil {
+		t.Fatal("canary should be rejected")
+	}
+}

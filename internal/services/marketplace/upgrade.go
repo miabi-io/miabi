@@ -306,6 +306,10 @@ func (s *Service) ApplyUpgrade(ctx context.Context, workspaceID, installID uint,
 
 		app.Metadata = models.SetBuiltin(app.Metadata, models.MetaTemplateVersion, newM.Metadata.Version)
 
+		// A strategy changed in the console since install is the user's choice, so only the template's old default is replaced.
+		if want, was := strategyOf(ns), strategyOf(os); want != was && app.DeployStrategy == was {
+			app.DeployStrategy = want
+		}
 		imageChanged := imageRef(os) != imageRef(ns)
 		if imageChanged {
 			app.Image, app.Tag = ns.Image, ns.Tag
@@ -433,6 +437,13 @@ func (s *Service) updateUnedited(workspaceID uint, cur *models.Config, oc, nc ma
 	}
 	_, err = s.configs.Update(workspaceID, cur.ID, configsvc.Input{Data: next, Mode: nc.Mode, Delimiters: nc.Delimiters}, nil)
 	return err == nil
+}
+
+func strategyOf(a manifest.AppSpec) models.DeployStrategy {
+	if a.Strategy == "" {
+		return models.DeployRolling
+	}
+	return models.DeployStrategy(a.Strategy)
 }
 
 // Answers win over stored inputs; an input new in this version and left unanswered takes its default, as on install.
