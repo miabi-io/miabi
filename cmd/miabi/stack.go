@@ -32,6 +32,7 @@ import (
 
 	"github.com/jkaninda/okapi/okapicli"
 	"github.com/miabi-io/miabi/internal/docker"
+	"github.com/miabi-io/miabi/pkg/bundled"
 	"github.com/miabi-io/miabi/pkg/stack"
 	"github.com/miabi-io/miabi/pkg/stack/stackcmd"
 )
@@ -211,16 +212,17 @@ func runUpgrade(cmd *okapicli.Command) error {
 		hold = upgradeMaintenance(dc, level)
 	}
 	return stackcmd.Upgrade(ctx, svc, manifestPath(cmd), stackcmd.UpgradeOptions{
-		Maintenance:  hold,
-		Component:    component,
-		Image:        cmd.GetString("image"),
-		Version:      cmd.GetString("version"),
-		Yes:          cmd.GetBool("yes"),
-		DefaultImage: imageDefault(dc),
-		Env:          env,
-		GatewayEnv:   gwEnv,
-		AllowEnv:     splitAllow(cmd.GetString("allow-env")),
-		License:      license,
+		Maintenance:   hold,
+		Component:     component,
+		Image:         cmd.GetString("image"),
+		Version:       cmd.GetString("version"),
+		Yes:           cmd.GetBool("yes"),
+		DefaultImage:  imageDefault(dc),
+		RunnerVersion: bundled.RunnerVersion,
+		Env:           env,
+		GatewayEnv:    gwEnv,
+		AllowEnv:      splitAllow(cmd.GetString("allow-env")),
+		License:       license,
 	}, imageUI{})
 }
 

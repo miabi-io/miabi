@@ -34,6 +34,7 @@ builds:
       - -X github.com/miabi-io/miabi/internal/enterprise.embeddedKeyring={{ .Env.LICENSE_KEYRING }}
       # The Goma Gateway release to provision, resolved from versions.miabi.io by the workflow.
       - -X github.com/miabi-io/miabi/pkg/bundled.gatewayVersion={{ index .Env "GOMA_VERSION" }}
+      - -X github.com/miabi-io/miabi/pkg/bundled.runnerVersion={{ index .Env "RUNNER_VERSION" }}
     goos:
       - linux
       - darwin

@@ -14,6 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       gateway: ${{ steps.gateway.outputs.version }}
+      runner: ${{ steps.runner.outputs.version }}
     steps:
       - name: Resolve the gateway version
         id: gateway
@@ -33,6 +34,18 @@ jobs:
           echo "Gateway: $v"
           echo "version=$v" >> "$GITHUB_OUTPUT"
 
+      - name: Resolve the runner version
+        id: runner
+        run: |
+          set -euo pipefail
+          v="v$(curl -fsSL https://versions.miabi.io/v1/index.json | jq -er '.components.runner.stable.version')"
+          case "$v" in
+            v[0-9]*.[0-9]*.[0-9]*) ;;
+            *) echo "::error::runner version must look like v1.2.3, got '$v'"; exit 1 ;;
+          esac
+          echo "Runner: $v"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
   release:
     runs-on: ubuntu-latest
     needs: versions
@@ -40,6 +53,7 @@ jobs:
       contents: write
     env:
       GOMA_VERSION: ${{ needs.versions.outputs.gateway }}
+      RUNNER_VERSION: ${{ needs.versions.outputs.runner }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -72,6 +86,7 @@ jobs:
     needs: versions
     env:
       GOMA_VERSION: ${{ needs.versions.outputs.gateway }}
+      RUNNER_VERSION: ${{ needs.versions.outputs.runner }}
     permissions:
       contents: read
       id-token: write # keyless cosign signing
@@ -115,6 +130,7 @@ jobs:
             GO_TAGS=enterprise
             LICENSE_KEYRING=${{ vars.LICENSE_KEYRING }}
             GOMA_VERSION=${{ env.GOMA_VERSION }}
+            RUNNER_VERSION=${{ env.RUNNER_VERSION }}
           tags: |
             miabi/miabi:${{ env.VERSION }}-rootless
             ${{ env.PRERELEASE == 'false' && 'miabi/miabi:rootless' || '' }}
@@ -136,6 +152,7 @@ jobs:
             GO_TAGS=enterprise
             LICENSE_KEYRING=${{ vars.LICENSE_KEYRING }}
             GOMA_VERSION=${{ env.GOMA_VERSION }}
+            RUNNER_VERSION=${{ env.RUNNER_VERSION }}
           tags: |
             miabi/miabi:${{ env.VERSION }}
             ${{ env.PRERELEASE == 'false' && 'miabi/miabi:latest' || '' }}
@@ -155,6 +172,7 @@ jobs:
       contents: read
     env:
       GOMA_VERSION: ${{ needs.versions.outputs.gateway }}
+      RUNNER_VERSION: ${{ needs.versions.outputs.runner }}
     steps:
       - uses: docker/setup-buildx-action@v4
 
@@ -174,6 +192,7 @@ jobs:
           }
           assert_image "miabi/miabi:${GITHUB_REF_NAME#v}"
           assert_image "jkaninda/goma-gateway:${GOMA_VERSION#v}"
+          assert_image "miabi/runner:${RUNNER_VERSION#v}"
 
       - name: Tested component versions
         id: bundle
@@ -182,7 +201,7 @@ jobs:
           # Agent, runner and CLI release on their own cadence; record the stable ones this release was tested with.
           index="$(curl -fsSL https://versions.miabi.io/v1/index.json)"
           agent="$(jq -er '.components.agent.stable.version' <<<"$index")"
-          runner="$(jq -er '.components.runner.stable.version' <<<"$index")"
+          runner="${RUNNER_VERSION#v}"
           cli="$(jq -er '.components.cli.stable.version' <<<"$index")"
           echo "components=gateway=${GOMA_VERSION#v},agent=${agent},runner=${runner},cli=${cli}" >> "$GITHUB_OUTPUT"
 
