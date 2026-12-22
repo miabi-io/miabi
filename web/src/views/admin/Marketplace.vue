@@ -185,8 +185,8 @@ async function syncNow() {
       <div v-if="!business.has.value" class="card">
         <div class="empty-state" style="padding: 28px">
           <span class="mdi mdi-lock-outline" style="font-size: 32px; color: var(--text-muted)"></span>
-          <h3>Business and Enterprise</h3>
-          <p class="text-muted">Template insights need a Business or Enterprise license. Install history is still recorded, so it is all here once you upgrade.</p>
+          <h3>Enterprise feature</h3>
+          <p class="text-muted">Template insights need an Enterprise license. Install history is still recorded, so it is all here once you upgrade.</p>
           <router-link to="/admin/license" class="btn btn-secondary btn-sm">View license</router-link>
         </div>
       </div>
