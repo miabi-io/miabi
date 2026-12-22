@@ -287,6 +287,11 @@ func (s *Service) Create(ownerID uint, displayName, handle, description string) 
 	if err := s.CanCreate(ownerID); err != nil {
 		return nil, err
 	}
+	return s.CreateOrdered(ownerID, displayName, handle, description)
+}
+
+// CreateOrdered skips the creation policy, for a workspace a billing console ordered.
+func (s *Service) CreateOrdered(ownerID uint, displayName, handle, description string) (*models.Workspace, error) {
 	if err := s.canOwnAnother(ownerID); err != nil {
 		return nil, err
 	}

@@ -187,6 +187,22 @@ func TestConsoleModeErrorCode(t *testing.T) {
 	}
 }
 
+func TestCreateOrderedIgnoresConsoleMode(t *testing.T) {
+	db := creationDB(t)
+	u := &models.User{Email: "c@example.com", Role: models.SystemRoleUser, Active: true}
+	db.Create(u)
+	s := NewService(repositories.NewWorkspaceRepository(db), repositories.NewUserRepository(db), nil)
+	s.SetCreationPolicy(func() string { return models.WorkspaceCreationConsole })
+
+	if _, err := s.Create(u.ID, "Moved", "moved", ""); !errors.Is(err, ErrWorkspaceCreationNotAllowed) {
+		t.Fatalf("Create under console mode: %v, want ErrWorkspaceCreationNotAllowed", err)
+	}
+	// The stub schema can't hold a full workspace row, so only the policy outcome is checked.
+	if _, err := s.CreateOrdered(u.ID, "Moved", "moved", ""); errors.Is(err, ErrWorkspaceCreationNotAllowed) {
+		t.Errorf("CreateOrdered refused by the creation policy: %v", err)
+	}
+}
+
 func seedInvitation(t *testing.T, db *gorm.DB, email string, expires time.Time) (string, *models.WorkspaceInvitation) {
 	t.Helper()
 	org := uint(7)
