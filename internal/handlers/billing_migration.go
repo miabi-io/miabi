@@ -82,7 +82,9 @@ func (h *BillingHandler) MigrationImport(c *okapi.Context, req *BillingMigration
 			return nil, err
 		}
 		ctx := c.Request().Context()
-		run, err := h.migration.svc.StartMigrationImport(ctx, owner, req.Body.input(""))
+		in := req.Body.input("")
+		in.ConsoleOrdered = true
+		run, err := h.migration.svc.StartMigrationImport(ctx, owner, in)
 		if err != nil {
 			return nil, billingCoded(err)
 		}

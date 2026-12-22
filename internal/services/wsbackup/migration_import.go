@@ -73,6 +73,8 @@ type MigrationImportInput struct {
 	// RetireSource marks the source workspace as migrated here once the import succeeds.
 	RetireSource bool
 	BatchID      string
+	// ConsoleOrdered is set by the Billing API: the console already allowed the workspace.
+	ConsoleOrdered bool
 }
 
 func (s *Service) ProbeMigrationSource(ctx context.Context, src MigrationSource) (*MigrationSourceInfo, error) {
@@ -128,7 +130,11 @@ func (s *Service) StartMigrationImport(ctx context.Context, userID uint, in Migr
 	if err != nil {
 		return nil, err
 	}
-	ws, err := s.Workspace.Create(userID, name, display, "Migrated from "+sourceHost(in.Source.URL))
+	create := s.Workspace.Create
+	if in.ConsoleOrdered {
+		create = s.Workspace.CreateOrdered
+	}
+	ws, err := create(userID, name, display, "Migrated from "+sourceHost(in.Source.URL))
 	if err != nil {
 		return nil, err
 	}
