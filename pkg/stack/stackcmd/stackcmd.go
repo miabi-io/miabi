@@ -327,6 +327,8 @@ type UpgradeOptions struct {
 	DefaultImage func() string
 	// GatewayVersion is the Goma release a whole-stack upgrade moves to; nil or "" means the bundled one.
 	GatewayVersion func() string
+	// RunnerVersion is the runner release a whole-stack upgrade moves the enrollment image to; nil or "" leaves it.
+	RunnerVersion func() string
 	// Env, GatewayEnv, AllowEnv and License are as in SetupOptions, applied before the rollout.
 	Env, GatewayEnv map[string]string
 	AllowEnv        []string
@@ -454,21 +456,33 @@ func Upgrade(ctx context.Context, svc *stack.Service, path string, o UpgradeOpti
 	if wholeStack && o.Image == "" && o.Version == "" {
 		v, _ := normalizeVersion(gatewayVersion(o))
 		var custom bool
-		if gwTarget, custom = gatewayTarget(gwPrev, v); custom {
+		if gwTarget, custom = followTarget(gwPrev, v, stack.DefaultGatewayImage); custom {
 			ui.Info("Goma %s is available; %s is a custom image, so it is left as is. "+
 				"Roll it out with `miabi upgrade %s --version %s` once your registry has it.",
 				v, gwPrev, stack.ContainerGateway, v)
+		}
+	}
+	rnPrev, rnTarget := m.Images.Runner, ""
+	if wholeStack && o.Image == "" && o.Version == "" && o.RunnerVersion != nil {
+		if v, _ := normalizeVersion(o.RunnerVersion()); v != "" {
+			var custom bool
+			if rnTarget, custom = followTarget(rnPrev, v, stack.DefaultRunnerImage); custom {
+				ui.Info("Runner %s is available; %s is a custom image, so new runners keep it.", v, rnPrev)
+			}
 		}
 	}
 
 	if prev == target && !isDrifted(ctx, svc, name, target) {
 		ui.Info("%s is already at %s.", name, target)
 		if wholeStack {
-			if changesEnv && gwTarget == "" && !o.Yes && !ui.Confirm("Apply the environment changes?") {
+			moves := gwTarget != "" || rnTarget != ""
+			if changesEnv && !moves && !o.Yes && !ui.Confirm("Apply the environment changes?") {
 				return errors.New("cancelled")
 			}
-			if gwTarget != "" {
-				ui.Printf("\nMiabi will roll out:\n\n  %-14s %s → %s\n\n", stack.ContainerGateway, gwPrev, gwTarget)
+			if moves {
+				ui.Printf("\nMiabi will roll out:\n\n")
+				printFollowers(ui, gwPrev, gwTarget, rnPrev, rnTarget)
+				ui.Printf("\n")
 				if !o.Yes && !ui.Confirm("Proceed?") {
 					return errors.New("cancelled")
 				}
@@ -476,17 +490,22 @@ func Upgrade(ctx context.Context, svc *stack.Service, path string, o UpgradeOpti
 			if err := convertManifest(path, m, ui); err != nil {
 				return err
 			}
-			if gwTarget != "" {
-				m.Images.Gateway = gwTarget
+			if moves {
+				if gwTarget != "" {
+					m.Images.Gateway = gwTarget
+				}
+				if rnTarget != "" {
+					m.Images.Runner = rnTarget
+				}
 				if err := svc.Converge(ctx, m); err != nil {
-					m.Images.Gateway = gwPrev
+					m.Images.Gateway, m.Images.Runner = gwPrev, rnPrev
 					_ = stack.Save(path, m)
 					return err
 				}
 				if err := stack.Save(path, m); err != nil {
 					return err
 				}
-				ui.Success("Upgraded %s to %s.", stack.ContainerGateway, gwTarget)
+				ui.Success("Upgraded.")
 				return nil
 			}
 			return convergeRest(ctx, svc, m, path)
@@ -499,9 +518,7 @@ func Upgrade(ctx context.Context, svc *stack.Service, path string, o UpgradeOpti
 	}
 
 	ui.Printf("\nMiabi will roll out:\n\n  %-14s %s → %s\n", name, prev, target)
-	if gwTarget != "" {
-		ui.Printf("  %-14s %s → %s\n", stack.ContainerGateway, gwPrev, gwTarget)
-	}
+	printFollowers(ui, gwPrev, gwTarget, rnPrev, rnTarget)
 	ui.Printf("\n")
 	if !o.Yes && !ui.Confirm("Proceed?") {
 		return errors.New("cancelled")
@@ -516,6 +533,9 @@ func Upgrade(ctx context.Context, svc *stack.Service, path string, o UpgradeOpti
 	// Set before the control plane rolls out, since it hands this image to node gateways.
 	if gwTarget != "" {
 		m.Images.Gateway = gwTarget
+	}
+	if rnTarget != "" {
+		m.Images.Runner = rnTarget
 	}
 	var endMaintenance func(ctx context.Context) error
 	if o.Maintenance != nil && name == stack.ContainerControlPlane {
@@ -537,7 +557,7 @@ func Upgrade(ctx context.Context, svc *stack.Service, path string, o UpgradeOpti
 	if err != nil {
 		// The manifest must describe what runs, or the next converge would re-apply the failed upgrade.
 		*pin = prev
-		m.Images.Gateway = gwPrev
+		m.Images.Gateway, m.Images.Runner = gwPrev, rnPrev
 		_ = stack.Save(path, m)
 		if endMaintenance != nil {
 			ui.Warn("Maintenance is still on. Once the platform is healthy, end it from Admin → Maintenance or with: docker exec %s miabi maintenance end", name)
@@ -575,8 +595,17 @@ func gatewayVersion(o UpgradeOptions) string {
 	return tagOf(stack.DefaultGatewayImage)
 }
 
-// gatewayTarget only moves a semver pin forward; custom reports a newer release skipped because the image is not the official one.
-func gatewayTarget(current, version string) (target string, custom bool) {
+func printFollowers(ui UI, gwPrev, gwTarget, rnPrev, rnTarget string) {
+	if gwTarget != "" {
+		ui.Printf("  %-14s %s → %s\n", stack.ContainerGateway, gwPrev, gwTarget)
+	}
+	if rnTarget != "" {
+		ui.Printf("  %-14s %s → %s\n", "runner image", rnPrev, rnTarget)
+	}
+}
+
+// followTarget only moves a semver pin forward; custom reports a newer release skipped because the image is not the official one.
+func followTarget(current, version, official string) (target string, custom bool) {
 	want, _ := normalizeVersion(version)
 	have := tagOf(current)
 	if !semver.IsValid("v"+want) || semver.Prerelease("v"+want) != "" || !semver.IsValid("v"+have) {
@@ -586,7 +615,7 @@ func gatewayTarget(current, version string) (target string, custom bool) {
 		return "", false
 	}
 	// A mirror or private registry may not carry the new tag yet, so only the official image follows.
-	if repoOf(current) != repoOf(stack.DefaultGatewayImage) {
+	if repoOf(current) != repoOf(official) {
 		return "", true
 	}
 	return retag(current, want), false

@@ -7,7 +7,8 @@ LDFLAGS     := -X $(PKG)/internal/config.Version=$(VERSION) -X $(PKG)/internal/c
 
 LICENSE_KEYRING ?= $(shell cat ../license-keyring.b64 2>/dev/null)
 GOMA_VERSION ?=
-MIABI_LDFLAGS := $(LDFLAGS) -X $(PKG)/internal/enterprise.embeddedKeyring=$(LICENSE_KEYRING) -X $(PKG)/pkg/bundled.gatewayVersion=$(GOMA_VERSION)
+RUNNER_VERSION ?=
+MIABI_LDFLAGS := $(LDFLAGS) -X $(PKG)/internal/enterprise.embeddedKeyring=$(LICENSE_KEYRING) -X $(PKG)/pkg/bundled.gatewayVersion=$(GOMA_VERSION) -X $(PKG)/pkg/bundled.runnerVersion=$(RUNNER_VERSION)
 
 WEB_DIR := web
 EMBED_WEB_DIR := internal/web/dist
@@ -85,12 +86,12 @@ tidy: ## Sync go.mod / go.sum
 
 docker: ## Build the Docker image
 	docker build --build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) \
-		--build-arg GO_TAGS=enterprise --build-arg LICENSE_KEYRING=$(LICENSE_KEYRING) --build-arg GOMA_VERSION=$(GOMA_VERSION) \
+		--build-arg GO_TAGS=enterprise --build-arg LICENSE_KEYRING=$(LICENSE_KEYRING) --build-arg GOMA_VERSION=$(GOMA_VERSION) --build-arg RUNNER_VERSION=$(RUNNER_VERSION) \
 		-f docker/Dockerfile -t miabi:$(VERSION) .
 
 docker-rootless: ## Build the Docker image
 	docker build --build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) \
-		--build-arg GO_TAGS=enterprise --build-arg LICENSE_KEYRING=$(LICENSE_KEYRING) --build-arg GOMA_VERSION=$(GOMA_VERSION) \
+		--build-arg GO_TAGS=enterprise --build-arg LICENSE_KEYRING=$(LICENSE_KEYRING) --build-arg GOMA_VERSION=$(GOMA_VERSION) --build-arg RUNNER_VERSION=$(RUNNER_VERSION) \
 		-f docker/Dockerfile.rootless -t miabi:$(VERSION)-rootless .
 
 compose-up: ## Start local dev stack (builds app + Postgres + Redis)

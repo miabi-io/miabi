@@ -22,7 +22,7 @@ package bundled
 import "strings"
 
 // fallbackGatewayVersion is the Goma Gateway a build without -X provisions.
-const fallbackGatewayVersion = "1.2.1"
+const fallbackGatewayVersion = "1.2.5"
 
 // A var because -X cannot set a constant.
 var gatewayVersion = fallbackGatewayVersion
@@ -37,6 +37,11 @@ func GatewayVersion() string {
 
 // GatewayImage is the Goma Gateway image this build provisions.
 func GatewayImage() string { return "jkaninda/goma-gateway:" + GatewayVersion() }
+
+var runnerVersion = ""
+
+// RunnerVersion is empty on a build without -X, so an upgrade leaves the runner enrollment image as it is.
+func RunnerVersion() string { return strings.TrimPrefix(strings.TrimSpace(runnerVersion), "v") }
 
 const (
 	PostgresVersion = "17-alpine"

@@ -124,7 +124,7 @@ func TestWarnFloatingTag(t *testing.T) {
 	}
 }
 
-func TestGatewayTarget(t *testing.T) {
+func TestGatewayFollowTarget(t *testing.T) {
 	cases := []struct {
 		current, version, want string
 		custom                 bool
@@ -143,9 +143,27 @@ func TestGatewayTarget(t *testing.T) {
 		{"jkaninda/goma-gateway:1.1.2", "", "", false},
 	}
 	for _, c := range cases {
-		got, custom := gatewayTarget(c.current, c.version)
+		got, custom := followTarget(c.current, c.version, "jkaninda/goma-gateway:latest")
 		if got != c.want || custom != c.custom {
-			t.Errorf("gatewayTarget(%q, %q) = %q, %v; want %q, %v", c.current, c.version, got, custom, c.want, c.custom)
+			t.Errorf("followTarget(%q, %q) = %q, %v; want %q, %v", c.current, c.version, got, custom, c.want, c.custom)
+		}
+	}
+}
+
+func TestRunnerFollowTarget(t *testing.T) {
+	cases := []struct {
+		current, version, want string
+		custom                 bool
+	}{
+		{"miabi/runner:0.2.1", "0.5.0", "miabi/runner:0.5.0", false},
+		{"miabi/runner:latest", "0.5.0", "", false},
+		{"registry.example.com/miabi/runner:0.2.1", "0.5.0", "", true},
+		{"miabi/runner:0.6.0", "0.5.0", "", false},
+	}
+	for _, c := range cases {
+		got, custom := followTarget(c.current, c.version, "miabi/runner:latest")
+		if got != c.want || custom != c.custom {
+			t.Errorf("followTarget(%q, %q) = %q, %v; want %q, %v", c.current, c.version, got, custom, c.want, c.custom)
 		}
 	}
 }
