@@ -102,7 +102,8 @@
     "working": "En cours…",
     "rotateKeys": "Faire tourner les clés",
     "open": "Ouvrir",
-    "dismiss": "Ignorer"
+    "dismiss": "Ignorer",
+    "done": "Terminé"
   },
   "adminLayout": {
     "dismissUntilTheNextRelease": "Masquer jusqu’à la prochaine version",
@@ -553,7 +554,12 @@
       "importHint": "Les clés existantes sont écrasées.",
       "importHintRedeploy": "Les clés existantes sont écrasées. L’application est redéployée après l’import.",
       "importing": "Import…",
-      "import": "Importer"
+      "import": "Importer",
+      "copyResolved": "Copier la valeur avec les secrets résolus",
+      "secretNotFound": "Secret « {name} » introuvable dans cet espace de travail",
+      "missingSecret": "Secret manquant | Secrets manquants",
+      "missingSecretHint": "Absent du coffre : {names}. Le prochain déploiement échouera tant que le secret n'est pas créé.",
+      "missingSecretCount": "{n} secret manquant | {n} secrets manquants"
     },
     "envVarPrefix": "Préfixe des variables d’environnement",
     "envVars": "Variables d’env.",
@@ -1024,7 +1030,6 @@
       "containerPort": "Port du conteneur",
       "containerPorts": "Ports du conteneur",
       "continueOnError": "continuer en cas d’erreur",
-      "defaultAttached": "(le réseau par défaut est toujours attaché)",
       "deploys": "Déploie",
       "forPrivate": "(pour les images privées)",
       "image": "Image",
@@ -2320,7 +2325,8 @@
     "updateVariable": "Modifier la variable",
     "addVariable": "Ajouter une variable",
     "update": "Mettre à jour",
-    "valuePlaceholder": "valeur ou {ref}"
+    "valuePlaceholder": "valeur ou {ref}",
+    "insertSecretRef": "Insérer une référence de secret"
   },
   "environments": {
     "approvalsHint": "Approbations nécessaires avant qu’une version puisse être promue ici.",
@@ -4952,7 +4958,8 @@
     "copyValue": "Copier la valeur",
     "hideValue": "Masquer la valeur",
     "adminOnly": "Seuls les administrateurs de l’espace de travail peuvent révéler ou copier la valeur.",
-    "autoHideHint": "Masquée à nouveau après {seconds} secondes."
+    "autoHideHint": "Masquée à nouveau après {seconds} secondes.",
+    "createdHint": "Utilisez « {name} » dans les variables d'environnement, les configs ou les manifestes avec cette référence ; la valeur est injectée au déploiement."
   },
   "security": {
     "codesRemaining": "Aucun code de récupération restant. | {n} code de récupération restant. | {n} codes de récupération restants.",

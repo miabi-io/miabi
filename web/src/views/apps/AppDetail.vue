@@ -16,6 +16,7 @@ import { gitRepositoryApi } from '@/api/gitRepositories'
 import BuildOptionsFields, { type BuildOptions } from '@/components/BuildOptionsFields.vue'
 import { buildOptionsInput, buildOptionsOf, emptyBuildOptions } from '@/utils/buildOptions'
 import { networkApi } from '@/api/networks'
+import { MissingSecretError, resolveSecretRefs, secretRefNames, useMissingSecretRefs } from '@/composables/useSecretRefs'
 import LocationName from '@/components/LocationName.vue'
 import LocationMigrationPanel from '@/components/LocationMigrationPanel.vue'
 import { stackApi } from '@/api/stacks'
@@ -1775,6 +1776,26 @@ async function copyEnvValue(e: AppEnvVar) {
   }
 }
 
+const copyingRefEnv = ref('')
+const copiedRefEnv = ref('')
+async function copyEnvResolved(e: AppEnvVar) {
+  if (copyingRefEnv.value === e.key || !wid.value) return
+  const workspaceId = wid.value
+  copyingRefEnv.value = e.key
+  try {
+    const ok = await copyLoaded(() => resolveSecretRefs(workspaceId, e.value))
+    if (!ok) { notify.error(t('notify.common.copyFailedSelectAndCopy')); return }
+    copiedRefEnv.value = e.key
+    setTimeout(() => { if (copiedRefEnv.value === e.key) copiedRefEnv.value = '' }, 1500)
+  } catch (err) {
+    if (err instanceof MissingSecretError) notify.error(t('appDetail.env.secretNotFound', { name: err.message }))
+    else notify.apiError(err, t('secrets.adminOnly'))
+  } finally {
+    copyingRefEnv.value = ''
+  }
+}
+const { missing: missingSecrets, missingRefsOf } = useMissingSecretRefs(envVars, wid)
+
 // --- Custom container labels (Traefik &c.) ---
 
 // Mirrors docker.IsReservedLabelKey; the server rejects these too.
@@ -3013,6 +3034,8 @@ async function detachDatabase(d: AppDatabase) {
           <i18n-t keypath="appDetail.env.variableCount" :plural="envVars.length" tag="span"><template #n><strong>{{ envVars.length }}</strong></template></i18n-t>
           <span v-if="secretEnvCount" class="env-stats-dot">·</span>
           <span v-if="secretEnvCount"><span class="mdi mdi-lock-outline"></span> {{ $t('appDetail.env.secretCount', secretEnvCount) }}</span>
+          <span v-if="missingSecrets.size" class="env-stats-dot">·</span>
+          <span v-if="missingSecrets.size" class="text-danger"><span class="mdi mdi-alert-outline"></span> {{ $t('appDetail.env.missingSecretCount', missingSecrets.size) }}</span>
         </div>
         <div class="env-search">
           <span class="mdi mdi-magnify env-search-icon"></span>
@@ -3047,6 +3070,8 @@ async function detachDatabase(d: AppDatabase) {
                 <span class="env-key">{{ e.key }}</span>
                 <span v-if="e.is_secret" class="badge badge-neutral env-secret-tag" :title="$t('stacks.encryptedAtRest')"><span class="mdi mdi-lock-outline"></span>{{ $t('appDetail.secret') }}</span>
                 <span v-if="managedEnv?.enabled && managedNames.has(e.key)" class="badge badge-warning env-secret-tag" :title="$t('appDetail.managedEnv.replacesHint')"><span class="mdi mdi-swap-horizontal"></span>{{ $t('appDetail.managedEnv.replaces') }}</span>
+                <RouterLink v-if="missingRefsOf(e).length" to="/secrets" class="badge badge-danger env-secret-tag"
+                  :title="$t('appDetail.env.missingSecretHint', { names: missingRefsOf(e).join(', ') })"><span class="mdi mdi-alert-outline"></span>{{ $t('appDetail.env.missingSecret', missingRefsOf(e).length) }}</RouterLink>
               </td>
               <td class="text-muted env-value-cell">
                 <template v-if="e.is_secret">
@@ -3071,6 +3096,14 @@ async function detachDatabase(d: AppDatabase) {
                   :disabled="copyingEnv === e.key"
                   @click="copyEnvValue(e)"
                 ><span class="mdi" :class="copyingEnv === e.key ? 'mdi-loading mdi-spin' : (copiedEnvKey === e.key ? 'mdi-check text-success' : 'mdi-content-copy')"></span></button>
+                <button
+                  v-if="!e.is_secret && ws.isWorkspaceAdmin && secretRefNames(e.value).length"
+                  class="btn-icon btn-icon-muted"
+                  :title="$t(copiedRefEnv === e.key ? 'notify.common.copied' : 'appDetail.env.copyResolved')"
+                  :aria-label="$t(copiedRefEnv === e.key ? 'notify.common.copied' : 'appDetail.env.copyResolved')"
+                  :disabled="copyingRefEnv === e.key"
+                  @click="copyEnvResolved(e)"
+                ><span class="mdi" :class="copyingRefEnv === e.key ? 'mdi-loading mdi-spin' : (copiedRefEnv === e.key ? 'mdi-check text-success' : 'mdi-key-outline')"></span></button>
                 <button v-if="ws.canEdit" class="btn-icon btn-icon-muted" :title="$t('action.edit')" :aria-label="$t('action.edit')" @click="openEnvEdit(e)"><span class="mdi mdi-pencil-outline"></span></button>
                 <button v-if="ws.canEdit" class="btn-icon btn-icon-danger" :title="$t('action.delete')" :aria-label="$t('action.delete')" @click="delEnv(e)"><span class="mdi mdi-delete-outline"></span></button>
               </td>

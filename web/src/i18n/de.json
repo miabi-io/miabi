@@ -102,7 +102,8 @@
     "working": "Wird ausgeführt…",
     "rotateKeys": "Schlüssel rotieren",
     "open": "Öffnen",
-    "dismiss": "Schließen"
+    "dismiss": "Schließen",
+    "done": "Fertig"
   },
   "adminLayout": {
     "dismissUntilTheNextRelease": "Bis zum nächsten Release ausblenden",
@@ -553,7 +554,12 @@
       "importHint": "Vorhandene Schlüssel werden überschrieben.",
       "importHintRedeploy": "Vorhandene Schlüssel werden überschrieben. Die Anwendung wird nach dem Import neu deployt.",
       "importing": "Wird importiert…",
-      "import": "Importieren"
+      "import": "Importieren",
+      "copyResolved": "Wert mit aufgelösten Secrets kopieren",
+      "secretNotFound": "Secret „{name}“ in diesem Workspace nicht gefunden",
+      "missingSecret": "Fehlendes Secret | Fehlende Secrets",
+      "missingSecretHint": "Nicht im Tresor: {names}. Das nächste Deployment schlägt fehl, bis das Secret angelegt ist.",
+      "missingSecretCount": "{n} fehlendes Secret | {n} fehlende Secrets"
     },
     "envVarPrefix": "Präfix für Umgebungsvariablen",
     "envVars": "Umgebungsvariablen",
@@ -1024,7 +1030,6 @@
       "containerPort": "Container-Port",
       "containerPorts": "Container-Ports",
       "continueOnError": "bei Fehler fortfahren",
-      "defaultAttached": "(Standard ist immer angebunden)",
       "deploys": "Deployments",
       "forPrivate": "(für private Images)",
       "image": "Image",
@@ -2320,7 +2325,8 @@
     "updateVariable": "Variable aktualisieren",
     "addVariable": "Variable hinzufügen",
     "update": "Aktualisieren",
-    "valuePlaceholder": "Wert oder {ref}"
+    "valuePlaceholder": "Wert oder {ref}",
+    "insertSecretRef": "Secret-Referenz einfügen"
   },
   "environments": {
     "approvalsHint": "Erforderliche Genehmigungen, bevor ein Release hierher hochgestuft werden kann.",
@@ -4952,7 +4958,8 @@
     "copyValue": "Wert kopieren",
     "hideValue": "Wert ausblenden",
     "adminOnly": "Nur Admins des Arbeitsbereichs können den Wert anzeigen oder kopieren.",
-    "autoHideHint": "Wird nach {seconds} Sekunden wieder ausgeblendet."
+    "autoHideHint": "Wird nach {seconds} Sekunden wieder ausgeblendet.",
+    "createdHint": "Verwenden Sie „{name}“ mit dieser Referenz in Umgebungsvariablen, Configs oder Manifesten; der Wert wird beim Deployment eingesetzt."
   },
   "security": {
     "codesRemaining": "Keine Wiederherstellungscodes mehr übrig. | {n} Wiederherstellungscode übrig. | {n} Wiederherstellungscodes übrig.",
