@@ -82,6 +82,26 @@ func ValidateURL(raw string) error {
 	return nil
 }
 
+// CheckHost resolves host now; dial-time checks still cover rebinding for clients built here.
+func CheckHost(ctx context.Context, host string, allowPrivate bool) error {
+	if ip := net.ParseIP(host); ip != nil {
+		if ipBlockedWith(ip, allowPrivate) {
+			return &ErrBlocked{IP: ip.String(), Host: host}
+		}
+		return nil
+	}
+	ips, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+	if err != nil {
+		return fmt.Errorf("resolve %s: %w", host, err)
+	}
+	for _, a := range ips {
+		if ipBlockedWith(a.IP, allowPrivate) {
+			return &ErrBlocked{IP: a.IP.String(), Host: host}
+		}
+	}
+	return nil
+}
+
 func safeDialContext(dialer *net.Dialer, blocked func(net.IP) bool) func(ctx context.Context, network, addr string) (net.Conn, error) {
 	return func(ctx context.Context, network, addr string) (net.Conn, error) {
 		host, port, err := net.SplitHostPort(addr)

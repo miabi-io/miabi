@@ -97,8 +97,17 @@ func (h *CustomRoleHandler) Update(c *okapi.Context, req *CustomRoleRequest) err
 	if err != nil {
 		return c.AbortBadRequest("invalid id")
 	}
-	role, err := h.svc.Update(wsID, id, h.input(req), middlewares.Permissions(c))
+	in := h.input(req)
+	var role *models.CustomRole
+	err = h.workspaces.RebaseCustomRole(wsID, middlewares.WorkspaceRole(c), id, in.BaseRole, func() error {
+		var uerr error
+		role, uerr = h.svc.Update(wsID, id, in, middlewares.Permissions(c))
+		return uerr
+	})
 	if err != nil {
+		if handled, aerr := h.memberRoleErr(c, err); handled {
+			return aerr
+		}
 		return h.mapErr(c, err)
 	}
 	h.record(c, wsID, "workspace.role.update", strconv.Itoa(int(role.ID)))
@@ -144,22 +153,30 @@ func (h *CustomRoleHandler) AssignMember(c *okapi.Context, req *AssignCustomRole
 		}
 	}
 	if err := h.workspaces.AssignCustomRole(wsID, middlewares.WorkspaceRole(c), memberID, role.ID, role.BaseRole); err != nil {
-		switch {
-		case errors.Is(err, gorm.ErrRecordNotFound):
+		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return c.AbortNotFound("member not found")
-		case errors.Is(err, workspace.ErrOutranked), errors.Is(err, workspace.ErrRoleAboveSelf),
-			errors.Is(err, workspace.ErrWorkspaceLimitReached), errors.Is(err, workspace.ErrSystemRoleFloor):
-			return c.AbortForbidden(err.Error(), err)
-		case errors.Is(err, workspace.ErrLastOwner):
-			return c.AbortWithError(409, err)
-		case errors.Is(err, workspace.ErrInvalidRole), errors.Is(err, workspace.ErrServiceAccountOwner):
-			return c.AbortBadRequest(err.Error())
-		default:
-			return c.AbortInternalServerError("failed to assign role", err)
 		}
+		if handled, aerr := h.memberRoleErr(c, err); handled {
+			return aerr
+		}
+		return c.AbortInternalServerError("failed to assign role", err)
 	}
 	h.record(c, wsID, "workspace.member_role_assign", strconv.Itoa(int(memberID)))
 	return message(c, "role assigned")
+}
+
+// Abort helpers return nil after writing, so the bool is what tells the caller the response is done.
+func (h *CustomRoleHandler) memberRoleErr(c *okapi.Context, err error) (bool, error) {
+	switch {
+	case errors.Is(err, workspace.ErrOutranked), errors.Is(err, workspace.ErrRoleAboveSelf),
+		errors.Is(err, workspace.ErrWorkspaceLimitReached), errors.Is(err, workspace.ErrSystemRoleFloor):
+		return true, c.AbortForbidden(err.Error(), err)
+	case errors.Is(err, workspace.ErrLastOwner):
+		return true, c.AbortWithError(409, err)
+	case errors.Is(err, workspace.ErrInvalidRole), errors.Is(err, workspace.ErrServiceAccountOwner):
+		return true, c.AbortBadRequest(err.Error())
+	}
+	return false, nil
 }
 
 func (h *CustomRoleHandler) input(req *CustomRoleRequest) customrole.Input {

@@ -123,6 +123,8 @@ type Config struct {
 	WebhookAllowPrivateTargets bool
 	// ExternalRegistryAllowPrivateTargets lets the registry connection test reach RFC1918/ULA hosts; loopback and link-local stay blocked.
 	ExternalRegistryAllowPrivateTargets bool
+	// BackupAllowPrivateTargets lets workspace S3 backup endpoints be RFC1918/ULA hosts; loopback and link-local stay blocked.
+	BackupAllowPrivateTargets bool
 
 	WorkerConcurrency int
 	WorkerMaxRetries  int
@@ -529,6 +531,7 @@ func New() *Config {
 		AllowDowngrade:                      goutils.EnvBool("MIABI_ALLOW_DOWNGRADE", false),
 		WebhookAllowPrivateTargets:          goutils.EnvBool("MIABI_WEBHOOK_ALLOW_PRIVATE_TARGETS", false),
 		ExternalRegistryAllowPrivateTargets: goutils.EnvBool("MIABI_EXTERNAL_REGISTRY_ALLOW_PRIVATE_TARGETS", false),
+		BackupAllowPrivateTargets:           goutils.EnvBool("MIABI_BACKUP_ALLOW_PRIVATE_TARGETS", false),
 		WorkerConcurrency:                   goutils.EnvInt("MIABI_WORKER_CONCURRENCY", 10),
 		WorkerMaxRetries:                    goutils.EnvInt("MIABI_WORKER_MAX_RETRIES", 5),
 		WorkerHealthEnabled:                 goutils.EnvBool("MIABI_WORKER_HEALTH_ENABLED", true),

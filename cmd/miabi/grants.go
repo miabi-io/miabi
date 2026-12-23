@@ -21,10 +21,28 @@ package main
 
 import (
 	"github.com/miabi-io/miabi/internal/models"
+	"github.com/miabi-io/miabi/internal/services/application"
 	"github.com/miabi-io/miabi/internal/services/quota"
 	"github.com/miabi-io/miabi/internal/storage/repositories"
 	"github.com/miabi-io/miabi/internal/worker"
 )
+
+// Host binds are not grants: they stay re-checked even with MIABI_CONTAINER_GRANTS_ENABLED off.
+func newHostMountGuard(workspaces *repositories.WorkspaceRepository) worker.HostMountGuard {
+	return func(workspaceID uint, elevated bool) error {
+		ws, err := workspaces.FindByID(workspaceID)
+		if err != nil {
+			return err
+		}
+		if !ws.Privileged {
+			return application.ErrHostMountNotPrivileged
+		}
+		if elevated && !ws.System {
+			return application.ErrHostMountElevated
+		}
+		return nil
+	}
+}
 
 // Both processes deploy, so both wire the deploy-time grant re-check.
 func newGrantGuard(enabled bool, workspaces *repositories.WorkspaceRepository, q *quota.Service) worker.GrantGuard {

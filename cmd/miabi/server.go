@@ -74,6 +74,7 @@ import (
 	"github.com/miabi-io/miabi/internal/services/volumebackup"
 	"github.com/miabi-io/miabi/internal/services/wsbackup"
 	dbstorage "github.com/miabi-io/miabi/internal/storage"
+	"github.com/miabi-io/miabi/internal/storage/blob"
 	"github.com/miabi-io/miabi/internal/storage/logbackfill"
 	"github.com/miabi-io/miabi/internal/storage/migration"
 	"github.com/miabi-io/miabi/internal/storage/migration/upgrade"
@@ -125,6 +126,7 @@ func runServer(cli *okapicli.CLI) {
 			crypto.Init(cfg.EncryptionKey)
 
 			netguard.Configure(cfg.WebhookAllowPrivateTargets)
+			blob.ConfigureGuard(cfg.BackupAllowPrivateTargets)
 
 			if err := migration.Run(res.db); err != nil {
 				logger.Fatal("failed to run migrations", "error", err)
@@ -412,6 +414,7 @@ func runServer(cli *okapicli.CLI) {
 			grantGuard := newGrantGuard(cfg.ContainerGrantsEnabled, repositories.NewWorkspaceRepository(res.db), securityQuota)
 			deployHandler.SetSecurity(securityResolver, cfg.SecurityInitImage)
 			deployHandler.SetGrantGuard(grantGuard)
+			deployHandler.SetHostMountGuard(newHostMountGuard(repositories.NewWorkspaceRepository(res.db)))
 			deployHandler.SetBuilderPolicy(securityQuota)
 			poolPlacement := placement.NewService(repositories.NewClusterRepository(res.db), repositories.NewServerRepository(res.db), nil)
 			poolPlacement.SetPolicy(securityQuota)

@@ -1030,6 +1030,8 @@ func (h *ApplicationHandler) AttachHostMount(c *okapi.Context, req *AttachHostMo
 			return c.AbortBadRequest("unknown host mount preset")
 		case errors.Is(err, application.ErrHostMountNotPrivileged):
 			return c.AbortForbidden("host mounts require a privileged workspace")
+		case errors.Is(err, application.ErrHostMountElevated):
+			return c.AbortForbidden(application.ErrHostMountElevated.Error())
 		default:
 			return c.AbortInternalServerError("failed to attach host mount", err)
 		}

@@ -540,6 +540,23 @@ async function confirmRemoveMember() {
   }
 }
 
+const pendingRevokeInvite = ref<{ id: number; email: string } | null>(null)
+const revokingInvite = ref(false)
+async function confirmRevokeInvite() {
+  if (!pendingRevokeInvite.value) return
+  revokingInvite.value = true
+  try {
+    await memberApi.revokeInvite(wsId.value, pendingRevokeInvite.value.id)
+    notify.success(t('notify.wsSettings.invitationRevoked'))
+    pendingRevokeInvite.value = null
+    loadMembers()
+  } catch (e) {
+    notify.apiError(e)
+  } finally {
+    revokingInvite.value = false
+  }
+}
+
 async function copyToken() {
   if (!inviteToken.value) return
   if (await copyText(inviteToken.value)) notify.success(t('notify.wsSettings.tokenCopied'))
@@ -787,6 +804,11 @@ watch(activeTab, (t) => loadTab(t))
                     <td>{{ i.email }}</td>
                     <td><span class="badge badge-neutral">{{ i.role }}</span></td>
                     <td class="text-right cell-sub">{{ i.status }}</td>
+                    <td v-if="isAdmin" class="text-right" style="width: 1%">
+                      <button class="btn-icon btn-icon-danger" :title="$t('action.revoke')" :aria-label="$t('action.revoke')" @click="pendingRevokeInvite = { id: i.id, email: i.email }">
+                        <span class="mdi mdi-close-circle-outline"></span>
+                      </button>
+                    </td>
                   </tr>
                 </tbody>
               </table>
@@ -1237,6 +1259,16 @@ watch(activeTab, (t) => loadTab(t))
     :busy="removingMember"
     @confirm="confirmRemoveMember"
     @cancel="pendingRemoveMember = null"
+  />
+  <ConfirmDialog
+    :open="!!pendingRevokeInvite"
+    :title="$t('confirm.title.revokeInvitation')"
+    :message="$t('confirm.message.workspaceSettings.revokeInvitation', { email: pendingRevokeInvite?.email })"
+    :confirm-label="$t('action.revoke')"
+    variant="danger"
+    :busy="revokingInvite"
+    @confirm="confirmRevokeInvite"
+    @cancel="pendingRevokeInvite = null"
   />
   </div>
 </template>

@@ -25,10 +25,12 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/gorilla/websocket"
 	"github.com/jkaninda/okapi"
 	"github.com/miabi-io/miabi/internal/docker"
+	"github.com/miabi-io/miabi/internal/middlewares"
 	"github.com/miabi-io/miabi/internal/services/application"
 )
 
@@ -101,9 +103,17 @@ func (h *ApplicationHandler) ExecShell(c *okapi.Context) error {
 
 	h.record(c, app.WorkspaceID, "app.exec", app.ID)
 
-	// The exec session is bound to the connection lifetime.
-	ctx, cancel := context.WithCancel(context.Background())
+	// The request context ends when access is revoked mid-session; closing the socket unblocks the read loop.
+	ctx, cancel := context.WithCancel(c.Request().Context())
 	defer cancel()
+	stopClose := context.AfterFunc(ctx, func() {
+		// WriteControl and Close are the only calls safe alongside the output pump's writes.
+		if errors.Is(context.Cause(c.Request().Context()), middlewares.ErrAccessRevoked) {
+			_ = ws.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.ClosePolicyViolation, "access revoked"), time.Now().Add(time.Second))
+		}
+		_ = ws.Close()
+	})
+	defer stopClose()
 
 	stream, err := h.svc.Exec(ctx, app, docker.ExecOptions{
 		Cmd: []string{shell},

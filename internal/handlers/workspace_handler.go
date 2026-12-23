@@ -360,6 +360,19 @@ func (h *WorkspaceHandler) ListInvitations(c *okapi.Context) error {
 	return ok(c, invs)
 }
 
+func (h *WorkspaceHandler) RevokeInvitation(c *okapi.Context) error {
+	wsID := middlewares.WorkspaceID(c)
+	id, err := strconv.Atoi(c.Param("invitationID"))
+	if err != nil || id <= 0 {
+		return c.AbortBadRequest("invalid invitation id")
+	}
+	if err := h.svc.RevokeInvitation(wsID, middlewares.WorkspaceRole(c), uint(id)); err != nil {
+		return h.mapWorkspaceErr(c, err)
+	}
+	h.record(c, wsID, "workspace.invitation_revoke", "invitation", strconv.Itoa(id))
+	return message(c, "invitation revoked")
+}
+
 // AcceptInvite consumes an invitation token for the authenticated user.
 func (h *WorkspaceHandler) AcceptInvite(c *okapi.Context, req *AcceptInviteRequest) error {
 	userID := middlewares.UserID(c)
@@ -466,6 +479,8 @@ func (h *WorkspaceHandler) mapWorkspaceErr(c *okapi.Context, err error) error {
 		return c.AbortWithError(409, err)
 	case errors.Is(err, workspace.ErrInvalidInvite):
 		return c.AbortBadRequest("invalid or expired invitation")
+	case errors.Is(err, workspace.ErrInvitationNotFound):
+		return c.AbortNotFound(err.Error())
 	case errors.Is(err, workspace.ErrInvalidRole):
 		return c.AbortBadRequest("invalid role")
 	case errors.Is(err, workspace.ErrServiceAccountOwner):

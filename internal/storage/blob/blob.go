@@ -26,7 +26,9 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -34,6 +36,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
 	"github.com/aws/smithy-go"
+	"github.com/miabi-io/miabi/internal/netguard"
 )
 
 // ErrNotFound is returned when an object (or the bucket) does not exist.
@@ -47,7 +50,17 @@ type Config struct {
 	SecretKey      string
 	UseSSL         bool
 	ForcePathStyle bool
+	// Guarded is set for tenant-supplied endpoints so the dialer refuses internal addresses.
+	Guarded bool
 }
+
+var guardAllowPrivate atomic.Bool
+
+// ConfigureGuard is read at boot; loopback and link-local stay blocked either way.
+func ConfigureGuard(allowPrivate bool) { guardAllowPrivate.Store(allowPrivate) }
+
+// GuardAllowsPrivate reports the boot-time policy for Guarded endpoints.
+func GuardAllowsPrivate() bool { return guardAllowPrivate.Load() }
 
 // Store is a bucket-scoped object client.
 type Store struct {
@@ -76,7 +89,11 @@ func New(cfg Config) (*Store, error) {
 		func(o *s3.Options) {
 			o.Region = region
 			o.Credentials = credentials.NewStaticCredentialsProvider(cfg.AccessKey, cfg.SecretKey, "")
-			o.HTTPClient = &http.Client{Timeout: 10 * time.Minute}
+			if cfg.Guarded {
+				o.HTTPClient = netguard.ClientWithPolicy(10*time.Minute, guardAllowPrivate.Load())
+			} else {
+				o.HTTPClient = &http.Client{Timeout: 10 * time.Minute}
+			}
 			// MinIO serves bucket-in-path; a virtual-host request against it fails as a distant DNS error.
 			o.UsePathStyle = cfg.ForcePathStyle
 		},
@@ -85,6 +102,19 @@ func New(cfg Config) (*Store, error) {
 		opts = append(opts, func(o *s3.Options) { o.BaseEndpoint = aws.String(ep) })
 	}
 	return &Store{client: s3.New(s3.Options{}, opts...), bucket: cfg.Bucket}, nil
+}
+
+// EndpointHost is the host an endpoint dials, or "" for the AWS default.
+func EndpointHost(endpoint string, useSSL bool) string {
+	ep := normalizeEndpoint(endpoint, useSSL)
+	if ep == "" {
+		return ""
+	}
+	u, err := url.Parse(ep)
+	if err != nil {
+		return ""
+	}
+	return u.Hostname()
 }
 
 // An endpoint that already carries a scheme is left as the operator typed it.

@@ -207,6 +207,7 @@ func seedInvitation(t *testing.T, db *gorm.DB, email string, expires time.Time) 
 	t.Helper()
 	org := uint(7)
 	db.Create(&creationWsRow{ID: 1, DisplayName: "Acme", OrganizationID: &org})
+	db.Create(&creationMemberRow{WorkspaceID: 1, UserID: 99, Role: string(models.WorkspaceRoleAdmin)})
 	raw, hash := generateToken()
 	inv := &models.WorkspaceInvitation{
 		WorkspaceID: 1, Email: email, Role: models.WorkspaceRoleDeveloper, TokenHash: hash,

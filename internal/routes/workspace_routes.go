@@ -210,6 +210,15 @@ func (r *Router) workspaceRoutes() []okapi.RouteDefinition {
 			Summary:     "List pending invitations",
 			Response:    &dto.Response[[]models.WorkspaceInvitation]{},
 		},
+		{
+			Method:      http.MethodDelete,
+			Path:        "/{workspace}/invitations/{invitationID}",
+			Group:       ws,
+			Middlewares: scoped(models.WorkspaceRoleAdmin),
+			Handler:     r.h.workspace.RevokeInvitation,
+			Summary:     "Revoke a pending invitation",
+			Response:    &dto.Response[dto.MessageData]{},
+		},
 
 		// Resource usage vs plan limits (viewer+).
 		{

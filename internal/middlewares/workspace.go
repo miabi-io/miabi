@@ -41,7 +41,20 @@ type SystemUnlock struct {
 }
 
 // The param resolves by shape: all-digits is an id, a uuid is a uid, otherwise the handle.
-func WorkspaceScope(repo *repositories.WorkspaceRepository, customRoles *repositories.CustomRoleRepository, gate *restriction.Service, unlock *SystemUnlock, apps ...AppRefResolver) okapi.Middleware {
+// BaseRole is the rank fallback so the legacy rank-based RequireRole still resolves.
+func effectiveRole(member *models.WorkspaceMember, customRoles *repositories.CustomRoleRepository) (models.WorkspaceRole, map[models.Permission]bool) {
+	role := member.Role
+	perms := models.RolePermissions(role)
+	if member.CustomRoleID != nil && customRoles != nil {
+		if cr, e := customRoles.FindByID(*member.CustomRoleID); e == nil {
+			role = cr.BaseRole
+			perms = cr.PermissionSet()
+		}
+	}
+	return role, perms
+}
+
+func WorkspaceScope(repo *repositories.WorkspaceRepository, customRoles *repositories.CustomRoleRepository, gate *restriction.Service, unlock *SystemUnlock, live *LiveAccess, apps ...AppRefResolver) okapi.Middleware {
 	return func(c *okapi.Context) error {
 		userID := UserID(c)
 		if userID == 0 {
@@ -72,15 +85,7 @@ func WorkspaceScope(repo *repositories.WorkspaceRepository, customRoles *reposit
 		if err != nil {
 			return c.AbortForbidden("you are not a member of this workspace")
 		}
-		// BaseRole is the rank fallback so the legacy rank-based RequireRole still resolves.
-		role := member.Role
-		perms := models.RolePermissions(role)
-		if member.CustomRoleID != nil && customRoles != nil {
-			if cr, e := customRoles.FindByID(*member.CustomRoleID); e == nil {
-				role = cr.BaseRole
-				perms = cr.PermissionSet()
-			}
-		}
+		role, perms := effectiveRole(member, customRoles)
 		c.Set(CtxWorkspaceID, wsID)
 		c.Set(CtxWorkspaceRole, string(role))
 		c.Set(CtxPermissions, perms)
@@ -114,6 +119,17 @@ func WorkspaceScope(repo *repositories.WorkspaceRepository, customRoles *reposit
 				return c.AbortWithError(status, err)
 			}
 		}
+		if live != nil {
+			stop := live.watch(c, func(wsID, userID uint) (models.WorkspaceRole, error) {
+				m, err := repo.FindMember(wsID, userID)
+				if err != nil {
+					return "", err
+				}
+				r, _ := effectiveRole(m, customRoles)
+				return r, nil
+			}, role)
+			defer stop()
+		}
 		return c.Next()
 	}
 }
@@ -127,7 +143,7 @@ var workspaceRootPath = regexp.MustCompile(`^/api/v1/workspaces/[^/]+/?$`)
 // Exempt writes only reduce the workspace or take data out.
 func restrictionExempt(method, path string) bool {
 	switch {
-	case method == http.MethodDelete && strings.Contains(path, "/members/"):
+	case method == http.MethodDelete && (strings.Contains(path, "/members/") || strings.Contains(path, "/invitations/")):
 		return true
 	case method == http.MethodDelete && workspaceRootPath.MatchString(path):
 		return true

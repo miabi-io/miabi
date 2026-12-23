@@ -121,7 +121,8 @@ func (h *WorkspaceBackupSettingsHandler) Update(c *okapi.Context, req *UpdateBac
 	})
 	if err != nil {
 		// These are the user's to fix, not internal failures.
-		if errors.Is(err, wsbundle.ErrWeakPassphrase) || errors.Is(err, backupsettings.ErrSealedSetsExist) || errors.Is(err, backupsettings.ErrInvalidAge) {
+		if errors.Is(err, wsbundle.ErrWeakPassphrase) || errors.Is(err, backupsettings.ErrSealedSetsExist) || errors.Is(err, backupsettings.ErrInvalidAge) ||
+			errors.Is(err, backupsettings.ErrEndpointBlocked) || errors.Is(err, backupsettings.ErrEndpointChangeNeedsSecret) {
 			return c.AbortBadRequest(err.Error())
 		}
 		if errors.Is(err, dbenvelope.ErrBadPassphrase) {

@@ -352,6 +352,12 @@ func (r *WorkspaceRepository) SetMemberCustomRole(workspaceID, userID, customRol
 		Updates(map[string]any{"role": baseRole, "custom_role_id": customRoleID}).Error
 }
 
+func (r *WorkspaceRepository) SyncCustomRoleBase(workspaceID, customRoleID uint, baseRole models.WorkspaceRole) error {
+	return r.db.Model(&models.WorkspaceMember{}).
+		Where("workspace_id = ? AND custom_role_id = ?", workspaceID, customRoleID).
+		Update("role", baseRole).Error
+}
+
 // Pins go with the membership: they would otherwise come back if the user rejoined later.
 func (r *WorkspaceRepository) RemoveMember(workspaceID, userID uint) error {
 	return r.db.Transaction(func(tx *gorm.DB) error {
@@ -448,6 +454,30 @@ func (r *WorkspaceRepository) IDByUID(uid string) (uint, error) {
 
 // ErrInvitationClaimed means an invitation stopped being pending between read and claim.
 var ErrInvitationClaimed = errors.New("invitation is no longer pending")
+
+// The conditional claim makes two accounts racing one invitation end with one member.
+func (r *WorkspaceRepository) AcceptInvitation(inv *models.WorkspaceInvitation, userID uint) error {
+	return r.db.Transaction(func(tx *gorm.DB) error {
+		res := tx.Model(&models.WorkspaceInvitation{}).
+			Where("id = ? AND status = ?", inv.ID, models.InvitationStatusPending).
+			Update("status", models.InvitationStatusAccepted)
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected != 1 {
+			return ErrInvitationClaimed
+		}
+		inv.Status = models.InvitationStatusAccepted
+		return tx.Create(&models.WorkspaceMember{WorkspaceID: inv.WorkspaceID, UserID: userID, Role: inv.Role}).Error
+	})
+}
+
+func (r *WorkspaceRepository) RevokeInvitation(workspaceID, id uint) (bool, error) {
+	res := r.db.Model(&models.WorkspaceInvitation{}).
+		Where("id = ? AND workspace_id = ? AND status = ?", id, workspaceID, models.InvitationStatusPending).
+		Update("status", models.InvitationStatusRevoked)
+	return res.RowsAffected == 1, res.Error
+}
 
 // All or nothing, so a failed join never leaves an account behind.
 func (r *WorkspaceRepository) CreateUserFromInvitation(user *models.User, inv *models.WorkspaceInvitation) error {

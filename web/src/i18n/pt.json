@@ -1598,7 +1598,8 @@
         "deleteRoleName": "Excluir a função “{name}”?"
       },
       "workspaceSettings": {
-        "removeNameFromThis": "Remover {name} deste espaço de trabalho?"
+        "removeNameFromThis": "Remover {name} deste espaço de trabalho?",
+        "revokeInvitation": "O convite para {email} deixará de funcionar. Você pode convidar essa pessoa novamente depois."
       },
       "serviceAccounts": {
         "delete": "Desativar “{name}”? Todas as chaves de API dela são revogadas imediatamente e ela é removida de todos os espaços de trabalho a que pertence, então qualquer automação que a use deixa de funcionar. Isso não pode ser desfeito."
@@ -1704,7 +1705,8 @@
       "expandVolume": "Expandir volume",
       "deleteServiceAccount": "Excluir conta de serviço",
       "rotateWorkspaceKeys": "Rotacionar as chaves do espaço de trabalho",
-      "deleteTags": "Excluir tag | Excluir {n} tags"
+      "deleteTags": "Excluir tag | Excluir {n} tags",
+      "revokeInvitation": "Revogar convite"
     }
   },
   "count": {
@@ -3641,7 +3643,8 @@
       "tokenCopied": "Link copiado",
       "updated": "Espaço de trabalho atualizado",
       "deleteStartFailed": "Não foi possível iniciar a exclusão do espaço de trabalho",
-      "deleteFailed": "Falha na exclusão do espaço de trabalho"
+      "deleteFailed": "Falha na exclusão do espaço de trabalho",
+      "invitationRevoked": "Convite revogado"
     },
     "serviceAccounts": {
       "created": "Conta de serviço criada",

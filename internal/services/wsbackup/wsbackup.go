@@ -171,6 +171,7 @@ func blobConfig(cfg *backup.S3Config) blob.Config {
 		SecretKey:      cfg.SecretKey,
 		UseSSL:         cfg.UseSSL,
 		ForcePathStyle: cfg.ForcePathStyle,
+		Guarded:        true,
 	}
 }
 

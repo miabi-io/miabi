@@ -50,6 +50,7 @@ var (
 	ErrAppRequired          = errors.New("application not found in workspace")
 	ErrNotFound             = errors.New("route not found")
 	ErrCertRequired         = errors.New("custom TLS requires a stored certificate")
+	ErrCertNotFound         = errors.New("certificate not found in this workspace")
 	ErrInvalidYAML          = errors.New("advanced config is not valid YAML")
 	ErrDomainNotRegistered  = errors.New("no matching domain is registered in this workspace; add the domain first")
 	ErrDomainBanned         = errors.New("this domain has been banned by a platform administrator")
@@ -1333,6 +1334,11 @@ func (s *Service) applyCert(rt *models.Route, _ Input) error {
 	}
 	if rt.CertificateID == nil {
 		return ErrCertRequired
+	}
+	if s.certs != nil {
+		if cert, err := s.certs.Get(rt.WorkspaceID, *rt.CertificateID); err != nil || cert.WorkspaceID != rt.WorkspaceID {
+			return ErrCertNotFound
+		}
 	}
 	return nil
 }

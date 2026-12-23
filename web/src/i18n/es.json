@@ -1598,7 +1598,8 @@
         "deleteRoleName": "¿Eliminar el rol «{name}»?"
       },
       "workspaceSettings": {
-        "removeNameFromThis": "¿Quitar a {name} de este espacio de trabajo?"
+        "removeNameFromThis": "¿Quitar a {name} de este espacio de trabajo?",
+        "revokeInvitation": "La invitación a {email} dejará de funcionar. Puedes volver a invitar a esta persona más tarde."
       },
       "serviceAccounts": {
         "delete": "¿Desactivar «{name}»? Todas sus claves de API se revocan de inmediato y se quita de todos los espacios de trabajo a los que pertenece, así que cualquier automatización que la use dejará de funcionar. No se puede deshacer."
@@ -1704,7 +1705,8 @@
       "expandVolume": "Ampliar volumen",
       "deleteServiceAccount": "Eliminar cuenta de servicio",
       "rotateWorkspaceKeys": "Rotar las claves del espacio de trabajo",
-      "deleteTags": "Eliminar etiqueta | Eliminar {n} etiquetas"
+      "deleteTags": "Eliminar etiqueta | Eliminar {n} etiquetas",
+      "revokeInvitation": "Revocar invitación"
     }
   },
   "count": {
@@ -3641,7 +3643,8 @@
       "tokenCopied": "Enlace copiado",
       "updated": "Espacio de trabajo actualizado",
       "deleteStartFailed": "No se pudo iniciar la eliminación del espacio de trabajo",
-      "deleteFailed": "Error al eliminar el espacio de trabajo"
+      "deleteFailed": "Error al eliminar el espacio de trabajo",
+      "invitationRevoked": "Invitación revocada"
     },
     "serviceAccounts": {
       "created": "Cuenta de servicio creada",

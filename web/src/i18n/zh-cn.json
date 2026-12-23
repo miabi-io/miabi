@@ -1598,7 +1598,8 @@
         "deleteRoleName": "删除角色“{name}”？"
       },
       "workspaceSettings": {
-        "removeNameFromThis": "将 {name} 从此工作区移除？"
+        "removeNameFromThis": "将 {name} 从此工作区移除？",
+        "revokeInvitation": "发送给 {email} 的邀请将失效。之后你可以再次邀请对方。"
       },
       "serviceAccounts": {
         "delete": "停用“{name}”？其所有 API 密钥将立即吊销，并将其从所属的所有工作区中移除，使用它的自动化流程都将停止工作。此操作无法撤销。"
@@ -1704,7 +1705,8 @@
       "expandVolume": "扩容卷",
       "deleteServiceAccount": "删除服务账号",
       "rotateWorkspaceKeys": "轮换工作区密钥",
-      "deleteTags": "删除标签 | 删除 {n} 个标签"
+      "deleteTags": "删除标签 | 删除 {n} 个标签",
+      "revokeInvitation": "撤销邀请"
     }
   },
   "count": {
@@ -3641,7 +3643,8 @@
       "tokenCopied": "已复制链接",
       "updated": "已更新工作区",
       "deleteStartFailed": "无法开始删除工作区",
-      "deleteFailed": "删除工作区失败"
+      "deleteFailed": "删除工作区失败",
+      "invitationRevoked": "邀请已撤销"
     },
     "serviceAccounts": {
       "created": "已创建服务账号",

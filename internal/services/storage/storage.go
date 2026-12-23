@@ -55,6 +55,8 @@ var ErrVolumeOwned = errors.New("volume is owned by another resource")
 
 var ErrHostPathRequired = errors.New("host-path volume requires a 'path' driver option (an absolute path under " + hostmount.CustomHostRoot + "/)")
 
+var ErrHostPathOverlapsStorage = errors.New("host path overlaps a storage class directory, which holds other workspaces' volumes")
+
 var ErrHostMountNotPrivileged = errors.New("host-path volumes require a privileged workspace")
 
 // Lets the service refuse to orphan an owned volume without depending on app/database/stack repos.
@@ -112,6 +114,28 @@ func (s *Service) SetOwnerExister(fn OwnerExister) { s.ownerOf = fn }
 
 func NewService(repo *repositories.VolumeRepository, apps *repositories.ApplicationRepository, clients NodeDocker) *Service {
 	return &Service{repo: repo, apps: apps, clients: clients}
+}
+
+// Only the system workspace may bind a class directory: privileged tenants would reach every workspace's volumes.
+func (s *Service) checkHostPathOverlap(workspaceID uint, hostPath string) error {
+	if s.workspaces != nil {
+		if ws, err := s.workspaces.FindByID(workspaceID); err == nil && ws.System {
+			return nil
+		}
+	}
+	if s.classes == nil {
+		return nil
+	}
+	classes, err := s.classes.ListManaged()
+	if err != nil {
+		return err
+	}
+	for _, c := range classes {
+		if c.Managed() && hostmount.Overlaps(hostPath, c.Path) {
+			return ErrHostPathOverlapsStorage
+		}
+	}
+	return nil
 }
 
 // Needs both the admin-granted privileged flag and the plan capability: host binds have the highest blast radius.
@@ -379,6 +403,9 @@ func (s *Service) CreateOn(ctx context.Context, workspaceID, serverID uint, in C
 		clean, verr := hostmount.ValidateCustomHostPath(driverOpts["path"])
 		if verr != nil {
 			return nil, verr
+		}
+		if err := s.checkHostPathOverlap(workspaceID, clean); err != nil {
+			return nil, err
 		}
 		hostPath = clean
 		accessMode = models.AccessRWX

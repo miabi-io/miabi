@@ -561,6 +561,49 @@ func (s *Service) AssignCustomRole(workspaceID uint, actor models.WorkspaceRole,
 	return s.repo.SetMemberCustomRole(workspaceID, userID, customRoleID, baseRole)
 }
 
+// RebaseCustomRole guards holders of a custom role whose base changes, runs update, then re-syncs their stored rank.
+func (s *Service) RebaseCustomRole(workspaceID uint, actor models.WorkspaceRole, customRoleID uint, newBase models.WorkspaceRole, update func() error) error {
+	if !newBase.Valid() {
+		return ErrInvalidRole
+	}
+	members, err := s.repo.ListMembers(workspaceID)
+	if err != nil {
+		return err
+	}
+	var heldByOwners int64
+	for _, m := range members {
+		if m.CustomRoleID == nil || *m.CustomRoleID != customRoleID {
+			continue
+		}
+		if !actor.Valid() || m.Role.Rank() > actor.Rank() {
+			return ErrOutranked
+		}
+		if newBase.Rank() > actor.Rank() {
+			return ErrRoleAboveSelf
+		}
+		if m.Role == models.WorkspaceRoleOwner {
+			heldByOwners++
+		} else if newBase == models.WorkspaceRoleOwner {
+			if err := s.canOwnAnother(m.UserID); err != nil {
+				return err
+			}
+		}
+	}
+	if heldByOwners > 0 && newBase != models.WorkspaceRoleOwner {
+		owners, err := s.repo.CountOwners(workspaceID)
+		if err != nil {
+			return err
+		}
+		if owners-heldByOwners < 1 {
+			return ErrLastOwner
+		}
+	}
+	if err := update(); err != nil {
+		return err
+	}
+	return s.repo.SyncCustomRoleBase(workspaceID, customRoleID, newBase)
+}
+
 func (s *Service) RemoveMember(workspaceID uint, actor models.WorkspaceRole, userID uint) error {
 	if s.isSystem(workspaceID) && s.isHuman(userID) {
 		return ErrSystemMembership
@@ -720,16 +763,46 @@ func (s *Service) acceptInvitation(inv *models.WorkspaceInvitation, userID uint)
 	} else if err := s.CanJoinAnother(userID); err != nil {
 		return nil, err
 	}
-	if err := s.repo.AddMember(&models.WorkspaceMember{
-		WorkspaceID: inv.WorkspaceID, UserID: userID, Role: inv.Role,
-	}); err != nil {
+	if err := s.inviterStillGrants(inv); err != nil {
 		return nil, err
 	}
-	inv.Status = models.InvitationStatusAccepted
-	if err := s.repo.UpdateInvitation(inv); err != nil {
+	if err := s.repo.AcceptInvitation(inv, userID); err != nil {
+		if errors.Is(err, repositories.ErrInvitationClaimed) {
+			return nil, ErrInvalidInvite
+		}
 		return nil, err
 	}
 	return s.repo.FindByID(inv.WorkspaceID)
+}
+
+// An invitation is only as good as its sender: one who left or was demoted can no longer grant the role.
+func (s *Service) inviterStillGrants(inv *models.WorkspaceInvitation) error {
+	m, err := s.repo.FindMember(inv.WorkspaceID, inv.InvitedBy)
+	if err != nil || m.Role.Rank() < inv.Role.Rank() {
+		return ErrInvalidInvite
+	}
+	return nil
+}
+
+var ErrInvitationNotFound = errors.New("invitation not found or no longer pending")
+
+// RevokeInvitation cancels a pending invitation at or below the actor's rank.
+func (s *Service) RevokeInvitation(workspaceID uint, actor models.WorkspaceRole, invitationID uint) error {
+	inv, err := s.repo.FindInvitationByID(invitationID)
+	if err != nil || inv.WorkspaceID != workspaceID {
+		return ErrInvitationNotFound
+	}
+	if !actor.Valid() || inv.Role.Rank() > actor.Rank() {
+		return ErrOutranked
+	}
+	ok, err := s.repo.RevokeInvitation(workspaceID, invitationID)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return ErrInvitationNotFound
+	}
+	return nil
 }
 
 func (s *Service) uniqueName(base string) (string, error) {

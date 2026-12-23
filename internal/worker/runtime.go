@@ -133,13 +133,43 @@ type runtimeBuilder struct {
 	// nil in processes that never deploy.
 	configs ConfigProjector
 	// A workspace can lose its privileged flag and never be written to again; nil = no re-check.
-	grants GrantGuard
+	grants     GrantGuard
+	hostMounts HostMountGuard
 }
 
 // GrantGuard reports whether a workspace may still hold a grant of the given tier.
 type GrantGuard interface {
 	GrantAllowed(workspaceID uint, tier models.CapabilityTier) error
 }
+
+// HostMountGuard reports whether a workspace may still bind host paths; elevated covers the node-control presets.
+type HostMountGuard func(workspaceID uint, elevated bool) error
+
+// A workspace that lost its privileged flag must stop receiving the binds it was given; nil = no re-check.
+func (b *runtimeBuilder) checkHostMounts(app *models.Application) error {
+	if b.hostMounts == nil {
+		return nil
+	}
+	hasHost, elevated := false, false
+	for _, m := range app.Mounts {
+		if m.HostPath != "" {
+			hasHost = true
+		}
+		if m.HostPreset != "" {
+			hasHost = true
+			if p, ok := hostmount.Get(m.HostPreset); ok && p.Elevated {
+				elevated = true
+			}
+		}
+	}
+	if !hasHost {
+		return nil
+	}
+	return b.hostMounts(app.WorkspaceID, elevated)
+}
+
+// SetHostMountGuard wires the deploy-time re-check of host binds.
+func (b *runtimeBuilder) SetHostMountGuard(g HostMountGuard) { b.hostMounts = g }
 
 // GrantGuardFunc adapts a plain function to GrantGuard.
 type GrantGuardFunc func(workspaceID uint, tier models.CapabilityTier) error
@@ -386,6 +416,9 @@ func (b *runtimeBuilder) buildRuntimeContext(ctx context.Context, eng docker.Cli
 		if err := b.alloc.EnsureNetwork(ctx, eng, models.Network{DockerName: app.Stack.DockerNetwork}, app.ServerID); err == nil {
 			networks = append(networks, app.Stack.DockerNetwork)
 		}
+	}
+	if err := b.checkHostMounts(app); err != nil {
+		return RuntimeContext{}, err
 	}
 	mounts := make(map[string]string, len(app.Mounts))
 	var readOnly []string

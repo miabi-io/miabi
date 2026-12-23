@@ -1598,7 +1598,8 @@
         "deleteRoleName": "Delete role \"{name}\"?"
       },
       "workspaceSettings": {
-        "removeNameFromThis": "Remove {name} from this workspace?"
+        "removeNameFromThis": "Remove {name} from this workspace?",
+        "revokeInvitation": "The invitation to {email} will stop working. You can invite them again later."
       },
       "serviceAccounts": {
         "delete": "Disable \"{name}\"? All of its API keys are revoked immediately and it is removed from every workspace it belongs to, so any automation using it stops working. This cannot be undone."
@@ -1704,7 +1705,8 @@
       "expandVolume": "Expand volume",
       "deleteServiceAccount": "Delete service account",
       "rotateWorkspaceKeys": "Rotate workspace keys",
-      "deleteTags": "Delete tag | Delete {n} tags"
+      "deleteTags": "Delete tag | Delete {n} tags",
+      "revokeInvitation": "Revoke invitation"
     }
   },
   "count": {
@@ -3641,7 +3643,8 @@
       "tokenCopied": "Link copied",
       "updated": "Workspace updated",
       "deleteStartFailed": "Could not start workspace deletion",
-      "deleteFailed": "Workspace deletion failed"
+      "deleteFailed": "Workspace deletion failed",
+      "invitationRevoked": "Invitation revoked"
     },
     "serviceAccounts": {
       "created": "Service account created",
