@@ -459,14 +459,11 @@ func (h *DeployHandler) run(ctx context.Context, app *models.Application, dep *m
 		image = ref
 		dep.Image = ref
 		_ = h.deployments.Update(dep)
-		if h.imagePresent(ctx, app, image) {
-			h.log(dep, "runner-built image "+image+" already present")
-		} else {
-			h.log(dep, "pulling runner-built image "+image)
-			if err := h.eng(app).PullImage(ctx, image, h.distributor.PushAuth()); err != nil {
-				_ = h.fail(dep, fmt.Errorf("pull built image: %w", err))
-				return
-			}
+		// Always pulled: on a containerd store a runner sharing this daemon leaves an index digest that inspects but can't create.
+		h.log(dep, "pulling runner-built image "+image)
+		if err := h.eng(app).PullImage(ctx, image, h.distributor.PushAuth()); err != nil {
+			_ = h.fail(dep, fmt.Errorf("pull built image: %w", err))
+			return
 		}
 	default:
 		image = dep.Image
