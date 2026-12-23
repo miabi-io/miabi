@@ -1059,6 +1059,7 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 	}
 	registryService := registry.NewService(repositories.NewRegistryRepository(db))
 	registryService.SetSecrets(secretService)
+	registryService.SetAllowPrivateTargets(cfg.ExternalRegistryAllowPrivateTargets)
 	// Built-in Docker registry (distinct from the external-creds registryService).
 	registryServerService := registryserver.NewService(
 		repositories.NewRegistrySettingsRepository(db),

@@ -43,10 +43,12 @@ type ErrBlocked struct {
 }
 
 func (e *ErrBlocked) Error() string {
-	return fmt.Sprintf("destination %s (%s) is not an allowed webhook target", e.Host, e.IP)
+	return fmt.Sprintf("destination %s (%s) is not an allowed outbound target", e.Host, e.IP)
 }
 
-func ipBlocked(ip net.IP) bool {
+func ipBlocked(ip net.IP) bool { return ipBlockedWith(ip, allowPrivate.Load()) }
+
+func ipBlockedWith(ip net.IP, allowPriv bool) bool {
 	if ip == nil {
 		return true
 	}
@@ -55,7 +57,7 @@ func ipBlocked(ip net.IP) bool {
 		ip.IsInterfaceLocalMulticast() {
 		return true
 	}
-	if !allowPrivate.Load() && ip.IsPrivate() {
+	if !allowPriv && ip.IsPrivate() {
 		return true
 	}
 	return false
@@ -80,7 +82,7 @@ func ValidateURL(raw string) error {
 	return nil
 }
 
-func safeDialContext(dialer *net.Dialer) func(ctx context.Context, network, addr string) (net.Conn, error) {
+func safeDialContext(dialer *net.Dialer, blocked func(net.IP) bool) func(ctx context.Context, network, addr string) (net.Conn, error) {
 	return func(ctx context.Context, network, addr string) (net.Conn, error) {
 		host, port, err := net.SplitHostPort(addr)
 		if err != nil {
@@ -92,7 +94,7 @@ func safeDialContext(dialer *net.Dialer) func(ctx context.Context, network, addr
 		}
 		var lastErr error
 		for _, ipAddr := range ips {
-			if ipBlocked(ipAddr.IP) {
+			if blocked(ipAddr.IP) {
 				lastErr = &ErrBlocked{IP: ipAddr.IP.String(), Host: host}
 				continue
 			}
@@ -111,12 +113,19 @@ func safeDialContext(dialer *net.Dialer) func(ctx context.Context, network, addr
 }
 
 // Redirects are followed, but the dialer re-validates each hop.
-func Client(timeout time.Duration) *http.Client {
+func Client(timeout time.Duration) *http.Client { return newClient(timeout, ipBlocked) }
+
+// ClientWithPolicy fixes the private-range decision per client instead of using the global Configure value.
+func ClientWithPolicy(timeout time.Duration, allowPrivate bool) *http.Client {
+	return newClient(timeout, func(ip net.IP) bool { return ipBlockedWith(ip, allowPrivate) })
+}
+
+func newClient(timeout time.Duration, blocked func(net.IP) bool) *http.Client {
 	dialer := &net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}
 	return &http.Client{
 		Timeout: timeout,
 		Transport: &http.Transport{
-			DialContext:           safeDialContext(dialer),
+			DialContext:           safeDialContext(dialer, blocked),
 			TLSHandshakeTimeout:   10 * time.Second,
 			ResponseHeaderTimeout: timeout,
 			MaxIdleConns:          10,
