@@ -1538,6 +1538,9 @@ func (h *DeployHandler) buildOnRunner(ctx context.Context, app *models.Applicati
 	if err != nil {
 		return "", err
 	}
+	if err := h.pinCommit(ctx, app, dep); err != nil {
+		return "", err
+	}
 	build, buildSecrets, err := h.buildConfigFromApp(app, dep, repository)
 	if err != nil {
 		return "", err
@@ -1649,20 +1652,62 @@ func (h *DeployHandler) splitBuildArgs(app *models.Application) (args, secrets m
 
 // The repository owns the URL; the app's copy is only read for an app not yet attached to one.
 func (h *DeployHandler) gitSourceURL(app *models.Application) (string, error) {
+	rawURL, gr, err := h.gitSource(app)
+	if err != nil {
+		return "", err
+	}
+	return gitrepo.CredentialURL(rawURL, gr, h.secrets)
+}
+
+func (h *DeployHandler) gitSource(app *models.Application) (string, *models.GitRepository, error) {
 	rawURL := app.GitRepo
 	var gr *models.GitRepository
 	if app.GitRepositoryID != nil {
 		g, err := h.gitRepos.FindInWorkspace(app.WorkspaceID, *app.GitRepositoryID)
 		if err != nil {
-			return "", fmt.Errorf("git repository %d: %w", *app.GitRepositoryID, err)
+			return "", nil, fmt.Errorf("git repository %d: %w", *app.GitRepositoryID, err)
 		}
 		gr = g
 		rawURL = g.URL
 	}
 	if rawURL == "" {
-		return "", fmt.Errorf("git source requires a repository URL")
+		return "", nil, fmt.Errorf("git source requires a repository URL")
 	}
-	return gitrepo.CredentialURL(rawURL, gr, h.secrets)
+	return rawURL, gr, nil
+}
+
+const pinCommitTimeout = 30 * time.Second
+
+// The runner clones the default branch and checks out only a commit, so the app's ref is resolved here; the commit also becomes MIABI_COMMIT and the release's provenance.
+func (h *DeployHandler) pinCommit(ctx context.Context, app *models.Application, dep *models.Deployment) error {
+	if dep.Commit != "" {
+		return nil
+	}
+	rawURL, gr, err := h.gitSource(app)
+	if err != nil {
+		return err
+	}
+	auth, err := gitrepo.AuthFor(gr, h.secrets)
+	if err != nil {
+		return fmt.Errorf("git credential: %w", err)
+	}
+	ref := strings.TrimSpace(app.GitRef)
+	label := ref
+	if label == "" {
+		label = "the default branch"
+	}
+	lsCtx, cancel := context.WithTimeout(ctx, pinCommitTimeout)
+	defer cancel()
+	commit, err := gitrepo.RemoteCommit(lsCtx, rawURL, ref, auth)
+	if err != nil {
+		return fmt.Errorf("resolve %s: %w", label, err)
+	}
+	dep.Commit = commit
+	if err := h.deployments.Update(dep); err != nil {
+		return fmt.Errorf("record commit: %w", err)
+	}
+	h.log(dep, fmt.Sprintf("building %s at commit %s", label, commit[:min(8, len(commit))]))
+	return nil
 }
 
 // Fails after runnerWaitTimeout so a git build never runs on a node and a missing runner doesn't wait forever.
