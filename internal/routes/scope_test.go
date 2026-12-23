@@ -161,6 +161,20 @@ func TestScopeFor_MigrationTree(t *testing.T) {
 	}
 }
 
+// A migration code hands the whole workspace to another install, so a deploy key must not start one.
+func TestScopeFor_WorkspaceMigrationIsAdmin(t *testing.T) {
+	for _, tc := range []struct{ method, path string }{
+		{"POST", "/api/v1/workspaces/{workspace}/migration/start"},
+		{"GET", "/api/v1/workspaces/{workspace}/migration"},
+		{"DELETE", "/api/v1/workspaces/{workspace}/migration"},
+		{"POST", "/api/v1/workspaces/{workspace}/migration/unfreeze"},
+	} {
+		if got := scopeFor(tc.method, tc.path); got != models.ScopeAdmin {
+			t.Errorf("scopeFor(%s %s) = %q, want admin", tc.method, tc.path, got)
+		}
+	}
+}
+
 // Registry-only keys reach these routes, so each asks for the registry scope its action needs.
 func TestScopeFor_WorkspaceRegistry(t *testing.T) {
 	ws := "/api/v1/workspaces/{workspace}/registry"

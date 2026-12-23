@@ -541,7 +541,15 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 		for _, m := range mappings {
 			rules = append(rules, groupsync.Rule{Group: m.Group, SystemAdmin: m.SystemAdmin, WorkspaceID: m.WorkspaceID, Role: m.WorkspaceRole})
 		}
-		groupSyncer.Reconcile(groupsync.Input{User: user, Manager: p.Name, Groups: groups, Rules: rules, Prefix: p.GroupPrefix})
+		in := groupsync.Input{User: user, Manager: p.Name, Groups: groups, Rules: rules, Prefix: p.GroupPrefix}
+		if def, err := orgRepo.FindDefault(); err == nil {
+			in.DefaultOrganizationID = def.ID
+		}
+		in.OrganizationID = in.DefaultOrganizationID
+		if p.OrganizationID != nil {
+			in.OrganizationID = *p.OrganizationID
+		}
+		groupSyncer.Reconcile(in)
 	})
 	// The server's own carries the notifier and alert sink; a local one would record events nothing else hears.
 	eventsService := sharedEvents
@@ -1740,6 +1748,7 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 		}
 	})
 	r.h.auth.SetLoginTokens(loginTokenService)
+	r.h.auth.SetSystemUnlock(workspaceRepo, elevationService)
 	passkeyRepo := repositories.NewPasskeyRepository(db)
 	r.h.auth.SetPasskeys(newPasskeyService(cfg, redisClient, passkeyRepo), passkeyRepo)
 	r.h.oauthPublic.SetLoginTokens(loginTokenService)

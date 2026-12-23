@@ -99,6 +99,8 @@ func (h *GitInspectHandler) Inspect(c *okapi.Context, req *InspectGitRequest) er
 			return c.AbortNotFound("git repository credential not found")
 		case errors.Is(err, gitrepo.ErrURLRequired):
 			return c.AbortBadRequest("a repository URL or a stored git credential is required")
+		case errors.Is(err, gitrepo.ErrCredentialHostMismatch):
+			return c.AbortBadRequest(err.Error())
 		default:
 			return c.AbortInternalServerError("failed to resolve git credentials", err)
 		}

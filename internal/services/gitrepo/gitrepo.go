@@ -52,6 +52,9 @@ var (
 	ErrNameImmutable = errors.New("a git repository's name cannot be changed; edit its display name, or delete and recreate it")
 	ErrNotFound      = errors.New("git repository not found")
 	ErrUnknownSecret = errors.New("the referenced secret does not exist in this workspace")
+	// The stored credential would otherwise be sent to whichever host the URL now names.
+	ErrURLChangeNeedsSecret   = errors.New("changing a repository's host requires entering its credential again")
+	ErrCredentialHostMismatch = errors.New("the git credential belongs to a different host than this URL")
 )
 
 // Passed explicitly to AuthFor/CredentialURL because the deploy worker, pipeline runner and GitOps each reach them.
@@ -281,6 +284,7 @@ func (s *Service) Update(workspaceID, id uint, in Input) (*models.GitRepository,
 	// So a pure relabel does not trigger a probe.
 	changed := false
 	urlChanged := false
+	oldURL := g.URL
 	if in.URL != "" {
 		if url := normalizeGitURL(in.URL); url != g.URL {
 			g.URL, changed, urlChanged = url, true, true
@@ -290,6 +294,10 @@ func (s *Service) Update(workspaceID, id uint, in Input) (*models.GitRepository,
 		if at := normalizeAuthType(in.AuthType); at != g.AuthType {
 			g.AuthType, changed = at, true
 		}
+	}
+	if urlChanged && !SameHost(oldURL, g.URL) && (g.Secret != "" || g.SecretRef != "") &&
+		g.AuthType != models.GitAuthPublic && strings.TrimSpace(in.Secret) == "" {
+		return nil, ErrURLChangeNeedsSecret
 	}
 	if in.Username != g.Username {
 		changed = true
@@ -470,6 +478,8 @@ func (s *Service) CloneURLAuth(workspaceID uint, rawURL string, credentialID *ui
 		g = found
 		if strings.TrimSpace(rawURL) == "" {
 			rawURL = g.URL
+		} else if !SameHost(rawURL, g.URL) {
+			return "", nil, ErrCredentialHostMismatch
 		}
 	}
 	if strings.TrimSpace(rawURL) == "" {
@@ -615,6 +625,37 @@ func normalizeAuthType(t models.GitAuthType) models.GitAuthType {
 	default:
 		return models.GitAuthToken
 	}
+}
+
+// SameHost compares host and port, so an scp-style `git@host:path` matches its https form only when the port is default.
+func SameHost(a, b string) bool {
+	ha, hb := gitHost(a), gitHost(b)
+	return ha != "" && ha == hb
+}
+
+func gitHost(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return ""
+	}
+	if !strings.Contains(raw, "://") {
+		// scp-like syntax: [user@]host:path
+		at := strings.LastIndex(raw, "@")
+		rest := raw[at+1:]
+		if i := strings.Index(rest, ":"); i > 0 {
+			return strings.ToLower(rest[:i])
+		}
+		return ""
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		return ""
+	}
+	host := strings.ToLower(u.Hostname())
+	if p := u.Port(); p != "" && p != "443" && p != "22" && p != "80" {
+		host += ":" + p
+	}
+	return host
 }
 
 func normalizeGitURL(raw string) string {

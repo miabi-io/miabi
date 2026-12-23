@@ -37,6 +37,7 @@ import (
 	"github.com/miabi-io/miabi/internal/services/auth"
 	"github.com/miabi-io/miabi/internal/services/branding"
 	"github.com/miabi-io/miabi/internal/services/directory"
+	"github.com/miabi-io/miabi/internal/services/elevation"
 	"github.com/miabi-io/miabi/internal/services/logintoken"
 	"github.com/miabi-io/miabi/internal/services/mailer"
 	"github.com/miabi-io/miabi/internal/services/passkey"
@@ -72,9 +73,15 @@ type AuthHandler struct {
 	// passkeys is nil when the server has no public URL to bind them to. Set by SetPasskeys.
 	passkeys    *passkey.Service
 	passkeyRepo *repositories.PasskeyRepository
+	workspaces  *repositories.WorkspaceRepository
+	gate        *elevation.Service
 }
 
 func (h *AuthHandler) SetLoginTokens(s *logintoken.Service) { h.loginTokens = s }
+
+func (h *AuthHandler) SetSystemUnlock(workspaces *repositories.WorkspaceRepository, gate *elevation.Service) {
+	h.workspaces, h.gate = workspaces, gate
+}
 
 // SetSSOEnforcement wires the enforced-SSO predicate (Enterprise). Optional.
 func (h *AuthHandler) SetSSOEnforcement(fn func(user *models.User) bool) {
@@ -507,6 +514,11 @@ func (h *AuthHandler) AuthorizeCLI(c *okapi.Context, req *AuthorizeCLIRequest) e
 	}
 	if user.MustChangePassword {
 		return c.AbortForbidden("set a new password before creating an API token")
+	}
+	if h.gate != nil && reachesSystemWorkspace(h.workspaces, user.ID, nil) {
+		if ferr := middlewares.FreshUnlock(c, h.gate); ferr != nil {
+			return c.AbortForbidden(ferr.Error(), ferr)
+		}
 	}
 	tok, err := h.loginTokens.Issue(user.ID, req.Body.Scopes, nil)
 	if err != nil {

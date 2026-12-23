@@ -493,7 +493,8 @@ func (h *PipelineHandler) mapErr(c *okapi.Context, err error) error {
 		return c.AbortBadRequest(err.Error())
 	case errors.Is(err, pipeline.ErrRepoPipelinesDisabled):
 		return c.AbortForbidden(err.Error())
-	case errors.Is(err, gitrepo.ErrNotFound), errors.Is(err, gitrepo.ErrURLRequired):
+	case errors.Is(err, gitrepo.ErrNotFound), errors.Is(err, gitrepo.ErrURLRequired),
+		errors.Is(err, gitrepo.ErrCredentialHostMismatch):
 		return c.AbortBadRequest(err.Error())
 	case errors.Is(err, pipeline.ErrInvalidVersioning):
 		if isVersioningInputErr(err) {
