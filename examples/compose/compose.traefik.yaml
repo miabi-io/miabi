@@ -158,3 +158,7 @@ networks:
       io.miabi.managed-by: compose
       io.miabi.protected: "true"
     name: ${MIABI_INTERNAL_NETWORK:-miabi-internal}
+    # Same subnet as an installed stack, so Miabi's trusted-proxy default matches the gateway.
+    ipam:
+      config:
+        - subnet: 10.62.0.0/16

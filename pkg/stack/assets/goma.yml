@@ -46,10 +46,8 @@ gateway:
   #   enabled: true                     # turn on proxy mode
   #   trustedProxies:                   # proxy IPs/CIDRs allowed to set the header (IPv4 + IPv6)
   #     - "127.0.0.1"
-  #     - "10.0.0.0/8"
-  #     - "192.168.0.0/16"
+  #     - "192.168.1.10"                # your proxy's own address: a range like 10.0.0.0/8 lets app containers forge it
   #     - "::1"
-  #     - "fc00::/7"
   #   ipHeaders:                        # headers checked, in order, for the real client IP
   #     - "CF-Connecting-IP"
   #     - "X-Forwarded-For"

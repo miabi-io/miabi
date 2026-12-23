@@ -89,11 +89,9 @@ func (h *APIKeyHandler) Create(c *okapi.Context, req *CreateAPIKeyRequest) error
 	if err != nil {
 		return c.AbortBadRequest("invalid scope", err)
 	}
-	if h.gate != nil && h.users != nil && req.Body.WorkspaceID == nil && grantsAdmin(scopes) {
-		if u, uerr := h.users.FindByID(userID); uerr == nil && u.IsAdmin() {
-			if ferr := middlewares.FreshUnlock(c, h.gate); ferr != nil {
-				return c.AbortForbidden(ferr.Error(), ferr)
-			}
+	if h.gate != nil && (h.adminKey(userID, req.Body.WorkspaceID, scopes) || reachesSystemWorkspace(h.workspaces, userID, req.Body.WorkspaceID)) {
+		if ferr := middlewares.FreshUnlock(c, h.gate); ferr != nil {
+			return c.AbortForbidden(ferr.Error(), ferr)
 		}
 	}
 
@@ -122,6 +120,31 @@ func (h *APIKeyHandler) Create(c *okapi.Context, req *CreateAPIKeyRequest) error
 		ExpiresAt:   key.ExpiresAt,
 		Message:     "Save this key securely. It will not be shown again.",
 	})
+}
+
+func (h *APIKeyHandler) adminKey(userID uint, workspaceID *uint, scopes []string) bool {
+	if h.users == nil || workspaceID != nil || !grantsAdmin(scopes) {
+		return false
+	}
+	u, err := h.users.FindByID(userID)
+	return err == nil && u.IsAdmin()
+}
+
+// A key needs no unlock to be used, so the unlock has to be asked for when it is minted.
+func reachesSystemWorkspace(workspaces *repositories.WorkspaceRepository, userID uint, workspaceID *uint) bool {
+	if workspaces == nil {
+		return false
+	}
+	if workspaceID != nil {
+		system, err := workspaces.IsSystem(*workspaceID)
+		return err != nil || system
+	}
+	sys, err := workspaces.FindSystem()
+	if err != nil {
+		return false
+	}
+	_, err = workspaces.FindMember(sys.ID, userID)
+	return err == nil
 }
 
 func grantsAdmin(scopes []string) bool {

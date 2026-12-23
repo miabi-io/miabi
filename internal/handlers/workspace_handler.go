@@ -385,7 +385,7 @@ func (h *WorkspaceHandler) AcceptInvite(c *okapi.Context, req *AcceptInviteReque
 }
 
 func (h *WorkspaceHandler) MyInvitations(c *okapi.Context) error {
-	invs, err := h.svc.ListInvitationsForEmail(c.GetString("email"))
+	invs, err := h.svc.ListInvitationsForUser(middlewares.UserID(c))
 	if err != nil {
 		return c.AbortInternalServerError("failed to list invitations", err)
 	}

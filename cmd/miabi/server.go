@@ -107,6 +107,7 @@ type serverResources struct {
 func runServer(cli *okapicli.CLI) {
 	cfg := config.New()
 	app := cli.Okapi()
+	defaultTrustedProxies(cfg)
 	if err := cfg.Initialize(app); err != nil {
 		logger.Fatal("failed to initialize Miabi", "error", err)
 	}

@@ -695,13 +695,20 @@ type PendingInvitation struct {
 	CreatedAt     time.Time            `json:"created_at"`
 }
 
-func (s *Service) ListInvitationsForEmail(email string) ([]PendingInvitation, error) {
-	invs, err := s.repo.ListInvitationsByEmail(email)
+func (s *Service) ListInvitationsForUser(userID uint) ([]PendingInvitation, error) {
+	user, err := s.users.FindByID(userID)
+	if err != nil {
+		return nil, err
+	}
+	invs, err := s.repo.ListInvitationsByEmail(user.Email)
 	if err != nil {
 		return nil, err
 	}
 	out := make([]PendingInvitation, 0, len(invs))
 	for _, inv := range invs {
+		if !ownsInvitedEmail(user, &inv) {
+			continue
+		}
 		p := PendingInvitation{
 			ID: inv.ID, WorkspaceID: inv.WorkspaceID, Role: inv.Role,
 			ExpiresAt: inv.ExpiresAt, CreatedAt: inv.CreatedAt,
@@ -736,10 +743,21 @@ func (s *Service) AcceptByID(invitationID, userID uint) (*models.Workspace, erro
 	if err != nil {
 		return nil, ErrInvalidInvite
 	}
-	if !strings.EqualFold(strings.TrimSpace(inv.Email), strings.TrimSpace(user.Email)) {
+	if !strings.EqualFold(strings.TrimSpace(inv.Email), strings.TrimSpace(user.Email)) || !ownsInvitedEmail(user, inv) {
 		return nil, ErrInvalidInvite
 	}
 	return s.acceptInvitation(inv, userID)
+}
+
+// Self-registration (and OAuth with AllowUnverifiedEmail) need not confirm the email, so those must predate the invitation.
+func ownsInvitedEmail(user *models.User, inv *models.WorkspaceInvitation) bool {
+	if user.CreatedAt.Before(inv.CreatedAt) {
+		return true
+	}
+	if user.AuthSource == models.AuthSourceOAuth {
+		return user.EmailVerifiedAt != nil
+	}
+	return user.IsExternal()
 }
 
 func (s *Service) acceptInvitation(inv *models.WorkspaceInvitation, userID uint) (*models.Workspace, error) {

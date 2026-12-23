@@ -34,11 +34,23 @@ import (
 	"github.com/miabi-io/miabi/internal/storage/repositories"
 )
 
-// SystemUnlock puts writes in the system workspace behind the admin console unlock, since every platform admin is a member.
+// SystemUnlock puts every session request to the system workspace behind the admin unlock: its reads include exec and credential reveals.
 type SystemUnlock struct {
-	Users *repositories.UserRepository
-	Gate  *elevation.Service
+	Users interface {
+		FindByID(id uint) (*models.User, error)
+	}
+	Gate *elevation.Service
 }
+
+func (u *SystemUnlock) check(c *okapi.Context, userID uint) error {
+	user, err := u.Users.FindByID(userID)
+	if err != nil {
+		return errNotMember
+	}
+	return checkElevation(c, u.Gate, user)
+}
+
+var errNotMember = errors.New("you are not a member of this workspace")
 
 // The param resolves by shape: all-digits is an id, a uuid is a uid, otherwise the handle.
 // BaseRole is the rank fallback so the legacy rank-based RequireRole still resolves.
@@ -98,13 +110,9 @@ func WorkspaceScope(repo *repositories.WorkspaceRepository, customRoles *reposit
 			c.Set(CtxAppID, int(id))
 		}
 		write := !safeMethod(c.Request().Method) && !ReadOnlyPost(c.Request().Method, c.Request().URL.Path)
-		if write && unlock != nil && unlock.Gate != nil {
+		if unlock != nil && unlock.Gate != nil {
 			if system, err := repo.IsSystem(uint(wsID)); err != nil || system {
-				user, err := unlock.Users.FindByID(userID)
-				if err != nil {
-					return c.AbortForbidden("you are not a member of this workspace")
-				}
-				if err := checkElevation(c, unlock.Gate, user); err != nil {
+				if err := unlock.check(c, userID); err != nil {
 					return c.AbortForbidden(err.Error(), err)
 				}
 			}

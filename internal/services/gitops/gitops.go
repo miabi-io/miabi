@@ -528,9 +528,8 @@ func refLabel(r string) string {
 }
 
 func (s *Service) auth(src *models.GitSource) (transport.AuthMethod, string, error) {
-	url := src.RepoURL
 	if src.GitRepositoryID == nil {
-		return nil, url, nil
+		return nil, src.RepoURL, nil
 	}
 	gr, err := s.gitRepos.FindInWorkspace(src.WorkspaceID, *src.GitRepositoryID)
 	if err != nil {
@@ -540,10 +539,8 @@ func (s *Service) auth(src *models.GitSource) (transport.AuthMethod, string, err
 	if err != nil {
 		return nil, "", err
 	}
-	if url == "" {
-		url = gr.URL
-	}
-	return auth, url, nil
+	// The credential is only ever sent to its own repository, whatever the source row still says.
+	return auth, gr.URL, nil
 }
 
 // VerifyWebhook checks an inbound push webhook against the source's secret.

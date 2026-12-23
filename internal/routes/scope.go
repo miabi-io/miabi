@@ -87,6 +87,7 @@ var adminSegments = map[string]bool{
 	"audit-logs":       true,
 	"portable-backup":  true,
 	"encryption":       true,
+	"migration":        true,
 }
 
 // GETs that return a credential, key or shell, which method-based classification would mark `read`.

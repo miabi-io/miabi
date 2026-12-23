@@ -63,6 +63,10 @@ type Input struct {
 	Rules   []Rule
 	// Prefix enables structured groups; empty ignores them.
 	Prefix string
+	// OrganizationID is the provider's organisation; structured groups never reach a workspace outside it.
+	OrganizationID uint
+	// DefaultOrganizationID stands in for a workspace with no organisation set.
+	DefaultOrganizationID uint
 }
 
 // Event reports a change for the audit log.
@@ -128,6 +132,15 @@ func parseStructured(prefix, group string) (workspace string, role models.Worksp
 	return strings.ToLower(parts[1]), role, true
 }
 
+// A zero OrganizationID resolves nothing: an unknown realm must not match the default one by accident.
+func (in Input) sameOrganization(ws *models.Workspace) bool {
+	org := in.DefaultOrganizationID
+	if ws.OrganizationID != nil {
+		org = *ws.OrganizationID
+	}
+	return in.OrganizationID != 0 && org == in.OrganizationID
+}
+
 // Reconcile only logs failures: sign-in must not fail because a membership could not change.
 func (s *Syncer) Reconcile(in Input) {
 	if in.User == nil || in.Manager == "" {
@@ -172,7 +185,7 @@ func (s *Syncer) Reconcile(in Input) {
 				continue
 			}
 			ws, err := s.workspaces.FindByName(name)
-			if err != nil || ws == nil || ws.System {
+			if err != nil || ws == nil || ws.System || !in.sameOrganization(ws) {
 				continue
 			}
 			want(ws.ID, role)

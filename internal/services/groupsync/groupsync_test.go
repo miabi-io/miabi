@@ -101,6 +101,7 @@ func setup() (*Syncer, *fakeWS, *[]Event) {
 		byName: map[string]*models.Workspace{
 			"acme": {ID: 1, Name: "acme"}, "beta": {ID: 2, Name: "beta"}, "manual": {ID: 3, Name: "manual"},
 			"system": {ID: 4, Name: "system", System: true},
+			"victim": {ID: 5, Name: "victim", OrganizationID: &otherOrg},
 		},
 		members: map[key]*models.WorkspaceMember{
 			{3, user}: {WorkspaceID: 3, UserID: user, Role: models.WorkspaceRoleViewer},
@@ -113,7 +114,28 @@ func setup() (*Syncer, *fakeWS, *[]Event) {
 }
 
 func in(groups ...string) Input {
-	return Input{User: &models.User{ID: user}, Manager: "console", Groups: groups, Prefix: "miabi"}
+	return Input{User: &models.User{ID: user}, Manager: "console", Groups: groups, Prefix: "miabi",
+		OrganizationID: 1, DefaultOrganizationID: 1}
+}
+
+var otherOrg = uint(2)
+
+func TestStructuredGroupsStayInTheProviderOrganization(t *testing.T) {
+	s, ws, _ := setup()
+	s.Reconcile(in("miabi:victim:owner", "miabi:acme:developer"))
+	if _, err := ws.FindMember(5, user); err == nil {
+		t.Fatal("a provider must not grant a workspace in another organisation")
+	}
+	if _, err := ws.FindMember(1, user); err != nil {
+		t.Fatalf("same-organisation workspace not granted: %v", err)
+	}
+	foreign := in("miabi:acme:developer")
+	foreign.OrganizationID = otherOrg
+	s2, ws2, _ := setup()
+	s2.Reconcile(foreign)
+	if _, err := ws2.FindMember(1, user); err == nil {
+		t.Fatal("another organisation's provider must not grant a default-organisation workspace")
+	}
 }
 
 func TestStructuredGroupsGrantAndRevoke(t *testing.T) {
