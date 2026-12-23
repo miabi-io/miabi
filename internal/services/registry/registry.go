@@ -27,10 +27,12 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
 	"github.com/miabi-io/miabi/internal/models"
+	"github.com/miabi-io/miabi/internal/netguard"
 	"github.com/miabi-io/miabi/internal/services/crypto"
 	"github.com/miabi-io/miabi/internal/services/secret"
 	"github.com/miabi-io/miabi/internal/storage/repositories"
@@ -42,6 +44,10 @@ var (
 	ErrNameTaken      = errors.New("a registry with this name already exists")
 	ErrNotFound       = errors.New("registry not found")
 	ErrUnknownSecret  = errors.New("the referenced secret does not exist in this workspace")
+	// Without it, repointing the server would hand the kept secret to the new host on the next test or pull.
+	ErrServerChangeNeedsSecret = errors.New("changing the registry server requires re-entering the secret")
+	ErrTargetBlocked           = errors.New("registry address is a private or internal network address; an operator can allow private registries with MIABI_EXTERNAL_REGISTRY_ALLOW_PRIVATE_TARGETS")
+	ErrUnreachable             = errors.New("could not reach the registry")
 )
 
 // DefaultServer is the implicit registry when none is given (Docker Hub).
@@ -56,9 +62,32 @@ type Vault interface {
 type Service struct {
 	repo    *repositories.RegistryRepository
 	secrets Vault
+	client  *http.Client
 }
 
-func NewService(repo *repositories.RegistryRepository) *Service { return &Service{repo: repo} }
+const testTimeout = 10 * time.Second
+
+func NewService(repo *repositories.RegistryRepository) *Service {
+	return &Service{repo: repo, client: newTestClient(false)}
+}
+
+// SetAllowPrivateTargets lets the connection test reach RFC1918/ULA registries; loopback and link-local stay blocked.
+func (s *Service) SetAllowPrivateTargets(allow bool) { s.client = newTestClient(allow) }
+
+func newTestClient(allowPrivate bool) *http.Client {
+	c := netguard.ClientWithPolicy(testTimeout, allowPrivate)
+	c.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		if len(via) >= 5 {
+			return errors.New("too many redirects")
+		}
+		// Go keeps Authorization on a same-host redirect, so a downgrade would send credentials in clear text.
+		if req.URL.Scheme != "https" {
+			return errors.New("registry redirected to a non-https URL")
+		}
+		return nil
+	}
+	return c
+}
 
 func (s *Service) SetSecrets(v Vault) { s.secrets = v }
 
@@ -142,7 +171,12 @@ func (s *Service) Update(workspaceID, id uint, in Input) (*models.Registry, erro
 	if in.Name != "" {
 		reg.Name = in.Name
 	}
-	reg.Server = normalizeServer(in.Server)
+	server := normalizeServer(in.Server)
+	hasStored := reg.Secret != "" || reg.SecretRef != ""
+	if server != normalizeServer(reg.Server) && hasStored && strings.TrimSpace(in.Secret) == "" {
+		return nil, ErrServerChangeNeedsSecret
+	}
+	reg.Server = server
 	reg.Username = in.Username
 	// Rotate only when a new value is supplied.
 	if strings.TrimSpace(in.Secret) != "" {
@@ -262,7 +296,7 @@ func (s *Service) TestConnection(ctx context.Context, workspaceID, id uint) erro
 	if err != nil {
 		return err
 	}
-	return checkRegistryAuth(ctx, reg.Server, reg.Username, password)
+	return checkRegistryAuth(ctx, s.client, reg.Server, reg.Username, password)
 }
 
 // A vault reference is a name, not a secret, so it stays for the UI.
@@ -282,8 +316,7 @@ func normalizeServer(server string) string {
 	return strings.TrimSuffix(server, "/")
 }
 
-func checkRegistryAuth(ctx context.Context, server, username, password string) error {
-	client := &http.Client{Timeout: 10 * time.Second}
+func checkRegistryAuth(ctx context.Context, client *http.Client, server, username, password string) error {
 	base := "https://" + normalizeServer(server)
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/v2/", nil)
@@ -295,7 +328,7 @@ func checkRegistryAuth(ctx context.Context, server, username, password string) e
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return fmt.Errorf("connect to registry: %w", err)
+		return transportErr(err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 
@@ -315,7 +348,11 @@ func checkRegistryAuth(ctx context.Context, server, username, password string) e
 	if realm == "" {
 		return fmt.Errorf("authentication failed")
 	}
-	tokenReq, err := http.NewRequestWithContext(ctx, http.MethodGet, realm, nil)
+	realmURL, err := url.Parse(realm)
+	if err != nil || realmURL.Scheme != "https" || realmURL.Host == "" || realmURL.User != nil {
+		return fmt.Errorf("registry advertised an invalid token endpoint (https required)")
+	}
+	tokenReq, err := http.NewRequestWithContext(ctx, http.MethodGet, realmURL.String(), nil)
 	if err != nil {
 		return err
 	}
@@ -329,13 +366,22 @@ func checkRegistryAuth(ctx context.Context, server, username, password string) e
 	}
 	tokenResp, err := client.Do(tokenReq)
 	if err != nil {
-		return fmt.Errorf("registry token request: %w", err)
+		return transportErr(err)
 	}
 	defer func() { _ = tokenResp.Body.Close() }()
 	if tokenResp.StatusCode != http.StatusOK {
 		return fmt.Errorf("authentication failed (status %d)", tokenResp.StatusCode)
 	}
 	return nil
+}
+
+// The raw dial or TLS error would tell the caller whether an arbitrary host:port is open.
+func transportErr(err error) error {
+	var blocked *netguard.ErrBlocked
+	if errors.As(err, &blocked) {
+		return ErrTargetBlocked
+	}
+	return ErrUnreachable
 }
 
 func parseBearerChallenge(challenge string) map[string]string {

@@ -153,7 +153,7 @@ func (h *RegistryHandler) mapErr(c *okapi.Context, err error) error {
 	case errors.Is(err, registry.ErrNameTaken):
 		return c.AbortWithError(409, err)
 	case errors.Is(err, registry.ErrNameRequired), errors.Is(err, registry.ErrSecretRequired),
-		errors.Is(err, registry.ErrUnknownSecret):
+		errors.Is(err, registry.ErrUnknownSecret), errors.Is(err, registry.ErrServerChangeNeedsSecret):
 		return c.AbortBadRequest(err.Error())
 	case errors.Is(err, registry.ErrNotFound):
 		return c.AbortNotFound("registry not found")
