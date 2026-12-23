@@ -7,6 +7,7 @@ import { useWorkspaceStore } from '@/stores/workspace'
 import { useNotificationStore } from '@/stores/notification'
 import { useLicenseStore } from '@/stores/license'
 import AnnouncementBanner from '@/components/AnnouncementBanner.vue'
+import ReleaseBanner from '@/components/ReleaseBanner.vue'
 import SuspensionBanner from '@/components/SuspensionBanner.vue'
 import MaintenanceBanner from '@/components/MaintenanceBanner.vue'
 import WorkspaceRestrictionBanner from '@/components/WorkspaceRestrictionBanner.vue'
@@ -75,6 +76,7 @@ onMounted(async () => {
       <SuspensionBanner />
       <WorkspaceRestrictionBanner />
       <AnnouncementBanner />
+      <ReleaseBanner v-if="auth.isAdmin" security-only />
     </template>
 
     <div v-if="ws.loaded && ws.workspaces.length === 0 && route.path !== '/workspaces' && !route.meta.noWorkspace"

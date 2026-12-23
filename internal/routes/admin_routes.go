@@ -562,16 +562,6 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Summary:     "Current version and whether a newer release exists",
 			Response:    &dto.Response[handlers.UpdateInfo]{},
 		},
-		{
-			Method:      http.MethodPost,
-			Path:        "/update/dismiss",
-			Group:       g,
-			Middlewares: admin,
-			Handler:     okapi.H(r.h.update.Dismiss),
-			Summary:     "Dismiss the update notice for a specific version",
-			Request:     &handlers.DismissUpdateRequest{},
-			Response:    &dto.Response[dto.MessageData]{},
-		},
 
 		{
 			Method:      http.MethodGet,

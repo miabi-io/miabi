@@ -106,7 +106,6 @@
     "done": "Concluído"
   },
   "adminLayout": {
-    "dismissUntilTheNextRelease": "Ocultar até a próxima versão",
     "license": {
       "expired": "Sua licença expirou. Os recursos Enterprise agora estão em somente leitura.",
       "expiringSoon": "Sua licença expira em breve. Renove para evitar interrupções.",
@@ -6349,5 +6348,11 @@
     "referenced": "A instalação mantém uma referência: ao rotacionar o secret, a aplicação o recebe no próximo deploy.",
     "invalidName": "{name} não é um nome de secret válido (letras, dígitos, - e _, começando com uma letra).",
     "valueRequired": "Informe um valor para o novo secret {name}."
+  },
+  "releaseUpdate": {
+    "banner": "{latest} está disponível — você está usando {current}.",
+    "chip": "Atualização disponível",
+    "chipSecurity": "Atualização de segurança",
+    "chipTitle": "Miabi {latest} está disponível (você está usando {current}). Abre as notas da versão."
   }
 }

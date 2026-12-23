@@ -28,6 +28,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jkaninda/logger"
 	"github.com/jkaninda/okapi/client"
 	"github.com/miabi-io/miabi/internal/models"
 	"golang.org/x/mod/semver"
@@ -73,14 +74,23 @@ type Index struct {
 	Components map[string]Channels `json:"components"`
 }
 
+// AdminNotifier delivers an item to every platform admin's inbox.
+type AdminNotifier interface {
+	NotifyAdmins(item models.Notification) error
+}
+
 // Service reads and writes one component's cached row.
 type Service struct {
 	db        *gorm.DB
 	component string
 	// Empty for a component this process doesn't run; the check then records the newest stable release.
-	version string
-	enabled bool
+	version  string
+	enabled  bool
+	notifier AdminNotifier
 }
+
+// Only Miabi's own release is announced: agent, runner and gateway move with a Miabi upgrade.
+func (s *Service) SetNotifier(n AdminNotifier) { s.notifier = n }
 
 // NewService builds the cache for Miabi's own release.
 func NewService(db *gorm.DB, version string, enabled bool) *Service {
@@ -199,14 +209,42 @@ func (s *Service) Status() (*models.UpdateStatus, error) {
 	return &st, nil
 }
 
-// Recording the version rather than a boolean means the next release notifies again.
-func (s *Service) Dismiss(version string) error {
-	st, err := s.Status()
-	if err != nil {
-		return err
+// Claimed first so replicas checking at the same boot announce a release once; NULL predates the column.
+func (s *Service) announce(st *models.UpdateStatus) {
+	if s.notifier == nil || s.version == "" || st.LatestVersion == "" || st.NotifiedVersion == st.LatestVersion ||
+		!IsNewer(s.version, st.LatestVersion) {
+		return
 	}
-	st.DismissedVersion = version
-	return s.db.Save(st).Error
+	previous := st.NotifiedVersion
+	claim := s.db.Model(&models.UpdateStatus{}).Where("id = ? AND COALESCE(notified_version, '') = ?", st.ID, previous).
+		Update("notified_version", st.LatestVersion)
+	if claim.Error != nil || claim.RowsAffected == 0 {
+		return
+	}
+	st.NotifiedVersion = st.LatestVersion
+	if err := s.notifier.NotifyAdmins(releaseNotice(s.version, st)); err != nil {
+		logger.Warn("update check: admins not notified", "version", st.LatestVersion, "error", err)
+		// Released so the next check retries the delivery.
+		st.NotifiedVersion = previous
+	}
+}
+
+func releaseNotice(current string, st *models.UpdateStatus) models.Notification {
+	latest, running := strings.TrimPrefix(st.LatestVersion, "v"), strings.TrimPrefix(normalize(current), "v")
+	n := models.Notification{
+		Kind:        models.NotificationKindInfo,
+		Severity:    models.AlertInfo,
+		Title:       fmt.Sprintf("Miabi %s is available", latest),
+		Body:        fmt.Sprintf("You're running %s. Read the release notes before upgrading.", running),
+		SubjectLink: st.ReleaseURL,
+		ActionText:  "Release notes",
+	}
+	if st.Reason == ReasonSecurity {
+		n.Severity, n.Category = models.AlertWarning, models.CategorySecurity
+		n.Title = fmt.Sprintf("Security release: Miabi %s is available", latest)
+		n.Body = fmt.Sprintf("You're running %s. This release fixes a security issue; upgrade soon.", running)
+	}
+	return n
 }
 
 // Checker fetches the index once and updates every component's row from it.
@@ -274,6 +312,7 @@ func (c *Checker) Check(ctx context.Context) error {
 			r.st.LastError, r.st.ETag = "", etag
 			r.svc.apply(r.st, idx.Components[r.svc.component])
 		}
+		r.svc.announce(r.st)
 		if err := r.svc.db.Save(r.st).Error; err != nil {
 			errs = append(errs, err)
 		}

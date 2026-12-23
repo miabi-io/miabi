@@ -106,7 +106,6 @@
     "done": "完成"
   },
   "adminLayout": {
-    "dismissUntilTheNextRelease": "在下一個版本前不再顯示",
     "license": {
       "expired": "您的授權已過期。Enterprise 功能現在為唯讀。",
       "expiringSoon": "您的授權即將到期。請續約以免服務中斷。",
@@ -6349,5 +6348,11 @@
     "referenced": "安裝只保留參照：輪替密鑰後，應用程式會在下次部署時使用新值。",
     "invalidName": "{name} 不是有效的密鑰名稱（字母、數字、- 和 _，以字母開頭）。",
     "valueRequired": "請為新密鑰 {name} 輸入值。"
+  },
+  "releaseUpdate": {
+    "banner": "{latest} 已發布 — 目前執行 {current}。",
+    "chip": "有可用更新",
+    "chipSecurity": "安全性更新",
+    "chipTitle": "Miabi {latest} 已發布（目前執行 {current}）。開啟版本說明。"
   }
 }

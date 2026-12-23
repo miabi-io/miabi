@@ -49,15 +49,6 @@ type UpdateInfo struct {
 	LastError string `json:"last_error,omitempty"`
 }
 
-// DismissUpdateRequest silences the notice for one version.
-type DismissUpdateRequest struct {
-	Body DismissUpdateRequestBody `json:"body"`
-}
-
-type DismissUpdateRequestBody struct {
-	Version string `json:"version" required:"true"`
-}
-
 func (h *UpdateHandler) Get(c *okapi.Context) error {
 	info := UpdateInfo{CurrentVersion: config.Version, Enabled: h.svc.Enabled()}
 	st, err := h.svc.Status()
@@ -71,15 +62,7 @@ func (h *UpdateHandler) Get(c *okapi.Context) error {
 		info.ReleaseURL = st.ReleaseURL
 		info.PublishedAt = st.PublishedAt
 		info.Security = st.Reason == updatecheck.ReasonSecurity
-		info.UpdateAvailable = h.svc.Enabled() && st.DismissedVersion != st.LatestVersion
+		info.UpdateAvailable = h.svc.Enabled()
 	}
 	return ok(c, info)
-}
-
-// Dismiss hides the notice until a newer version appears.
-func (h *UpdateHandler) Dismiss(c *okapi.Context, req *DismissUpdateRequest) error {
-	if err := h.svc.Dismiss(req.Body.Version); err != nil {
-		return c.AbortInternalServerError("failed to dismiss update notice", err)
-	}
-	return message(c, "update notice dismissed")
 }

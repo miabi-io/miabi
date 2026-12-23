@@ -106,7 +106,6 @@
     "done": "完了"
   },
   "adminLayout": {
-    "dismissUntilTheNextRelease": "次のリリースまで非表示",
     "license": {
       "expired": "ライセンスの有効期限が切れています。Enterprise の機能は読み取り専用になりました。",
       "expiringSoon": "ライセンスの有効期限が近づいています。中断を避けるために更新してください。",
@@ -6349,5 +6348,11 @@
     "referenced": "インストールは参照のみを保持します。シークレットをローテーションすると、次回のデプロイでアプリに反映されます。",
     "invalidName": "{name} は有効なシークレット名ではありません（英字で始まる英数字、-、_）。",
     "valueRequired": "新しいシークレット {name} の値を入力してください。"
+  },
+  "releaseUpdate": {
+    "banner": "{latest} が利用可能です（現在 {current} を実行中）。",
+    "chip": "アップデートあり",
+    "chipSecurity": "セキュリティアップデート",
+    "chipTitle": "Miabi {latest} が利用可能です（現在 {current}）。リリースノートを開きます。"
   }
 }

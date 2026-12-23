@@ -106,7 +106,6 @@
     "done": "完成"
   },
   "adminLayout": {
-    "dismissUntilTheNextRelease": "在下个版本发布前不再提示",
     "license": {
       "expired": "您的许可证已过期。Enterprise 功能现为只读。",
       "expiringSoon": "您的许可证即将过期。请续订以免服务中断。",
@@ -6349,5 +6348,11 @@
     "referenced": "安装只保留引用：轮换密钥后，应用会在下次部署时使用新值。",
     "invalidName": "{name} 不是有效的密钥名称（字母、数字、- 和 _，以字母开头）。",
     "valueRequired": "请为新密钥 {name} 输入值。"
+  },
+  "releaseUpdate": {
+    "banner": "{latest} 已发布 — 当前运行 {current}。",
+    "chip": "有可用更新",
+    "chipSecurity": "安全更新",
+    "chipTitle": "Miabi {latest} 已发布（当前运行 {current}）。打开发行说明。"
   }
 }

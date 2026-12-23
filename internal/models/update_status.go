@@ -37,11 +37,12 @@ type UpdateStatus struct {
 	ReleaseURL    string     `json:"release_url"`
 	PublishedAt   *time.Time `json:"published_at"`
 	// Reason is why the release was published: bugfix, feature, security or other.
-	Reason           string     `json:"reason,omitempty"`
-	ETag             string     `json:"-"`
-	CheckedVersion   string     `json:"-"`
-	CheckedAt        *time.Time `json:"checked_at"`
-	LastError        string     `json:"last_error,omitempty"`
-	DismissedVersion string     `json:"dismissed_version,omitempty"`
-	UpdatedAt        time.Time  `json:"-"`
+	Reason         string     `json:"reason,omitempty"`
+	ETag           string     `json:"-"`
+	CheckedVersion string     `json:"-"`
+	CheckedAt      *time.Time `json:"checked_at"`
+	LastError      string     `json:"last_error,omitempty"`
+	// NotifiedVersion is the release admins were last told about, so each one reaches their inbox once.
+	NotifiedVersion string    `json:"-"`
+	UpdatedAt       time.Time `json:"-"`
 }
