@@ -8,6 +8,8 @@ import { useBrandStore } from '@/stores/brand'
 import { useWorkspaceStore } from '@/stores/workspace'
 import { useAdminInfoStore } from '@/stores/adminInfo'
 import NotificationBell from '@/components/NotificationBell.vue'
+import ReleaseChip from '@/components/ReleaseChip.vue'
+import { useReleaseUpdateStore } from '@/stores/releaseUpdate'
 import LanguageMenu from '@/components/LanguageMenu.vue'
 import CommandPalette from '@/components/CommandPalette.vue'
 import ContextSwitcher from '@/components/ContextSwitcher.vue'
@@ -144,6 +146,11 @@ function onPaletteShortcut(event: KeyboardEvent) {
 }
 
 const update = useUpdateNotice()
+const release = useReleaseUpdateStore()
+// A console left open for days still picks up a release; the store throttles to one read an hour.
+function refreshRelease() {
+  if (auth.isAdmin) void release.load()
+}
 
 onMounted(() => {
   document.addEventListener('click', closeMenus)
@@ -154,10 +161,13 @@ onMounted(() => {
   infoApi.get().then((res) => { docsEnabled.value = res.data.data.openapi_docs }).catch(() => { })
   brand.load()
   if (auth.isAdmin) adminInfo.load()
+  refreshRelease()
+  window.addEventListener('focus', refreshRelease)
 })
 onBeforeUnmount(() => {
   document.removeEventListener('click', closeMenus)
   document.removeEventListener('keydown', onPaletteShortcut)
+  window.removeEventListener('focus', refreshRelease)
 })
 </script>
 
@@ -228,6 +238,7 @@ onBeforeUnmount(() => {
           <button class="topbar-search-icon" type="button" :aria-label="t('shell.search.label')" @click="paletteOpen = true">
             <span class="mdi mdi-magnify"></span>
           </button>
+          <ReleaseChip v-if="auth.isAdmin && props.console === 'workspace'" />
           <NotificationBell />
           <div class="user-menu">
             <div class="user-menu-trigger" @click="userMenuOpen = !userMenuOpen">

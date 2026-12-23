@@ -106,7 +106,6 @@
     "done": "Terminé"
   },
   "adminLayout": {
-    "dismissUntilTheNextRelease": "Masquer jusqu’à la prochaine version",
     "license": {
       "expired": "Votre licence a expiré. Les fonctionnalités Enterprise sont désormais en lecture seule.",
       "expiringSoon": "Votre licence expire bientôt. Renouvelez-la pour éviter toute interruption.",
@@ -6349,5 +6348,11 @@
     "referenced": "L'installation garde une référence : une rotation du secret met l'application à jour à son prochain déploiement.",
     "invalidName": "{name} n'est pas un nom de secret valide (lettres, chiffres, - et _, commençant par une lettre).",
     "valueRequired": "Saisissez une valeur pour le nouveau secret {name}."
+  },
+  "releaseUpdate": {
+    "banner": "{latest} est disponible — vous utilisez {current}.",
+    "chip": "Mise à jour disponible",
+    "chipSecurity": "Mise à jour de sécurité",
+    "chipTitle": "Miabi {latest} est disponible (vous utilisez {current}). Ouvre les notes de version."
   }
 }

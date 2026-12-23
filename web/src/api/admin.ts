@@ -327,8 +327,6 @@ export const adminApi = {
 
   // Served from the daily check's cache, so refreshing never spends GitHub API quota.
   getUpdate: () => api.get<ApiResponse<UpdateInfo>>('/admin/update'),
-  dismissUpdate: (version: string) =>
-    api.post<ApiResponse<{ message: string }>>('/admin/update/dismiss', { version }),
 
   // Settings
   listSettings: () => api.get<ApiResponse<PlatformSetting[]>>('/admin/settings'),

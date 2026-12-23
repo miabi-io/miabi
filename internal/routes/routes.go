@@ -754,6 +754,7 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 
 	// The minute is arbitrary but not :00 so installs do not all converge on one minute.
 	updateService := updatecheck.NewService(db, config.Version, cfg.UpdateCheck)
+	updateService.SetNotifier(alerting.NewAdminNotifier(userRepo, repositories.NewNotificationInboxRepository(db), bus))
 	agentUpdateService := updatecheck.NewAgentService(db, cfg.UpdateCheck)
 	runnerUpdateService := updatecheck.NewComponentService(db, updatecheck.ComponentRunner, cfg.UpdateCheck)
 	updateChecker := updatecheck.NewChecker(config.Version, updateService, agentUpdateService, runnerUpdateService,

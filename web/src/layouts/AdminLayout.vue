@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, watch, onBeforeUnmount } from 'vue'
+import { computed, onMounted, watch, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useWorkspaceStore } from '@/stores/workspace'
-import { useNotificationStore } from '@/stores/notification'
 import { useLicenseStore } from '@/stores/license'
 import { useBrandStore } from '@/stores/brand'
 import { useElevationStore } from '@/stores/elevation'
@@ -13,16 +12,16 @@ import SuspensionBanner from '@/components/SuspensionBanner.vue'
 import MaintenanceBanner from '@/components/MaintenanceBanner.vue'
 import ConsoleShell from './ConsoleShell.vue'
 import { adminNavSections } from '@/data/adminNav'
-import { adminApi } from '@/api/admin'
 import { ADMIN_HOME } from '@/data/console'
-import type { UpdateInfo } from '@/api/types'
+import ReleaseBanner from '@/components/ReleaseBanner.vue'
+import { useReleaseUpdateStore } from '@/stores/releaseUpdate'
 
 // No no-workspace empty state: gating on a workspace locked a fresh install's operator out of admin, licence included.
 const route = useRoute()
 const auth = useAuthStore()
 const ws = useWorkspaceStore()
 const { t } = useI18n()
-const notify = useNotificationStore()
+const release = useReleaseUpdateStore()
 const license = useLicenseStore()
 const brand = useBrandStore()
 
@@ -46,31 +45,6 @@ const licenseBanner = computed(() => {
   return null
 })
 
-// Dismissal is stored server-side per version so it survives a browser change and returns for the next release.
-const update = ref<UpdateInfo | null>(null)
-const showUpdateBanner = computed(() => update.value?.update_available === true)
-
-async function loadUpdate() {
-  try {
-    update.value = (await adminApi.getUpdate()).data.data
-  } catch {
-    // Non-critical; the panel works without it.
-  }
-}
-
-async function dismissUpdate() {
-  const version = update.value?.latest_version
-  if (!version) return
-  const previous = update.value
-  update.value = { ...previous!, update_available: false } // optimistic
-  try {
-    await adminApi.dismissUpdate(version)
-  } catch (e) {
-    update.value = previous
-    notify.apiError(e, 'Failed to dismiss the update notice')
-  }
-}
-
 // A background tab names its console so an admin returning does not act on the wrong one.
 function applyTitlePrefix() {
   const base = route.meta.title as string | undefined
@@ -81,7 +55,7 @@ watch(() => route.fullPath, applyTitlePrefix)
 onMounted(async () => {
   if (!auth.user || !auth.user.preferences) await auth.fetchUser()
   license.load().catch(() => { })
-  loadUpdate()
+  void release.load()
   applyTitlePrefix()
   // The switcher lists workspaces as the way out, but nothing in this console is gated on there being any.
   ws.fetchWorkspaces().catch(() => { })
@@ -128,20 +102,7 @@ async function lockConsole() {
         <span class="license-banner-cta">{{ $t('plans.manageLicense') }}</span>
       </router-link>
 
-      <!-- It links to the release notes and never upgrades anything on its own. -->
-      <div v-if="showUpdateBanner" class="update-banner" :class="{ 'update-banner-security': update?.security }">
-        <span class="mdi update-banner-icon" :class="update?.security ? 'mdi-shield-alert-outline' : 'mdi-arrow-up-bold-circle-outline'"></span>
-        <span class="update-banner-text">
-          <span v-if="update?.security" class="badge badge-danger update-banner-tag">{{ $t('adminLayout.securityRelease') }}</span>
-          <strong>Miabi {{ update?.latest_version }}</strong> is available — you're running
-          {{ update?.current_version }}.
-        </span>
-        <a :href="update?.release_url" target="_blank" rel="noopener noreferrer" class="update-banner-cta">{{ $t('adminLayout.releaseNotes') }}</a>
-        <button class="update-banner-dismiss" :title="$t('adminLayout.dismissUntilTheNextRelease')"
-          :aria-label="$t('adminLayout.dismissUntilTheNextRelease')" @click="dismissUpdate">
-          <span class="mdi mdi-close"></span>
-        </button>
-      </div>
+      <ReleaseBanner />
     </template>
 
     <router-view />
@@ -186,120 +147,6 @@ async function lockConsole() {
   color: var(--danger, #b91c1c);
 }
 
-/* ─── Community Edition banner ─── */
-/* ─── New-release notice (admins) ─── */
-.update-banner {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 16px;
-  margin-bottom: 20px;
-  border-radius: 10px;
-  border: 1px solid var(--success-500, #16a34a);
-  background: var(--success-50, rgba(22, 163, 74, 0.08));
-  color: var(--text-secondary, var(--text-muted));
-  font-size: 13px;
-  line-height: 1.45;
-}
-
-[data-theme="dark"] .update-banner {
-  border: 1px solid var(--success-800, #16a34a4c);
-}
-
-.update-banner-icon {
-  font-size: 20px;
-  flex-shrink: 0;
-  color: var(--success-500, #16a34a);
-}
-
-.update-banner-text strong {
-  color: var(--text-primary);
-  font-weight: 600;
-}
-
-.update-banner-cta {
-  margin-left: auto;
-  white-space: nowrap;
-  font-weight: 600;
-  text-decoration: none;
-  color: var(--success-500, #16a34a);
-}
-
-.update-banner-cta:hover {
-  text-decoration: underline;
-}
-
-.update-banner-security {
-  border-color: var(--danger-500, #dc2626);
-  background: var(--danger-50, rgba(220, 38, 38, 0.08));
-}
-
-[data-theme="dark"] .update-banner-security {
-  border-color: var(--danger-800, #dc26264c);
-}
-
-.update-banner-security .update-banner-icon,
-.update-banner-security .update-banner-cta {
-  color: var(--danger-500, #dc2626);
-}
-
-.update-banner-tag {
-  margin-right: 6px;
-}
-
-.update-banner-dismiss {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  padding: 2px;
-  border: none;
-  border-radius: 4px;
-  background: none;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-
-.update-banner-dismiss:hover {
-  color: var(--text-primary);
-}
-
-@media (max-width: 639px) {
-  .update-banner {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 8px 12px;
-    padding: 10px;
-    margin-left: 2px;
-    margin-right: 2px;
-    position: relative;
-  }
-
-  .update-banner-icon {
-    grid-column: 1;
-    grid-row: 1;
-    align-self: start;
-    margin-top: 2px;
-  }
-
-  .update-banner-text {
-    grid-column: 2;
-    grid-row: 1;
-    padding-right: 24px;
-  }
-
-  .update-banner-cta {
-    grid-column: 2;
-    grid-row: 2;
-    margin-left: 0;
-    align-self: start;
-  }
-
-  .update-banner-dismiss {
-    position: absolute;
-    top: 8px;
-    right: 8px;
-  }
-}
 .unlock-banner {
   display: flex;
   align-items: center;

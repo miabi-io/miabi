@@ -22,6 +22,7 @@ package updatecheck
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -297,13 +298,96 @@ func TestDisabledCheckerFetchesNothing(t *testing.T) {
 	}
 }
 
-func TestDismissIsPerVersion(t *testing.T) {
-	s := NewService(testDB(t), "1.0.0", true)
-	if err := s.Dismiss("v1.1.0"); err != nil {
-		t.Fatalf("dismiss: %v", err)
+type fakeNotifier struct {
+	sent []models.Notification
+	fail bool
+}
+
+func (f *fakeNotifier) NotifyAdmins(item models.Notification) error {
+	if f.fail {
+		return errors.New("inbox down")
 	}
+	f.sent = append(f.sent, item)
+	return nil
+}
+
+func TestNewReleaseReachesAdminsOncePerVersion(t *testing.T) {
+	idx := &Index{Components: map[string]Channels{ComponentMiabi: {Stable: rel("1.1.0")}}}
+	srv, _, _ := serve(t, idx, "")
+	db := testDB(t)
+	n := &fakeNotifier{}
+	s := NewService(db, "1.0.0", true)
+	s.SetNotifier(n)
+	c := checker(srv, "1.0.0", s)
+	for i := 0; i < 2; i++ {
+		if err := c.Check(context.Background()); err != nil {
+			t.Fatalf("check: %v", err)
+		}
+	}
+	if len(n.sent) != 1 || n.sent[0].Title != "Miabi 1.1.0 is available" || n.sent[0].SubjectLink != "https://example.test/1.1.0" {
+		t.Fatalf("sent = %+v, want one notice for 1.1.0", n.sent)
+	}
+	idx.Components[ComponentMiabi] = Channels{Stable: rel("1.2.0")}
+	if err := c.Check(context.Background()); err != nil {
+		t.Fatalf("check: %v", err)
+	}
+	if len(n.sent) != 2 || n.sent[1].Title != "Miabi 1.2.0 is available" {
+		t.Fatalf("sent = %+v, want a second notice for 1.2.0", n.sent)
+	}
+}
+
+func TestRowFromBeforeTheColumnStillAnnounces(t *testing.T) {
+	srv, _, _ := serve(t, &Index{Components: map[string]Channels{ComponentMiabi: {Stable: rel("1.1.0")}}}, "")
+	db := testDB(t)
+	n := &fakeNotifier{}
+	s := NewService(db, "1.0.0", true)
+	s.SetNotifier(n)
 	st, _ := s.Status()
-	if st.DismissedVersion != "v1.1.0" {
-		t.Fatalf("DismissedVersion = %q", st.DismissedVersion)
+	if err := db.Exec("UPDATE update_statuses SET notified_version = NULL WHERE id = ?", st.ID).Error; err != nil {
+		t.Fatalf("null column: %v", err)
+	}
+	if err := checker(srv, "1.0.0", s).Check(context.Background()); err != nil || len(n.sent) != 1 {
+		t.Fatalf("err=%v sent=%d, want one notice", err, len(n.sent))
+	}
+}
+
+func TestSecurityReleaseNoticeIsAWarning(t *testing.T) {
+	r := rel("1.0.1")
+	r.Reason = ReasonSecurity
+	srv, _, _ := serve(t, &Index{Components: map[string]Channels{ComponentMiabi: {Stable: r}}}, "")
+	n := &fakeNotifier{}
+	s := NewService(testDB(t), "1.0.0", true)
+	s.SetNotifier(n)
+	if err := checker(srv, "1.0.0", s).Check(context.Background()); err != nil {
+		t.Fatalf("check: %v", err)
+	}
+	if len(n.sent) != 1 || n.sent[0].Severity != models.AlertWarning || n.sent[0].Category != models.CategorySecurity {
+		t.Fatalf("sent = %+v, want one security warning", n.sent)
+	}
+}
+
+func TestFailedNoticeIsRetriedAndUpToDateSendsNothing(t *testing.T) {
+	srv, _, _ := serve(t, &Index{Components: map[string]Channels{ComponentMiabi: {Stable: rel("1.1.0")}}}, "")
+	db := testDB(t)
+	n := &fakeNotifier{fail: true}
+	s := NewService(db, "1.0.0", true)
+	s.SetNotifier(n)
+	c := checker(srv, "1.0.0", s)
+	if err := c.Check(context.Background()); err != nil {
+		t.Fatalf("check: %v", err)
+	}
+	if st, _ := s.Status(); st.NotifiedVersion != "" {
+		t.Fatalf("NotifiedVersion = %q after a failed delivery", st.NotifiedVersion)
+	}
+	n.fail = false
+	if err := c.Check(context.Background()); err != nil || len(n.sent) != 1 {
+		t.Fatalf("err=%v sent=%d, want the retry to deliver", err, len(n.sent))
+	}
+
+	upToDate := &fakeNotifier{}
+	cur := NewService(testDB(t), "1.1.0", true)
+	cur.SetNotifier(upToDate)
+	if err := checker(srv, "1.1.0", cur).Check(context.Background()); err != nil || len(upToDate.sent) != 0 {
+		t.Fatalf("err=%v sent=%d, want nothing for an up-to-date install", err, len(upToDate.sent))
 	}
 }
