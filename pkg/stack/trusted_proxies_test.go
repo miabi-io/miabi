@@ -42,11 +42,12 @@ func TestTheControlPlaneTrustFollowsTheInternalNetwork(t *testing.T) {
 	m := Defaults("miabi/miabi:1.4.0")
 	m.Domain = "miabi.example.com"
 	m.InternalNetwork = NetworkConfig{Subnet: "10.99.0.0/16", IPv6: &yes}
+	m.Install.Pool.IPv6ULAPrefix = "fd42:6d69:6162::/48"
 	if err := m.Normalize(); err != nil {
 		t.Fatal(err)
 	}
-	if got := m.Install.ServerTrustedProxies; !slices.Equal(got, []string{"10.99.0.0/16", "fc00::/7"}) {
-		t.Errorf("server.trustedProxies = %q, want the private subnet plus the ULA range Docker allocates IPv6 from", got)
+	if got := m.Install.ServerTrustedProxies; !slices.Equal(got, []string{"10.99.0.0/16", "fd42:6d69:6162:6300::/64"}) {
+		t.Errorf("server.trustedProxies = %q, want the private subnet plus its own derived /64, never all of fc00::/7", got)
 	}
 }
 

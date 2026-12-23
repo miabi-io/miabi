@@ -19,6 +19,7 @@
 package stack
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -38,7 +39,9 @@ func hasKey(env []string, key string) bool {
 
 func TestAnUnstatedSettingEmitsNoVariable(t *testing.T) {
 	m := testManifest()
-	if got := installEnv(m); len(got) != 0 {
+	// The IPv6 prefix is generated on every install, so it is always stated.
+	got := slices.DeleteFunc(installEnv(m), func(kv string) bool { return strings.HasPrefix(kv, EnvIPv6Prefix+"=") })
+	if len(got) != 0 {
 		t.Errorf("installEnv = %v, want nothing for a manifest that states none of it", got)
 	}
 	for _, key := range []string{

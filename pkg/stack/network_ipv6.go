@@ -51,6 +51,32 @@ func (s *Service) IPv6Upgrades(ctx context.Context, m *Manifest) ([]string, erro
 // Off by default since a recreate briefly detaches every container; only setup enables it after showing the plan.
 func (s *Service) AllowNetworkRecreate() { s.recreateNetworks = true }
 
+// IPv6Renumbers lists platform networks whose IPv6 subnet is not the one derived from the install prefix.
+func (s *Service) IPv6Renumbers(ctx context.Context, m *Manifest) ([]string, error) {
+	var out []string
+	for _, n := range []NetworkConfig{m.Network, m.InternalNetwork} {
+		want := m.derivedIPv6(n)
+		if want == "" {
+			continue
+		}
+		st, err := s.dc.InspectNetwork(ctx, n.Name)
+		if errors.Is(err, docker.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, fmt.Errorf("inspect network %q: %w", n.Name, err)
+		}
+		// A network without IPv6 is IPv6Upgrades' to report; an unknown subnet counts as different.
+		if st.EnableIPv6 && st.IPv6Subnet != want {
+			out = append(out, n.Name)
+		}
+	}
+	return out, nil
+}
+
+// AllowIPv6Renumber lets converge move platform networks onto their derived /64s; it needs AllowNetworkRecreate too.
+func (s *Service) AllowIPv6Renumber() { s.renumberIPv6 = true }
+
 type attachment struct {
 	id      string
 	aliases []string
@@ -62,7 +88,7 @@ func (s *Service) recreateNetwork(ctx context.Context, spec, old docker.NetworkS
 	if err != nil {
 		return err
 	}
-	s.log("recreating network %s with IPv6 (%d containers briefly detached)", spec.Name, len(attached))
+	s.log("recreating network %s with IPv6 %s (%d containers briefly detached)", spec.Name, orAuto(spec.IPv6Subnet), len(attached))
 	for _, a := range attached {
 		if err := s.dc.NetworkDisconnect(ctx, spec.Name, a.id, true); err != nil {
 			return fmt.Errorf("detach %s from %s: %w", shortID(a.id), spec.Name, err)
@@ -129,4 +155,11 @@ func shortID(id string) string {
 		return id[:12]
 	}
 	return id
+}
+
+func orAuto(subnet string) string {
+	if subnet == "" {
+		return "(chosen by Docker)"
+	}
+	return subnet
 }

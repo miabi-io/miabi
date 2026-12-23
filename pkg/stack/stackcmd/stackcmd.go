@@ -50,6 +50,8 @@ type SetupOptions struct {
 	Registry, NoHostProc, Yes                    bool
 	// IPv6 gives the shared app network and every workspace network a dual-stack address space.
 	IPv6 bool
+	// RenumberIPv6 moves platform networks whose IPv6 subnet Docker chose onto the derived /64s.
+	RenumberIPv6 bool
 	// AdminPassword is the first admin's password; empty generates one. Only a fresh install uses it.
 	AdminPassword string
 	// License is a license token, kept in the manifest and installed at boot when the database holds none.
@@ -154,11 +156,27 @@ func Setup(ctx context.Context, svc *stack.Service, path string, o SetupOptions,
 		ui.Warn("Network %s will be recreated to turn IPv6 on. Every container on it is detached for a few seconds,\n"+
 			"  so routed apps briefly stop answering. Existing workspace networks stay IPv4; new ones get IPv6.", n)
 	}
+	var renumber []string
+	if o.RenumberIPv6 {
+		if renumber, err = svc.IPv6Renumbers(pctx, m); err != nil {
+			return nil, err
+		}
+		for _, n := range renumber {
+			ui.Warn("Network %s will be recreated on its derived IPv6 /64. Every container on it is detached for a few\n"+
+				"  seconds, so routed apps briefly stop answering. Existing workspace networks keep their subnets.", n)
+		}
+		if len(renumber) == 0 {
+			ui.Info("The platform networks already use their derived IPv6 /64s; nothing to renumber.")
+		}
+	}
 	if !o.Yes && !ui.Confirm("Proceed?") {
 		return nil, errors.New("cancelled")
 	}
-	if len(recreate) > 0 {
+	if len(recreate) > 0 || len(renumber) > 0 {
 		svc.AllowNetworkRecreate()
+	}
+	if len(renumber) > 0 {
+		svc.AllowIPv6Renumber()
 	}
 
 	// The flat schema has no home for install settings, so saving one there would drop it.
@@ -232,13 +250,12 @@ func printPlan(ui UI, m *stack.Manifest, path string) {
 	ui.Printf("  gateway     %s\n", m.Images.Gateway)
 	ui.Printf("  database    %s\n", m.Images.Postgres)
 	ui.Printf("  cache       %s\n", m.Images.Redis)
-	ipv6 := ""
-	if m.Network.IPv6 != nil && *m.Network.IPv6 {
-		ipv6 = " + IPv6"
+	ui.Printf("  network     %s (%s%s)  — apps + gateway\n", m.Network.Name, m.Network.Subnet, ipv6Note(m, m.Network))
+	ui.Printf("  private     %s (%s%s)  — control plane, database, cache\n",
+		m.InternalNetwork.Name, m.InternalNetwork.Subnet, ipv6Note(m, m.InternalNetwork))
+	if p := m.IPv6Prefix(); p != "" {
+		ui.Printf("  ipv6 prefix %s  — every network's IPv6 /64 derives from it\n", p)
 	}
-	ui.Printf("  network     %s (%s%s)  — apps + gateway\n", m.Network.Name, m.Network.Subnet, ipv6)
-	ui.Printf("  private     %s (%s)  — control plane, database, cache\n",
-		m.InternalNetwork.Name, m.InternalNetwork.Subnet)
 	if m.Registry.Enabled {
 		ui.Printf("  registry    %s\n", m.Registry.Host)
 	}
@@ -247,6 +264,16 @@ func printPlan(ui UI, m *stack.Manifest, path string) {
 	}
 	ui.Printf("  manifest    %s\n", path)
 	ui.Printf("  ports       80, 443 (free)\n\n")
+}
+
+func ipv6Note(m *stack.Manifest, n stack.NetworkConfig) string {
+	if n.IPv6 == nil || !*n.IPv6 {
+		return ""
+	}
+	if v6, err := stack.DeriveIPv6(m.IPv6Prefix(), n.Subnet); err == nil && v6 != "" {
+		return " + " + v6
+	}
+	return " + IPv6"
 }
 
 func printEnvPlan(ui UI, server, gateway map[string]string) {

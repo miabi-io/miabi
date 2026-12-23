@@ -51,6 +51,7 @@ func registerStackCommands(cli *okapicli.CLI) {
 		Bool("registry", "", false, "Enable the built-in container registry").
 		Bool("no-host-proc", "", false, "Do not bind the host's /proc into the control plane (for hosts that refuse the bind; host metrics fall back to the container's /proc)").
 		Bool("ipv6", "", false, "Give the app network and workspace networks IPv6 (dual-stack)").
+		Bool("renumber-ipv6", "", false, "Recreate the platform networks on the IPv6 /64s derived from the install's prefix (containers are briefly detached)").
 		String("registry-host", "", "", "Registry hostname (default registry.<domain>); implies --registry").
 		String("subnet", "", "", "CIDR for the shared `"+stack.DefaultNetwork+"` network — apps and the gateway (default "+stack.DefaultSubnet+")").
 		String("internal-subnet", "", "", "CIDR for the private `"+stack.DefaultInternalNetwork+"` network — control plane, database, cache (default "+stack.DefaultInternalSubnet+")").
@@ -154,6 +155,7 @@ func runInstall(cmd *okapicli.Command) error {
 		Registry:       cmd.GetBool("registry"),
 		NoHostProc:     cmd.GetBool("no-host-proc"),
 		IPv6:           cmd.GetBool("ipv6"),
+		RenumberIPv6:   cmd.GetBool("renumber-ipv6"),
 		AdminPassword:  os.Getenv(stack.AdminPasswordEnv),
 		License:        license,
 		Env:            env,

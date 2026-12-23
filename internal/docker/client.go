@@ -1138,7 +1138,14 @@ func (e *engineClient) InspectNetwork(ctx context.Context, name string) (Network
 	if err != nil {
 		return NetworkState{}, err
 	}
-	return NetworkState{ID: res.Network.ID, EnableIPv6: res.Network.EnableIPv6}, nil
+	st := NetworkState{ID: res.Network.ID, EnableIPv6: res.Network.EnableIPv6}
+	for _, cfg := range res.Network.IPAM.Config {
+		if cfg.Subnet.IsValid() && cfg.Subnet.Addr().Is6() {
+			st.IPv6Subnet = cfg.Subnet.String()
+			break
+		}
+	}
+	return st, nil
 }
 
 func (e *engineClient) Rootless(ctx context.Context) (bool, error) {

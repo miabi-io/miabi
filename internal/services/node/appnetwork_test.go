@@ -93,19 +93,23 @@ func TestAppNetworkSpecMirrorsLocalAddressing(t *testing.T) {
 }
 
 func TestAppNetworkSpecPrefersConfiguredSubnet(t *testing.T) {
-	prevName, prevLocal, prevCIDR, prevV6 := AppNetwork, localAppNetwork, appNetworkCIDR, appNetworkIPv6
+	prevName, prevLocal, prevCIDR, prevV6, prevV6Subnet := AppNetwork, localAppNetwork, appNetworkCIDR, appNetworkIPv6, appNetworkIPv6Subnet
 	t.Cleanup(func() {
-		AppNetwork, localAppNetwork, appNetworkCIDR, appNetworkIPv6 = prevName, prevLocal, prevCIDR, prevV6
+		AppNetwork, localAppNetwork, appNetworkCIDR, appNetworkIPv6, appNetworkIPv6Subnet = prevName, prevLocal, prevCIDR, prevV6, prevV6Subnet
 	})
 
 	AppNetwork, localAppNetwork = "miabi-proxy", nil
-	SetAppNetworkAddressing("10.63.0.0/16", true)
+	SetAppNetworkAddressing("10.63.0.0/16", true, "fd42:6d69:6162::/48")
 	AdoptAppNetworkAddressing(context.Background(), netLister{nets: []docker.Network{
 		{Name: "miabi-proxy", Driver: "bridge", Subnet: "172.18.0.0/16"},
 	}})
 	spec := AppNetworkSpec()
 	if spec.Subnet != "10.63.0.0/16" || spec.EnableIPv6 == nil || !*spec.EnableIPv6 {
 		t.Fatalf("spec = %+v, want the configured 10.63.0.0/16 with IPv6", spec)
+	}
+	// Every node derives the same /64, as it already shares the IPv4 subnet.
+	if spec.IPv6Subnet != "fd42:6d69:6162:3f00::/64" {
+		t.Fatalf("IPv6 subnet = %q, want the /64 derived from the install prefix", spec.IPv6Subnet)
 	}
 }
 

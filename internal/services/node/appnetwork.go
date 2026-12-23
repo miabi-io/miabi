@@ -54,14 +54,25 @@ func ResolveAppNetwork(ctx context.Context, dc docker.Client, configured string)
 }
 
 var (
-	localAppNetwork *docker.Network
-	appNetworkCIDR  string
-	appNetworkIPv6  bool
+	localAppNetwork      *docker.Network
+	appNetworkCIDR       string
+	appNetworkIPv6       bool
+	appNetworkIPv6Subnet string
 )
 
 // SetAppNetworkAddressing applies miabi.yaml's proxy subnet, which must win over whichever node creates the network first.
-func SetAppNetworkAddressing(subnet string, ipv6 bool) {
-	appNetworkCIDR, appNetworkIPv6 = subnet, ipv6
+func SetAppNetworkAddressing(subnet string, ipv6 bool, ipv6Prefix string) {
+	appNetworkCIDR, appNetworkIPv6, appNetworkIPv6Subnet = subnet, ipv6, ""
+	if !ipv6 || subnet == "" {
+		return
+	}
+	v6, err := stack.DeriveIPv6(ipv6Prefix, subnet)
+	if err != nil {
+		logger.Warn("could not derive the proxy network's IPv6 subnet; remote nodes will let Docker choose one",
+			"subnet", subnet, "error", err)
+		return
+	}
+	appNetworkIPv6Subnet = v6
 }
 
 // AdoptAppNetworkAddressing is the fallback for installs whose manifest predates MIABI_PROXY_SUBNET.
@@ -100,7 +111,7 @@ func appNetworkSpec() (spec docker.NetworkSpec, defaulted bool) {
 	ipv6 := appNetworkIPv6
 	switch n := localAppNetwork; {
 	case appNetworkCIDR != "":
-		spec.Subnet, spec.EnableIPv6 = appNetworkCIDR, &ipv6
+		spec.Subnet, spec.EnableIPv6, spec.IPv6Subnet = appNetworkCIDR, &ipv6, appNetworkIPv6Subnet
 	case n != nil:
 		v6 := n.EnableIPv6
 		spec.Subnet, spec.Gateway = n.Subnet, n.Gateway
