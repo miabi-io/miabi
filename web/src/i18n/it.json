@@ -102,7 +102,8 @@
     "working": "Elaborazione…",
     "rotateKeys": "Ruota chiavi",
     "open": "Apri",
-    "dismiss": "Ignora"
+    "dismiss": "Ignora",
+    "done": "Fatto"
   },
   "adminLayout": {
     "dismissUntilTheNextRelease": "Ignora fino alla prossima release",
@@ -553,7 +554,12 @@
       "importHint": "Le chiavi esistenti vengono sovrascritte.",
       "importHintRedeploy": "Le chiavi esistenti vengono sovrascritte. L’applicazione viene ridistribuita dopo l’importazione.",
       "importing": "Importazione…",
-      "import": "Importa"
+      "import": "Importa",
+      "copyResolved": "Copia valore con i secret risolti",
+      "secretNotFound": "Secret «{name}» non trovato in questo workspace",
+      "missingSecret": "Secret mancante | Secret mancanti",
+      "missingSecretHint": "Non presente nel vault: {names}. Il prossimo deploy fallirà finché il secret non viene creato.",
+      "missingSecretCount": "{n} secret mancante | {n} secret mancanti"
     },
     "envVarPrefix": "Prefisso delle variabili",
     "envVars": "Variabili d’ambiente",
@@ -1024,7 +1030,6 @@
       "containerPort": "Porta del container",
       "containerPorts": "Porte del container",
       "continueOnError": "continua in caso di errore",
-      "defaultAttached": "(la predefinita è sempre collegata)",
       "deploys": "Distribuisce",
       "forPrivate": "(per immagini private)",
       "image": "Immagine",
@@ -2320,7 +2325,8 @@
     "updateVariable": "Aggiorna variabile",
     "addVariable": "Aggiungi variabile",
     "update": "Aggiorna",
-    "valuePlaceholder": "valore o {ref}"
+    "valuePlaceholder": "valore o {ref}",
+    "insertSecretRef": "Inserisci riferimento a secret"
   },
   "environments": {
     "approvalsHint": "Approvazioni necessarie prima che una release possa essere promossa qui.",
@@ -4952,7 +4958,8 @@
     "copyValue": "Copia valore",
     "hideValue": "Nascondi valore",
     "adminOnly": "Solo gli amministratori dello spazio di lavoro possono mostrare o copiare il valore.",
-    "autoHideHint": "Viene nascosto di nuovo dopo {seconds} secondi."
+    "autoHideHint": "Viene nascosto di nuovo dopo {seconds} secondi.",
+    "createdHint": "Usa «{name}» nelle variabili d'ambiente, nei config o nei manifest con questo riferimento; il valore viene iniettato al deploy."
   },
   "security": {
     "codesRemaining": "Nessun codice di recupero rimasto. | {n} codice di recupero rimasto. | {n} codici di recupero rimasti.",

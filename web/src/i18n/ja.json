@@ -102,7 +102,8 @@
     "working": "処理中…",
     "rotateKeys": "キーをローテーション",
     "open": "開く",
-    "dismiss": "閉じる"
+    "dismiss": "閉じる",
+    "done": "完了"
   },
   "adminLayout": {
     "dismissUntilTheNextRelease": "次のリリースまで非表示",
@@ -553,7 +554,12 @@
       "importHint": "既存のキーは上書きされます。",
       "importHintRedeploy": "既存のキーは上書きされます。インポート後にアプリが再デプロイされます。",
       "importing": "インポート中…",
-      "import": "インポート"
+      "import": "インポート",
+      "copyResolved": "シークレットを解決した値をコピー",
+      "secretNotFound": "このワークスペースにシークレット「{name}」が見つかりません",
+      "missingSecret": "シークレットがありません",
+      "missingSecretHint": "ボールトにありません: {names}。シークレットを作成するまで次のデプロイは失敗します。",
+      "missingSecretCount": "{n} 件のシークレットがありません"
     },
     "envVarPrefix": "環境変数のプレフィックス",
     "envVars": "環境変数",
@@ -1024,7 +1030,6 @@
       "containerPort": "コンテナーポート",
       "containerPorts": "コンテナーポート",
       "continueOnError": "エラー時も続行",
-      "defaultAttached": "（デフォルトは常にアタッチ）",
       "deploys": "デプロイ",
       "forPrivate": "（プライベートイメージ用）",
       "image": "イメージ",
@@ -2320,7 +2325,8 @@
     "updateVariable": "変数を更新",
     "addVariable": "変数を追加",
     "update": "更新",
-    "valuePlaceholder": "値または {ref}"
+    "valuePlaceholder": "値または {ref}",
+    "insertSecretRef": "シークレット参照を挿入"
   },
   "environments": {
     "approvalsHint": "リリースをここに昇格するために必要な承認数です。",
@@ -4952,7 +4958,8 @@
     "copyValue": "値をコピー",
     "hideValue": "値を非表示",
     "adminOnly": "値を表示またはコピーできるのはワークスペース管理者のみです。",
-    "autoHideHint": "{seconds} 秒後に再び非表示になります。"
+    "autoHideHint": "{seconds} 秒後に再び非表示になります。",
+    "createdHint": "この参照で「{name}」を環境変数・設定・マニフェストに使用できます。値はデプロイ時に注入されます。"
   },
   "security": {
     "codesRemaining": "リカバリーコードは残っていません。 | リカバリーコードは残り {n} 個です。 | リカバリーコードは残り {n} 個です。",

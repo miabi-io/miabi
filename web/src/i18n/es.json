@@ -102,7 +102,8 @@
     "working": "Procesando…",
     "rotateKeys": "Rotar claves",
     "open": "Abrir",
-    "dismiss": "Descartar"
+    "dismiss": "Descartar",
+    "done": "Listo"
   },
   "adminLayout": {
     "dismissUntilTheNextRelease": "Ocultar hasta la próxima versión",
@@ -553,7 +554,12 @@
       "importHint": "Las claves existentes se sobrescriben.",
       "importHintRedeploy": "Las claves existentes se sobrescriben. La aplicación se vuelve a desplegar tras la importación.",
       "importing": "Importando…",
-      "import": "Importar"
+      "import": "Importar",
+      "copyResolved": "Copiar valor con secretos resueltos",
+      "secretNotFound": "No se encontró el secreto «{name}» en este espacio de trabajo",
+      "missingSecret": "Secreto faltante | Secretos faltantes",
+      "missingSecretHint": "No está en la bóveda: {names}. El próximo despliegue fallará hasta que se cree el secreto.",
+      "missingSecretCount": "{n} secreto faltante | {n} secretos faltantes"
     },
     "envVarPrefix": "Prefijo de variables de entorno",
     "envVars": "Variables de entorno",
@@ -1024,7 +1030,6 @@
       "containerPort": "Puerto del contenedor",
       "containerPorts": "Puertos del contenedor",
       "continueOnError": "continuar si hay errores",
-      "defaultAttached": "(la predeterminada siempre está conectada)",
       "deploys": "Despliegues",
       "forPrivate": "(para imágenes privadas)",
       "image": "Imagen",
@@ -2320,7 +2325,8 @@
     "updateVariable": "Actualizar variable",
     "addVariable": "Añadir variable",
     "update": "Actualizar",
-    "valuePlaceholder": "valor o {ref}"
+    "valuePlaceholder": "valor o {ref}",
+    "insertSecretRef": "Insertar referencia a secreto"
   },
   "environments": {
     "approvalsHint": "Aprobaciones necesarias antes de poder promover una versión a este entorno.",
@@ -4952,7 +4958,8 @@
     "copyValue": "Copiar valor",
     "hideValue": "Ocultar valor",
     "adminOnly": "Solo los administradores del espacio de trabajo pueden mostrar o copiar el valor.",
-    "autoHideHint": "Se vuelve a ocultar tras {seconds} segundos."
+    "autoHideHint": "Se vuelve a ocultar tras {seconds} segundos.",
+    "createdHint": "Usa «{name}» en variables de entorno, configs o manifiestos con esta referencia; el valor se inyecta al desplegar."
   },
   "security": {
     "codesRemaining": "No quedan códigos de recuperación. | Queda {n} código de recuperación. | Quedan {n} códigos de recuperación.",

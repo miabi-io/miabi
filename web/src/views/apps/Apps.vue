@@ -10,10 +10,9 @@ import { appApi } from '@/api/apps'
 import { usageApi } from '@/api/resources'
 import { registryApi } from '@/api/registries'
 import { gitRepositoryApi, type GitInspectResult } from '@/api/gitRepositories'
-import { networkApi } from '@/api/networks'
 import { stackApi } from '@/api/stacks'
 import { locationApi, type Location } from '@/api/locations'
-import type { Application, Registry, GitRepository, Network, Stack, AppPort, BuildMethod, RuntimeKind } from '@/api/types'
+import type { Application, Registry, GitRepository, Stack, AppPort, BuildMethod, RuntimeKind } from '@/api/types'
 import { apiErrorMessage } from '@/api/client'
 import { gitUrlKey, looksLikeRepoUrl } from '@/utils/gitUrl'
 import { appStatus, statusBadge } from '@/views/dashboard/format'
@@ -110,7 +109,6 @@ const groups = computed<AppGroup[]>(() => {
 
 const registries = ref<Registry[]>([])
 const gitRepos = ref<GitRepository[]>([])
-const networks = ref<Network[]>([])
 const stacks = ref<Stack[]>([])
 const loading = ref(false)
 const showCreate = ref(false)
@@ -136,7 +134,6 @@ interface AppForm {
   registry_id: number | null
   git_repository_id: number | null
   stack_id: number | null
-  network_ids: number[]
   ports: AppPort[]
   runtime_kind: RuntimeKind
   replicas: number
@@ -150,7 +147,7 @@ interface AppForm {
   memory_mb: number
 }
 function emptyForm(): AppForm {
-  return { name: '', node: '', location: '', source_type: 'image', image: '', tag: '', git_repo: '', git_ref: '', build_method: 'auto', builder: '', build: emptyBuildOptions(), registry_id: null, git_repository_id: null, stack_id: null, network_ids: [], ports: [{ container_port: 8080, protocol: 'tcp', scheme: 'http', name: '' }], runtime_kind: 'container', replicas: 1, placement_constraints: [], use_pipeline: true, cpu_cores: 0, memory_mb: 0 }
+  return { name: '', node: '', location: '', source_type: 'image', image: '', tag: '', git_repo: '', git_ref: '', build_method: 'auto', builder: '', build: emptyBuildOptions(), registry_id: null, git_repository_id: null, stack_id: null, ports: [{ container_port: 8080, protocol: 'tcp', scheme: 'http', name: '' }], runtime_kind: 'container', replicas: 1, placement_constraints: [], use_pipeline: true, cpu_cores: 0, memory_mb: 0 }
 }
 
 // Probing is a server-side depth-1 clone, so it runs only once the input settles on a whole repository URL.
@@ -295,7 +292,6 @@ async function load(id: number | null) {
     void loadLive(id)
     registries.value = (await registryApi.list(id)).data.data ?? []
     gitRepos.value = (await gitRepositoryApi.list(id)).data.data ?? []
-    networks.value = (await networkApi.list(id)).data.data ?? []
     stacks.value = (await stackApi.list(id)).data.data ?? []
     // From workspace usage capabilities (readable by any member), not the admin-only cluster status.
     try {
@@ -346,10 +342,6 @@ function openCreateFromLink() {
   if (ws.canEdit && apps.value.length > 0) openCreate()
 }
 
-function toggleNetwork(id: number, on: boolean) {
-  const ids = form.value.network_ids.filter((x) => x !== id)
-  form.value.network_ids = on ? [...ids, id] : ids
-}
 
 function openCreate() {
   form.value = emptyForm()
@@ -383,7 +375,6 @@ async function create() {
       // Asking for a pipeline that isn't there just produces a warning on the app's timeline.
       use_pipeline: !isImage && form.value.use_pipeline && inspected.value?.has_pipeline === true,
       stack_id: form.value.stack_id,
-      network_ids: form.value.network_ids,
       ports: form.value.ports.filter((p) => p.container_port > 0),
       // Omitted when hidden so the backend's cluster-mode default applies, self-healing if the UI misread cluster state.
       runtime_kind: clusterEnabled.value ? form.value.runtime_kind : undefined,
@@ -713,13 +704,6 @@ function formatCreated(ts?: string) {
               </div>
               <p v-if="form.ports.length > 1" class="form-hint">{{ $t('apps.form.primaryPortHint') }}</p>
               <button type="button" class="btn btn-ghost btn-sm" @click="addPort"><span class="mdi mdi-plus"></span> {{ $t('apps.form.addPort') }}</button>
-            </div>
-            <div v-if="networks.length" class="form-group">
-              <label class="form-label">{{ $t('nav.networking.networks') }} <span class="text-muted">{{ $t('apps.form.defaultAttached') }}</span></label>
-              <label v-for="n in networks" :key="n.id" class="checkbox-label">
-                <input type="checkbox" :checked="n.is_default || form.network_ids.includes(n.id)" :disabled="n.is_default" @change="toggleNetwork(n.id, ($event.target as HTMLInputElement).checked)" />
-                {{ n.name }} <span v-if="n.is_default" class="text-muted">{{ $t('apps.form.isDefault') }}</span>
-              </label>
             </div>
             <div class="form-group" style="margin-bottom: 0">
               <label class="form-label">{{ $t('dashboard.col.stack') }} <span class="text-muted">{{ $t('apps.form.optional') }}</span></label>

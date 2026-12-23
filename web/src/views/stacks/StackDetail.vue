@@ -14,6 +14,7 @@ import EnvVarModal from '@/components/EnvVarModal.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import AppModal from '@/components/AppModal.vue'
 import { copyLoaded } from '@/utils/clipboard'
+import { useMissingSecretRefs } from '@/composables/useSecretRefs'
 
 const route = useRoute()
 const router = useRouter()
@@ -28,6 +29,7 @@ const wid = computed(() => ws.currentWorkspaceId)
 const stack = ref<Stack | null>(null)
 const allApps = ref<Application[]>([])
 const envVars = ref<StackEnvVar[]>([])
+const { missingRefsOf } = useMissingSecretRefs(envVars, wid)
 const events = ref<AppEvent[]>([])
 const loading = ref(false)
 const showAdd = ref(false)
@@ -498,6 +500,9 @@ const appName = (id: number) => allApps.value.find((a) => a.id === id)?.name ?? 
                 <span v-if="v.is_secret" class="badge badge-neutral env-tag" :title="$t('stacks.encryptedAtRest')">
                   <span class="mdi mdi-lock-outline"></span>{{ $t('stacks.secret') }}</span>
                 <!-- An app's own variable wins, so a shared value may never reach the app it was meant for. -->
+                <RouterLink v-if="missingRefsOf(v).length" to="/secrets" class="badge badge-danger env-tag"
+                  :title="$t('appDetail.env.missingSecretHint', { names: missingRefsOf(v).join(', ') })">
+                  <span class="mdi mdi-alert-outline"></span>{{ $t('appDetail.env.missingSecret', missingRefsOf(v).length) }}</RouterLink>
                 <span
                   v-if="v.overridden_by?.length"
                   class="badge badge-warning env-tag"

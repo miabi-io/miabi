@@ -102,7 +102,8 @@
     "working": "Working…",
     "rotateKeys": "Rotate keys",
     "open": "Open",
-    "dismiss": "Dismiss"
+    "dismiss": "Dismiss",
+    "done": "Done"
   },
   "adminLayout": {
     "dismissUntilTheNextRelease": "Dismiss until the next release",
@@ -553,7 +554,12 @@
       "importHint": "Existing keys are overwritten.",
       "importHintRedeploy": "Existing keys are overwritten. The app redeploys after import.",
       "importing": "Importing…",
-      "import": "Import"
+      "import": "Import",
+      "copyResolved": "Copy value with secrets resolved",
+      "secretNotFound": "Secret “{name}” not found in this workspace",
+      "missingSecret": "Missing secret | Missing secrets",
+      "missingSecretHint": "Not in the vault: {names}. The next deploy will fail until the secret is created.",
+      "missingSecretCount": "{n} missing secret | {n} missing secrets"
     },
     "envVarPrefix": "Env var prefix",
     "envVars": "Env vars",
@@ -1024,7 +1030,6 @@
       "containerPort": "Container port",
       "containerPorts": "Container ports",
       "continueOnError": "continue on error",
-      "defaultAttached": "(default is always attached)",
       "deploys": "Deploys",
       "forPrivate": "(for private images)",
       "image": "Image",
@@ -2320,7 +2325,8 @@
     "updateVariable": "Update variable",
     "addVariable": "Add variable",
     "update": "Update",
-    "valuePlaceholder": "value or {ref}"
+    "valuePlaceholder": "value or {ref}",
+    "insertSecretRef": "Insert secret reference"
   },
   "environments": {
     "approvalsHint": "Approvals needed before a release can be promoted here.",
@@ -4952,7 +4958,8 @@
     "copyValue": "Copy value",
     "hideValue": "Hide value",
     "adminOnly": "Only workspace admins can reveal or copy the value.",
-    "autoHideHint": "Hidden again after {seconds} seconds."
+    "autoHideHint": "Hidden again after {seconds} seconds.",
+    "createdHint": "Use “{name}” in env vars, configs or manifests with this reference; the value is injected at deploy time."
   },
   "security": {
     "codesRemaining": "No recovery codes remaining. | {n} recovery code remaining. | {n} recovery codes remaining.",

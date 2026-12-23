@@ -107,9 +107,13 @@ async function save() {
   saving.value = true
   const input: SecretInput = { name: form.value.name.trim(), value: form.value.value, description: form.value.description }
   try {
-    if (editingId.value) await secretApi.update(id, editingId.value, { value: form.value.value, description: form.value.description })
-    else await secretApi.create(id, input)
-    notify.success(t(editingId.value ? 'notify.secrets.updated' : 'notify.secrets.created'))
+    if (editingId.value) {
+      await secretApi.update(id, editingId.value, { value: form.value.value, description: form.value.description })
+      notify.success(t('notify.secrets.updated'))
+    } else {
+      const created = (await secretApi.create(id, input)).data.data
+      createdName.value = created?.name ?? input.name ?? ''
+    }
     showForm.value = false
     if (editingId.value) reload()
     else goToPage(0)
@@ -230,8 +234,8 @@ async function saveGenerated(name: string, description: string, value: string): 
   generatorSaving.value = true
   try {
     await secretApi.create(id, { name, value, description })
-    notify.success(t('notify.secrets.namedCreated', { name }))
     showGenerator.value = false
+    createdName.value = name
     reload()
     return true
   } catch (e) {
@@ -245,6 +249,10 @@ async function saveGenerated(name: string, description: string, value: string): 
 // Built in script so `}}` doesn't confuse the template's mustache parser.
 const refExample = 'PASSWORD=${{ secrets.NAME }}'
 const refForName = computed(() => `\${{ secrets.${form.value.name || 'name'} }}`)
+
+// Shown right after a create so the reference can be copied without searching the list for the new secret.
+const createdName = ref('')
+const createdRef = computed(() => `\${{ secrets.${createdName.value} }}`)
 </script>
 
 <template>
@@ -420,6 +428,31 @@ const refForName = computed(() => `\${{ secrets.${form.value.name || 'name'} }}`
               (editingId ? $t('action.save') : $t('action.create')) }}</button>
           </div>
         </form>
+      </AppModal>
+
+      <AppModal v-if="createdName" @close="createdName = ''">
+        <div class="modal-header">
+          <h3><span class="mdi mdi-check-circle text-success"></span> {{ $t('notify.secrets.created') }}</h3>
+          <button type="button" class="btn-icon btn-icon-muted" :aria-label="$t('shell.close')" @click="createdName = ''"><span
+              class="mdi mdi-close"></span></button>
+        </div>
+        <div class="modal-body">
+          <p class="text-muted text-sm">{{ $t('secrets.createdHint', { name: createdName }) }}</p>
+          <div class="detail-group" style="margin-bottom: 0">
+            <label class="form-label">{{ $t('secrets.reference') }}</label>
+            <div class="code-box">
+              <code>{{ createdRef }}</code>
+              <button type="button" class="btn-icon btn-icon-muted" :title="$t('secrets.copyReference')"
+                :aria-label="$t('secrets.copyReference')" @click="copy(createdRef)">
+                <span class="mdi mdi-content-copy"></span>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" @click="copy(createdRef)"><span class="mdi mdi-content-copy"></span>{{ $t('secrets.copyReference') }}</button>
+          <button type="button" class="btn btn-primary" @click="createdName = ''">{{ $t('action.done') }}</button>
+        </div>
       </AppModal>
 
       <AppModal v-if="showDetails && selectedSecret" @close="closeDetails">

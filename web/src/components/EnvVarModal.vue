@@ -5,6 +5,7 @@ import { useDirtyGuard } from '@/composables/useModal'
 import AppModal from '@/components/AppModal.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import GenerateButton from '@/components/GenerateButton.vue'
+import SecretPicker from '@/components/SecretPicker.vue'
 
 const props = defineProps<{
   open: boolean
@@ -26,12 +27,30 @@ const secretRefHint = '${{ secrets.NAME }}'
 const form = ref({ key: '', value: '', secret: false })
 
 const confirmDiscard = ref(false)
+const showSecretPicker = ref(false)
+const valueInput = ref<HTMLTextAreaElement | null>(null)
+
+// Inserted at the caret so a reference can sit inside a larger value such as a connection URL.
+async function insertSecretRef(name: string) {
+  if (!name) return
+  const ref = `\${{ secrets.${name} }}`
+  const el = valueInput.value
+  const v = form.value.value
+  const start = el?.selectionStart ?? v.length
+  const end = el?.selectionEnd ?? v.length
+  form.value.value = v.slice(0, start) + ref + v.slice(end)
+  showSecretPicker.value = false
+  await nextTick()
+  el?.focus()
+  el?.setSelectionRange(start + ref.length, start + ref.length)
+}
 
 watch(
   () => props.open,
   async (open) => {
     if (!open) return
     form.value = { ...props.initial }
+    showSecretPicker.value = false
     await nextTick()
     resetDirty()
   },
@@ -95,8 +114,16 @@ function submit() {
                 <!-- Only for a secret value: generating a plaintext config value would be nonsense. -->
                 <GenerateButton v-if="form.secret" :label="$t('envVar.generateLabel')"
                   @generated="form.value = $event" />
+                <button v-else type="button" class="btn btn-ghost btn-sm insert-ref" :aria-expanded="showSecretPicker"
+                  @click="showSecretPicker = !showSecretPicker">
+                  <span class="mdi mdi-key-variant"></span>{{ $t('envVar.insertSecretRef') }}
+                </button>
               </label>
+              <div v-if="showSecretPicker && !form.secret" class="secret-ref-picker">
+                <SecretPicker model-value="" :label="$t('envVar.insertSecretRef')" @update:model-value="insertSecretRef" />
+              </div>
               <textarea
+                ref="valueInput"
                 v-model="form.value"
                 class="form-input mono-input"
                 rows="3"
@@ -139,4 +166,6 @@ function submit() {
 .form-hint code { background: var(--bg-tertiary); padding: 1px 6px; border-radius: 4px; font-size: 12px; color: var(--text-secondary); }
 .text-muted { color: var(--text-muted); font-weight: 400; }
 .mono-input { font-family: 'JetBrains Mono', monospace; font-size: 13px; }
+.insert-ref { margin-left: 6px; font-weight: 400; }
+.secret-ref-picker { margin-bottom: 8px; }
 </style>

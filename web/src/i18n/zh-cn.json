@@ -102,7 +102,8 @@
     "working": "处理中…",
     "rotateKeys": "轮换密钥",
     "open": "打开",
-    "dismiss": "关闭"
+    "dismiss": "关闭",
+    "done": "完成"
   },
   "adminLayout": {
     "dismissUntilTheNextRelease": "在下个版本发布前不再提示",
@@ -553,7 +554,12 @@
       "importHint": "已有的键会被覆盖。",
       "importHintRedeploy": "已有的键会被覆盖。导入后应用将重新部署。",
       "importing": "导入中…",
-      "import": "导入"
+      "import": "导入",
+      "copyResolved": "复制解析密钥后的值",
+      "secretNotFound": "此工作区中未找到密钥“{name}”",
+      "missingSecret": "缺少密钥",
+      "missingSecretHint": "密钥库中不存在：{names}。在创建该密钥之前，下次部署将失败。",
+      "missingSecretCount": "缺少 {n} 个密钥"
     },
     "envVarPrefix": "环境变量前缀",
     "envVars": "环境变量",
@@ -1024,7 +1030,6 @@
       "containerPort": "容器端口",
       "containerPorts": "容器端口",
       "continueOnError": "出错时继续",
-      "defaultAttached": "（默认网络始终挂载）",
       "deploys": "部署",
       "forPrivate": "（用于私有镜像）",
       "image": "镜像",
@@ -2320,7 +2325,8 @@
     "updateVariable": "更新变量",
     "addVariable": "添加变量",
     "update": "更新",
-    "valuePlaceholder": "值或 {ref}"
+    "valuePlaceholder": "值或 {ref}",
+    "insertSecretRef": "插入密钥引用"
   },
   "environments": {
     "approvalsHint": "版本提升到此环境前所需的审批数。",
@@ -4952,7 +4958,8 @@
     "copyValue": "复制值",
     "hideValue": "隐藏值",
     "adminOnly": "只有工作区管理员可以显示或复制该值。",
-    "autoHideHint": "{seconds} 秒后自动隐藏。"
+    "autoHideHint": "{seconds} 秒后自动隐藏。",
+    "createdHint": "在环境变量、配置或清单中使用此引用来引用“{name}”，值会在部署时注入。"
   },
   "security": {
     "codesRemaining": "没有剩余的恢复码。 | 剩余 {n} 个恢复码。 | 剩余 {n} 个恢复码。",
