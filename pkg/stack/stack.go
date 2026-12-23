@@ -26,6 +26,7 @@ import (
 	"net"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -81,6 +82,8 @@ const (
 	DefaultInternalNetwork = "miabi-internal"
 	// Below DefaultSubnet because 10.64.0.0/16 would collide with the workspace allocator's pool.
 	DefaultInternalSubnet = "10.62.0.0/16"
+	DefaultPoolCIDR       = "10.64.0.0/12"
+	DefaultSubnetPrefix   = 24
 )
 
 // Service installs and updates the stack.
@@ -91,6 +94,8 @@ type Service struct {
 	manifestPath string
 	// recreateNetworks permits converge to recreate a network to turn IPv6 on; see AllowNetworkRecreate.
 	recreateNetworks bool
+	// renumberIPv6 also recreates a network whose IPv6 subnet is not the one derived from the install prefix.
+	renumberIPv6 bool
 }
 
 func New(dc docker.Client, log func(string, ...any), manifestPath string) *Service {
@@ -295,10 +300,100 @@ func (m *Manifest) normalizeInstall() error {
 		return fmt.Errorf("gateway.trustedProxies: %w", err)
 	}
 	in.GatewayTrustedProxies = proxies
+	if err := m.normalizeIPv6Prefix(); err != nil {
+		return err
+	}
 	if err := m.normalizeServerTrustedProxies(); err != nil {
 		return err
 	}
 	return m.normalizeBackup()
+}
+
+// Generated once and kept like a secret, even with IPv6 off, so turning IPv6 on later never renumbers anything.
+func (m *Manifest) normalizeIPv6Prefix() error {
+	if m.Env == nil {
+		m.Env = map[string]string{}
+	}
+	prefix := strings.TrimSpace(m.Env[EnvIPv6Prefix])
+	if m.kinded {
+		pooled := strings.TrimSpace(m.Install.Pool.IPv6ULAPrefix)
+		if prefix != "" && pooled != "" && prefix != pooled {
+			return fmt.Errorf("networking.pool.ipv6UlaPrefix and server.env %s are both set — keep only "+
+				"networking.pool.ipv6UlaPrefix", EnvIPv6Prefix)
+		}
+		if pooled != "" {
+			prefix = pooled
+		}
+		delete(m.Env, EnvIPv6Prefix)
+	}
+	if prefix == "" {
+		v, err := GenerateIPv6Prefix()
+		if err != nil {
+			return err
+		}
+		prefix = v
+	}
+	if err := ValidateIPv6Prefix(prefix); err != nil {
+		return fmt.Errorf("networking.pool.ipv6UlaPrefix: %w", err)
+	}
+	if m.kinded {
+		m.Install.Pool.IPv6ULAPrefix = prefix
+	} else {
+		// The flat schema has no pool block, so the value lives in env like the trusted-proxy default.
+		m.Env[EnvIPv6Prefix] = prefix
+	}
+	if !m.ipv6On() {
+		return nil
+	}
+	return CheckIPv6Layout(prefix, m.poolCIDR(), m.subnetPrefix(), map[string]string{
+		"networking.proxy.subnet":    m.Network.Subnet,
+		"networking.internal.subnet": m.InternalNetwork.Subnet,
+	})
+}
+
+func (m *Manifest) IPv6Prefix() string {
+	if m.kinded {
+		return m.Install.Pool.IPv6ULAPrefix
+	}
+	return strings.TrimSpace(m.Env[EnvIPv6Prefix])
+}
+
+func (m *Manifest) ipv6On() bool {
+	return enabled(m.Network.IPv6) || enabled(m.InternalNetwork.IPv6)
+}
+
+func enabled(b *bool) bool { return b != nil && *b }
+
+func (m *Manifest) poolCIDR() string {
+	if v := m.Install.Pool.CIDR; v != "" {
+		return v
+	}
+	if v := strings.TrimSpace(m.Env["MIABI_NETWORK_POOL_CIDR"]); v != "" {
+		return v
+	}
+	return DefaultPoolCIDR
+}
+
+func (m *Manifest) subnetPrefix() int {
+	if v := m.Install.Pool.SubnetPrefix; v != 0 {
+		return v
+	}
+	if v, err := strconv.Atoi(strings.TrimSpace(m.Env["MIABI_NETWORK_SUBNET_PREFIX"])); err == nil && v != 0 {
+		return v
+	}
+	return DefaultSubnetPrefix
+}
+
+// The derived /64 of a platform network, or "" when it has no IPv6 or no usable prefix.
+func (m *Manifest) derivedIPv6(n NetworkConfig) string {
+	if !enabled(n.IPv6) {
+		return ""
+	}
+	v6, err := DeriveIPv6(m.IPv6Prefix(), n.Subnet)
+	if err != nil {
+		return ""
+	}
+	return v6
 }
 
 // An empty value resolves to the private network so Save writes the default back visibly.
@@ -411,12 +506,49 @@ func (m *Manifest) seedEnvDefaults() {
 	}
 }
 
+// legacyIPv6Trust is what controlPlaneTrustedProxies wrote before the prefix existed.
+const legacyIPv6Trust = "fc00::/7"
+
+// Only the untouched default is rewritten: the old fc00::/7 one, or a derived /64 the network turned out not to have.
+func (m *Manifest) adoptInternalIPv6(actual string) {
+	if actual == "" {
+		return
+	}
+	cur := m.serverTrustedProxies()
+	if !slices.Equal(cur, []string{m.InternalNetwork.Subnet, legacyIPv6Trust}) &&
+		!slices.Equal(cur, m.controlPlaneTrustedProxies()) {
+		return
+	}
+	m.setServerTrustedProxies([]string{m.InternalNetwork.Subnet, actual})
+}
+
+func (m *Manifest) serverTrustedProxies() []string {
+	if m.kinded {
+		return m.Install.ServerTrustedProxies
+	}
+	raw := strings.TrimSpace(m.Env[envTrustedProxies])
+	if raw == "" {
+		return nil
+	}
+	return strings.Split(raw, ",")
+}
+
+func (m *Manifest) setServerTrustedProxies(proxies []string) {
+	if m.kinded {
+		m.Install.ServerTrustedProxies = proxies
+		return
+	}
+	if m.Env == nil {
+		m.Env = map[string]string{}
+	}
+	m.Env[envTrustedProxies] = strings.Join(proxies, ",")
+}
+
 // The gateway is the only peer on the private network; unset, forwarded headers would be believed from anyone.
 func (m *Manifest) controlPlaneTrustedProxies() []string {
 	proxies := []string{m.InternalNetwork.Subnet}
-	if m.InternalNetwork.IPv6 != nil && *m.InternalNetwork.IPv6 {
-		// Docker allocates the network's IPv6 subnet from the ULA range when none is configured.
-		proxies = append(proxies, "fc00::/7")
+	if v6 := m.derivedIPv6(m.InternalNetwork); v6 != "" {
+		proxies = append(proxies, v6)
 	}
 	return proxies
 }
@@ -709,15 +841,17 @@ func (s *Service) ensureNetwork(ctx context.Context, m *Manifest) error {
 		{m.InternalNetwork, docker.RolePlatformInternal},
 	} {
 		// Set explicitly so the network never inherits an unmanifested daemon default, as latent IPv6 once did.
-		ipv6 := n.cfg.IPv6 != nil && *n.cfg.IPv6
+		ipv6 := enabled(n.cfg.IPv6)
 		spec := docker.NetworkSpec{
 			Name:       n.cfg.Name,
 			Driver:     "bridge",
 			Subnet:     n.cfg.Subnet,
 			EnableIPv6: &ipv6,
+			IPv6Subnet: m.derivedIPv6(n.cfg),
 			Labels:     docker.PlatformLabels(n.role, docker.ManagedByMiabi, nil),
 		}
 		if ipv6 {
+			actual := spec.IPv6Subnet
 			st, err := s.dc.InspectNetwork(ctx, n.cfg.Name)
 			switch {
 			case errors.Is(err, docker.ErrNotFound):
@@ -725,13 +859,25 @@ func (s *Service) ensureNetwork(ctx context.Context, m *Manifest) error {
 				return fmt.Errorf("inspect network %q: %w", n.cfg.Name, err)
 			case !st.EnableIPv6 && s.recreateNetworks:
 				old, off := spec, false
-				old.EnableIPv6 = &off
+				old.EnableIPv6, old.IPv6Subnet = &off, ""
 				if err := s.recreateNetwork(ctx, spec, old); err != nil {
 					return err
 				}
-				continue
 			case !st.EnableIPv6:
+				actual = ""
 				s.log("network %s has no IPv6; run `miabi system setup --ipv6` to recreate it with IPv6", n.cfg.Name)
+			case s.renumberIPv6 && s.recreateNetworks && spec.IPv6Subnet != "" && st.IPv6Subnet != spec.IPv6Subnet:
+				old := spec
+				old.IPv6Subnet = st.IPv6Subnet
+				if err := s.recreateNetwork(ctx, spec, old); err != nil {
+					return err
+				}
+			default:
+				// Docker keeps an existing network's subnet, so trust follows what it has, not what it would get.
+				actual = st.IPv6Subnet
+			}
+			if n.role == docker.RolePlatformInternal {
+				m.adoptInternalIPv6(actual)
 			}
 		}
 		_, err := s.dc.EnsureNetworkSpec(ctx, spec)

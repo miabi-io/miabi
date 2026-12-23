@@ -20,43 +20,10 @@
 package netalloc
 
 import (
-	"fmt"
-	"net/netip"
-
 	"github.com/jkaninda/logger"
 	"github.com/miabi-io/miabi/internal/docker"
+	"github.com/miabi-io/miabi/pkg/stack"
 )
-
-// DeriveIPv6 derives a stable /64 from the IPv4 subnet (works on Engine 25); an empty prefix returns "" (daemon chooses).
-func DeriveIPv6(ulaPrefix, ipv4Subnet string) (string, error) {
-	if ulaPrefix == "" {
-		return "", nil
-	}
-	base, err := netip.ParsePrefix(ulaPrefix)
-	if err != nil {
-		return "", fmt.Errorf("invalid IPv6 ULA prefix %q: %w", ulaPrefix, err)
-	}
-	if !base.Addr().Is6() {
-		return "", fmt.Errorf("IPv6 ULA prefix %q is not an IPv6 prefix", ulaPrefix)
-	}
-	// A /48 leaves exactly the 16 subnet-id bits this mapping needs; anything longer cannot hold them.
-	if base.Bits() > 48 {
-		return "", fmt.Errorf("IPv6 ULA prefix %q must be /48 or shorter to carry a /64 per network", ulaPrefix)
-	}
-	v4, err := netip.ParsePrefix(ipv4Subnet)
-	if err != nil {
-		return "", fmt.Errorf("invalid IPv4 subnet %q: %w", ipv4Subnet, err)
-	}
-	if !v4.Addr().Is4() {
-		return "", fmt.Errorf("subnet %q is not IPv4", ipv4Subnet)
-	}
-	octets := v4.Addr().As4()
-	addr := base.Addr().As16()
-	// Bytes 6 and 7 are the /64's subnet id, immediately after a /48 prefix.
-	addr[6] = octets[1]
-	addr[7] = octets[2]
-	return netip.PrefixFrom(netip.AddrFrom16(addr), 64).String(), nil
-}
 
 func (s *Service) SetIPv6(enabled bool, ulaPrefix string) {
 	s.ipv6Enabled = enabled
@@ -70,7 +37,7 @@ func (s *Service) applyIPv6(spec *docker.NetworkSpec) {
 	if !enabled || spec.Subnet == "" {
 		return
 	}
-	v6, err := DeriveIPv6(s.ipv6ULAPrefix, spec.Subnet)
+	v6, err := stack.DeriveIPv6(s.ipv6ULAPrefix, spec.Subnet)
 	if err != nil {
 		// A bad prefix is a configuration mistake, not a reason to stop deploying.
 		logger.Warn("could not derive an IPv6 subnet; letting the daemon assign one",

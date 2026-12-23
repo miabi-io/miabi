@@ -36,10 +36,13 @@ type netEngine struct {
 	failIPv6 bool
 	rootless bool
 	created  []docker.NetworkSpec
+	// The IPv6 subnet each network has; Docker's choice when the spec named none.
+	v6subnets map[string]string
 }
 
 func newNetEngine() *netEngine {
-	return &netEngine{fakeEngine: &fakeEngine{containers: map[string][]string{}}, networks: map[string]bool{}, attached: map[string]map[string][]string{}}
+	return &netEngine{fakeEngine: &fakeEngine{containers: map[string][]string{}}, networks: map[string]bool{},
+		attached: map[string]map[string][]string{}, v6subnets: map[string]string{}}
 }
 
 func (e *netEngine) InspectNetwork(_ context.Context, name string) (docker.NetworkState, error) {
@@ -47,7 +50,7 @@ func (e *netEngine) InspectNetwork(_ context.Context, name string) (docker.Netwo
 	if !ok {
 		return docker.NetworkState{}, docker.ErrNotFound
 	}
-	return docker.NetworkState{ID: name, EnableIPv6: v6}, nil
+	return docker.NetworkState{ID: name, EnableIPv6: v6, IPv6Subnet: e.v6subnets[name]}, nil
 }
 
 func (e *netEngine) EnsureNetworkSpec(_ context.Context, spec docker.NetworkSpec) (string, error) {
@@ -59,6 +62,12 @@ func (e *netEngine) EnsureNetworkSpec(_ context.Context, spec docker.NetworkSpec
 		return "", errors.New("daemon cannot assign an IPv6 subnet")
 	}
 	e.networks[spec.Name] = v6
+	if v6 {
+		e.v6subnets[spec.Name] = spec.IPv6Subnet
+		if spec.IPv6Subnet == "" {
+			e.v6subnets[spec.Name] = "fdaa:bbbb:cccc:1::/64"
+		}
+	}
 	e.created = append(e.created, spec)
 	return spec.Name, nil
 }
@@ -70,6 +79,7 @@ func (e *netEngine) RemoveNetwork(_ context.Context, name string) error {
 		}
 	}
 	delete(e.networks, name)
+	delete(e.v6subnets, name)
 	return nil
 }
 

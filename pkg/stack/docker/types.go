@@ -181,6 +181,8 @@ type HealthcheckSpec struct {
 type NetworkState struct {
 	ID         string
 	EnableIPv6 bool
+	// Empty when the client cannot tell, which callers must treat as unknown rather than different.
+	IPv6Subnet string
 }
 
 // Explicit IPAM so creation does not draw from Docker's default-address-pools.

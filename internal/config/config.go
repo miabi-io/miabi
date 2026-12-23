@@ -39,6 +39,7 @@ import (
 	errorhandlers "github.com/miabi-io/miabi/internal/error_handlers"
 	"github.com/miabi-io/miabi/internal/models"
 	"github.com/miabi-io/miabi/internal/storage"
+	"github.com/miabi-io/miabi/pkg/stack"
 	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
 	gormlogger "gorm.io/gorm/logger"
@@ -639,7 +640,7 @@ func New() *Config {
 		ForceNonRootUser:       goutils.EnvBool("MIABI_FORCE_NON_ROOT_USER", false),
 		QuotaCPUOvercommit:     envRatio("MIABI_QUOTA_CPU_OVERCOMMIT"),
 		SecurityInitImage:      goutils.Env("MIABI_SECURITY_INIT_IMAGE", "busybox:latest"),
-		NetworkPoolCIDR:        goutils.Env("MIABI_NETWORK_POOL_CIDR", "10.64.0.0/12"),
+		NetworkPoolCIDR:        goutils.Env("MIABI_NETWORK_POOL_CIDR", stack.DefaultPoolCIDR),
 		NetworkSubnetPrefix:    goutils.EnvInt("MIABI_NETWORK_SUBNET_PREFIX", 24),
 		NetworkIPv6:            goutils.EnvBool("MIABI_NETWORK_IPV6", false),
 		NetworkIPv6ULAPrefix:   goutils.Env("MIABI_NETWORK_IPV6_ULA_PREFIX", ""),
@@ -738,7 +739,18 @@ func (c *Config) validateNetworkPool() error {
 	if c.NetworkSubnetPrefix > 30 {
 		return fmt.Errorf("MIABI_NETWORK_SUBNET_PREFIX (%d) leaves no usable host addresses; use /30 or larger", c.NetworkSubnetPrefix)
 	}
-	return nil
+	if err := stack.ValidateIPv6Prefix(c.NetworkIPv6ULAPrefix); err != nil {
+		return fmt.Errorf("%s: %w", stack.EnvIPv6Prefix, err)
+	}
+	if !c.NetworkIPv6 {
+		return nil
+	}
+	proxy := strings.TrimSpace(c.ProxySubnet)
+	if proxy == "" {
+		proxy = stack.DefaultSubnet
+	}
+	return stack.CheckIPv6Layout(c.NetworkIPv6ULAPrefix, c.NetworkPoolCIDR, c.NetworkSubnetPrefix,
+		map[string]string{"MIABI_PROXY_SUBNET": proxy})
 }
 
 // AllowedBrowserOrigins is the CORS allowlist plus the web UI URL; "*" (dev) means no restriction.
