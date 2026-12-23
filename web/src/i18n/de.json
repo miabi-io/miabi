@@ -1598,7 +1598,8 @@
         "deleteRoleName": "Rolle „{name}“ löschen?"
       },
       "workspaceSettings": {
-        "removeNameFromThis": "{name} aus diesem Arbeitsbereich entfernen?"
+        "removeNameFromThis": "{name} aus diesem Arbeitsbereich entfernen?",
+        "revokeInvitation": "Die Einladung an {email} funktioniert dann nicht mehr. Sie können die Person später erneut einladen."
       },
       "serviceAccounts": {
         "delete": "„{name}“ deaktivieren? Alle zugehörigen API-Schlüssel werden sofort widerrufen, und das Dienstkonto wird aus jedem Arbeitsbereich entfernt, dem es angehört; jede Automatisierung damit funktioniert nicht mehr. Dies kann nicht rückgängig gemacht werden."
@@ -1704,7 +1705,8 @@
       "expandVolume": "Volume vergrößern",
       "deleteServiceAccount": "Dienstkonto löschen",
       "rotateWorkspaceKeys": "Schlüssel des Arbeitsbereichs rotieren",
-      "deleteTags": "Tag löschen | {n} Tags löschen"
+      "deleteTags": "Tag löschen | {n} Tags löschen",
+      "revokeInvitation": "Einladung widerrufen"
     }
   },
   "count": {
@@ -3641,7 +3643,8 @@
       "tokenCopied": "Link kopiert",
       "updated": "Arbeitsbereich aktualisiert",
       "deleteStartFailed": "Löschen des Arbeitsbereichs konnte nicht gestartet werden",
-      "deleteFailed": "Löschen des Arbeitsbereichs fehlgeschlagen"
+      "deleteFailed": "Löschen des Arbeitsbereichs fehlgeschlagen",
+      "invitationRevoked": "Einladung widerrufen"
     },
     "serviceAccounts": {
       "created": "Dienstkonto erstellt",

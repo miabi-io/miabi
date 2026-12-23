@@ -224,6 +224,7 @@ func (s *Service) store(workspaceID uint) (*blob.Store, error) {
 		SecretKey:      cfg.SecretKey,
 		UseSSL:         cfg.UseSSL,
 		ForcePathStyle: cfg.ForcePathStyle,
+		Guarded:        true,
 	})
 }
 

@@ -46,6 +46,12 @@ func ValidateCustomHostPath(p string) (string, error) {
 	return clean, nil
 }
 
+// Overlaps reports whether either clean path contains the other.
+func Overlaps(a, b string) bool {
+	a, b = path.Clean(a), path.Clean(b)
+	return a == b || strings.HasPrefix(a, b+"/") || strings.HasPrefix(b, a+"/")
+}
+
 // Callers never accept a raw source from the client.
 type Preset struct {
 	Key             string `json:"key"`
@@ -56,6 +62,8 @@ type Preset struct {
 	DefaultReadOnly bool   `json:"default_read_only"` // UI default for the read-only toggle
 	AllowReadOnly   bool   `json:"allow_read_only"`   // whether read-only is meaningful/toggleable
 	Danger          string `json:"danger"`            // warning shown to the operator
+	// Elevated presets give control of the node itself, so only the system workspace may bind them.
+	Elevated bool `json:"elevated"`
 }
 
 // Adding a capability is a deliberate, reviewed change here; nothing else can be bound.
@@ -69,6 +77,7 @@ var presets = map[string]Preset{
 		DefaultReadOnly: false,
 		AllowReadOnly:   false, // read-only on a socket is meaningless; the daemon protocol ignores it.
 		Danger:          "Grants root-equivalent control of this node and every container on it.",
+		Elevated:        true,
 	},
 	"docker-volumes": {
 		Key:             "docker-volumes",
@@ -79,6 +88,7 @@ var presets = map[string]Preset{
 		DefaultReadOnly: true,
 		AllowReadOnly:   true,
 		Danger:          "Exposes the on-disk data of every Docker volume on this node.",
+		Elevated:        true,
 	},
 	"host-proc": {
 		Key:             "host-proc",

@@ -288,6 +288,7 @@ export const memberApi = {
   invitations: (ws: number) => api.get<ApiResponse<Invitation[]>>(`${w(ws)}/invitations`),
   invite: (ws: number, email: string, role: string) =>
     api.post<ApiResponse<{ id: number; email: string; role: string; token?: string; email_sent: boolean }>>(`${w(ws)}/invitations`, { email, role }),
+  revokeInvite: (ws: number, id: number) => api.delete<ApiResponse<{ message: string }>>(`${w(ws)}/invitations/${id}`),
   acceptInvite: (token: string) => api.post<ApiResponse<unknown>>('/workspaces/invitations/accept', { token }),
   auditLogs: (ws: number, page = 0, size = 20, order = 'desc', from = '', to = '') =>
     api.get<PageableResponse<AuditLog>>(`${w(ws)}/audit-logs`, {

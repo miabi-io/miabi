@@ -147,3 +147,31 @@ func TestDomainCertificateRendersOncePerSync(t *testing.T) {
 		t.Errorf("uncovered route = %+v, want gateway ACME", fallback)
 	}
 }
+
+func TestApplyCertRefusesAnotherWorkspacesCertificate(t *testing.T) {
+	s, _, _ := certFixture()
+	foreign := &models.Route{WorkspaceID: 2, TLSMode: models.RouteTLSCustom, CertificateID: ptr(2)}
+	if err := s.applyCert(foreign, Input{}); !errors.Is(err, ErrCertNotFound) {
+		t.Fatalf("workspace 2 pointing at workspace 1's certificate: got %v, want ErrCertNotFound", err)
+	}
+	own := &models.Route{WorkspaceID: 1, TLSMode: models.RouteTLSCustom, CertificateID: ptr(2)}
+	if err := s.applyCert(own, Input{}); err != nil {
+		t.Fatalf("own certificate: %v", err)
+	}
+}
+
+func TestCertCacheIsPerWorkspace(t *testing.T) {
+	s, _, _ := certFixture()
+	cache := certCache{}
+	owner := &models.Route{WorkspaceID: 1, TLSMode: models.RouteTLSCustom, CertificateID: ptr(2)}
+	thief := &models.Route{WorkspaceID: 2, TLSMode: models.RouteTLSCustom, CertificateID: ptr(2)}
+	if ch := s.resolveCert(owner, nil, cache); ch.cert == nil {
+		t.Fatal("owner lost its certificate")
+	}
+	if ch := s.resolveCert(thief, nil, cache); ch.cert != nil {
+		t.Error("a cache hit served workspace 1's certificate to workspace 2")
+	}
+	if ch := s.resolveCert(owner, nil, cache); ch.cert == nil {
+		t.Error("the foreign lookup evicted the owner's certificate")
+	}
+}

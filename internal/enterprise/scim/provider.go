@@ -53,21 +53,22 @@ func New(d Deps) *Provider {
 	return &Provider{db: d.DB, tokens: repositories.NewSCIMTokenRepository(d.DB), entitled: entitled}
 }
 
-func (p *Provider) authenticate(c *okapi.Context) bool {
+// Nil means the response is already written.
+func (p *Provider) authenticate(c *okapi.Context) *models.SCIMToken {
 	h := c.Header("Authorization")
 	const pfx = "Bearer "
 	if !strings.HasPrefix(h, pfx) {
 		_ = scimError(c, http.StatusUnauthorized, "missing bearer token")
-		return false
+		return nil
 	}
 	raw := strings.TrimSpace(strings.TrimPrefix(h, pfx))
 	tok, err := p.tokens.FindByHash(repositories.HashSCIMToken(raw))
 	if err != nil {
 		_ = scimError(c, http.StatusUnauthorized, "invalid SCIM token")
-		return false
+		return nil
 	}
 	p.tokens.TouchLastUsed(tok.ID)
-	return true
+	return tok
 }
 
 // Users dispatches the SCIM /Users collection and item operations by method.
@@ -75,24 +76,25 @@ func (p *Provider) Users(c *okapi.Context) error {
 	if !p.entitled() {
 		return scimError(c, http.StatusPaymentRequired, "SCIM requires an active Enterprise license")
 	}
-	if !p.authenticate(c) {
+	tok := p.authenticate(c)
+	if tok == nil {
 		return nil
 	}
 	id := strings.TrimSpace(c.Param("id"))
 	switch c.Request().Method {
 	case http.MethodGet:
 		if id == "" {
-			return p.listUsers(c)
+			return p.listUsers(c, tok)
 		}
-		return p.getUser(c, id)
+		return p.getUser(c, tok, id)
 	case http.MethodPost:
-		return p.createUser(c)
+		return p.createUser(c, tok)
 	case http.MethodPut:
-		return p.replaceUser(c, id)
+		return p.replaceUser(c, tok, id)
 	case http.MethodPatch:
-		return p.patchUser(c, id)
+		return p.patchUser(c, tok, id)
 	case http.MethodDelete:
-		return p.deleteUser(c, id)
+		return p.deleteUser(c, tok, id)
 	default:
 		return scimError(c, http.StatusMethodNotAllowed, "method not allowed")
 	}
@@ -103,7 +105,7 @@ func (p *Provider) Groups(c *okapi.Context) error {
 	if !p.entitled() {
 		return scimError(c, http.StatusPaymentRequired, "SCIM requires an active Enterprise license")
 	}
-	if !p.authenticate(c) {
+	if p.authenticate(c) == nil {
 		return nil
 	}
 	return c.JSON(http.StatusOK, listResponse(nil))
@@ -163,15 +165,15 @@ func nameOf(in scimUser, email string) string {
 	return email
 }
 
-func (p *Provider) listUsers(c *okapi.Context) error {
+func (p *Provider) listUsers(c *okapi.Context, tok *models.SCIMToken) error {
 	// IdPs query by userName before creating, so support filter=userName eq "x".
 	var users []models.User
 	if f := c.Query("filter"); f != "" {
 		if email := parseUserNameFilter(f); email != "" {
-			p.humans().Where("email = ?", email).Find(&users)
+			p.managed(tok).Where("email = ?", email).Find(&users)
 		}
 	} else {
-		p.humans().Limit(200).Find(&users)
+		p.managed(tok).Limit(200).Find(&users)
 	}
 	res := make([]scimUser, 0, len(users))
 	for i := range users {
@@ -180,15 +182,15 @@ func (p *Provider) listUsers(c *okapi.Context) error {
 	return c.JSON(http.StatusOK, listResponse(res))
 }
 
-func (p *Provider) getUser(c *okapi.Context, id string) error {
-	u, err := p.find(id)
+func (p *Provider) getUser(c *okapi.Context, tok *models.SCIMToken, id string) error {
+	u, err := p.find(tok, id)
 	if err != nil {
 		return scimError(c, http.StatusNotFound, "user not found")
 	}
 	return c.JSON(http.StatusOK, toSCIM(u))
 }
 
-func (p *Provider) createUser(c *okapi.Context) error {
+func (p *Provider) createUser(c *okapi.Context, tok *models.SCIMToken) error {
 	// IdPs that omit active on create expect an active user.
 	in := scimUser{Active: true}
 	if err := json.NewDecoder(c.Request().Body).Decode(&in); err != nil {
@@ -200,14 +202,18 @@ func (p *Provider) createUser(c *okapi.Context) error {
 	}
 	// Idempotent: if the user already exists, return it (200) rather than erroring.
 	var existing models.User
-	if err := p.humans().Where("email = ?", email).First(&existing).Error; err == nil {
+	if err := p.managed(tok).Where("email = ?", email).First(&existing).Error; err == nil {
 		return c.JSON(http.StatusOK, toSCIM(&existing))
+	}
+	// Adopting a local or admin account would let the token disable it later.
+	if err := p.humans().Where("email = ?", email).First(&existing).Error; err == nil {
+		return scimError(c, http.StatusConflict, "a user with this email exists and is not managed by this identity provider")
 	}
 	now := time.Now()
 	u := models.User{
 		Name: nameOf(in, email), Email: email, PasswordHash: randomPassword(),
 		Role: models.SystemRoleUser, Active: in.Active, EmailVerifiedAt: &now,
-		AuthSource: models.AuthSourceSCIM,
+		AuthSource: models.AuthSourceSCIM, OrganizationID: tok.OrganizationID,
 	}
 	if err := repositories.CreateKeepingFalse(p.db, &u, repositories.Flag("active", &u.Active)); err != nil {
 		return scimError(c, http.StatusConflict, "could not create user")
@@ -215,8 +221,8 @@ func (p *Provider) createUser(c *okapi.Context) error {
 	return c.JSON(http.StatusCreated, toSCIM(&u))
 }
 
-func (p *Provider) replaceUser(c *okapi.Context, id string) error {
-	u, err := p.find(id)
+func (p *Provider) replaceUser(c *okapi.Context, tok *models.SCIMToken, id string) error {
+	u, err := p.find(tok, id)
 	if err != nil {
 		return scimError(c, http.StatusNotFound, "user not found")
 	}
@@ -234,8 +240,8 @@ func (p *Provider) replaceUser(c *okapi.Context, id string) error {
 	return c.JSON(http.StatusOK, toSCIM(u))
 }
 
-func (p *Provider) patchUser(c *okapi.Context, id string) error {
-	u, err := p.find(id)
+func (p *Provider) patchUser(c *okapi.Context, tok *models.SCIMToken, id string) error {
+	u, err := p.find(tok, id)
 	if err != nil {
 		return scimError(c, http.StatusNotFound, "user not found")
 	}
@@ -283,8 +289,8 @@ func (p *Provider) patchUser(c *okapi.Context, id string) error {
 }
 
 // Never hard-delete a user and their resources via SCIM.
-func (p *Provider) deleteUser(c *okapi.Context, id string) error {
-	u, err := p.find(id)
+func (p *Provider) deleteUser(c *okapi.Context, tok *models.SCIMToken, id string) error {
+	u, err := p.find(tok, id)
 	if err != nil {
 		return scimError(c, http.StatusNotFound, "user not found")
 	}
@@ -295,13 +301,13 @@ func (p *Provider) deleteUser(c *okapi.Context, id string) error {
 	return c.Data(http.StatusNoContent, "application/scim+json", nil)
 }
 
-func (p *Provider) find(id string) (*models.User, error) {
+func (p *Provider) find(tok *models.SCIMToken, id string) (*models.User, error) {
 	n, err := strconv.ParseUint(id, 10, 64)
 	if err != nil {
 		return nil, err
 	}
 	var u models.User
-	if err := p.humans().First(&u, uint(n)).Error; err != nil {
+	if err := p.managed(tok).First(&u, uint(n)).Error; err != nil {
 		return nil, err
 	}
 	return &u, nil
@@ -310,6 +316,17 @@ func (p *Provider) find(id string) (*models.User, error) {
 // humans hides service accounts: they belong to a workspace, not to the identity provider.
 func (p *Provider) humans() *gorm.DB {
 	return p.db.Where("kind <> ?", models.UserKindService)
+}
+
+// A token reaches only identity-provider accounts, never platform admins or local logins, and only its organisation's when bound.
+func (p *Provider) managed(tok *models.SCIMToken) *gorm.DB {
+	q := p.humans().
+		Where("role <> ?", models.SystemRoleAdmin).
+		Where("auth_source IN ?", []string{models.AuthSourceSCIM, models.AuthSourceOAuth, models.AuthSourceSAML, models.AuthSourceLDAP})
+	if tok != nil && tok.OrganizationID != nil {
+		q = q.Where("organization_id = ?", *tok.OrganizationID)
+	}
+	return q
 }
 
 func listResponse(res []scimUser) map[string]any {

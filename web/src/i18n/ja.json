@@ -1598,7 +1598,8 @@
         "deleteRoleName": "ロール「{name}」を削除しますか？"
       },
       "workspaceSettings": {
-        "removeNameFromThis": "{name} をこのワークスペースから削除しますか？"
+        "removeNameFromThis": "{name} をこのワークスペースから削除しますか？",
+        "revokeInvitation": "{email} への招待は使えなくなります。後で再度招待できます。"
       },
       "serviceAccounts": {
         "delete": "「{name}」を無効にしますか？すべての API キーがただちに取り消され、所属するすべてのワークスペースから削除されるため、これを使用している自動化は動作しなくなります。この操作は元に戻せません。"
@@ -1704,7 +1705,8 @@
       "expandVolume": "ボリュームを拡張",
       "deleteServiceAccount": "サービスアカウントを削除",
       "rotateWorkspaceKeys": "ワークスペースのキーをローテーション",
-      "deleteTags": "タグを削除 | {n} 個のタグを削除"
+      "deleteTags": "タグを削除 | {n} 個のタグを削除",
+      "revokeInvitation": "招待を取り消す"
     }
   },
   "count": {
@@ -3641,7 +3643,8 @@
       "tokenCopied": "リンクをコピーしました",
       "updated": "ワークスペースを更新しました",
       "deleteStartFailed": "ワークスペースの削除を開始できませんでした",
-      "deleteFailed": "ワークスペースの削除に失敗しました"
+      "deleteFailed": "ワークスペースの削除に失敗しました",
+      "invitationRevoked": "招待を取り消しました"
     },
     "serviceAccounts": {
       "created": "サービスアカウントを作成しました",

@@ -48,11 +48,13 @@ type cachedCert struct {
 	pairOK   bool
 }
 
-// certCache is per sync, so routes sharing one domain certificate cost one read and one decrypt.
-type certCache map[uint]*cachedCert
+// certCache is per sync; keyed by workspace too because one gateway bundle renders many workspaces.
+type certCache map[certKey]*cachedCert
+
+type certKey struct{ workspaceID, id uint }
 
 func (s *Service) loadCert(workspaceID, id uint, cache certCache) *models.Certificate {
-	if c, ok := cache[id]; ok {
+	if c, ok := cache[certKey{workspaceID, id}]; ok {
 		return c.cert
 	}
 	c := &cachedCert{}
@@ -61,15 +63,16 @@ func (s *Service) loadCert(workspaceID, id uint, cache certCache) *models.Certif
 			c.cert = cert
 		}
 	}
-	cache[id] = c
+	cache[certKey{workspaceID, id}] = c
 	return c.cert
 }
 
 func (s *Service) pairOf(workspaceID, id uint, cache certCache) (proxy.CertPair, bool) {
-	c := cache[id]
+	key := certKey{workspaceID, id}
+	c := cache[key]
 	if c == nil {
 		s.loadCert(workspaceID, id, cache)
-		c = cache[id]
+		c = cache[key]
 	}
 	if !c.resolved {
 		c.resolved = true

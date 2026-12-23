@@ -217,6 +217,20 @@ export interface LdapMappingPayload {
   workspace_role?: string
 }
 
+export interface SCIMToken {
+  id: number
+  organization_id: number | null
+  name: string
+  last_used_at: string | null
+  created_at: string
+}
+
+export interface SCIMTokenCreated {
+  id: number
+  name: string
+  token: string
+}
+
 export interface LdapTestResult {
   ok: boolean
   message?: string
@@ -370,6 +384,11 @@ export const adminApi = {
     api.put<ApiResponse<OAuthGroupMapping[]>>(`/admin/oauth/providers/${id}/group-mappings`, { mappings }),
   deleteProvider: (id: number) =>
     api.delete<ApiResponse<{ message: string }>>(`/admin/oauth/providers/${id}`),
+
+  listSCIMTokens: () => api.get<ApiResponse<SCIMToken[]>>('/admin/scim/tokens'),
+  createSCIMToken: (name: string, organizationId?: number) =>
+    api.post<ApiResponse<SCIMTokenCreated>>('/admin/scim/tokens', { name, organization_id: organizationId }),
+  deleteSCIMToken: (id: number) => api.delete<ApiResponse<{ message: string }>>(`/admin/scim/tokens/${id}`),
 
   // LDAP / Active Directory connections (Enterprise; gated sso_ldap)
   listLdap: () => api.get<ApiResponse<LdapConfig[]>>('/admin/sso/ldap'),

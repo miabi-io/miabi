@@ -127,5 +127,6 @@ func blobStoreFor(cfg *S3Config) (*blob.Store, error) {
 		SecretKey:      cfg.SecretKey,
 		UseSSL:         cfg.UseSSL,
 		ForcePathStyle: cfg.ForcePathStyle,
+		Guarded:        true,
 	})
 }

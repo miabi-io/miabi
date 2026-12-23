@@ -90,6 +90,7 @@ var (
 
 	ErrUnknownHostPreset      = errors.New("unknown host mount preset")
 	ErrHostMountNotPrivileged = errors.New("host mounts require a privileged workspace")
+	ErrHostMountElevated      = errors.New("this host mount gives control of the node and is only available to the system workspace")
 
 	ErrInvalidGPUCount = errors.New("gpu_count must be between 0 and 64")
 	ErrGPURestricted   = errors.New("this workspace runs the restricted security profile, which does not allow GPU device passthrough")
@@ -2425,6 +2426,15 @@ func (s *Service) AttachHostMount(app *models.Application, preset, path string, 
 	}
 	if err := s.requirePrivileged(app.WorkspaceID); err != nil {
 		return err
+	}
+	if p.Elevated {
+		ws, err := s.workspaces.FindByID(app.WorkspaceID)
+		if err != nil {
+			return err
+		}
+		if !ws.System {
+			return ErrHostMountElevated
+		}
 	}
 	target := strings.TrimSpace(path)
 	if target == "" {

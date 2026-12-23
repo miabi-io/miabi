@@ -1598,7 +1598,8 @@
         "deleteRoleName": "역할 ‘{name}’을(를) 삭제하시겠습니까?"
       },
       "workspaceSettings": {
-        "removeNameFromThis": "이 워크스페이스에서 {name}을(를) 제거하시겠습니까?"
+        "removeNameFromThis": "이 워크스페이스에서 {name}을(를) 제거하시겠습니까?",
+        "revokeInvitation": "{email}에게 보낸 초대가 더 이상 작동하지 않습니다. 나중에 다시 초대할 수 있습니다."
       },
       "serviceAccounts": {
         "delete": "‘{name}’을(를) 비활성화하시겠습니까? 모든 API 키가 즉시 취소되고 속한 모든 워크스페이스에서 제거되므로, 이를 사용하는 자동화가 모두 작동을 멈춥니다. 이 작업은 되돌릴 수 없습니다."
@@ -1704,7 +1705,8 @@
       "expandVolume": "볼륨 확장",
       "deleteServiceAccount": "서비스 계정 삭제",
       "rotateWorkspaceKeys": "워크스페이스 키 교체",
-      "deleteTags": "태그 삭제 | 태그 {n}개 삭제"
+      "deleteTags": "태그 삭제 | 태그 {n}개 삭제",
+      "revokeInvitation": "초대 취소"
     }
   },
   "count": {
@@ -3641,7 +3643,8 @@
       "tokenCopied": "링크를 복사했습니다",
       "updated": "워크스페이스를 업데이트했습니다",
       "deleteStartFailed": "워크스페이스 삭제를 시작할 수 없습니다",
-      "deleteFailed": "워크스페이스 삭제 실패"
+      "deleteFailed": "워크스페이스 삭제 실패",
+      "invitationRevoked": "초대를 취소했습니다"
     },
     "serviceAccounts": {
       "created": "서비스 계정을 만들었습니다",

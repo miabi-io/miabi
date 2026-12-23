@@ -73,6 +73,9 @@ func (s *Service) RegisterFromInvitation(rawToken string, user *models.User) (*m
 	if err := s.checkMemberCapacity(inv.WorkspaceID); err != nil {
 		return nil, err
 	}
+	if err := s.inviterStillGrants(inv); err != nil {
+		return nil, err
+	}
 	user.Email = inv.Email
 	user.SignupSource = models.SignupSourceInvitation
 	user.Kind = models.UserKindHuman

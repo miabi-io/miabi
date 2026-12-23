@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { adminApi } from '@/api/admin'
+import { adminApi, type SCIMToken } from '@/api/admin'
 import { clustersApi } from '@/api/clusters'
 import type { Cluster, OrganizationDetail, OrganizationUpdate, WorkspaceCreationMode } from '@/api/types'
 import { useNotificationStore } from '@/stores/notification'
 import { useEntitlement } from '@/composables/useEntitlement'
+import { copyText } from '@/utils/clipboard'
+import { fmtDateTime } from '@/utils/datetime'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 
 const route = useRoute()
@@ -13,6 +15,7 @@ const router = useRouter()
 const notify = useNotificationStore()
 const entitlement = useEntitlement('organizations')
 const ownerLimit = useEntitlement('user_workspace_limit')
+const scim = useEntitlement('scim')
 const ownerCapMutable = computed(() => entitlement.mutable.value && ownerLimit.mutable.value)
 
 const orgId = computed(() => Number(route.params.id))
@@ -107,6 +110,60 @@ async function load() {
   }
 }
 watch(orgId, load, { immediate: true })
+
+const scimTokens = ref<SCIMToken[]>([])
+const scimName = ref('')
+const scimCreating = ref(false)
+const scimRevealed = ref<string | null>(null)
+const scimPendingRevoke = ref<SCIMToken | null>(null)
+const scimBaseUrl = `${window.location.origin}/scim/v2`
+const orgScimTokens = computed(() => scimTokens.value.filter((t) => t.organization_id === orgId.value))
+const unboundScimTokens = computed(() => scimTokens.value.filter((t) => !t.organization_id).length)
+
+async function loadScimTokens() {
+  if (!scim.has.value) return
+  try {
+    scimTokens.value = (await adminApi.listSCIMTokens()).data.data ?? []
+  } catch (e) {
+    notify.apiError(e)
+  }
+}
+watch([orgId, scim.has], () => {
+  scimRevealed.value = null
+  loadScimTokens()
+}, { immediate: true })
+
+async function createScimToken() {
+  const name = scimName.value.trim()
+  if (!name) return
+  scimCreating.value = true
+  try {
+    scimRevealed.value = (await adminApi.createSCIMToken(name, orgId.value)).data.data.token
+    scimName.value = ''
+    await loadScimTokens()
+  } catch (e) {
+    notify.apiError(e)
+  } finally {
+    scimCreating.value = false
+  }
+}
+
+async function revokeScimToken() {
+  const tok = scimPendingRevoke.value
+  scimPendingRevoke.value = null
+  if (!tok) return
+  try {
+    await adminApi.deleteSCIMToken(tok.id)
+    notify.success('SCIM token revoked')
+    await loadScimTokens()
+  } catch (e) {
+    notify.apiError(e)
+  }
+}
+
+async function copyScim(text: string) {
+  if (await copyText(text)) notify.success('Copied')
+}
 
 // The organization runs its own locations, so its workspaces deploy only there.
 const confined = computed(() => (org.value?.clusters.length ?? 0) > 0)
@@ -470,6 +527,62 @@ const promoteMessage = computed(() => {
       </div>
 
       <div class="card mt-4">
+        <div class="card-header">
+          <h2>
+            SCIM provisioning
+            <span v-if="!scim.has.value" class="badge badge-neutral" style="margin-left: 6px" title="SCIM provisioning requires an Enterprise license">
+              <span class="mdi mdi-lock-outline"></span> Enterprise
+            </span>
+          </h2>
+        </div>
+        <div class="card-body">
+          <p class="text-muted" style="margin-top: 0">
+            A token made here provisions only this organization's identity-provider accounts: users it creates join
+            this organization, and it cannot read, change or deactivate anyone else.
+          </p>
+          <template v-if="scim.has.value">
+            <div v-if="scimRevealed" class="app-banner app-banner--info mb-4">
+              <span class="mdi mdi-key-outline app-banner-icon"></span>
+              <div class="app-banner-content">
+                <p class="app-banner-title">SCIM token</p>
+                <p class="app-banner-text">Copy it now: it is shown only once. Give your identity provider this token and the base URL {{ scimBaseUrl }}.</p>
+                <div class="code-block" style="margin-top: 8px">{{ scimRevealed }}</div>
+              </div>
+              <div class="app-banner-actions">
+                <button class="app-banner-btn" @click="copyScim(scimRevealed)">Copy token</button>
+                <button class="app-banner-btn" @click="copyScim(scimBaseUrl)">Copy URL</button>
+              </div>
+            </div>
+            <form style="display: flex; gap: 8px" @submit.prevent="createScimToken">
+              <input v-model="scimName" class="form-input" placeholder="Token name, e.g. okta" :disabled="!scim.mutable.value" />
+              <button class="btn btn-primary" type="submit" :disabled="scimCreating || !scimName.trim() || !scim.mutable.value">
+                {{ scimCreating ? 'Creating…' : 'Create token' }}
+              </button>
+            </form>
+            <p v-if="unboundScimTokens" class="text-muted text-sm" style="margin: 8px 0 0">
+              {{ unboundScimTokens }} platform-wide token{{ unboundScimTokens === 1 ? '' : 's' }} not bound to an
+              organization can still provision every identity-provider account.
+            </p>
+          </template>
+        </div>
+        <div v-if="scim.has.value && orgScimTokens.length" class="table-wrapper">
+          <table>
+            <thead><tr><th>Name</th><th>Last used</th><th>Created</th><th></th></tr></thead>
+            <tbody>
+              <tr v-for="t in orgScimTokens" :key="t.id">
+                <td>{{ t.name }}</td>
+                <td class="cell-sub">{{ t.last_used_at ? fmtDateTime(t.last_used_at) : 'Never' }}</td>
+                <td class="cell-sub">{{ fmtDateTime(t.created_at) }}</td>
+                <td style="text-align: right">
+                  <button class="btn btn-ghost btn-sm" :disabled="!scim.mutable.value" @click="scimPendingRevoke = t">Revoke</button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card mt-4">
         <div class="card-header"><h2>Workspaces</h2></div>
         <div v-if="!org.workspaces.length" class="card-body">
           <p class="text-muted" style="margin: 0">None yet. A workspace joins this organization when its creator belongs to it.</p>
@@ -498,6 +611,16 @@ const promoteMessage = computed(() => {
       :confirm-label="$t('action.makeDefault')"
       @confirm="promote"
       @cancel="confirmPromote = false"
+    />
+
+    <ConfirmDialog
+      :open="!!scimPendingRevoke"
+      title="Revoke SCIM token"
+      :message="`The identity provider using &quot;${scimPendingRevoke?.name ?? ''}&quot; will stop provisioning this organization's users. Accounts it already created stay.`"
+      confirm-label="Revoke"
+      variant="danger"
+      @confirm="revokeScimToken"
+      @cancel="scimPendingRevoke = null"
     />
 
     <ConfirmDialog

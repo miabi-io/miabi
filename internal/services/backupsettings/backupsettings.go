@@ -27,6 +27,7 @@ import (
 	"strings"
 
 	"github.com/miabi-io/miabi/internal/models"
+	"github.com/miabi-io/miabi/internal/netguard"
 	"github.com/miabi-io/miabi/internal/services/backup"
 	"github.com/miabi-io/miabi/internal/services/crypto"
 	"github.com/miabi-io/miabi/internal/storage/blob"
@@ -88,6 +89,31 @@ func (s *Service) rewrapAll(workspaceID uint, old, next string) error {
 }
 
 // Clearing it makes Miabi forget the only secret that opens them, which looks fine until a restore.
+var (
+	ErrEndpointBlocked           = errors.New("the S3 endpoint is a private or internal network address; an operator can allow private endpoints with MIABI_BACKUP_ALLOW_PRIVATE_TARGETS")
+	ErrEndpointChangeNeedsSecret = errors.New("changing the S3 endpoint requires re-entering the secret key")
+)
+
+// The helper containers that upload backups dial the endpoint themselves, so it is checked when saved too.
+func checkEndpoint(ctx context.Context, endpoint string, useSSL bool) error {
+	host := blob.EndpointHost(endpoint, useSSL)
+	if host == "" {
+		return nil
+	}
+	var blocked *netguard.ErrBlocked
+	if err := netguard.CheckHost(ctx, host, blob.GuardAllowsPrivate()); errors.As(err, &blocked) {
+		return ErrEndpointBlocked
+	}
+	return nil
+}
+
+func endpointChanged(stored *models.WorkspaceBackupSettings, endpoint string, useSSL bool) bool {
+	if stored == nil || stored.S3SecretKeyEnc == "" {
+		return false
+	}
+	return blob.EndpointHost(stored.S3Endpoint, stored.S3UseSSL) != blob.EndpointHost(endpoint, useSSL)
+}
+
 var ErrSealedSetsExist = errors.New("recovery points are still sealed with this passphrase; delete them first or keep the passphrase")
 
 func NewService(repo *repositories.WorkspaceBackupSettingsRepository) *Service {
@@ -142,6 +168,13 @@ func (s *Service) Save(workspaceID uint, in SaveInput) (*models.WorkspaceBackupS
 	}
 	if st == nil || errors.Is(err, gorm.ErrRecordNotFound) {
 		st = &models.WorkspaceBackupSettings{WorkspaceID: workspaceID}
+	}
+	newSecret := in.S3SecretKey != nil && *in.S3SecretKey != ""
+	if !newSecret && endpointChanged(st, in.S3Endpoint, in.S3UseSSL) {
+		return nil, ErrEndpointChangeNeedsSecret
+	}
+	if err := checkEndpoint(context.Background(), in.S3Endpoint, in.S3UseSSL); err != nil {
+		return nil, err
 	}
 
 	st.S3Enabled = in.S3Enabled
@@ -255,12 +288,18 @@ func (s *Service) TestTarget(ctx context.Context, workspaceID uint, in SaveInput
 	if strings.TrimSpace(cfg.AccessKey) == "" {
 		return nil, errors.New("an access key is required")
 	}
+	if err := checkEndpoint(ctx, in.S3Endpoint, in.S3UseSSL); err != nil {
+		return nil, err
+	}
 	if in.S3SecretKey != nil && *in.S3SecretKey != "" {
 		cfg.SecretKey = *in.S3SecretKey
 	} else {
 		stored, err := s.repo.FindByWorkspace(workspaceID)
 		if err != nil || stored.S3SecretKeyEnc == "" {
 			return nil, errors.New("a secret key is required")
+		}
+		if endpointChanged(stored, in.S3Endpoint, in.S3UseSSL) {
+			return nil, ErrEndpointChangeNeedsSecret
 		}
 		secret, dErr := crypto.Decrypt(stored.S3SecretKeyEnc)
 		if dErr != nil {
@@ -274,10 +313,14 @@ func (s *Service) TestTarget(ctx context.Context, workspaceID uint, in SaveInput
 		p, err := blob.RunProbe(ctx, blob.Config{
 			Endpoint: cfg.Endpoint, Bucket: cfg.Bucket, Region: defaultRegion(cfg.Region),
 			AccessKey: cfg.AccessKey, SecretKey: cfg.SecretKey,
-			UseSSL: cfg.UseSSL, ForcePathStyle: cfg.ForcePathStyle,
+			UseSSL: cfg.UseSSL, ForcePathStyle: cfg.ForcePathStyle, Guarded: true,
 		}, prefix)
 		check := PrefixCheck{Prefix: prefix, Key: p.Key, Removed: p.Removed}
-		if err != nil {
+		var blocked *netguard.ErrBlocked
+		switch {
+		case errors.As(err, &blocked):
+			check.Error = ErrEndpointBlocked.Error()
+		case err != nil:
 			check.Error = err.Error()
 		}
 		checks = append(checks, check)

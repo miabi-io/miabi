@@ -210,6 +210,8 @@ type CreateSCIMTokenRequest struct {
 
 type CreateSCIMTokenRequestBody struct {
 	Name string `json:"name" required:"true"`
+	// OrganizationID confines the token to that organisation's users; omitted means every identity-provider account.
+	OrganizationID *uint `json:"organization_id,omitempty"`
 }
 
 // Stores only the hash and returns the plaintext once.
@@ -221,13 +223,18 @@ func (h *SSOAdminHandler) CreateSCIMToken(c *okapi.Context, req *CreateSCIMToken
 	if name == "" {
 		return c.AbortBadRequest("name is required")
 	}
+	if req.Body.OrganizationID != nil {
+		if _, err := h.orgs.FindByID(*req.Body.OrganizationID); err != nil {
+			return c.AbortBadRequest("organization not found")
+		}
+	}
 	raw := "scim_" + randomHex(24)
-	tok := &models.SCIMToken{Name: name, TokenHash: repositories.HashSCIMToken(raw)}
+	tok := &models.SCIMToken{Name: name, TokenHash: repositories.HashSCIMToken(raw), OrganizationID: req.Body.OrganizationID}
 	if err := h.scimTokens.Create(tok); err != nil {
 		return c.AbortInternalServerError("failed to create SCIM token", err)
 	}
 	actor := middlewares.UserID(c)
-	h.audit.Record(audit.Entry{ActorID: &actor, Action: "admin.scim.token.create", TargetType: "scim_token", IP: c.RealIP(), Metadata: map[string]any{"name": name}})
+	h.audit.Record(audit.Entry{ActorID: &actor, Action: "admin.scim.token.create", TargetType: "scim_token", IP: c.RealIP(), Metadata: map[string]any{"name": name, "organization_id": req.Body.OrganizationID}})
 	return created(c, SCIMTokenCreated{ID: tok.ID, Name: tok.Name, Token: raw})
 }
 

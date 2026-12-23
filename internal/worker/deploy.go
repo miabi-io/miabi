@@ -826,6 +826,10 @@ func (h *DeployHandler) deployService(ctx context.Context, app *models.Applicati
 		return
 	}
 
+	if err := h.checkHostMounts(app); err != nil {
+		_ = h.fail(dep, fmt.Errorf("host mounts: %w", err))
+		return
+	}
 	// Host-preset binds aren't supported since tasks may land on any node; shared volumes carry their driver config.
 	mounts := map[string]string{}
 	mountDrivers := map[string]docker.ServiceMountDriver{}

@@ -59,6 +59,7 @@ import (
 	"github.com/miabi-io/miabi/internal/services/secret"
 	"github.com/miabi-io/miabi/internal/services/settings"
 	"github.com/miabi-io/miabi/internal/services/volumebackup"
+	"github.com/miabi-io/miabi/internal/storage/blob"
 	"github.com/miabi-io/miabi/internal/storage/repositories"
 	"github.com/miabi-io/miabi/internal/worker"
 )
@@ -70,6 +71,7 @@ func runWorker() error {
 	cfg.InitStorage()
 	crypto.Init(cfg.EncryptionKey)
 	netguard.Configure(cfg.WebhookAllowPrivateTargets)
+	blob.ConfigureGuard(cfg.BackupAllowPrivateTargets)
 
 	db := cfg.Database.DB
 	crypto.SetKeyring(keyring.NewService(repositories.NewWorkspaceKeyRepository(db)))
@@ -223,6 +225,7 @@ func runWorker() error {
 	grantGuard := newGrantGuard(cfg.ContainerGrantsEnabled, repositories.NewWorkspaceRepository(db), securityQuota)
 	deployHandler.SetSecurity(securityResolver, cfg.SecurityInitImage)
 	deployHandler.SetGrantGuard(grantGuard)
+	deployHandler.SetHostMountGuard(newHostMountGuard(repositories.NewWorkspaceRepository(db)))
 	configService := configsvc.NewService(repositories.NewConfigRepository(db))
 	deployHandler.SetConfigs(configService)
 	deployHandler.SetBuilderPolicy(securityQuota)
