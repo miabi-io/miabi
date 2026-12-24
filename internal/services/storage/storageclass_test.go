@@ -108,6 +108,24 @@ func TestResolveClassNamedAndDefaulted(t *testing.T) {
 	}
 }
 
+func TestPortableClassFallsBackToTheDefault(t *testing.T) {
+	f := catalog()
+	f.nodeDefault = "bulk"
+	s := &Service{classes: f}
+
+	if got := s.PortableClass(1, 1, "ssd-fast"); got != "ssd-fast" {
+		t.Fatalf("a class this install has = %q, want it kept", got)
+	}
+	got := s.PortableClass(1, 1, "extra-data")
+	if got != "" {
+		t.Fatalf("a class this install lacks = %q, want none", got)
+	}
+	placed, _, err := s.PlaceVolume(context.Background(), 1, 1, got, "mb-db-x-1-data")
+	if err != nil || placed != "bulk" {
+		t.Fatalf("placed on %q (%v), want the node's default", placed, err)
+	}
+}
+
 func TestReclaimSkipsTheBuiltinClass(t *testing.T) {
 	f := catalog()
 	s := &Service{classes: f}

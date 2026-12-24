@@ -673,15 +673,20 @@ func (r *restoreRun) applyDatabases(ctx context.Context) {
 			r.add("database", d.Name, "skipped", "already exists")
 			continue
 		}
+		class := r.svc.Volume.PortableClass(r.target, r.at.ServerID, d.StorageClass)
 		inst, err := r.svc.Database.Provision(ctx, r.target, r.at.ServerID, d.Name,
-			models.DBEngine(d.Engine), d.Version, d.VolumeSize, d.StorageClass,
+			models.DBEngine(d.Engine), d.Version, d.VolumeSize, class,
 			database.Resources{MemoryBytes: d.MemoryBytes, NanoCPUs: d.NanoCPUs}, d.Metadata, d.Annotations)
 		if err != nil {
 			r.add("database", d.Name, "failed", err.Error())
 			continue
 		}
 		r.instanceIDs[d.Name] = inst.ID
-		r.add("database", d.Name, "created", "")
+		detail := ""
+		if class != d.StorageClass {
+			detail = fmt.Sprintf("storage class %q is not available on this install; its data is on %q", d.StorageClass, inst.StorageClassName)
+		}
+		r.add("database", d.Name, "created", detail)
 
 		if !models.EngineSupportsLogicalDatabases(inst.Engine) {
 			// Redis has none and libSQL's single implicit database is created by Provision itself.
