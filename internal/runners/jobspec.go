@@ -82,6 +82,7 @@ func BuildJobSpec(in JobInputs) (proto.JobSpec, []string) {
 	env = appendKV(env, "MIABI_BRANCH", in.Branch)
 	env = appendKV(env, "MIABI_REGISTRY", in.Registry)
 	env = appendKV(env, "MIABI_IMAGE_REPOSITORY", in.Repository)
+	env = appendKV(env, "MIABI_BUILD_DATE", buildDate(in.Run))
 	env = append(env, versionEnv(in.Run)...)
 
 	// Placed after the platform context and before the credentials so it can never shadow either.
@@ -139,7 +140,7 @@ func buildConfig(s *models.PipelineStepRun, in JobInputs) *proto.BuildConfig {
 		return nil
 	}
 	cfg := &proto.BuildConfig{
-		Dockerfile: df, Context: buildCtx, BuildArgs: expandVersionArgs(s.BuildArgs, in.Run),
+		Dockerfile: df, Context: buildCtx, BuildArgs: expandBuildArgs(s.BuildArgs, in.Run),
 		NoCache: noCache, CacheFrom: cacheFrom, CacheTo: cacheTo, Platforms: s.Platforms,
 	}
 	if df == "" {
@@ -173,13 +174,22 @@ func versionEnv(run *models.PipelineRun) []string {
 	return appendKV(env, "MIABI_VERSION_PRERELEASE", pre)
 }
 
-// Only braced version variables expand; the runner never expands build args itself.
-func expandVersionArgs(args map[string]string, run *models.PipelineRun) map[string]string {
-	if len(args) == 0 || run == nil || run.Version == "" {
+// The run's creation, not the clock, so a run dispatched again builds with the same date.
+func buildDate(run *models.PipelineRun) string {
+	if run.CreatedAt.IsZero() {
+		return ""
+	}
+	return run.CreatedAt.UTC().Format(time.RFC3339)
+}
+
+// Only these braced variables expand; the runner never expands build args itself.
+func expandBuildArgs(args map[string]string, run *models.PipelineRun) map[string]string {
+	if len(args) == 0 || run == nil {
 		return args
 	}
-	pairs := make([]string, 0, 12)
-	for _, e := range versionEnv(run) {
+	vars := append(versionEnv(run), kv("MIABI_COMMIT", run.Commit), kv("MIABI_BUILD_DATE", buildDate(run)))
+	pairs := make([]string, 0, 2*len(vars))
+	for _, e := range vars {
 		k, v, _ := strings.Cut(e, "=")
 		pairs = append(pairs, "${"+k+"}", v)
 	}
