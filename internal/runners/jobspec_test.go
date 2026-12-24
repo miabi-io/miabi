@@ -388,3 +388,25 @@ func TestBuildArgsExpandVersion(t *testing.T) {
 		t.Fatal("the run's recorded build args must stay as written")
 	}
 }
+
+func TestBuildArgsExpandCommitAndDate(t *testing.T) {
+	created := time.Date(2026, 12, 24, 12, 30, 5, 999, time.FixedZone("CET", 3600))
+	run := &models.PipelineRun{ID: 1, Number: 2, Commit: "abc123", CreatedAt: created}
+	steps := []models.PipelineStepRun{{Ordinal: 0, Name: "build", Uses: "build", BuildArgs: map[string]string{
+		"COMMIT": "${MIABI_COMMIT}", "BUILD_DATE": "${MIABI_BUILD_DATE}", "BARE": "$MIABI_COMMIT", "VERSION": "${MIABI_VERSION}",
+	}}}
+	spec, _ := BuildJobSpec(JobInputs{Run: run, Steps: steps})
+	want := map[string]string{
+		"COMMIT": "abc123", "BUILD_DATE": "2026-12-24T11:30:05Z", "BARE": "$MIABI_COMMIT",
+		// No version policy, so there is no version to fill in.
+		"VERSION": "${MIABI_VERSION}",
+	}
+	for k, v := range want {
+		if got := spec.Steps[0].Build.BuildArgs[k]; got != v {
+			t.Errorf("%s = %q, want %q", k, got, v)
+		}
+	}
+	if got := envMap(spec.Env)["MIABI_BUILD_DATE"]; got != "2026-12-24T11:30:05Z" {
+		t.Errorf("steps see MIABI_BUILD_DATE = %q", got)
+	}
+}
