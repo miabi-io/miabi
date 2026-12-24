@@ -3787,7 +3787,7 @@
     "rebuildEveryLayerIgnoringThe": "Rebuild every layer, ignoring the build cache. Slower — use it when a cached layer has gone stale.",
     "reference": "Reference",
     "repoNotice": "Miabi re-reads {path} on {ref} before every run, so this pipeline can't be edited here — change the file in git and push. You can still disable it, which makes {app} build and deploy directly again.",
-    "repoSourceNote": "Builds and pushes to {image}. A {step} step needs an application, so it isn't available here. Builds are uncached for now.",
+    "repoSourceNote": "Builds and pushes to {image}. A {step} step needs an application, so it isn't available here. Builds reuse cached layers.",
     "repository": "Repository",
     "revealSecret": "Reveal secret",
     "run": "Run",

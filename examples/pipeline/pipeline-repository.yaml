@@ -19,7 +19,7 @@ steps:
     uses: build
     dockerfile: Dockerfile   # relative to the repository root; default: Dockerfile
     # context: .             # build context, if it differs from the root
-    cache: false             # repository-bound builds are uncached today anyway
+    cache: false             # rebuild every layer on every run; drop it to reuse cached layers
 
   # Optional: $MIABI_IMAGE is the digest-pinned reference the build step pushed.
   - name: scan

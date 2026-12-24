@@ -324,7 +324,7 @@ func (h *PipelineHandler) jobInputs(run *models.PipelineRun, def *models.Pipelin
 			return runners.JobInputs{}, err
 		}
 		in.SourceURL = su
-		// No app means no shared cache generation; a repository-bound build is uncached until the definition has one.
+		// No app means no cache generation to bump: a repository-bound build keeps reusing layers unless the run or step asks for no cache.
 		if reg != "" {
 			// The pl_ prefix keeps a pipeline and an unrelated same-named app from sharing an image repository.
 			in.Repository = fmt.Sprintf("%s/%s/%s", strings.TrimRight(reg, "/"), ns, pipelineImageName(def.Name))

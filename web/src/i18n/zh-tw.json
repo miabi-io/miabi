@@ -3787,7 +3787,7 @@
     "rebuildEveryLayerIgnoringThe": "忽略建置快取，重新建置每一層。速度較慢，請在快取層過時時使用。",
     "reference": "參照",
     "repoNotice": "Miabi 會在每次執行前重新讀取 {ref} 上的 {path}，因此無法在此編輯此管線，請在 git 中變更檔案並 push。您仍可停用它，讓{app}重新直接建置與部署。",
-    "repoSourceNote": "建置並 push 到 {image}。{step} 步驟需要應用程式，因此在此無法使用。目前建置不使用快取。",
+    "repoSourceNote": "建置並 push 到 {image}。{step} 步驟需要應用程式，因此在此無法使用。建置會重複使用快取層。",
     "repository": "儲存庫",
     "revealSecret": "顯示機密",
     "run": "執行",

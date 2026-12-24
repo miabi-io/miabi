@@ -3787,7 +3787,7 @@
     "rebuildEveryLayerIgnoringThe": "Reconstruire chaque couche en ignorant le cache de build. Plus lent — à utiliser lorsqu’une couche en cache est devenue obsolète.",
     "reference": "Référence",
     "repoNotice": "Miabi relit {path} sur {ref} avant chaque exécution ; ce pipeline ne peut donc pas être modifié ici — modifiez le fichier dans git et poussez. Vous pouvez encore le désactiver : {app} sera alors de nouveau construite et déployée directement.",
-    "repoSourceNote": "Construit et pousse vers {image}. Une étape {step} nécessite une application, elle n’est donc pas disponible ici. Les builds ne sont pas mis en cache pour l’instant.",
+    "repoSourceNote": "Construit et pousse vers {image}. Une étape {step} nécessite une application, elle n’est donc pas disponible ici. Les builds réutilisent les couches en cache.",
     "repository": "Dépôt",
     "revealSecret": "Révéler le secret",
     "run": "Exécuter",

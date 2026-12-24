@@ -3787,7 +3787,7 @@
     "rebuildEveryLayerIgnoringThe": "Recompilar todas as camadas, ignorando o cache de build. Mais lento: use quando uma camada em cache estiver desatualizada.",
     "reference": "Referência",
     "repoNotice": "O Miabi relê {path} (ref: {ref}) antes de cada execução, então este pipeline não pode ser editado aqui: altere o arquivo no git e faça push. Você ainda pode desativá-lo, o que faz {app} voltar a compilar e implantar diretamente.",
-    "repoSourceNote": "Compila e envia para {image}. Uma etapa {step} precisa de uma aplicação, por isso não está disponível aqui. Por enquanto, as compilações não usam cache.",
+    "repoSourceNote": "Compila e envia para {image}. Uma etapa {step} precisa de uma aplicação, por isso não está disponível aqui. As compilações reutilizam as camadas em cache.",
     "repository": "Repositório",
     "revealSecret": "Revelar segredo",
     "run": "Executar",
