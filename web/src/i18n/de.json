@@ -3787,7 +3787,7 @@
     "rebuildEveryLayerIgnoringThe": "Jede Schicht neu bauen und den Build-Cache ignorieren. Langsamer – verwenden Sie es, wenn eine zwischengespeicherte Schicht veraltet ist.",
     "reference": "Referenz",
     "repoNotice": "Miabi liest {path} auf {ref} vor jedem Lauf neu ein, daher kann diese Pipeline hier nicht bearbeitet werden – ändern Sie die Datei in Git und pushen Sie. Sie können sie weiterhin deaktivieren, dann baut und deployt {app} wieder direkt.",
-    "repoSourceNote": "Baut und pusht nach {image}. Ein {step}-Schritt benötigt eine Anwendung und ist daher hier nicht verfügbar. Builds laufen vorerst ohne Cache.",
+    "repoSourceNote": "Baut und pusht nach {image}. Ein {step}-Schritt benötigt eine Anwendung und ist daher hier nicht verfügbar. Builds verwenden zwischengespeicherte Layer wieder.",
     "repository": "Repository",
     "revealSecret": "Secret anzeigen",
     "run": "Ausführen",

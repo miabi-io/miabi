@@ -361,9 +361,11 @@ picks it up — so you find out while editing:
 | `uses: deploy` on a repository-bound pipeline | there is no application to deploy to |
 | `uses: build` on a pipeline bound to nothing | it would build an empty workspace and succeed |
 
-> **Repository-bound builds are uncached today.** An application-bound build
-> shares its layer cache with direct deploys of that app; a repository has no
-> equivalent to key that off yet, so every run rebuilds from scratch.
+> **Repository-bound builds reuse cached layers too.** An application-bound build
+> shares its layer cache with direct deploys of that app, so invalidating the
+> app's cache applies to both. A repository-bound pipeline has no app cache
+> to invalidate: rebuild it from scratch with a run without cache, or set
+> `cache: false` on the build step.
 
 ## Build cache
 

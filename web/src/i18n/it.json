@@ -3787,7 +3787,7 @@
     "rebuildEveryLayerIgnoringThe": "Ricompila ogni layer, ignorando la cache di build. Più lento: usalo quando un layer in cache è diventato obsoleto.",
     "reference": "Riferimento",
     "repoNotice": "Miabi rilegge {path} su {ref} prima di ogni esecuzione, quindi questa pipeline non può essere modificata qui: modifica il file in git ed esegui il push. Puoi comunque disattivarla, così {app} torna a compilare e distribuire direttamente.",
-    "repoSourceNote": "Compila ed esegue il push su {image}. Uno step {step} richiede un’applicazione, quindi qui non è disponibile. Per ora le build non usano la cache.",
+    "repoSourceNote": "Compila ed esegue il push su {image}. Uno step {step} richiede un’applicazione, quindi qui non è disponibile. Le build riutilizzano i layer in cache.",
     "repository": "Repository",
     "revealSecret": "Mostra secret",
     "run": "Esegui",

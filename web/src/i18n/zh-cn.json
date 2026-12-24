@@ -3787,7 +3787,7 @@
     "rebuildEveryLayerIgnoringThe": "忽略构建缓存，重新构建所有层。速度较慢——在缓存层过期时使用。",
     "reference": "引用",
     "repoNotice": "Miabi 在每次运行前都会重新读取 {ref} 上的 {path}，因此无法在此处编辑此流水线——请在 git 中修改该文件并推送。您仍可以禁用它，这样 {app} 将重新直接构建和部署。",
-    "repoSourceNote": "构建并推送到 {image}。{step} 步骤需要应用，因此此处不可用。目前构建不使用缓存。",
+    "repoSourceNote": "构建并推送到 {image}。{step} 步骤需要应用，因此此处不可用。构建会复用缓存层。",
     "repository": "仓库",
     "revealSecret": "显示机密",
     "run": "运行",
