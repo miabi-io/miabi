@@ -273,3 +273,16 @@ func firstLines(s string, n int) string {
 	}
 	return strings.Join(lines, "\n")
 }
+
+// A cleared settings field is stored as [], which Docker alone would take as "drop the image's ENTRYPOINT".
+func TestEmptyEntrypointKeepsTheImages(t *testing.T) {
+	cli := newClient(t)
+	id := run(t, cli, RunSpec{Image: imgSocat, Entrypoint: []string{}, Cmd: []string{"-V"}})
+	cfg, err := cli.InspectContainerConfig(bg(t, 20*time.Second), id)
+	if err != nil {
+		t.Fatalf("InspectContainerConfig: %v", err)
+	}
+	if len(cfg.Entrypoint) == 0 {
+		t.Fatal("the image's entrypoint was dropped")
+	}
+}

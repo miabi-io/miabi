@@ -400,7 +400,7 @@ func (e *engineClient) RunContainer(ctx context.Context, spec RunSpec) (string, 
 		Image:        spec.Image,
 		Hostname:     spec.Hostname,
 		Env:          spec.Env,
-		Entrypoint:   spec.Entrypoint,
+		Entrypoint:   imageEntrypoint(spec.Entrypoint),
 		Cmd:          spec.Cmd,
 		WorkingDir:   spec.WorkingDir,
 		Labels:       labels,
@@ -456,6 +456,14 @@ func (e *engineClient) RunContainer(ctx context.Context, spec RunSpec) (string, 
 		return created.ID, err
 	}
 	return created.ID, nil
+}
+
+// imageEntrypoint sends nil for an empty list, which Docker would take as "clear the image's ENTRYPOINT but keep its CMD".
+func imageEntrypoint(ep []string) []string {
+	if len(ep) == 0 {
+		return nil
+	}
+	return ep
 }
 
 func (e *engineClient) copyFiles(ctx context.Context, id string, files []FileEntry) error {
@@ -584,7 +592,7 @@ func (e *engineClient) createOneShot(ctx context.Context, spec RunSpec, tweaks .
 
 	binds, volMounts := containerVolumeMounts(spec)
 
-	cfg := &container.Config{Image: spec.Image, Env: spec.Env, Entrypoint: spec.Entrypoint, Cmd: spec.Cmd, WorkingDir: spec.WorkingDir, Labels: labels}
+	cfg := &container.Config{Image: spec.Image, Env: spec.Env, Entrypoint: imageEntrypoint(spec.Entrypoint), Cmd: spec.Cmd, WorkingDir: spec.WorkingDir, Labels: labels}
 	hostCfg := &container.HostConfig{
 		Binds:  binds,
 		Mounts: volMounts,
