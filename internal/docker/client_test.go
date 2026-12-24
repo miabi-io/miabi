@@ -72,3 +72,12 @@ func TestSanitizeTail(t *testing.T) {
 		}
 	}
 }
+
+func TestImageEntrypoint(t *testing.T) {
+	if got := imageEntrypoint([]string{}); got != nil {
+		t.Errorf("an empty list = %#v, want nil so the image's ENTRYPOINT is kept", got)
+	}
+	if got := imageEntrypoint([]string{""}); len(got) != 1 || got[0] != "" {
+		t.Errorf(`[""] = %#v, want it kept: it clears the ENTRYPOINT`, got)
+	}
+}
