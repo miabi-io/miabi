@@ -167,40 +167,59 @@ func (s *Service) stageDatabases(ctx context.Context, b *models.WorkspaceBundle,
 	}
 	var out []models.MigrationArtifact
 	for i := range instances {
-		inst := &instances[i]
-		dbs, err := s.Database.ListDatabases(b.WorkspaceID, inst.ID)
-		if err != nil {
-			report.Add("database", inst.Name, "failed", err.Error())
-			continue
-		}
-		if len(dbs) == 0 {
-			report.Add("database", inst.Name, "skipped", "engine "+string(inst.Engine)+" has no logical database to dump")
-			continue
-		}
-		for j := range dbs {
-			db := &dbs[j]
-			art := models.MigrationArtifact{Subject: wsbundle.SubjectDatabase, Instance: inst.Name, Database: db.Name, Engine: string(inst.Engine)}
-			rec, err := s.Backup.Run(ctx, inst, db, backup.RunOptions{Trigger: "migration"}, backup.Destination{Type: "local"})
-			switch {
-			case err != nil:
-				art.Error = err.Error()
-			case rec == nil || rec.Status != models.BackupCompleted:
-				art.Error = "dump did not complete"
-				if rec != nil && rec.Error != "" {
-					art.Error = rec.Error
-				}
-			default:
-				art.File, art.Size, art.SHA256 = rec.Filename, rec.SizeBytes, rec.Checksum
-				art.ServerID, art.DockerVolume, art.BackupID = rec.ServerID, rec.VolumeName, rec.ID
-			}
-			if rec != nil && art.BackupID == 0 {
-				art.BackupID = rec.ID
-			}
-			reportArtifact(report, "database", inst.Name+"/"+db.Name, art.Error)
-			out = append(out, art)
-		}
+		out = append(out, s.stageInstance(ctx, b.WorkspaceID, &instances[i], report)...)
 	}
 	return out
+}
+
+// A stopped server is started for its dump: skipping it would hand the target an empty database.
+func (s *Service) stageInstance(ctx context.Context, workspaceID uint, inst *models.DatabaseInstance, report *models.BundleReport) []models.MigrationArtifact {
+	dbs, err := s.Database.ListDatabases(workspaceID, inst.ID)
+	if err != nil {
+		report.Add("database", inst.Name, "failed", err.Error())
+		return nil
+	}
+	if len(dbs) == 0 {
+		report.Add("database", inst.Name, "skipped", "engine "+string(inst.Engine)+" has no logical database to dump")
+		return nil
+	}
+	started, release, startErr := s.Database.EnsureRunning(ctx, inst)
+	defer release()
+	if started {
+		report.Add("database", inst.Name, "captured", "it was not running, so it was started for the dump")
+	}
+	var out []models.MigrationArtifact
+	for i := range dbs {
+		db := &dbs[i]
+		art := models.MigrationArtifact{Subject: wsbundle.SubjectDatabase, Instance: inst.Name, Database: db.Name, Engine: string(inst.Engine)}
+		if startErr != nil {
+			art.Error = startErr.Error()
+		} else {
+			s.stageDump(ctx, inst, db, &art)
+		}
+		reportArtifact(report, "database", inst.Name+"/"+db.Name, art.Error)
+		out = append(out, art)
+	}
+	return out
+}
+
+func (s *Service) stageDump(ctx context.Context, inst *models.DatabaseInstance, db *models.Database, art *models.MigrationArtifact) {
+	rec, err := s.Backup.Run(ctx, inst, db, backup.RunOptions{Trigger: "migration"}, backup.Destination{Type: "local"})
+	switch {
+	case err != nil:
+		art.Error = err.Error()
+	case rec == nil || rec.Status != models.BackupCompleted:
+		art.Error = "dump did not complete"
+		if rec != nil && rec.Error != "" {
+			art.Error = rec.Error
+		}
+	default:
+		art.File, art.Size, art.SHA256 = rec.Filename, rec.SizeBytes, rec.Checksum
+		art.ServerID, art.DockerVolume, art.BackupID = rec.ServerID, rec.VolumeName, rec.ID
+	}
+	if rec != nil && art.BackupID == 0 {
+		art.BackupID = rec.ID
+	}
 }
 
 // stagingVolume is where a migration export archives volumes, one per node.
