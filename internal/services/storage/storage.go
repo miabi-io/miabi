@@ -185,6 +185,21 @@ func (s *Service) resolveClass(workspaceID, serverID uint, requested string) (*m
 	return s.classes.Resolve(serverID, binding.Allowed[0])
 }
 
+// PortableClass keeps a class named by another install when this one can place it, and otherwise returns "" for the default.
+func (s *Service) PortableClass(workspaceID, serverID uint, name string) string {
+	if strings.TrimSpace(name) == "" {
+		return ""
+	}
+	if serverID == 0 && s.clients != nil {
+		serverID = s.clients.LocalID()
+	}
+	if _, err := s.resolveClass(workspaceID, serverID, name); err != nil {
+		logger.Warn("storage class unavailable here, using the default", "class", name, "server", serverID, "error", err)
+		return ""
+	}
+	return name
+}
+
 // ErrNodeOnShared refuses a node pin a shared volume would ignore, since its data is on every node.
 var ErrNodeOnShared = errors.New("a shared volume is reachable from every node; node does not apply to it")
 
