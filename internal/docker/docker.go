@@ -21,9 +21,11 @@
 package docker
 
 import (
+	"archive/tar"
 	"context"
 	"errors"
 	"io"
+	"io/fs"
 	"net"
 
 	stackdocker "github.com/miabi-io/miabi/pkg/stack/docker"
@@ -31,6 +33,15 @@ import (
 
 // ErrNotFound is owned by the stack seam so both sides compare against one value.
 var ErrNotFound = stackdocker.ErrNotFound
+
+var (
+	ErrIsDirectory    = errors.New("path is a directory")
+	ErrNotDirectory   = errors.New("path is not a directory")
+	ErrNotRegularFile = errors.New("path is not a regular file")
+)
+
+// LstatFunc returns ErrNotFound for a path that does not exist.
+type LstatFunc func(rel string) (fs.FileMode, error)
 
 // ErrEngineTooOld replaces the SDK's obscure error for daemons below MinAPIVersion.
 var ErrEngineTooOld = errors.New("docker: engine too old")
@@ -72,6 +83,12 @@ type Client interface {
 
 	// image must already be present on the node.
 	CopyToVolume(ctx context.Context, volume, image, name string, content io.Reader, size int64) error
+
+	// CopyTreeToVolume extracts what write emits at the volume root; lstat reports a volume path without following links.
+	CopyTreeToVolume(ctx context.Context, volume, image string, write func(tw *tar.Writer, lstat LstatFunc) error) error
+
+	// CopyTreeFromVolume returns Docker's tar of a directory, its entries prefixed with a root component; Close removes the helper.
+	CopyTreeFromVolume(ctx context.Context, volume, image, dir string) (io.ReadCloser, error)
 
 	// DialNetwork uses an ephemeral socat relay over the engine connection, so it works tunneled without a host port.
 	DialNetwork(ctx context.Context, network, image, host string, port int) (net.Conn, error)

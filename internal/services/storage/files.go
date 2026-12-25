@@ -171,7 +171,7 @@ func (s *Service) UploadFile(ctx context.Context, v *models.Volume, subdir, file
 	}
 	// Ensure the target sub-directory exists before landing the file.
 	if dir != "" {
-		exit, out, err := s.runFileHelper(ctx, dc, v, "vmk", "mkdir -p "+fileMount+"/"+dir)
+		exit, out, err := s.runFileHelper(ctx, dc, v, "vmk", "mkdir -p "+shellQuote(fileMount+"/"+dir))
 		if err != nil {
 			return "", fmt.Errorf("create directory: %w", err)
 		}
@@ -198,7 +198,11 @@ func (s *Service) DownloadFile(ctx context.Context, v *models.Volume, rel string
 	if err != nil {
 		return nil, 0, err
 	}
-	rc, size, err := dc.CopyFileFromVolume(ctx, v.DockerName, s.helperImage(), clean)
+	image, err := s.ensureHelperImage(ctx, dc)
+	if err != nil {
+		return nil, 0, err
+	}
+	rc, size, err := dc.CopyFileFromVolume(ctx, v.DockerName, image, clean)
 	if err != nil {
 		if errors.Is(err, docker.ErrNotFound) {
 			return nil, 0, ErrFileNotFound
@@ -221,8 +225,8 @@ func (s *Service) DeleteFile(ctx context.Context, v *models.Volume, rel string) 
 	if err != nil {
 		return err
 	}
-	target := fileMount + "/" + clean
-	exit, _, err := s.runFileHelper(ctx, dc, v, "vrm", fmt.Sprintf("test -e %q && rm -rf %q", target, target))
+	target := shellQuote(fileMount + "/" + clean)
+	exit, _, err := s.runFileHelper(ctx, dc, v, "vrm", "test -e "+target+" && rm -rf "+target)
 	if err != nil {
 		return err
 	}
@@ -230,6 +234,10 @@ func (s *Service) DeleteFile(ctx context.Context, v *models.Volume, rel string) 
 		return ErrFileNotFound
 	}
 	return nil
+}
+
+func shellQuote(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
 func cleanRelPath(p string) (string, error) {
