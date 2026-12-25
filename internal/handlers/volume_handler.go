@@ -22,11 +22,16 @@ package handlers
 import (
 	"errors"
 	"io"
+	"mime"
+	"net/http"
+	"path"
 	"path/filepath"
 	"strconv"
 	"strings"
 
+	"github.com/jkaninda/logger"
 	"github.com/jkaninda/okapi"
+	"github.com/miabi-io/miabi/internal/docker"
 	"github.com/miabi-io/miabi/internal/hostmount"
 	"github.com/miabi-io/miabi/internal/middlewares"
 	"github.com/miabi-io/miabi/internal/models"
@@ -276,6 +281,12 @@ func (h *VolumeHandler) DownloadFile(c *okapi.Context, req *VolumeFilePathReques
 		if errors.Is(err, storage.ErrFileNotFound) {
 			return c.AbortNotFound("file not found")
 		}
+		if errors.Is(err, docker.ErrIsDirectory) {
+			return c.AbortWithError(http.StatusBadRequest, errVolumePathIsDirectory)
+		}
+		if errors.Is(err, docker.ErrNotRegularFile) {
+			return c.AbortBadRequest("path is a symbolic link or special file, not a regular file")
+		}
 		return c.AbortInternalServerError("failed to download file", err)
 	}
 	defer func() { _ = rc.Close() }()
@@ -286,6 +297,68 @@ func (h *VolumeHandler) DownloadFile(c *okapi.Context, req *VolumeFilePathReques
 	}
 	_, _ = io.Copy(c.Response(), rc)
 	return nil
+}
+
+var (
+	errVolumePathIsDirectory  = &codedError{code: "VOLUME_PATH_IS_DIRECTORY", msg: "path is a directory; download it as an archive"}
+	errVolumePathNotDirectory = &codedError{code: "VOLUME_PATH_NOT_DIRECTORY", msg: "path is not a directory"}
+	// Coded so a client can tell a missing folder from a server without this route.
+	errVolumePathNotFound = &codedError{code: "VOLUME_PATH_NOT_FOUND", msg: "folder not found in volume"}
+)
+
+func (h *VolumeHandler) DownloadArchive(c *okapi.Context, req *VolumeFilePathRequest) error {
+	v, err := h.load(c)
+	if err != nil {
+		return c.AbortNotFound("volume not found")
+	}
+	rc, err := h.svc.OpenFolder(c.Request().Context(), v, req.Path)
+	if err != nil {
+		switch {
+		case errors.Is(err, storage.ErrFileNotFound):
+			return c.AbortWithError(http.StatusNotFound, errVolumePathNotFound)
+		case errors.Is(err, docker.ErrNotDirectory):
+			return c.AbortWithError(http.StatusBadRequest, errVolumePathNotDirectory)
+		}
+		return c.AbortInternalServerError("failed to download folder", err)
+	}
+	defer func() { _ = rc.Close() }()
+	name := path.Base(path.Clean("/" + req.Path))
+	if name == "/" {
+		name = v.Name
+	}
+	c.SetHeader("Content-Type", "application/x-tar")
+	c.SetHeader("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": name + ".tar"}))
+	if err := storage.WriteFolderArchive(c.Response(), rc); err != nil {
+		logger.Warn("volume folder download interrupted", "volume", v.ID, "error", err)
+		// The 200 is already sent: only a broken connection tells the client the archive is incomplete.
+		panic(http.ErrAbortHandler)
+	}
+	return nil
+}
+
+func (h *VolumeHandler) UploadArchive(c *okapi.Context) error {
+	v, err := h.load(c)
+	if err != nil {
+		return c.AbortNotFound("volume not found")
+	}
+	q := c.Request().URL.Query()
+	owner, err := storage.ParseOwner(q.Get("owner"))
+	if err != nil {
+		return c.AbortBadRequest(err.Error())
+	}
+	res, err := h.svc.UploadArchive(c.Request().Context(), v, q.Get("path"), owner, c.Request().Body)
+	if err != nil {
+		var invalid *storage.ArchiveError
+		switch {
+		case errors.Is(err, storage.ErrArchiveTooLarge):
+			return c.AbortWithError(http.StatusRequestEntityTooLarge, &codedError{code: "VOLUME_ARCHIVE_TOO_LARGE", msg: err.Error()})
+		case errors.As(err, &invalid):
+			return c.AbortWithError(http.StatusBadRequest, &codedError{code: "VOLUME_ARCHIVE_INVALID", msg: err.Error()})
+		}
+		return c.AbortInternalServerError("failed to upload folder", err)
+	}
+	h.record(c, v.WorkspaceID, "volume.upload_folder", v.ID)
+	return ok(c, res)
 }
 
 // DeleteFile removes a file or directory from a volume.

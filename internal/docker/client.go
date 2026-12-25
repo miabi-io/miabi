@@ -784,6 +784,14 @@ func (e *engineClient) CopyFileFromVolume(ctx context.Context, volumeName, image
 		}
 		return nil, 0, err
 	}
+	if hdr.Typeflag != tar.TypeReg {
+		_ = res.Content.Close()
+		cleanup()
+		if hdr.Typeflag == tar.TypeDir {
+			return nil, 0, ErrIsDirectory
+		}
+		return nil, 0, ErrNotRegularFile
+	}
 	return &volumeFileReader{tr: tr, closer: res.Content, cleanup: cleanup}, hdr.Size, nil
 }
 

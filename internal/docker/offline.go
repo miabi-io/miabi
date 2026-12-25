@@ -20,6 +20,7 @@
 package docker
 
 import (
+	"archive/tar"
 	"context"
 	"io"
 	"net"
@@ -67,6 +68,12 @@ func (o offlineClient) CopyFileFromVolume(context.Context, string, string, strin
 }
 func (o offlineClient) CopyToVolume(context.Context, string, string, string, io.Reader, int64) error {
 	return o.err
+}
+func (o offlineClient) CopyTreeToVolume(context.Context, string, string, func(*tar.Writer, LstatFunc) error) error {
+	return o.err
+}
+func (o offlineClient) CopyTreeFromVolume(context.Context, string, string, string) (io.ReadCloser, error) {
+	return nil, o.err
 }
 func (o offlineClient) DialNetwork(context.Context, string, string, string, int) (net.Conn, error) {
 	return nil, o.err

@@ -481,6 +481,32 @@ func (r *Router) volumeRoutes() []okapi.RouteDefinition {
 			},
 		},
 		{
+			Method:      http.MethodGet,
+			Path:        base + "/{volumeID}/files/archive",
+			Group:       g,
+			Middlewares: scoped(models.WorkspaceRoleViewer),
+			Handler:     okapi.H(r.h.volume.DownloadArchive),
+			Summary:     "Download a folder from a volume as a tar archive",
+			Request:     &handlers.VolumeFilePathRequest{},
+			Options: []okapi.RouteOption{
+				okapi.DocResponseDescription(200, "An uncompressed tar whose entries are relative to the folder"),
+			},
+		},
+		{
+			Method:      http.MethodPut,
+			Path:        base + "/{volumeID}/files/archive",
+			Group:       g,
+			Middlewares: scoped(models.WorkspaceRoleDeveloper),
+			Handler:     r.h.volume.UploadArchive,
+			Summary:     "Extract a tar archive into a volume folder, merging with what is there",
+			Response:    &dto.Response[storage.ArchiveResult]{},
+			Options: []okapi.RouteOption{
+				okapi.DocQueryParam("path", "string", "Destination folder inside the volume; empty is the volume root", false),
+				okapi.DocQueryParam("owner", "string", "Numeric uid[:gid] owning what is written; root by default", false),
+				okapi.DocRequestContentType("application/x-tar"),
+			},
+		},
+		{
 			Method:      http.MethodDelete,
 			Path:        base + "/{volumeID}/files",
 			Group:       g,
