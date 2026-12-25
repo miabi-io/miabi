@@ -55,7 +55,7 @@ require (
 	github.com/miabi-io/runner v0.5.0
 	github.com/miekg/dns v1.1.73
 	github.com/moby/go-archive v0.3.3
-	github.com/moby/moby/api v1.57.0
+	github.com/moby/moby/api v1.57.1
 	github.com/moby/moby/client v0.6.3
 	github.com/pquerna/otp v1.5.0
 	github.com/prometheus/client_golang v1.25.0
