@@ -48,6 +48,8 @@ const (
 	replaced
 	// The container is there but exited, under a restart policy that would have restarted a crash: a docker stop.
 	stopped
+	// Down because Docker's one restart could not join the network, not because anyone stopped it.
+	startFailed
 )
 
 type observation struct {
@@ -132,7 +134,7 @@ func (s *Service) observeNode(ctx context.Context, nodeID uint, items []*item, s
 	for _, it := range items {
 		switch it.kind {
 		case kindContainer:
-			seen[it.key] = observation{kind: kindContainer, state: containerState(containers, it.containerID, restartsCrashes(it))}
+			seen[it.key] = observation{kind: kindContainer, state: judgeContainer(ctx, dc, containers, it)}
 		case kindGateway:
 			seen[it.key] = observation{kind: kindGateway, state: gatewayState(ctx, dc, it.gatewayName)}
 		case kindVolume:
@@ -193,6 +195,29 @@ func containerState(containers []docker.Container, containerID string, autoResta
 	return gone
 }
 
+func judgeContainer(ctx context.Context, dc docker.Client, containers []docker.Container, it *item) state {
+	if exited(containers, it.containerID) {
+		if c, err := dc.InspectContainer(ctx, it.containerID); err == nil && c.State == "exited" && docker.NetworkAttachFailed(c.StartError) {
+			return startFailed
+		}
+	}
+	st := containerState(containers, it.containerID, restartsCrashes(it))
+	// A database container is only watched for a failed restart: rebuilding one is the database service's call.
+	if it.owner == drift.OwnerDatabase && st == gone {
+		return unknown
+	}
+	return st
+}
+
+func exited(containers []docker.Container, containerID string) bool {
+	for _, c := range containers {
+		if strings.HasPrefix(c.ID, containerID) {
+			return c.State == "exited"
+		}
+	}
+	return false
+}
+
 func restartsCrashes(it *item) bool {
 	if it.app == nil {
 		return false
@@ -226,6 +251,8 @@ func (st state) class() string {
 		return drift.ClassReplaced
 	case stopped:
 		return drift.ClassStopped
+	case startFailed:
+		return drift.ClassStartFailed
 	}
 	return drift.ClassMissing
 }

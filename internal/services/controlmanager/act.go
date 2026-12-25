@@ -21,11 +21,13 @@ package controlmanager
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 	"strconv"
 	"time"
 
+	"github.com/miabi-io/miabi/internal/docker"
 	"github.com/miabi-io/miabi/internal/drift"
 	"github.com/miabi-io/miabi/internal/metrics"
 	"github.com/miabi-io/miabi/internal/models"
@@ -36,6 +38,8 @@ const (
 	// An app that cannot be brought back is retried ever more slowly rather than every minute.
 	backoffBase = time.Minute
 	backoffMax  = 30 * time.Minute
+	// Short, so a workload is not down long after its network came back.
+	networkRetryMax = 5 * time.Minute
 	// Past this point it is not a blip, and a person has to look.
 	breakerAfter = 5
 	// A flapping app keeps its backoff instead of resetting after one healthy sweep.
@@ -103,6 +107,7 @@ func (s *Service) act(ctx context.Context, items []item) {
 	perNode, total := s.inflight()
 	now := s.now()
 
+	unanswered := map[uint]bool{}
 	// Oldest first, so something long broken is not starved by a newer finding while the budget is tight.
 	for _, d := range s.due(items, now) {
 		if reason := s.refuse(d.it); reason != "" {
@@ -113,8 +118,16 @@ func (s *Service) act(ctx context.Context, items []item) {
 			metrics.ControlManagerAction(d.action(), "deferred", d.trigger())
 			continue
 		}
+		// An unanswered start blocks for 20 seconds, so one per node is enough to know.
+		if d.f.Class == drift.ClassStartFailed && (unanswered[d.it.nodeID] || ctx.Err() != nil) {
+			metrics.ControlManagerAction(d.action(), "deferred", d.trigger())
+			continue
+		}
 		dep, err := s.restore(ctx, d)
 		if err != nil {
+			if networkStillDown(d, err) {
+				unanswered[d.it.nodeID] = true
+			}
 			s.failed(d, err)
 			continue
 		}
@@ -128,7 +141,7 @@ func (s *Service) restore(ctx context.Context, d actionable) (*models.Deployment
 	if d.it.kind == kindGateway {
 		return nil, s.gateways.EnsureGateway(ctx, d.it.nodeID)
 	}
-	if d.f.Class == drift.ClassStopped {
+	if d.f.Class == drift.ClassStopped || d.f.Class == drift.ClassStartFailed {
 		return nil, s.startAgain(ctx, d)
 	}
 	return s.redeployer.ReconcileRedeploy(d.it.app, d.reason())
@@ -146,6 +159,9 @@ type actionable struct {
 func (a actionable) reason() string {
 	if a.f.Class == drift.ClassStopped {
 		return "the app's container was stopped outside Miabi"
+	}
+	if a.f.Class == drift.ClassStartFailed {
+		return "its container could not rejoin its network when Docker restarted it"
 	}
 	switch a.f.Kind {
 	case kindGateway:
@@ -173,7 +189,7 @@ func (a actionable) action() string {
 	if a.f.Kind == kindGateway {
 		return "gateway_ensure"
 	}
-	if a.f.Class == drift.ClassStopped {
+	if a.f.Class == drift.ClassStopped || a.f.Class == drift.ClassStartFailed {
 		return "start"
 	}
 	return "redeploy"
@@ -181,6 +197,9 @@ func (a actionable) action() string {
 
 // Never volumes (lost data needs a person) or imported gateways (someone else's container).
 func (s *Service) canAct(it *item) bool {
+	if it.owner == drift.OwnerDatabase && it.kind == kindContainer {
+		return s.redeployer != nil && it.policy == ModeEnforce
+	}
 	switch it.kind {
 	case kindContainer, kindService:
 		// The app's own policy decides, which is the platform's unless it overrides it.
@@ -224,10 +243,14 @@ func (s *Service) refuse(it *item) string {
 	if it.kind == kindGateway {
 		return ""
 	}
-	if reason, blocked := s.BlockedRedeploy(it.id); blocked {
+	if it.owner == drift.OwnerDatabase {
+		if reason := s.lostData(it); reason != "" {
+			return reason
+		}
+	} else if reason, blocked := s.BlockedRedeploy(it.id); blocked {
 		return reason
 	}
-	if s.suspended != nil && it.app != nil && s.suspended(it.app.WorkspaceID) {
+	if s.suspended != nil && s.suspended(it.workspaceID) {
 		return "its workspace is suspended by the platform administrator"
 	}
 	if s.placement != nil {
@@ -243,6 +266,18 @@ func (s *Service) refuse(it *item) string {
 			if _, err := s.configs.FindInWorkspace(it.workspaceID, m.ConfigID); err != nil {
 				return fmt.Sprintf("a config it mounts (#%d) no longer exists", m.ConfigID)
 			}
+		}
+	}
+	return ""
+}
+
+// Unconfirmed loss is enough to wait: an engine started on an empty volume initializes a new database.
+func (s *Service) lostData(it *item) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, need := range it.needs {
+		if lost := s.findings[need]; lost != nil {
+			return "its data volume " + lost.Name + " is " + lost.Class + ", so it needs a manual restore before it runs again"
 		}
 	}
 	return ""
@@ -307,7 +342,7 @@ func (s *Service) started(d actionable, dep *models.Deployment) {
 	if d.by != nil {
 		who = d.by.Name + " from Reconciliation"
 	}
-	if d.f.Class == drift.ClassStopped {
+	if d.action() == "start" {
 		s.emitFor(d, models.EventReconcileStarted, models.SeverityWarning,
 			"Started again by "+who+": "+d.reason(), meta)
 		s.record4audit(d, "reconcile.start", map[string]any{"reason": d.reason(), "attempt": tries, "trigger": d.trigger()})
@@ -330,9 +365,14 @@ func (s *Service) failed(d actionable, err error) {
 	s.mu.Lock()
 	a := s.attemptLocked(d.it.key)
 	a.tries++
-	a.failures++
 	a.lastActedAt = now
 	a.nextAt = now.Add(backoff(a.tries))
+	// The network's outage is not the workload's failure, so however long it lasts it must not open the breaker.
+	if networkStillDown(d, err) {
+		a.nextAt = now.Add(min(backoff(a.tries), networkRetryMax))
+	} else {
+		a.failures++
+	}
 	opened := a.failures >= breakerAfter && !a.breakerOpen
 	if opened {
 		a.breakerOpen = true
@@ -349,6 +389,11 @@ func (s *Service) failed(d actionable, err error) {
 	s.emitFor(d, models.EventReconcileBreakerOpen, models.SeverityError,
 		fmt.Sprintf("The control manager gave up after %d failed attempts: %v", failures, err), meta)
 	s.record4audit(d, "reconcile.breaker_open", map[string]any{"failures": failures, "error": err.Error()})
+}
+
+func networkStillDown(d actionable, err error) bool {
+	return d.f.Class == drift.ClassStartFailed &&
+		(docker.NetworkUnanswered(err.Error()) || errors.Is(err, context.DeadlineExceeded))
 }
 
 // Repeating it every minute would bury the timeline in something only a person can resolve.
@@ -369,6 +414,10 @@ func (s *Service) reportBlocked(d actionable, reason string) {
 // A gateway has no timeline of its own, so its actions live in the report, metrics and audit log.
 func (s *Service) emitFor(d actionable, t models.AppEventType, sev models.AppEventSeverity, msg string, meta map[string]string) {
 	if d.it.kind == kindGateway || d.it.workspaceID == 0 {
+		return
+	}
+	if d.it.owner == drift.OwnerDatabase {
+		s.events.EmitDatabase(d.it.workspaceID, d.it.id, d.it.name, t, sev, msg, meta, d.actorID())
 		return
 	}
 	s.events.Emit(d.it.workspaceID, d.it.id, t, sev, msg, meta, d.actorID())
@@ -396,6 +445,8 @@ func (s *Service) record4audit(d actionable, action string, meta map[string]any)
 	target := "application"
 	if d.f.Kind == kindGateway {
 		target = "node"
+	} else if d.f.OwnerKind == drift.OwnerDatabase {
+		target = "database"
 	}
 	entry := audit.Entry{
 		ActorID:    d.actorID(),

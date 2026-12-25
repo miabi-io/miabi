@@ -59,7 +59,7 @@ const (
 	TriggerSweep = "sweep"
 	// TriggerManual marks a restore a platform admin asked for from the Reconciliation page.
 	TriggerManual = "manual"
-	TriggerEvent = "event"
+	TriggerEvent  = "event"
 	// Longer than any stop or delete takes, so only one a crash interrupted is settled.
 	settleAfter = 5 * time.Minute
 )
@@ -354,6 +354,7 @@ type item struct {
 
 func appKey(id uint) string      { return fmt.Sprintf("app:%d", id) }
 func volumeKey(id uint) string   { return fmt.Sprintf("volume:%d", id) }
+func dbKey(id uint) string       { return fmt.Sprintf("database:%d", id) }
 func dbVolumeKey(id uint) string { return fmt.Sprintf("dbvolume:%d", id) }
 func gatewayKey(id uint) string  { return fmt.Sprintf("gateway:%d", id) }
 func nodeRef(id uint) string     { return fmt.Sprintf("node:%d", id) }
@@ -450,6 +451,18 @@ func (s *Service) plan(ctx context.Context) ([]item, error) {
 
 	for i := range instances {
 		inst := &instances[i]
+		if inst.Status == models.DBStatusRunning && inst.ContainerID != "" {
+			it := item{
+				key: dbKey(inst.ID), kind: kindContainer, name: inst.Name, ref: dbKey(inst.ID), containerID: inst.ContainerID,
+				owner: drift.OwnerDatabase, id: inst.ID, workspaceID: inst.WorkspaceID, nodeID: inst.ServerID, clusterID: inst.ClusterID,
+				policy:   platform,
+				subjects: []subject{{workspaceID: inst.WorkspaceID, databaseID: inst.ID, databaseName: inst.Name}},
+			}
+			if inst.VolumeName != "" {
+				it.needs = []string{dbVolumeKey(inst.ID)}
+			}
+			items = append(items, it)
+		}
 		if inst.VolumeName == "" {
 			continue
 		}

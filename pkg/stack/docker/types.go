@@ -35,7 +35,8 @@ type Container struct {
 	Restarting   bool               `json:"restarting,omitempty"`
 	RestartCount int                `json:"restart_count,omitempty"`
 	ExitCode     int                `json:"exit_code,omitempty"`
-	StartedAt    string             `json:"started_at,omitempty"` // RFC3339 from inspect
+	StartError   string             `json:"start_error,omitempty"` // why the last start failed; populated by InspectContainer
+	StartedAt    string             `json:"started_at,omitempty"`  // RFC3339 from inspect
 	FinishedAt   string             `json:"finished_at,omitempty"`
 	Created      int64              `json:"created"`
 	Ports        []Port             `json:"ports,omitempty"`

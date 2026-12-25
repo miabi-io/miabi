@@ -174,7 +174,8 @@ func (s *Service) refuseManual(f Finding, found bool, it *item, busy map[uint]bo
 	if it.app != nil && it.app.Status.Transitional() {
 		return "a Miabi operation is already running on it (" + string(it.app.Status) + ")"
 	}
-	if (it.kind == kindContainer || it.kind == kindService) && (it.app == nil || s.redeployer == nil) {
+	// Starting the same container again needs no redeployer, and a database has no app.
+	if f.Class != drift.ClassStartFailed && (it.kind == kindContainer || it.kind == kindService) && (it.app == nil || s.redeployer == nil) {
 		return "redeploying is not available on this control plane"
 	}
 	if it.kind == kindGateway && s.gateways == nil {
