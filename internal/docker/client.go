@@ -241,6 +241,7 @@ func (e *engineClient) InspectContainer(ctx context.Context, id string) (Contain
 		Restarting:   c.State.Restarting,
 		RestartCount: c.RestartCount,
 		ExitCode:     c.State.ExitCode,
+		StartError:   c.State.Error,
 		StartedAt:    c.State.StartedAt,
 		FinishedAt:   c.State.FinishedAt,
 		Labels:       c.Config.Labels,

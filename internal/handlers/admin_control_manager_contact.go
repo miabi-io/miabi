@@ -207,6 +207,9 @@ func ownerNotice(d controlmanager.FindingDetail, note string) models.Notificatio
 			body += fmt.Sprintf(" (exit code %d)", *d.ExitCode)
 		}
 		body += ". Start it again from its page if it should be running."
+	case d.Class == drift.ClassStartFailed:
+		n.Title = what + " is down: it could not rejoin its network"
+		body = what + "'s container went down and could not rejoin its network, so Docker stopped trying to restart it. Its data is not affected. Start it again from its page if Miabi has not brought it back."
 	default:
 		n.Title = what + " is not running"
 		body = what + "'s workload is no longer on its node. Redeploy it from its page if Miabi has not brought it back."

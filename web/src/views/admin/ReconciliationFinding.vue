@@ -81,6 +81,7 @@ async function restore() {
 const CONDITIONS: Record<string, string> = {
   missing: 'Missing — no longer on its node',
   stopped: 'Stopped outside Miabi',
+  start_failed: 'Down — Docker could not reconnect it to its network',
   replaced: 'Replaced by a different volume',
   gone: 'Gone',
 }

@@ -177,14 +177,14 @@ func (s *Service) record(items []item, seen map[string]observation, skipped []Sk
 					notices = append(notices, notice{finding: *f, back: true})
 				}
 			}
-		case gone, replaced, stopped:
+		case gone, replaced, stopped, startFailed:
 			if f == nil || f.Class != o.state.class() {
 				f = newFinding(it, o.state, now)
 				s.findings[it.key] = f
 			}
 			f.misses++
 			// The removal event and this look after the grace are two independent sightings of the same absence.
-			if p.trigger == TriggerEvent && it.kind == kindContainer && (o.state == gone || o.state == stopped) && f.misses < confirmAfter {
+			if p.trigger == TriggerEvent && it.kind == kindContainer && (o.state == gone || o.state == stopped || o.state == startFailed) && f.misses < confirmAfter {
 				f.misses = confirmAfter
 			}
 			f.LastSeenAt = now
@@ -324,6 +324,9 @@ func newFinding(it *item, st state, now time.Time) *Finding {
 			f.Action = drift.ActionStart
 		}
 	}
+	if st == startFailed {
+		f.Action = drift.ActionStart
+	}
 	if it.kind == kindGateway && it.imported {
 		// An imported gateway is somebody else's container, so Miabi only reports it.
 		f.Action = drift.ActionNone
@@ -360,6 +363,12 @@ func message(f Finding, back bool) string {
 			return "The active release's container is running again"
 		}
 		return "The active release's container was stopped outside Miabi"
+	}
+	if f.Class == drift.ClassStartFailed {
+		if back {
+			return "The container is running again"
+		}
+		return "The container went down and could not rejoin its network, so Docker stopped trying to restart it"
 	}
 	if f.Kind != kindVolume {
 		if back {

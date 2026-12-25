@@ -36,6 +36,8 @@ const (
 	ClassReplaced = "replaced"
 	// ClassStopped is a container stopped outside Miabi: still there, exited, under a policy that would have restarted a crash.
 	ClassStopped = "stopped"
+	// ClassStartFailed is a container Docker could not restart because its network was unreachable, then left down.
+	ClassStartFailed = "start_failed"
 )
 
 // Recommended actions per item.

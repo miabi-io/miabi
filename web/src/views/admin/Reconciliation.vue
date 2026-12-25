@@ -147,7 +147,8 @@ async function restoreAll() {
               </template>
               <template v-else-if="status.mode === 'enforce'">
                 A missing container or service is redeployed in place, when the app is otherwise whole. A container
-                stopped outside Miabi is started again only for apps that opt in. Lost data is never restored.
+                that could not rejoin its network is started again. One stopped outside Miabi is started only for apps
+                that opt in. Lost data is never restored.
               </template>
               <template v-else>Checking is switched off, so nothing below is being watched.</template>
             </span>
@@ -387,7 +388,7 @@ async function restoreAll() {
         <ConfirmDialog
           :open="confirmAll"
           :title="`Restore ${restorable.length} workload(s)?`"
-          message="Each one comes back in place: apps are redeployed from their current release on their own node or cluster, gateways are recreated, and nothing is moved. Containers stopped outside Miabi and lost data are left alone."
+          message="Each one comes back in place: apps are redeployed from their current release on their own node or cluster, containers that could not rejoin their network are started again, gateways are recreated, and nothing is moved. Containers stopped outside Miabi and lost data are left alone."
           confirm-label="Restore all"
           :busy="busy.size > 0"
           @confirm="restoreAll"

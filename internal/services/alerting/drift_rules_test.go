@@ -86,3 +86,22 @@ func TestStoppedContainerRaisesItsOwnAlert(t *testing.T) {
 		t.Fatalf("got %+v; a stop is not a missing workload", got)
 	}
 }
+
+func TestLostNetworkIsNeverReportedAsLostData(t *testing.T) {
+	meta := map[string]string{"kind": "container", "class": "start_failed"}
+	app := driftEvent(models.EventDriftDetected, "container")
+	app.Metadata = meta
+	db := &models.AppEvent{SubjectType: models.SubjectDatabase, DatabaseID: 5, Type: models.EventDriftDetected, Metadata: meta}
+	for key, e := range map[string]*models.AppEvent{"drift:app:7": app, "drift:database:5": db} {
+		got := evaluate(e, "main")
+		if len(got) != 1 || got[0].ruleKey != "workload_start_failed" || got[0].dedupKey != key {
+			t.Errorf("%s: got %+v", key, got)
+		}
+	}
+	db.Type = models.EventDriftResolved
+	for _, i := range evaluate(db, "main") {
+		if i.dedupKey == "datavolume:database:5" {
+			t.Error("a container coming back must not close a data loss alert")
+		}
+	}
+}

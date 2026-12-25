@@ -19,7 +19,8 @@ export const ACTION_LABELS: Record<string, string> = {
 
 export function kindLabel(f: ControlManagerFinding): string {
   const kind = KIND_LABELS[f.kind] ?? f.kind
-  return f.class === 'stopped' ? `${kind}, stopped outside Miabi` : kind
+  if (f.class === 'stopped') return `${kind}, stopped outside Miabi`
+  return f.class === 'start_failed' ? `${kind}, could not rejoin its network` : kind
 }
 
 // The admin is not a workspace member, so findings open on the admin side, never on the workspace's pages.
@@ -29,7 +30,7 @@ export function findingLink(key: string) {
 
 export function restoreLabel(f: ControlManagerFinding): string {
   if (f.kind === 'gateway') return 'Repair'
-  return f.class === 'stopped' ? 'Start' : 'Redeploy'
+  return f.class === 'stopped' || f.class === 'start_failed' ? 'Start' : 'Redeploy'
 }
 
 export function restoreHint(f: ControlManagerFinding, now: number): string {

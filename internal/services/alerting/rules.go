@@ -93,10 +93,19 @@ func evaluateDatabase(e *models.AppEvent, dbID uint, name string) []intent {
 	provisionKey := fmt.Sprintf("provision:database:%d", dbID)
 	upgradeKey := fmt.Sprintf("upgrade:database:%d", dbID)
 	dataKey := fmt.Sprintf("datavolume:database:%d", dbID)
+	driftKey := fmt.Sprintf("drift:database:%d", dbID)
+	breakerKey := fmt.Sprintf("reconcile:database:%d", dbID)
 
 	switch e.Type {
 	case models.EventDriftDetected:
 		i := base
+		if e.Metadata["class"] == "start_failed" {
+			i.kind, i.ruleKey, i.dedupKey = fire, "workload_start_failed", driftKey
+			i.severity = models.AlertCritical
+			i.title = fmt.Sprintf("Down, network unreachable — %s", name)
+			i.body = orDefault(e.Message, "The database container could not rejoin its network, so Docker stopped trying to restart it.")
+			return []intent{i}
+		}
 		i.kind, i.ruleKey, i.dedupKey = fire, "data_volume_lost", dataKey
 		i.category, i.severity = models.CategoryStorage, models.AlertCritical
 		i.title = fmt.Sprintf("Data volume lost — %s", name)
@@ -104,7 +113,18 @@ func evaluateDatabase(e *models.AppEvent, dbID uint, name string) []intent {
 		return []intent{i}
 
 	case models.EventDriftResolved:
+		if e.Metadata["kind"] == "container" {
+			return resolves(driftKey, breakerKey)
+		}
 		return resolves(dataKey)
+
+	case models.EventReconcileBreakerOpen:
+		i := base
+		i.kind, i.ruleKey, i.dedupKey = fire, "reconcile_breaker_open", breakerKey
+		i.severity = models.AlertCritical
+		i.title = fmt.Sprintf("Cannot be brought back — %s", name)
+		i.body = orDefault(e.Message, "The control manager stopped trying to start this instance after repeated failures.")
+		return []intent{i}
 
 	case models.EventContainerOOM:
 		i := base
@@ -201,6 +221,13 @@ func evaluateApp(e *models.AppEvent, appName string) []intent {
 			i.severity = models.AlertWarning
 			i.title = fmt.Sprintf("Stopped outside Miabi — %s", appName)
 			i.body = orDefault(e.Message, "The app's container was stopped outside Miabi, so it is serving nothing.")
+			return []intent{i}
+		}
+		if e.Metadata["class"] == "start_failed" {
+			i.ruleKey, i.dedupKey = "workload_start_failed", driftKey
+			i.severity = models.AlertCritical
+			i.title = fmt.Sprintf("Down, network unreachable — %s", appName)
+			i.body = orDefault(e.Message, "The app's container could not rejoin its network, so Docker stopped trying to restart it.")
 			return []intent{i}
 		}
 		i.ruleKey, i.dedupKey = "workload_missing", driftKey

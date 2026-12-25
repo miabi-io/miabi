@@ -65,7 +65,7 @@ func (s *Service) Detail(ctx context.Context, key string) (FindingDetail, error)
 	it := byKey[key]
 	d.RefusedReason = s.refuseManual(d.Finding, true, it, busy)
 	d.Restorable = d.RefusedReason == ""
-	if it != nil && d.Kind == kindContainer && d.Class == drift.ClassStopped && it.containerID != "" {
+	if it != nil && d.Kind == kindContainer && (d.Class == drift.ClassStopped || d.Class == drift.ClassStartFailed) && it.containerID != "" {
 		s.stoppedAt(ctx, &d, it)
 	}
 	return d, nil
