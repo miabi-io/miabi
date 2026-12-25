@@ -142,7 +142,7 @@ var (
 	})
 	controlManagerDrift = prometheus.NewGaugeVec(prometheus.GaugeOpts{
 		Name: "miabi_control_manager_drift_items",
-		Help: "Workloads the last control manager sweep confirmed missing.",
+		Help: "Workloads and volumes the last control manager sweep confirmed drifted, by class and kind.",
 	}, []string{"class", "kind"})
 	controlManagerUnobserved = prometheus.NewGaugeVec(prometheus.GaugeOpts{
 		Name: "miabi_control_manager_unobserved",
@@ -169,19 +169,23 @@ func ObserveControlManagerSweep(d time.Duration) {
 }
 
 type ControlManagerDrift struct {
-	MissingContainers  int
-	MissingServices    int
-	MissingVolumes     int
-	ReplacedVolumes    int
-	MissingGateways    int
-	BlockedApps        int
-	UnobservedNodes    int
-	UnobservedClusters int
+	MissingContainers     int
+	StoppedContainers     int
+	StartFailedContainers int
+	MissingServices       int
+	MissingVolumes        int
+	ReplacedVolumes       int
+	MissingGateways       int
+	BlockedApps           int
+	UnobservedNodes       int
+	UnobservedClusters    int
 }
 
 // SetControlManagerDrift records the last control manager sweep.
 func SetControlManagerDrift(d ControlManagerDrift) {
 	controlManagerDrift.WithLabelValues("missing", "container").Set(float64(d.MissingContainers))
+	controlManagerDrift.WithLabelValues("stopped", "container").Set(float64(d.StoppedContainers))
+	controlManagerDrift.WithLabelValues("start_failed", "container").Set(float64(d.StartFailedContainers))
 	controlManagerDrift.WithLabelValues("missing", "service").Set(float64(d.MissingServices))
 	controlManagerDrift.WithLabelValues("missing", "volume").Set(float64(d.MissingVolumes))
 	controlManagerDrift.WithLabelValues("replaced", "volume").Set(float64(d.ReplacedVolumes))
