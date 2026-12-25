@@ -298,6 +298,10 @@ func (s *Service) countsLocked() metrics.ControlManagerDrift {
 			c.MissingVolumes++
 		case f.Kind == kindGateway:
 			c.MissingGateways++
+		case f.Class == drift.ClassStopped:
+			c.StoppedContainers++
+		case f.Class == drift.ClassStartFailed:
+			c.StartFailedContainers++
 		default:
 			c.MissingContainers++
 		}
