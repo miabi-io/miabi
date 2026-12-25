@@ -12,6 +12,7 @@
 <p align="center">
   <a href="#quick-start">Quick Start</a> ·
   <a href="#who-its-for">Who it's for</a> ·
+  <a href="https://www.youtube.com/watch?v=RGCoAboHBWo">Video</a> ·
   <a href="#live-demo">Live Demo</a> ·
   <a href="#where-it-runs">Topologies</a> ·
   <a href="#features">Features</a> ·
@@ -31,7 +32,11 @@
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/miabi-io/miabi/main/docs/screenshots/dashboard.png" alt="Miabi dashboard" width="900"/>
+  <a href="https://www.youtube.com/watch?v=RGCoAboHBWo">
+    <img src="https://raw.githubusercontent.com/miabi-io/miabi/main/docs/screenshots/dashboard.png" alt="Watch the Miabi introduction video" width="900"/>
+  </a>
+  <br/>
+  <a href="https://www.youtube.com/watch?v=RGCoAboHBWo"><strong>▶ Watch the introduction video</strong></a>
 </p>
 
 ---
