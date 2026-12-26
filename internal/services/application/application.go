@@ -420,13 +420,7 @@ func (s *Service) annotatePlacement(ctx context.Context, app *models.Application
 	}
 	placements := make([]models.NodePlacement, 0, len(st.Placement))
 	for swarmID, tasks := range st.Placement {
-		name := shortSwarmID(swarmID)
-		if s.nodeNamer != nil {
-			if n := s.nodeNamer.NameBySwarmNodeID(swarmID); n != "" {
-				name = n
-			}
-		}
-		placements = append(placements, models.NodePlacement{Name: name, Tasks: tasks})
+		placements = append(placements, models.NodePlacement{Name: s.swarmNodeName(swarmID), Tasks: tasks})
 	}
 	// Stable, readable order: most-loaded node first, then by name.
 	sort.Slice(placements, func(i, j int) bool {
@@ -436,6 +430,15 @@ func (s *Service) annotatePlacement(ctx context.Context, app *models.Application
 		return placements[i].Name < placements[j].Name
 	})
 	app.Nodes = placements
+}
+
+func (s *Service) swarmNodeName(id string) string {
+	if s.nodeNamer != nil {
+		if n := s.nodeNamer.NameBySwarmNodeID(id); n != "" {
+			return n
+		}
+	}
+	return shortSwarmID(id)
 }
 
 func shortSwarmID(id string) string {

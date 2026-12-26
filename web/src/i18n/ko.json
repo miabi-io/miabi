@@ -4652,6 +4652,15 @@
       "application": "애플리케이션",
       "notDeployed": "아직 배포되지 않음",
       "replicas": "{running}/{desired} 실행 중",
+      "replica": {
+        "n": "레플리카 {n}",
+        "unplaced": "배치되지 않음",
+        "more": "외 {n}개"
+      },
+      "balancer": {
+        "gateway": "게이트웨이가 균등하게 분산",
+        "swarm": "Docker Swarm이 분산"
+      },
       "selectHint": "상자를 선택하면 해당 설정과 변경 위치를 볼 수 있습니다.",
       "notServed": "제공되지 않음",
       "rulesOnly": "규칙만",
@@ -4708,6 +4717,7 @@
         "image": "이미지",
         "health": "상태",
         "target": "대상",
+        "balancer": "부하 분산",
         "tlsNote": "TLS 참고"
       },
       "host": {
@@ -4783,6 +4793,7 @@
           "canary_split": "가중치 분할: 카나리로 갈 확률 {chance}%.",
           "not_deployed": "앱에 배포된 릴리스가 없습니다.",
           "no_replica": "실행 중인 {role} 레플리카가 없습니다.",
+          "forwarded_replicas": "레플리카 {count}개({role}) 중 하나에 {path}(으)로 전달됩니다.",
           "forwarded": "{endpoint}에 {path}(으)로 전달됩니다."
         }
       },

@@ -101,6 +101,15 @@ type ServiceStatus struct {
 	// StartedAt comes from the swarm control plane, so it is known even for nodes Miabi has no client for.
 	StartedAt string        `json:"started_at,omitempty"`
 	Failures  []TaskFailure `json:"-"`
+	// Tasks are the ones Swarm runs or is about to run, whatever state they are in.
+	Tasks []ServiceTask `json:"-"`
+}
+
+type ServiceTask struct {
+	Slot   int
+	NodeID string
+	State  string
+	Error  string
 }
 
 // TaskFailure is a task Swarm gave up on; it stays listed until the task history limit drops it.
@@ -384,6 +393,10 @@ func (e *engineClient) ServiceInspect(ctx context.Context, idOrName string) (Ser
 					f.ExitCode = t.Status.ContainerStatus.ExitCode
 				}
 				st.Failures = append(st.Failures, f)
+			}
+			// A replacement stays "ready" until the task before it has stopped.
+			if t.DesiredState == swarm.TaskStateRunning || t.DesiredState == swarm.TaskStateReady {
+				st.Tasks = append(st.Tasks, ServiceTask{Slot: t.Slot, NodeID: t.NodeID, State: string(t.Status.State), Error: t.Status.Err})
 			}
 			if t.DesiredState != swarm.TaskStateRunning || t.Status.State != swarm.TaskStateRunning {
 				continue

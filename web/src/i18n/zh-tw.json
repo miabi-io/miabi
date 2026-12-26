@@ -4652,6 +4652,15 @@
       "application": "應用程式",
       "notDeployed": "尚未部署",
       "replicas": "{running}/{desired} 執行中",
+      "replica": {
+        "n": "副本 {n}",
+        "unplaced": "未配置",
+        "more": "另有 {n} 個"
+      },
+      "balancer": {
+        "gateway": "由閘道平均分配",
+        "swarm": "由 Docker Swarm 負載平衡"
+      },
       "selectHint": "選取方塊即可查看其設定，以及可在哪裡變更。",
       "notServed": "未提供服務",
       "rulesOnly": "僅規則",
@@ -4708,6 +4717,7 @@
         "image": "映像檔",
         "health": "健康狀態",
         "target": "目標",
+        "balancer": "負載平衡",
         "tlsNote": "TLS 說明"
       },
       "host": {
@@ -4783,6 +4793,7 @@
           "canary_split": "權重分配：有 {chance}% 的機率導向金絲雀。",
           "not_deployed": "應用程式沒有已部署的版本。",
           "no_replica": "沒有執行中的 {role} 副本。",
+          "forwarded_replicas": "以 {path} 轉送至 {count} 個副本（{role}）之一。",
           "forwarded": "以 {path} 轉送至 {endpoint}。"
         }
       },

@@ -45,7 +45,12 @@ func (h *DeployHandler) SetReplicas(repo *repositories.AppReplicaRepository, pic
 }
 
 func replicaName(app *models.Application, rep *models.AppReplica) string {
-	return fmt.Sprintf("%s-r%d", node.AppAlias(app), rep.ID)
+	name := fmt.Sprintf("%s-r%d", node.AppAlias(app), rep.ID)
+	if rep.Canary {
+		// Analytics and the canary guard tell the two releases apart by this suffix.
+		name += models.CanaryAliasSuffix
+	}
+	return name
 }
 
 // replicaPull fetches the image on the replica's own node: the deploy's pull reached only one.

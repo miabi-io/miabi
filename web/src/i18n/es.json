@@ -4652,6 +4652,15 @@
       "application": "Aplicación",
       "notDeployed": "Aún no desplegada",
       "replicas": "{running}/{desired} en ejecución",
+      "replica": {
+        "n": "Réplica {n}",
+        "unplaced": "sin ubicar",
+        "more": "+{n} más"
+      },
+      "balancer": {
+        "gateway": "Repartido por igual por el gateway",
+        "swarm": "Repartido por Docker Swarm"
+      },
       "selectHint": "Selecciona un cuadro para ver su configuración y dónde cambiarla.",
       "notServed": "no servida",
       "rulesOnly": "solo reglas",
@@ -4708,6 +4717,7 @@
         "image": "Imagen",
         "health": "Estado de salud",
         "target": "Destino",
+        "balancer": "Balanceo de carga",
         "tlsNote": "Nota TLS"
       },
       "host": {
@@ -4783,6 +4793,7 @@
           "canary_split": "Reparto ponderado: {chance} % de probabilidad de ir a la canary.",
           "not_deployed": "La aplicación no tiene ninguna versión desplegada.",
           "no_replica": "No hay ninguna réplica {role} en ejecución.",
+          "forwarded_replicas": "Reenviada a una de las {count} réplicas ({role}) como {path}.",
           "forwarded": "Reenviada a {endpoint} como {path}."
         }
       },

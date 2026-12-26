@@ -260,10 +260,25 @@ func buildTrace(f *Flow, app *models.Application, mws map[string]*models.Middlew
 			return tr.stop("no_replica", 502, "502 from the gateway: nothing is running to answer.")
 		}
 	}
-	tr.step(TraceStageBackend, "forwarded", TracePass, method+" "+upstream+" to "+target.Endpoint+".", map[string]string{"role": target.Role, "endpoint": target.Endpoint, "path": upstream})
+	if serving := servingReplicas(target); target.Endpoint == "" && serving > 0 {
+		n := strconv.Itoa(serving)
+		tr.step(TraceStageBackend, "forwarded_replicas", TracePass, method+" "+upstream+" to one of "+n+" "+target.Role+" replicas.", map[string]string{"role": target.Role, "count": n, "path": upstream})
+	} else {
+		tr.step(TraceStageBackend, "forwarded", TracePass, method+" "+upstream+" to "+target.Endpoint+".", map[string]string{"role": target.Role, "endpoint": target.Endpoint, "path": upstream})
+	}
 	tr.t.Result.Kind, tr.t.Result.UpstreamPath = "app", upstream
 	tr.t.Result.Detail = "Reaches the app as " + method + " " + upstream + "."
 	return tr.t
+}
+
+func servingReplicas(b *FlowBackend) int {
+	n := 0
+	for i := range b.Replicas {
+		if b.Replicas[i].Serving {
+			n++
+		}
+	}
+	return n
 }
 
 func canaryIfSplit(backend string, canary *FlowBackend) *FlowBackend {

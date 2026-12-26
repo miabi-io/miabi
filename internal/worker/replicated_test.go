@@ -31,6 +31,7 @@ import (
 	"github.com/hibiken/asynq"
 	"github.com/miabi-io/miabi/internal/docker"
 	"github.com/miabi-io/miabi/internal/models"
+	"github.com/miabi-io/miabi/internal/services/analytics"
 	"github.com/miabi-io/miabi/internal/services/replicaset"
 	"github.com/miabi-io/miabi/internal/storage/repositories"
 	"gorm.io/gorm"
@@ -243,6 +244,9 @@ func TestCanaryAddsReplicasBesideTheStableOnes(t *testing.T) {
 	rows := s.deploy(t, dep)
 	if len(rows) != 1 || !rows[0].Canary {
 		t.Fatalf("canary replicas = %+v (error %q), want one", rows, dep.Error)
+	}
+	if v := analytics.VariantOf("http://" + rows[0].Alias + ":80"); v != analytics.VariantCanary {
+		t.Errorf("traffic of %s counts as %s, so the canary guard would miss its errors", rows[0].Alias, v)
 	}
 	if stable, _ := s.h.replicas.ListByDeployment(s.dep.ID); len(stable) != 4 {
 		t.Fatalf("%d stable replicas, want all 4 kept", len(stable))

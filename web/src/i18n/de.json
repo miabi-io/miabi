@@ -4652,6 +4652,15 @@
       "application": "Anwendung",
       "notDeployed": "Noch nicht deployt",
       "replicas": "{running}/{desired} laufen",
+      "replica": {
+        "n": "Replikat {n}",
+        "unplaced": "nicht platziert",
+        "more": "+{n} weitere"
+      },
+      "balancer": {
+        "gateway": "Vom Gateway gleichmäßig verteilt",
+        "swarm": "Von Docker Swarm verteilt"
+      },
       "selectHint": "Wählen Sie ein Feld aus, um seine Einstellungen zu sehen und wo sie sich ändern lassen.",
       "notServed": "nicht bereitgestellt",
       "rulesOnly": "nur Regeln",
@@ -4708,6 +4717,7 @@
         "image": "Image",
         "health": "Zustand",
         "target": "Ziel",
+        "balancer": "Lastverteilung",
         "tlsNote": "TLS-Hinweis"
       },
       "host": {
@@ -4783,6 +4793,7 @@
           "canary_split": "Gewichtete Aufteilung: {chance} % Wahrscheinlichkeit für den Canary.",
           "not_deployed": "Die Anwendung hat kein deploytes Release.",
           "no_replica": "Kein {role}-Replikat läuft.",
+          "forwarded_replicas": "Weitergeleitet an eines von {count} Replikaten ({role}) als {path}.",
           "forwarded": "Weitergeleitet an {endpoint} als {path}."
         }
       },

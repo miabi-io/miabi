@@ -20,8 +20,11 @@
 package application
 
 import (
+	"cmp"
 	"context"
+	"slices"
 
+	"github.com/miabi-io/miabi/internal/docker"
 	"github.com/miabi-io/miabi/internal/models"
 	"github.com/miabi-io/miabi/internal/services/node"
 )
@@ -44,6 +47,7 @@ func (s *Service) ReleaseHealth(ctx context.Context, app *models.Application, re
 			return h
 		}
 		h.Running, h.Desired = st.RunningTasks, st.Replicas
+		h.Replicas = s.taskReplicas(st.Tasks)
 		switch {
 		case app.Status.StopIntended() || st.Replicas == 0:
 			h.Status = "stopped"
@@ -56,6 +60,7 @@ func (s *Service) ReleaseHealth(ctx context.Context, app *models.Application, re
 	}
 	if rel != nil && rel.Replicated && s.replicas != nil {
 		h.Running, h.Desired, _, h.Status = s.replicaSummary(app, rel)
+		h.Replicas = s.releaseReplicas(app, app.CanaryReleaseID != nil && *app.CanaryReleaseID == rel.ID)
 		return h
 	}
 	if rel == nil || rel.ContainerID == "" {
@@ -75,4 +80,36 @@ func (s *Service) ReleaseHealth(ctx context.Context, app *models.Application, re
 	}
 	h.Status = deriveLiveStatus(c.State, c.Health, c.Restarting || c.State == "restarting", app.Status.StopIntended())
 	return h
+}
+
+func (s *Service) taskReplicas(tasks []docker.ServiceTask) []models.ReleaseReplica {
+	out := make([]models.ReleaseReplica, 0, len(tasks))
+	for _, t := range tasks {
+		r := models.ReleaseReplica{Number: t.Slot, State: t.State, Message: t.Error, Serving: t.State == "running"}
+		if t.NodeID != "" {
+			r.Node = s.swarmNodeName(t.NodeID)
+		}
+		out = append(out, r)
+	}
+	slices.SortStableFunc(out, func(a, b models.ReleaseReplica) int { return cmp.Compare(a.Number, b.Number) })
+	return out
+}
+
+// A rollout serves stable traffic from two releases at once, so the group is read by role rather than by deployment.
+func (s *Service) releaseReplicas(app *models.Application, canary bool) []models.ReleaseReplica {
+	rows, err := s.Replicas(app)
+	if err != nil {
+		return nil
+	}
+	out := make([]models.ReleaseReplica, 0, len(rows))
+	for i := range rows {
+		r := &rows[i]
+		if r.Canary != canary || r.DesiredState != models.ReplicaDesiredRunning {
+			continue
+		}
+		out = append(out, models.ReleaseReplica{
+			Number: r.Slot + 1, Node: r.NodeName, State: string(r.State), Message: r.Message, Release: r.Release, Alias: r.Alias,
+		})
+	}
+	return out
 }

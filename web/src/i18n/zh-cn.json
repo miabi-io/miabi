@@ -4652,6 +4652,15 @@
       "application": "应用",
       "notDeployed": "尚未部署",
       "replicas": "{running}/{desired} 运行中",
+      "replica": {
+        "n": "副本 {n}",
+        "unplaced": "未调度",
+        "more": "另有 {n} 个"
+      },
+      "balancer": {
+        "gateway": "由网关平均分配",
+        "swarm": "由 Docker Swarm 负载均衡"
+      },
       "selectHint": "选择一个方框，查看其设置以及修改位置。",
       "notServed": "未提供服务",
       "rulesOnly": "仅规则",
@@ -4708,6 +4717,7 @@
         "image": "镜像",
         "health": "健康状态",
         "target": "目标",
+        "balancer": "负载均衡",
         "tlsNote": "TLS 说明"
       },
       "host": {
@@ -4783,6 +4793,7 @@
           "canary_split": "按权重拆分：{chance}% 的概率进入金丝雀。",
           "not_deployed": "应用尚无已部署的版本。",
           "no_replica": "没有正在运行的{role}副本。",
+          "forwarded_replicas": "以 {path} 转发到 {count} 个副本（{role}）之一。",
           "forwarded": "以 {path} 转发到 {endpoint}。"
         }
       },

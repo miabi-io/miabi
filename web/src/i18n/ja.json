@@ -4652,6 +4652,15 @@
       "application": "アプリケーション",
       "notDeployed": "未デプロイ",
       "replicas": "{running}/{desired} 稼働中",
+      "replica": {
+        "n": "レプリカ {n}",
+        "unplaced": "未配置",
+        "more": "他 {n} 件"
+      },
+      "balancer": {
+        "gateway": "ゲートウェイが均等に分散",
+        "swarm": "Docker Swarm が分散"
+      },
       "selectHint": "ボックスを選択すると、その設定と変更場所が表示されます。",
       "notServed": "未提供",
       "rulesOnly": "ルールのみ",
@@ -4708,6 +4717,7 @@
         "image": "イメージ",
         "health": "ヘルス",
         "target": "ターゲット",
+        "balancer": "負荷分散",
         "tlsNote": "TLS に関する注記"
       },
       "host": {
@@ -4783,6 +4793,7 @@
           "canary_split": "重み付き分割: {chance}% の確率でカナリア。",
           "not_deployed": "アプリにデプロイ済みのリリースがありません。",
           "no_replica": "稼働中の {role} レプリカがありません。",
+          "forwarded_replicas": "{count} 個のレプリカ（{role}）のいずれかに {path} として転送されます。",
           "forwarded": "{endpoint} に {path} として転送されます。"
         }
       },

@@ -99,6 +99,7 @@ func TestVariantOf(t *testing.T) {
 	for in, want := range map[string]string{
 		"": "", "http://mb-app-x1-89:8080": "stable", "http://mb-app-x1-89-canary:8080": "canary",
 		"https://mb-app-7-canary": "canary", "mb-app-7": "stable",
+		"http://mb-app-x1-89-r4:8080": "stable", "http://mb-app-x1-89-r4-canary:8080": "canary",
 	} {
 		if got := VariantOf(in); got != want {
 			t.Errorf("VariantOf(%q) = %q, want %q", in, got, want)

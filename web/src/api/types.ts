@@ -1984,8 +1984,12 @@ export interface RouteFlow {
   }[]
   backends: {
     role: 'stable' | 'canary'
+    /** Empty when the gateway addresses each replica itself. */
     endpoint: string
+    /** The release's share of the traffic, in percent. */
     weight: number
+    balancer?: 'gateway' | 'swarm'
+    replicas?: { number: number; node?: string; state: string; message?: string; release?: number; serving: boolean; endpoint?: string }[]
     match?: CanaryMatchRule[]
     exclusive?: boolean
     priority?: number

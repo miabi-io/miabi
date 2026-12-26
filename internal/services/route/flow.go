@@ -21,12 +21,15 @@ package route
 
 import (
 	"context"
+	"net/url"
 	"path"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/miabi-io/miabi/internal/models"
 	"github.com/miabi-io/miabi/internal/mwcatalog"
+	"github.com/miabi-io/miabi/internal/proxy"
 )
 
 type Flow struct {
@@ -150,10 +153,16 @@ type FlowSibling struct {
 	Relation string `json:"relation"`
 }
 
+// FlowBackend is one release; the gateway may see it as several backends, one per container replica.
 type FlowBackend struct {
-	Role      string                   `json:"role"`
-	Endpoint  string                   `json:"endpoint"`
-	Weight    int                      `json:"weight"`
+	Role string `json:"role"`
+	// Endpoint is empty when the gateway addresses each replica itself.
+	Endpoint string `json:"endpoint"`
+	// Weight is the release's share of the traffic in percent.
+	Weight int `json:"weight"`
+	// Balancer spreads requests over the replicas: gateway, swarm, or empty for a single container.
+	Balancer  string                   `json:"balancer,omitempty"`
+	Replicas  []models.ReleaseReplica  `json:"replicas,omitempty"`
 	Match     []models.CanaryMatchRule `json:"match,omitempty"`
 	Exclusive bool                     `json:"exclusive,omitempty"`
 	Priority  int                      `json:"priority,omitempty"`
@@ -459,25 +468,25 @@ func underPath(p, prefix string) bool {
 	return prefix == "/" || p == prefix || strings.HasPrefix(p, prefix+"/")
 }
 
+const (
+	BalancerGateway = "gateway"
+	BalancerSwarm   = "swarm"
+)
+
 func flowBackends(app *models.Application, port int, releases map[uint]*models.Release, health func(*models.Release) *models.ReleaseHealth) []FlowBackend {
 	out := []FlowBackend{}
 	if app.CurrentReleaseID == nil {
 		return out
 	}
-	backends := gatewayBackends(app, port)
-	for i, b := range backends {
-		fb := FlowBackend{Role: "stable", Endpoint: b.Endpoint, Weight: b.Weight}
-		relID := app.CurrentReleaseID
-		if i >= max(len(app.ReplicaAliases), 1) {
-			fb.Role = "canary"
-			relID = app.CanaryReleaseID
-			fb.Exclusive, fb.Priority = b.Exclusive, b.Priority
-			for _, m := range b.Match {
+	rendered := gatewayBackends(app, port)
+	stableN := max(len(app.ReplicaAliases), 1)
+	add := func(role string, weight int, relID *uint, group []proxy.Backend) {
+		fb := FlowBackend{Role: role, Weight: weight}
+		if role == "canary" {
+			fb.Exclusive, fb.Priority = group[0].Exclusive, group[0].Priority
+			for _, m := range group[0].Match {
 				fb.Match = append(fb.Match, models.CanaryMatchRule{Source: m.Source, Name: m.Name, Operator: m.Operator, Value: m.Value})
 			}
-		}
-		if len(backends) == 1 {
-			fb.Weight = 100
 		}
 		var rel *models.Release
 		if relID != nil {
@@ -489,7 +498,38 @@ func flowBackends(app *models.Application, port int, releases map[uint]*models.R
 		if health != nil {
 			fb.Health = health(rel)
 		}
+		flowReplicas(&fb, app, group)
 		out = append(out, fb)
 	}
+	if len(rendered) <= stableN {
+		add("stable", 100, app.CurrentReleaseID, rendered)
+		return out
+	}
+	w := min(max(app.CanaryWeight, 0), 100)
+	add("stable", 100-w, app.CurrentReleaseID, rendered[:stableN])
+	add("canary", w, app.CanaryReleaseID, rendered[stableN:])
 	return out
+}
+
+func flowReplicas(fb *FlowBackend, app *models.Application, group []proxy.Backend) {
+	if len(group) == 1 {
+		fb.Endpoint = group[0].Endpoint
+	}
+	if fb.Health == nil || len(fb.Health.Replicas) == 0 {
+		return
+	}
+	fb.Replicas = slices.Clone(fb.Health.Replicas)
+	if app.RuntimeKind == models.RuntimeService {
+		fb.Balancer = BalancerSwarm
+		return
+	}
+	fb.Balancer = BalancerGateway
+	for i := range fb.Replicas {
+		r := &fb.Replicas[i]
+		for _, b := range group {
+			if u, err := url.Parse(b.Endpoint); err == nil && r.Alias != "" && u.Hostname() == r.Alias {
+				r.Serving, r.Endpoint = true, b.Endpoint
+			}
+		}
+	}
 }

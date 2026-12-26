@@ -49,6 +49,22 @@ type ReleaseHealth struct {
 	Status  string `json:"status"`
 	Running uint64 `json:"running"`
 	Desired uint64 `json:"desired"`
+	// Replicas is nil for a single container.
+	Replicas []ReleaseReplica `json:"-"`
+}
+
+type ReleaseReplica struct {
+	Number  int    `json:"number"`
+	Node    string `json:"node,omitempty"`
+	State   string `json:"state"`
+	Message string `json:"message,omitempty"`
+	// Release differs from the backend's own while a rollout replaces replicas.
+	Release int `json:"release,omitempty"`
+	// Serving is whether the replica receives requests now.
+	Serving bool `json:"serving"`
+	// Endpoint is set only when the gateway addresses the replica itself.
+	Endpoint string `json:"endpoint,omitempty"`
+	Alias    string `json:"-"`
 }
 
 type RouteMaintenance struct {
