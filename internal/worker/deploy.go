@@ -544,58 +544,16 @@ func (h *DeployHandler) run(ctx context.Context, app *models.Application, dep *m
 	h.publishStatus(dep, models.DeploymentDeploying)
 
 	canary := dep.Strategy == models.DeployCanary
-	// The canary answers its own alias so the proxy can split weighted traffic between it and the stable release.
-	upstreamAlias := node.AppAlias(app)
-	if canary {
-		upstreamAlias = node.CanaryAlias(app)
-	}
-	// Routing uses the alias, not the container name.
-	name := fmt.Sprintf("%s-%d", node.AppAlias(app), dep.ID)
-	// The same builder a one-off Job uses, so they can't drift.
-	rc, err := h.buildRuntimeContext(ctx, h.eng(app), app, h.deployRun(ctx, app, dep, image))
+	replica, err := h.prepareReplica(ctx, app, dep, replicaRun{
+		serverID: app.ServerID, image: image, buildMethod: buildMethod, canary: canary,
+	})
 	if err != nil {
-		_ = h.fail(dep, fmt.Errorf("prepare the container: %w", err))
+		_ = h.fail(dep, err)
 		return
 	}
-	// Buildpack images run the CNB launcher and read $PORT, so the command is never overridden.
-	cmd, entrypoint := app.Command, app.Entrypoint
-	switch buildMethod {
-	case models.BuildBuildpack:
-		cmd, entrypoint = nil, nil
-		rc.Env = ensurePortEnv(rc.Env, app.Port)
-	case models.BuildAuto:
-		// The runner resolved auto to either method; injecting $PORT is required by buildpacks and harmless to Dockerfiles.
-		rc.Env = ensurePortEnv(rc.Env, app.Port)
-	}
-	// A Job never registers this alias: it must not impersonate the service.
-	aliasesByNet := nameAliasesByNetwork(app, canary)
-	// A canary shares the host with the stable container, so it must not re-publish the same host ports.
-	ports := map[string]string{}
-	portIPs := map[string]string{}
-	if h.portBindings != nil && !canary {
-		if approved, err := h.portBindings.ListApprovedByApp(app.ID); err == nil {
-			for _, b := range approved {
-				key := fmt.Sprintf("%d/%s", b.ContainerPort, b.Protocol)
-				if h.portPolicy != nil {
-					d := h.portPolicy.CheckPortPublish(secpolicy.PortPublish{
-						WorkspaceID: app.WorkspaceID, Binding: b,
-						Resource: fmt.Sprintf("app:%d %d/%s", app.ID, b.HostPort, b.Protocol),
-					})
-					if !d.Allowed {
-						h.log(dep, d.Reason)
-						continue
-					}
-					if d.BindAddress != "" {
-						portIPs[key] = d.BindAddress
-					}
-				}
-				ports[key] = fmt.Sprintf("%d", b.HostPort)
-			}
-		}
-	}
-	if eff := effectiveStrategy(dep.Strategy, len(ports)); eff != dep.Strategy {
-		published := make([]string, 0, len(ports))
-		for key := range ports {
+	if eff := effectiveStrategy(dep.Strategy, len(replica.ports)); eff != dep.Strategy {
+		published := make([]string, 0, len(replica.ports))
+		for key := range replica.ports {
 			published = append(published, key)
 		}
 		sort.Strings(published)
@@ -613,87 +571,13 @@ func (h *DeployHandler) run(ctx context.Context, app *models.Application, dep *m
 		}
 	}
 
-	// Managed volumes are chowned to the run-as user so the container can still write to them.
-	sec, secErr := h.workloadSecurity(app, app.RunAsUser)
-	if secErr != nil {
-		_ = h.fail(dep, secErr)
-		return
-	}
-	if sec.HasUser() {
-		if sec.Restricted {
-			h.log(dep, "security profile: restricted (running as "+sec.User+")")
-		} else {
-			h.log(dep, "running as "+sec.User)
-		}
-		if err := h.prepareVolumeOwnership(ctx, h.eng(app), sec, image, rc.Mounts); err != nil {
-			_ = h.fail(dep, fmt.Errorf("prepare volumes: %w", err))
-			return
-		}
-	}
-
-	// Device passthrough is privileged, so it cannot coexist with the restricted profile; refuse rather than drop either.
-	var gpuReqs []docker.GPURequest
-	releaseGPUs := func() {}
-	if app.GPUCount > 0 && h.gpu != nil {
-		if sec.Restricted {
-			_ = h.fail(dep, ErrGPUWithRestrictedProfile)
-			return
-		}
-		reqs, release, err := h.gpu.ResolveDevices(ctx, app, h.eng(app))
-		if err != nil {
-			_ = h.fail(dep, err)
-			return
-		}
-		gpuReqs, releaseGPUs = reqs, release
-		defer releaseGPUs()
-		h.log(dep, fmt.Sprintf("attaching %d GPU(s)", app.GPUCount))
-	}
-	spec := docker.RunSpec{
-		Name:           name,
-		Image:          image,
-		Hostname:       upstreamAlias, // stable alias hostname (mb-app-<token>-<id>)
-		Env:            rc.Env,
-		Entrypoint:     entrypoint,
-		Cmd:            cmd,
-		Mounts:         rc.Mounts,
-		ReadOnlyMounts: rc.ReadOnlyMounts,
-		Files:          rc.Files,
-		// Volumes are already chowned to the pinned user; copy-up would re-apply the image's ownership and undo it.
-		NoCopyVolumes:    sec.HasUser(),
-		Binds:            rc.Binds,
-		Networks:         rc.Networks,
-		Ports:            ports,
-		PortBindIPs:      portIPs,
-		NetworkAliases:   []string{upstreamAlias}, // upstream alias for the proxy (stable or canary)
-		AliasesByNetwork: aliasesByNet,
-		MemoryBytes:      rc.MemoryBytes,
-		NanoCPUs:         rc.NanoCPUs,
-		GPUs:             gpuReqs,
-		RestartPolicy:    string(app.RestartPolicy),
-		Healthcheck:      buildHealthcheck(app),
-		Labels:           containerLabels(app, dep.ID),
-	}
-	if spec.Healthcheck != nil && app.HealthcheckType == models.HealthcheckHTTP {
-		if info, err := h.eng(app).Info(ctx); err == nil {
-			spec.Files = withBinaryHTTPProbe(app, spec.Healthcheck, spec.Files, info.Arch, sec.ReadOnlyRootfs)
-		}
-	}
-	if len(gpuReqs) > 0 {
-		spec.Labels[docker.LabelGPUs] = gpuLabel(gpuReqs)
-	}
-	sec.applyTo(&spec)
-	containerID, err := h.eng(app).RunContainer(ctx, spec)
-	releaseGPUs()
+	containerID, err := h.runReplica(ctx, dep, replica)
 	if err != nil {
-		// A failed start leaves a created container; remove it so a port conflict doesn't leave an orphan.
-		if containerID != "" {
-			_ = h.eng(app).RemoveContainer(context.Background(), containerID, true)
-		}
-		_ = h.fail(dep, fmt.Errorf("run container: %w", err))
+		_ = h.fail(dep, err)
 		return
 	}
 	if h.deletedMeanwhile(app.ID) {
-		_ = h.eng(app).RemoveContainer(context.Background(), containerID, true)
+		h.removeReplica(replica, containerID)
 		_ = h.fail(dep, errAppDeleting)
 		return
 	}
@@ -701,17 +585,9 @@ func (h *DeployHandler) run(ctx context.Context, app *models.Application, dep *m
 	_ = h.deployments.Update(dep)
 	h.log(dep, "container created "+shortID(containerID))
 
-	if app.HealthcheckType.GatesDeploy() {
-		h.log(dep, "waiting for container to become healthy")
-	}
-	if err := h.healthGate(ctx, app, containerID); err != nil {
-		h.logContainerOutput(app, dep.ID, containerID)
-		_ = h.eng(app).RemoveContainer(context.Background(), containerID, true)
+	if err := h.awaitReplica(ctx, dep, replica, containerID); err != nil {
 		_ = h.fail(dep, err)
 		return
-	}
-	if app.HealthcheckType.GatesDeploy() {
-		h.log(dep, "container is healthy")
 	}
 
 	if canary {
