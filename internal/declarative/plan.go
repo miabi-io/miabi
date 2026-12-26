@@ -23,6 +23,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -228,6 +229,7 @@ func BuildPlan(desired, actual *ResourceSet, opts PlanOptions) *Plan {
 
 	notePreRelease(plan, desired)
 	noteDeprecatedSource(plan, desired)
+	noteImpliedService(plan, desired)
 	noteDomainCertificates(plan, desired)
 	sortChanges(plan.Changes)
 	return plan
@@ -258,6 +260,27 @@ func noteDeprecatedSource(plan *Plan, desired *ResourceSet) {
 				"application %q: source.buildMethod, builder, buildpacks and buildEnv are deprecated; use source.build (method, dockerfile, buildpack)", r.Metadata.Name))
 		}
 	}
+}
+
+// An app that already runs as a service keeps its runtime when none is stated, so only a new choice is warned about.
+func noteImpliedService(plan *Plan, desired *ResourceSet) {
+	for _, ch := range plan.Changes {
+		if ch.Kind != KindApplication || (ch.Action != ActionCreate && !ch.changes("deployment.runtime")) {
+			continue
+		}
+		r, ok := desired.Get(string(ch.Kind) + "/" + ch.Name)
+		if !ok {
+			continue
+		}
+		if by := r.Application.ImpliedServiceBy(); by != "" {
+			plan.Warnings = append(plan.Warnings, fmt.Sprintf(
+				"application %q: %s makes it a Swarm service because no runtime is set; a later release will stop assuming that, so set deployment.runtime: service to keep it", ch.Name, by))
+		}
+	}
+}
+
+func (ch Change) changes(field string) bool {
+	return slices.ContainsFunc(ch.Fields, func(f FieldDiff) bool { return f.Field == field })
 }
 
 func sortChanges(cs []Change) {
