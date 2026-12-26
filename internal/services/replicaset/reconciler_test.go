@@ -656,3 +656,20 @@ func TestPlannerSpreadsAReleaseByItsOwnReplicas(t *testing.T) {
 		t.Fatalf("Pick = %d, %v, want a node without the new release", got, err)
 	}
 }
+
+func TestPlannerRefusesWhileTheSwarmManagerIsDown(t *testing.T) {
+	w := newWorld(t, 2)
+	w.app.ServerID = 1
+	w.must(w.db.Exec("CREATE TABLE database_instances (server_id INTEGER, nano_cpus INTEGER, memory_bytes INTEGER)").Error)
+	w.must(w.db.Exec("CREATE TABLE clusters (id INTEGER PRIMARY KEY, mode TEXT, is_default BOOLEAN, deleted_at DATETIME)").Error)
+	w.must(w.db.Exec("INSERT INTO clusters (id, mode, is_default) VALUES (?, 'swarm', true)", w.app.ClusterID).Error)
+	p := &Planner{Servers: repositories.NewServerRepository(w.db), Replicas: w.reps, Clusters: repositories.NewClusterRepository(w.db),
+		Clients: w, Cluster: clusterFake{false}}
+	if got, err := p.Pick(context.Background(), w.app, "nginx"); !errors.Is(err, ErrManagerDown) {
+		t.Fatalf("Pick = %d, %v, want ErrManagerDown", got, err)
+	}
+	w.must(w.db.Exec("UPDATE clusters SET mode = 'standalone'").Error)
+	if got, err := p.Pick(context.Background(), w.app, "nginx"); err != nil || got != 1 {
+		t.Fatalf("Pick on a single-node location = %d, %v, want 1", got, err)
+	}
+}

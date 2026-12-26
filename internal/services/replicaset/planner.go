@@ -21,6 +21,7 @@ package replicaset
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -46,6 +47,8 @@ type Pools interface {
 type GPUs interface {
 	FreeCards(ctx context.Context, app *models.Application, serverID uint) (free int, offers bool)
 }
+
+var ErrManagerDown = errors.New("the location's Swarm manager is not answering, so no replica can start until it is back")
 
 // Planner chooses nodes from a snapshot taken at the moment of asking.
 type Planner struct {
@@ -119,6 +122,14 @@ func (p *Planner) clusterID(id uint) uint {
 	return id
 }
 
+func (p *Planner) runsSwarm(clusterID uint) bool {
+	if p.Clusters == nil {
+		return false
+	}
+	c, err := p.Clusters.FindByID(clusterID)
+	return err == nil && c.Mode == models.ClusterModeSwarm
+}
+
 func (p *Planner) nodes(ctx context.Context, app *models.Application, image string) ([]Node, error) {
 	servers, err := p.Servers.List()
 	if err != nil {
@@ -149,6 +160,10 @@ func (p *Planner) nodes(ctx context.Context, app *models.Application, image stri
 
 	cluster := p.clusterID(app.ClusterID)
 	swarm := p.Cluster != nil && p.Cluster.IsSwarm(app.ClusterID)
+	// IsSwarm is also false while the manager is down, when a replica would start without the shared networks.
+	if !swarm && p.runsSwarm(cluster) {
+		return nil, ErrManagerDown
+	}
 	members, tasks := map[string]docker.SwarmNode{}, map[string]repositories.NodeCommitment{}
 	if swarm {
 		members, tasks = p.swarmState(ctx, app.ClusterID)

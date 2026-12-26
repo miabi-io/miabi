@@ -49,6 +49,7 @@ import (
 	"github.com/miabi-io/miabi/internal/services/network"
 	"github.com/miabi-io/miabi/internal/services/node"
 	"github.com/miabi-io/miabi/internal/services/platformimage"
+	"github.com/miabi-io/miabi/internal/services/replicaset"
 	runnersvc "github.com/miabi-io/miabi/internal/services/runner"
 	"github.com/miabi-io/miabi/internal/services/secpolicy"
 	storagesvc "github.com/miabi-io/miabi/internal/services/storage"
@@ -371,8 +372,15 @@ func (h *DeployHandler) ProcessTask(ctx context.Context, task *asynq.Task) error
 			return h.producer.EnqueueDeployToBuilder(dep.ID)
 		}
 		// The image is resolved and the pre-release jobs run on this node, so it must be one that can take the app now.
-		if id, err := h.picker.Pick(ctx, app, dep.Image); err == nil {
+		id, err := h.picker.Pick(ctx, app, dep.Image)
+		var full *replicaset.UnschedulableError
+		switch {
+		case err == nil:
 			app.ServerID = id
+		case dep.Strategy == models.DeployRecreate && errors.As(err, &full):
+			// Stopping the current release may free the room this one needs.
+		default:
+			return h.failBeforeSwap(dep, err)
 		}
 	}
 	h.run(ctx, app, dep)

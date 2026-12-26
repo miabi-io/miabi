@@ -21,14 +21,17 @@ package worker
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/hibiken/asynq"
 	"github.com/miabi-io/miabi/internal/docker"
 	"github.com/miabi-io/miabi/internal/models"
+	"github.com/miabi-io/miabi/internal/services/replicaset"
 	"github.com/miabi-io/miabi/internal/storage/repositories"
 	"gorm.io/gorm"
 	"gorm.io/gorm/schema"
@@ -43,6 +46,7 @@ type fleet struct {
 	picks    int
 	runs     int
 	onPick   func()
+	pickErr  error
 }
 
 type fleetNode struct {
@@ -84,6 +88,9 @@ func (f *fleet) Pick(context.Context, *models.Application, string, ...uint) (uin
 	f.picks++
 	if f.onPick != nil {
 		f.onPick()
+	}
+	if f.pickErr != nil {
+		return 0, f.pickErr
 	}
 	return uint((f.picks-1)%3) + 1, nil
 }
@@ -305,5 +312,56 @@ func TestReplacedReplicaDoesNotCountAgainstItsOldNode(t *testing.T) {
 	}
 	if !rep.Serving() {
 		t.Errorf("replica = %+v, want it running again", rep)
+	}
+}
+
+func (s *specHarness) process(t *testing.T, dep *models.Deployment) *models.Deployment {
+	t.Helper()
+	body, err := json.Marshal(DeployPayload{DeploymentID: dep.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.h.ProcessTask(context.Background(), asynq.NewTask("deploy", body)); err != nil {
+		t.Logf("ProcessTask: %v", err)
+	}
+	got, err := s.h.deployments.FindByID(dep.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
+func TestReplicatedDeployThatCannotBePlacedStopsNothing(t *testing.T) {
+	for _, strategy := range []models.DeployStrategy{models.DeployRolling, models.DeployRecreate, models.DeployCanary} {
+		t.Run(string(strategy), func(t *testing.T) {
+			s, f := newFleet(t, models.DeployRolling, 2)
+			s.deploy(t, s.dep)
+			f.steps, f.pickErr = nil, replicaset.ErrManagerDown
+			dep := s.process(t, s.next(t, strategy))
+			if dep.Status != models.DeploymentFailed || dep.Error != replicaset.ErrManagerDown.Error() {
+				t.Fatalf("deployment = %s %q, want it failed with the placement reason", dep.Status, dep.Error)
+			}
+			if len(f.steps) != 0 {
+				t.Errorf("steps = %v, want no container touched", f.steps)
+			}
+			if app, _ := s.h.apps.FindByID(s.app.ID); app.Status == models.AppStatusFailed {
+				t.Error("the app is marked failed while its old release serves")
+			}
+		})
+	}
+}
+
+func TestRecreateMayFreeTheRoomItNeeds(t *testing.T) {
+	s, f := newFleet(t, models.DeployRolling, 2)
+	s.deploy(t, s.dep)
+	picks := 0
+	f.pickErr = &replicaset.UnschedulableError{}
+	f.onPick = func() {
+		if picks++; picks > 1 {
+			f.pickErr = nil
+		}
+	}
+	if dep := s.process(t, s.next(t, models.DeployRecreate)); dep.Status != models.DeploymentSucceeded {
+		t.Fatalf("deployment = %s %q, want it to succeed once the old replicas are gone", dep.Status, dep.Error)
 	}
 }
