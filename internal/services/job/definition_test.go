@@ -348,3 +348,18 @@ func TestPreReleaseSummariesAndFilters(t *testing.T) {
 		t.Errorf("failed = %d, failed pre-release = %d, app 2 = %d; want 3, 2, 1", len(failed), len(pre), len(app2))
 	}
 }
+
+func TestHasTemplatePreRelease(t *testing.T) {
+	s, _, _ := newDefinitionSvc(t)
+	in := definitionInput(1, models.JobRunBeforeRelease)
+	in.Metadata = models.Metadata{models.MetaManagedBy: models.ManagedByUser}
+	for owner, want := range map[string]bool{models.ManagedByUser: false, models.ManagedByMarketplace: true} {
+		in.Metadata[models.MetaManagedBy] = owner
+		if _, _, err := s.SaveDefinition(context.Background(), 1, in, false); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := s.HasTemplatePreRelease(1); err != nil || got != want {
+			t.Errorf("%s: got %v, err = %v", owner, got, err)
+		}
+	}
+}

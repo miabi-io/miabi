@@ -52,6 +52,7 @@ type CatalogEntry struct {
 	Databases    int              `json:"databases"`        // db dependencies
 	Volumes      int              `json:"volumes"`          // managed volumes
 	Configs      int              `json:"configs"`          // configuration files it ships
+	Jobs         int              `json:"jobs"`             // jobs and schedules it runs
 	DBOnly       bool             `json:"db_only"`          // provisions only a database
 	Inputs       []manifest.Input `json:"inputs,omitempty"` // install-wizard questions
 	// Lifecycle fields come from the synced registry; the embedded floor and custom imports leave them empty.
@@ -162,8 +163,8 @@ func entryFromManifest(m *manifest.Manifest, source string, versions []string) C
 		Homepage: m.Metadata.Homepage, Author: m.Metadata.Author, Source: source,
 		Version: m.Metadata.Version, Versions: versions,
 		Applications: len(m.Applications), Databases: len(m.Databases), Volumes: len(m.Volumes),
-		Configs: len(m.Configs),
-		DBOnly:  m.IsDatabaseOnly(), Inputs: m.Inputs,
+		Configs: len(m.Configs), Jobs: len(m.Jobs),
+		DBOnly: m.IsDatabaseOnly(), Inputs: m.Inputs,
 	}
 }
 

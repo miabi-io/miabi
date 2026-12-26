@@ -297,7 +297,7 @@ const installLabel = computed(() => (form.value.name || entry.value?.display_nam
 interface Provision {
   icon: string
   kind: string
-  group: 'app' | 'database' | 'volume' | 'config'
+  group: 'app' | 'database' | 'volume' | 'config' | 'job'
   name: string // as it will appear in the workspace
   sub?: string // short qualifier for the sidebar
   detail?: string // fuller wording for the confirmation dialog
@@ -311,6 +311,11 @@ function shortPlacement(db: ManifestDatabase): string {
   if (form.value.placement[db.name] === 'dedicated' || sizeOf(db)) return t('marketplace.placement.shortDedicated')
   const existing = instancesFor(db.engine)
   return existing.length ? t('marketplace.placement.shortReuses', { name: existing[0].name }) : t('marketplace.placement.shortNew')
+}
+
+function jobTrigger(schedule?: string, runPolicy?: string): string {
+  if (schedule) return `${schedule} (UTC)`
+  return runPolicy === 'beforeRelease' ? t('marketplace.beforeEachRelease') : t('marketplace.afterEachRelease')
 }
 
 const provisions = computed<Provision[]>(() => {
@@ -368,6 +373,17 @@ const provisions = computed<Provision[]>(() => {
       sub: t('marketplace.fileCount', files),
     })
   }
+
+  for (const j of m.jobs ?? []) {
+    out.push({
+      off: !live.jobs.has(j.name),
+      icon: j.schedule ? 'mdi-clock-outline' : 'mdi-play-circle-outline',
+      kind: t('marketplace.kind.job'),
+      group: 'job',
+      name: resourceName(label, j.name),
+      sub: t('marketplace.jobRunsIn', { when: jobTrigger(j.schedule, j.runPolicy), app: j.app }),
+    })
+  }
   return out
 })
 
@@ -377,6 +393,7 @@ const reviewGroups = computed<Record<string, Provision[]>>(() => {
     database: t('nav.data.databases'),
     volume: t('volumes.volumes'),
     config: t('nav.sources.configs'),
+    job: t('nav.deploy.jobs'),
   }
   const out: Record<string, Provision[]> = {}
   for (const p of provisions.value) {
@@ -930,6 +947,17 @@ onUnmounted(stopJobStream)
 
             <p v-if="upgradePlan.new_volumes?.length" class="text-sm">{{ $t('marketplace.newVolumes') }}<code v-for="v in upgradePlan.new_volumes" :key="v" style="margin-right: 4px">{{ v }}</code></p>
             <p v-if="upgradePlan.new_configs?.length" class="text-sm">{{ $t('marketplace.newConfigs') }}<code v-for="c in upgradePlan.new_configs" :key="c" style="margin-right: 4px">{{ c }}</code></p>
+
+            <div v-if="upgradePlan.jobs?.length" class="text-sm">
+              {{ $t('marketplace.upgradeJobs') }}
+              <ul class="upg-list">
+                <li v-for="j in upgradePlan.jobs" :key="j.name">
+                  <code>{{ j.name }}</code>
+                  <span class="badge" :class="{ 'badge-success': j.kind === 'added', 'badge-warning': j.kind === 'changed', 'badge-neutral': j.kind === 'removed' }">{{ j.kind === 'removed' ? $t('marketplace.teardown.removed') : $t(`marketplace.envChange.${j.kind}`) }}</span>
+                  <span class="text-muted">{{ $t('marketplace.jobRunsIn', { when: jobTrigger(j.schedule, j.run_policy), app: j.app }) }}</span>
+                </li>
+              </ul>
+            </div>
 
             <div v-if="upgradePlan.new_inputs?.length" class="upg-inputs">
               <p class="text-sm" style="font-weight: 600">{{ $t('marketplace.newSettingsToProvide') }}</p>

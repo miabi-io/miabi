@@ -67,6 +67,7 @@ type UpgradePlan struct {
 	NewDatabases []string         `json:"new_databases"`
 	AddedApps    []string         `json:"added_apps"`   // in the new version, not installed
 	RemovedApps  []string         `json:"removed_apps"` // installed, dropped by the new version
+	Jobs         []JobChange      `json:"jobs"`
 	NewInputs    []manifest.Input `json:"new_inputs"`
 	Warnings     []string         `json:"warnings"`
 	// Releases are the notes of every version the upgrade crosses, oldest first.
@@ -81,6 +82,7 @@ type upgradeInfo struct {
 	breaking bool
 	latest   string
 	pins     map[string]string
+	jobPins  map[string]string
 }
 
 // UpgradeApplyResult records what an apply actually did, per item.
@@ -92,6 +94,9 @@ type UpgradeApplyResult struct {
 	NewVolumes     []string `json:"new_volumes"` // volumes created
 	NewConfigs     []string `json:"new_configs"` // configs created
 	ConfigsUpdated []string `json:"configs_updated"`
+	JobsCreated    []string `json:"jobs_created"`
+	JobsUpdated    []string `json:"jobs_updated"`
+	JobsRemoved    []string `json:"jobs_removed"`
 	Warnings       []string `json:"warnings"` // items surfaced but not applied
 }
 
@@ -125,7 +130,8 @@ func (s *Service) resolveUpgrade(workspaceID, installID uint, target string) (re
 		for _, r := range info.releases {
 			info.breaking = info.breaking || r.Breaking
 		}
-		info.pins = s.releaseOf(rec.TemplateName, source, m.Metadata.Version).Images
+		release := s.releaseOf(rec.TemplateName, source, m.Metadata.Version)
+		info.pins, info.jobPins = release.Images, release.JobImages
 	}
 	if !isNewer(m.Metadata.Version, rec.Version) {
 		return nil, nil, nil, nil, info, ErrAlreadyLatest
@@ -136,20 +142,42 @@ func (s *Service) resolveUpgrade(workspaceID, installID uint, target string) (re
 		old = old.Active(rec.Inputs)
 	}
 
-	// AppIDs line up with the installed manifest's Applications because apps were created in that order.
-	byName = map[string]uint{}
-	if old != nil {
-		for i, app := range old.Applications {
-			if i < len(rec.AppIDs) {
-				byName[app.Name] = rec.AppIDs[i]
-			}
+	installed := old
+	if installed == nil {
+		installed = m.Active(rec.Inputs)
+	}
+	return rec, m, old, s.installedApps(workspaceID, rec, installed), info, nil
+}
+
+// installedApps maps template app names to ids. Installs without AppRefs line up by position, unless an upgrade changed the app list since.
+func (s *Service) installedApps(workspaceID uint, rec *models.TemplateInstall, m *manifest.Manifest) map[string]uint {
+	if len(rec.AppRefs) > 0 {
+		return maps.Clone(rec.AppRefs)
+	}
+	out := map[string]uint{}
+	if len(rec.AppIDs) == len(m.Applications) {
+		for i, app := range m.Applications {
+			out[app.Name] = rec.AppIDs[i]
 		}
-	} else if active := m.Active(rec.Inputs); len(rec.AppIDs) == len(active.Applications) {
-		for i, app := range active.Applications {
-			byName[app.Name] = rec.AppIDs[i]
+		return out
+	}
+	byLabel := map[string]uint{}
+	for _, id := range rec.AppIDs {
+		if app, err := s.getApp(workspaceID, id); err == nil {
+			byLabel[app.DisplayName] = id
 		}
 	}
-	return rec, m, old, byName, info, nil
+	label := installLabel(rec, m)
+	for _, app := range m.Applications {
+		if id, ok := byLabel[label+" "+app.Name]; ok {
+			out[app.Name] = id
+		}
+	}
+	// A template that had one app when installed named it after the install alone.
+	if primary, ok := m.PrimaryApp(); ok && out[primary.Name] == 0 && byLabel[label] != 0 {
+		out[primary.Name] = byLabel[label]
+	}
+	return out
 }
 
 func (s *Service) PlanUpgrade(workspaceID, installID uint, target string) (*UpgradePlan, error) {
@@ -171,6 +199,7 @@ func (s *Service) PlanUpgrade(workspaceID, installID uint, target string) (*Upgr
 		NewDatabases:  []string{},
 		AddedApps:     []string{},
 		RemovedApps:   []string{},
+		Jobs:          []JobChange{},
 		NewInputs:     []manifest.Input{},
 		Warnings:      []string{},
 	}
@@ -239,6 +268,8 @@ func (s *Service) PlanUpgrade(workspaceID, installID uint, target string) (*Upgr
 	for _, d := range plan.NewDatabases {
 		plan.Warnings = append(plan.Warnings, fmt.Sprintf("database dependency %q is new in this version — provision it manually (not added automatically)", d))
 	}
+	plan.Jobs = diffJobs(oldM, newM)
+	plan.Warnings = append(plan.Warnings, s.jobWarnings(workspaceID, oldM, newM, byName)...)
 	plan.NewInputs = newInputs(oldM, newM, rec.Inputs)
 	return plan, nil
 }
@@ -278,6 +309,9 @@ func (s *Service) applyUpgrade(ctx context.Context, workspaceID, installID uint,
 		NewVolumes:     []string{},
 		NewConfigs:     []string{},
 		ConfigsUpdated: []string{},
+		JobsCreated:    []string{},
+		JobsUpdated:    []string{},
+		JobsRemoved:    []string{},
 		Warnings:       []string{},
 	}
 
@@ -285,6 +319,23 @@ func (s *Service) applyUpgrade(ctx context.Context, workspaceID, installID uint,
 	fullNew := newM
 	newM = newM.Active(inputs)
 	if err := s.checkSecrets(workspaceID, newM, inputs); err != nil {
+		return nil, err
+	}
+
+	// App aliases feed the env and config-file interpolation that references siblings.
+	appViews := disabledViews(fullNew, newM)
+	for name, appID := range byName {
+		if app, gerr := s.apps.Get(workspaceID, appID); gerr == nil {
+			appViews[name] = manifest.AppView{Alias: appAlias(app)}
+		}
+	}
+	renderer := manifest.NewRenderer(manifest.Context{Inputs: newM.RenderInputs(inputs), Applications: appViews})
+
+	// First, so a refusal leaves the install on its current version and the upgrade can be retried.
+	if err := s.upgradeJobs(ctx, workspaceID, rec, oldM, newM, byName, renderer, info.jobPins, res); err != nil {
+		if uerr := s.installs.Update(rec); uerr != nil {
+			logger.Error("record template jobs", "install", installID, "error", uerr)
+		}
 		return nil, err
 	}
 
@@ -310,15 +361,6 @@ func (s *Service) applyUpgrade(ctx context.Context, workspaceID, installID uint,
 
 	oldApps := specsByName(oldM)
 	newApps := specsByName(newM)
-
-	// App aliases feed the env and config-file interpolation that references siblings.
-	appViews := disabledViews(fullNew, newM)
-	for name, appID := range byName {
-		if app, gerr := s.apps.Get(workspaceID, appID); gerr == nil {
-			appViews[name] = manifest.AppView{Alias: appAlias(app)}
-		}
-	}
-	renderer := manifest.NewRenderer(manifest.Context{Inputs: newM.RenderInputs(inputs), Applications: appViews})
 
 	// An existing config is never rewritten: it may have been edited since.
 	cfgIDs := s.upgradeConfigs(workspaceID, rec, oldM, newM, renderer, res)
@@ -446,6 +488,12 @@ func (s *Service) applyUpgrade(ctx context.Context, workspaceID, installID uint,
 	s.applyStackEnv(workspaceID, rec, oldM, newM, byName, renderer, deployed, res)
 
 	rec.Version = newM.Metadata.Version
+	rec.AppRefs = map[string]uint{}
+	for name, id := range byName {
+		if _, ok := newApps[name]; ok {
+			rec.AppRefs[name] = id
+		}
+	}
 	if rec.Inputs == nil {
 		rec.Inputs = map[string]string{}
 	}

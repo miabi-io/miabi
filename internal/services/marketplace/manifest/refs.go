@@ -80,6 +80,9 @@ func (m *Manifest) SecretRefs() []string {
 	for _, a := range m.Applications {
 		add(a.Env)
 	}
+	for _, j := range m.Jobs {
+		add(j.Env)
+	}
 	for _, c := range m.Configs {
 		add(c.Files)
 	}

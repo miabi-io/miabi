@@ -289,6 +289,14 @@ func (s *Service) RunDefinitionNow(ctx context.Context, workspaceID, id uint, tr
 	return s.runDefinition(ctx, def, models.JobSourceManual, triggeredBy)
 }
 
+func (s *Service) GetDefinition(workspaceID, id uint) (*models.JobDefinition, error) {
+	def, err := s.repo.FindJobDefinitionInWorkspace(workspaceID, id)
+	if err != nil {
+		return nil, ErrDefinitionNotFound
+	}
+	return def, nil
+}
+
 // GetDefinitionByName loads a definition by its workspace-unique name.
 func (s *Service) GetDefinitionByName(workspaceID uint, name string) (*models.JobDefinition, error) {
 	def, err := s.repo.FindJobDefinitionByName(workspaceID, name)

@@ -90,9 +90,23 @@ type TemplateInstall struct {
 	VolumeIDs   []uint `json:"volume_ids,omitempty" gorm:"serializer:json"`
 	// A map because the workspace name may carry a uniqueness suffix that an upgrade cannot recompute.
 	ConfigIDs map[string]uint `json:"config_ids,omitempty" gorm:"serializer:json"`
+	// AppRefs maps template app names to ids; AppIDs keeps apps a later version dropped, so positions can't be trusted.
+	AppRefs map[string]uint           `json:"app_refs,omitempty" gorm:"serializer:json"`
+	JobRefs map[string]TemplateJobRef `json:"job_refs,omitempty" gorm:"serializer:json"`
 	// Inputs holds the non-secret install answers, for re-install/upgrade prompts.
 	Inputs    map[string]string `json:"inputs,omitempty" gorm:"serializer:json"`
 	CreatedAt time.Time         `json:"created_at"`
+}
+
+const (
+	TemplateJobCron       = "cronjob"
+	TemplateJobDefinition = "job"
+)
+
+// TemplateJobRef points at the CronJob or JobDefinition a template job became.
+type TemplateJobRef struct {
+	Kind string `json:"kind"`
+	ID   uint   `json:"id"`
 }
 
 type TemplateInstallAction string

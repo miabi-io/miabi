@@ -161,6 +161,18 @@ func (s *Service) CreateCronJob(workspaceID, appID uint, in CronJobInput) (*mode
 	return cj, nil
 }
 
+// CheckCronJobQuota lets a caller creating several cronjobs fail before the first one.
+func (s *Service) CheckCronJobQuota(workspaceID uint, adding int) error {
+	if adding <= 0 || !s.quota.Enabled() {
+		return nil
+	}
+	n, err := s.repo.CountCronByWorkspace(workspaceID)
+	if err != nil {
+		return err
+	}
+	return s.quota.CheckCreate(workspaceID, quota.ResourceCronJobs, int(n)+adding-1)
+}
+
 func (s *Service) UpdateCronJob(workspaceID, id uint, in CronJobInput) (*models.CronJob, error) {
 	cj, err := s.repo.FindCronJobInWorkspace(workspaceID, id)
 	if err != nil {

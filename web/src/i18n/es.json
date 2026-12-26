@@ -2972,7 +2972,8 @@
       "app": "aplicación",
       "database": "base de datos {engine}",
       "volume": "volumen",
-      "config": "configuración"
+      "config": "configuración",
+      "job": "job"
     },
     "fileCount": "{n} archivo | {n} archivos",
     "installTemplate": "Instalar plantilla",
@@ -2997,7 +2998,11 @@
     "verifiedHint": "Publicado por el proyecto original",
     "installCount": "{count} instalaciones",
     "installsTitle": "{installs} instalaciones · {active} activas",
-    "notInstalled": "no se instala con esta configuración"
+    "notInstalled": "no se instala con esta configuración",
+    "jobRunsIn": "{when}, se ejecuta en {app}",
+    "beforeEachRelease": "antes de cada versión",
+    "afterEachRelease": "después de cada versión",
+    "upgradeJobs": "Jobs:"
   },
   "metadata": {
     "builtInPlatformManagedRead": "Integrado: gestionado por la plataforma (solo lectura)",
@@ -6306,7 +6311,8 @@
     "attemptN": "intento {n}",
     "exit": "salida {code}",
     "openInJobs": "Abrir en Jobs",
-    "viewRuns": "Ver ejecuciones"
+    "viewRuns": "Ver ejecuciones",
+    "lockedTemplate": "La plantilla del marketplace de esta aplicación ya ejecuta un job antes de cada versión."
   },
   "maintenance": {
     "banner": {

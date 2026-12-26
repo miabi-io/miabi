@@ -81,6 +81,8 @@ type Release struct {
 	DeprecationNote string `json:"deprecation_note,omitempty"`
 	// Images pins a template app name to the digest its tag resolved to when the version was published.
 	Images map[string]string `json:"images,omitempty"`
+	// JobImages does the same for jobs with their own image, keyed by job name.
+	JobImages map[string]string `json:"job_images,omitempty"`
 }
 
 type DecodedTemplate struct {
@@ -144,9 +146,11 @@ var digestRe = regexp.MustCompile(`^sha256:[a-f0-9]{64}$`)
 
 // A malformed pin is dropped rather than failing the version, since an image without a pin still installs by tag.
 func sanitizeRelease(r Release) Release {
-	for app, d := range r.Images {
-		if !digestRe.MatchString(d) {
-			delete(r.Images, app)
+	for _, pins := range []map[string]string{r.Images, r.JobImages} {
+		for name, d := range pins {
+			if !digestRe.MatchString(d) {
+				delete(pins, name)
+			}
 		}
 	}
 	return r

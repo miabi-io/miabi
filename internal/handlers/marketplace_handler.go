@@ -29,6 +29,7 @@ import (
 	"github.com/miabi-io/miabi/internal/services/eventbus"
 	"github.com/miabi-io/miabi/internal/services/marketplace"
 	"github.com/miabi-io/miabi/internal/services/marketplace/manifest"
+	"github.com/miabi-io/miabi/internal/services/quota"
 )
 
 type MarketplaceHandler struct {
@@ -111,6 +112,8 @@ func (h *MarketplaceHandler) Install(c *okapi.Context, req *InstallRequest) erro
 	})
 	if err != nil {
 		switch {
+		case errors.Is(err, quota.ErrQuotaExceeded):
+			return c.AbortForbidden(err.Error(), err)
 		case errors.Is(err, marketplace.ErrTemplateNotFound):
 			return c.AbortNotFound("template not found")
 		case errors.Is(err, marketplace.ErrMissingInput),
@@ -148,6 +151,8 @@ func (h *MarketplaceHandler) StartInstall(c *okapi.Context, req *InstallRequest)
 	})
 	if err != nil {
 		switch {
+		case errors.Is(err, quota.ErrQuotaExceeded):
+			return c.AbortForbidden(err.Error(), err)
 		case errors.Is(err, marketplace.ErrTemplateNotFound):
 			return c.AbortNotFound("template not found")
 		case errors.Is(err, marketplace.ErrMissingInput),
@@ -350,7 +355,8 @@ func (h *MarketplaceHandler) mapUpgradeErr(c *okapi.Context, err error) error {
 	switch {
 	case errors.Is(err, marketplace.ErrInstallNotFound), errors.Is(err, marketplace.ErrTemplateNotFound):
 		return c.AbortNotFound(err.Error())
-	case errors.Is(err, marketplace.ErrAlreadyLatest), errors.Is(err, marketplace.ErrStructuralChange), errors.Is(err, marketplace.ErrUpgradeBlocked):
+	case errors.Is(err, marketplace.ErrAlreadyLatest), errors.Is(err, marketplace.ErrStructuralChange), errors.Is(err, marketplace.ErrUpgradeBlocked),
+		errors.Is(err, marketplace.ErrInvalidInput), errors.Is(err, marketplace.ErrUpgradeJob):
 		return c.AbortBadRequest(err.Error())
 	default:
 		return c.AbortInternalServerError("upgrade failed", err)

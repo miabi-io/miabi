@@ -23,6 +23,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 
 	"github.com/miabi-io/miabi/internal/models"
@@ -103,6 +104,17 @@ func (s *Service) SetPreReleaseCommand(ctx context.Context, workspaceID uint, ap
 		RunPolicy: models.JobRunBeforeRelease, Metadata: meta,
 	}, false)
 	return def, err
+}
+
+// HasTemplatePreRelease reports whether the app's marketplace template brings its own beforeRelease job.
+func (s *Service) HasTemplatePreRelease(appID uint) (bool, error) {
+	defs, err := s.repo.ListBeforeReleaseDefinitions(appID)
+	if err != nil {
+		return false, err
+	}
+	return slices.ContainsFunc(defs, func(d models.JobDefinition) bool {
+		return d.Metadata[models.MetaManagedBy] == models.ManagedByMarketplace
+	}), nil
 }
 
 func (s *Service) DeletePreReleaseCommand(ctx context.Context, workspaceID uint, app *models.Application) error {

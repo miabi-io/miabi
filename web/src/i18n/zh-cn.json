@@ -2972,7 +2972,8 @@
       "app": "应用",
       "database": "{engine} 数据库",
       "volume": "卷",
-      "config": "配置"
+      "config": "配置",
+      "job": "任务"
     },
     "fileCount": "{n} 个文件 | {n} 个文件",
     "installTemplate": "安装模板",
@@ -2997,7 +2998,11 @@
     "verifiedHint": "由上游项目发布",
     "installCount": "{count} 次安装",
     "installsTitle": "{installs} 次安装 · {active} 个活跃",
-    "notInstalled": "按当前设置不会安装"
+    "notInstalled": "按当前设置不会安装",
+    "jobRunsIn": "{when}，在 {app} 中运行",
+    "beforeEachRelease": "每次发布前",
+    "afterEachRelease": "每次发布后",
+    "upgradeJobs": "任务："
   },
   "metadata": {
     "builtInPlatformManagedRead": "内置：由平台管理（只读）",
@@ -6306,7 +6311,8 @@
     "attemptN": "第 {n} 次尝试",
     "exit": "退出码 {code}",
     "openInJobs": "在 Jobs 中打开",
-    "viewRuns": "查看运行"
+    "viewRuns": "查看运行",
+    "lockedTemplate": "此应用的应用市场模板已在每次发布前运行任务。"
   },
   "maintenance": {
     "banner": {

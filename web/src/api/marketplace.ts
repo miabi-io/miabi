@@ -40,6 +40,7 @@ export interface CatalogEntry {
   databases: number
   volumes: number
   configs: number
+  jobs?: number
   db_only: boolean
   inputs?: TemplateInput[]
   updated?: string
@@ -88,6 +89,7 @@ export interface TemplateManifest {
   configs?: ManifestConfig[]
   stack?: { env?: Record<string, string> }
   applications?: ManifestApp[]
+  jobs?: ManifestJob[]
 }
 
 export interface AppCondition {
@@ -102,6 +104,16 @@ export interface ManifestApp {
   tag?: string
   env?: Record<string, string>
   mounts?: { volume?: string; config?: string; path: string }[]
+  when?: AppCondition
+}
+
+// Exactly one of schedule and runPolicy is set.
+export interface ManifestJob {
+  name: string
+  app: string
+  schedule?: string
+  runPolicy?: 'beforeRelease' | 'onRelease'
+  env?: Record<string, string>
   when?: AppCondition
 }
 
@@ -131,6 +143,7 @@ export interface InstallResult {
   volumes?: { id: number; name: string }[]
   configs?: { id: number; name: string }[]
   routes?: { id: number; name: string; hosts?: string[] }[]
+  jobs?: { id: number; kind: 'cronjob' | 'job'; name: string }[]
   // Problems the install worked around, e.g. a route skipped for lack of a domain.
   warnings?: string[]
 }
@@ -218,6 +231,14 @@ export interface UpgradeAppChange {
   new_entrypoint?: string[]
 }
 
+export interface UpgradeJobChange {
+  name: string
+  app: string
+  kind: 'added' | 'removed' | 'changed'
+  schedule?: string
+  run_policy?: ManifestJob['runPolicy']
+}
+
 export type UpgradeInput = TemplateInput
 
 export interface UpgradePlan {
@@ -229,6 +250,7 @@ export interface UpgradePlan {
   new_databases: string[]
   added_apps: string[]
   removed_apps: string[]
+  jobs?: UpgradeJobChange[]
   new_inputs: UpgradeInput[]
   warnings: string[]
   releases?: ReleaseNote[]
@@ -252,6 +274,9 @@ export interface UpgradeApplyResult {
   new_volumes: string[]
   new_configs: string[]
   configs_updated?: string[]
+  jobs_created?: string[]
+  jobs_updated?: string[]
+  jobs_removed?: string[]
   warnings: string[]
 }
 

@@ -1032,6 +1032,7 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 	dockerImportService.SetPlacer(placementService)
 	marketplaceService.SetConfigs(configService)
 	marketplaceService.SetSecrets(secretService)
+	marketplaceService.SetJobs(jobService)
 	marketplaceService.SetEventBus(bus) // live install-progress SSE
 	marketplaceRemote := marketremote.New(marketplaceSourceURL(cfg, settingsProvider), marketremote.NewRedisCache(redisClient))
 	marketplaceRemote.SetEntitlements(ee, config.OfficialMarketplaceURL)
