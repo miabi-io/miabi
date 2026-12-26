@@ -34,6 +34,7 @@ type replicaRun struct {
 	image       string
 	buildMethod models.AppBuildMethod
 	canary      bool
+	uid         string
 }
 
 type preparedReplica struct {
@@ -176,6 +177,9 @@ func (h *DeployHandler) runReplica(ctx context.Context, dep *models.Deployment, 
 		RestartPolicy:    string(app.RestartPolicy),
 		Healthcheck:      buildHealthcheck(app),
 		Labels:           containerLabels(app, dep.ID),
+	}
+	if p.uid != "" {
+		spec.Labels[docker.LabelReplica] = p.uid
 	}
 	if spec.Healthcheck != nil && app.HealthcheckType == models.HealthcheckHTTP {
 		if info, err := h.eng(app).Info(ctx); err == nil {

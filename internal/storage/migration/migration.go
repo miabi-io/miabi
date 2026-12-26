@@ -166,6 +166,7 @@ func Run(db *gorm.DB) error {
 		&models.PortBinding{},
 		&models.Deployment{},
 		&models.Release{},
+		&models.AppReplica{},
 		&models.AppEvent{},
 		&models.Route{},
 		&models.Middleware{},
@@ -282,6 +283,14 @@ func Run(db *gorm.DB) error {
 			`ON notifications (user_id, announcement_id) WHERE announcement_id IS NOT NULL`,
 	).Error; err != nil {
 		return fmt.Errorf("failed to create announcement-delivery uniqueness index: %w", err)
+	}
+
+	// A replica being shut down may share its slot with the one replacing it.
+	if err := db.Exec(
+		`CREATE UNIQUE INDEX IF NOT EXISTS idx_app_replica_live_slot ` +
+			`ON app_replicas (deployment_id, slot) WHERE desired_state = 'running'`,
+	).Error; err != nil {
+		return fmt.Errorf("failed to create live-replica slot index: %w", err)
 	}
 
 	// Two policies on one repository would mint the same tag twice.

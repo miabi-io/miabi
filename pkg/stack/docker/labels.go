@@ -30,6 +30,7 @@ const (
 
 	LabelApp         = "io.miabi.app"          // application id
 	LabelDeployment  = "io.miabi.deployment"   // deployment id
+	LabelReplica     = "io.miabi.replica"      // app replica uid
 	LabelDatabase    = "io.miabi.database"     // database instance id
 	LabelStack       = "io.miabi.stack"        // stack id
 	LabelVolume      = "io.miabi.volume"       // volume id

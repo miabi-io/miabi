@@ -366,7 +366,7 @@ func TestReplicaUsesItsOwnServerThroughout(t *testing.T) {
 	s.fake.state.Health = "unhealthy"
 	ctx := context.Background()
 
-	p, err := s.h.prepareReplica(ctx, s.app, s.dep, replicaRun{serverID: 2, image: "nginx:2"})
+	p, err := s.h.prepareReplica(ctx, s.app, s.dep, replicaRun{serverID: 2, image: "nginx:2", uid: "r-1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -381,6 +381,9 @@ func TestReplicaUsesItsOwnServerThroughout(t *testing.T) {
 		if got != 2 {
 			t.Fatalf("servers used: docker %v gpu %v, want only 2", clients.asked, gpus.servers)
 		}
+	}
+	if got := s.fake.specs[0].Labels[docker.LabelReplica]; got != "r-1" {
+		t.Fatalf("replica label = %q, want r-1", got)
 	}
 	if s.app.ServerID != 1 {
 		t.Fatalf("the app row was moved to server %d", s.app.ServerID)

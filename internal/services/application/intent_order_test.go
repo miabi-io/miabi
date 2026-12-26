@@ -77,7 +77,7 @@ func intentService(t *testing.T) (*Service, *gorm.DB, *recordingEngine) {
 	for _, col := range []string{"status TEXT", "runtime_kind TEXT DEFAULT 'container'", "server_id INTEGER"} {
 		db.Exec(`ALTER TABLE applications ADD COLUMN ` + col)
 	}
-	for _, table := range []string{"deployments", "app_events", "metric_samples", "jobs", "cron_jobs", "job_definitions", "version_policies"} {
+	for _, table := range []string{"deployments", "app_replicas", "app_events", "metric_samples", "jobs", "cron_jobs", "job_definitions", "version_policies"} {
 		db.Exec(`CREATE TABLE ` + table + ` (id INTEGER PRIMARY KEY, application_id INTEGER, deleted_at DATETIME)`)
 	}
 	db.Exec(`CREATE TABLE version_allocations (id INTEGER PRIMARY KEY, policy_id INTEGER)`)
