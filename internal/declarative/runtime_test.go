@@ -144,3 +144,37 @@ func TestStatedServiceSettingsConverge(t *testing.T) {
 		t.Errorf("fields = %+v, want the runtime change alone", fields)
 	}
 }
+
+func TestImpliedServiceIsWarnedAboutOnlyWhenItDecidesTheRuntime(t *testing.T) {
+	spec := func(runtime string, replicas int) d.ApplicationSpec {
+		return d.ApplicationSpec{Image: "nginx", Deployment: &d.DeploymentSpec{Runtime: runtime, Replicas: replicas}}
+	}
+	constrained := d.ApplicationSpec{Image: "nginx", Placement: &d.ApplicationPlacementSpec{Constraints: []string{"node.role==worker"}}}
+	none := d.NewResourceSet()
+	for name, tc := range map[string]struct {
+		desired d.ApplicationSpec
+		actual  *d.ResourceSet
+		want    string
+	}{
+		"new app, replicas":                 {spec("", 3), none, "deployment.replicas: 3"},
+		"new app, constraints":              {constrained, none, "placement.constraints"},
+		"container becoming a service":      {spec("", 3), appSet(spec("container", 1)), "deployment.replicas: 3"},
+		"new app, stated service":           {spec("service", 3), none, ""},
+		"new app, one replica":              {spec("", 1), none, ""},
+		"existing service, scaled":          {spec("", 3), appSet(spec("service", 2)), ""},
+		"existing service, nothing changed": {spec("", 3), appSet(spec("service", 3)), ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got := d.BuildPlan(appSet(tc.desired), tc.actual, d.PlanOptions{IncludeNoop: true}).Warnings
+			if tc.want == "" {
+				if len(got) != 0 {
+					t.Fatalf("warnings = %v, want none", got)
+				}
+				return
+			}
+			if len(got) != 1 || !strings.Contains(got[0], tc.want) || !strings.Contains(got[0], "set deployment.runtime: service") {
+				t.Fatalf("warnings = %v, want one naming %s", got, tc.want)
+			}
+		})
+	}
+}
