@@ -4803,7 +4803,7 @@
         "requests": "requisição | requisições",
         "visitors": "visitante | visitantes",
         "sparkLabel": "Requisições por minuto nos últimos 15 minutos, erros em vermelho",
-        "quiet": "Nenhum tráfego nos últimos 15 minutos.",
+        "quiet": "Nenhum tráfego contabilizado nos últimos 15 minutos. Novas requisições levam até 3 minutos para aparecer.",
         "gatewayTime": "{ms} em média no gateway",
         "earlyAnswers": "Respondidas antes:",
         "splitNote": "Os números ao vivo somam as duas versões até que o gateway informe qual versão respondeu.",

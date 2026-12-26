@@ -4803,7 +4803,7 @@
         "requests": "Anfrage | Anfragen",
         "visitors": "Besucher | Besucher",
         "sparkLabel": "Anfragen pro Minute in den letzten 15 Minuten, Fehler in Rot",
-        "quiet": "Kein Traffic in den letzten 15 Minuten.",
+        "quiet": "In den letzten 15 Minuten wurde kein Traffic gezählt. Neue Anfragen erscheinen innerhalb von 3 Minuten.",
         "gatewayTime": "Durchschnittlich {ms} im Gateway",
         "earlyAnswers": "Vorzeitig beantwortet:",
         "splitNote": "Die Live-Zahlen gelten für beide Releases zusammen, bis das Gateway meldet, welches Release geantwortet hat.",

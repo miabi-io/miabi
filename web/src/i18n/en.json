@@ -4803,7 +4803,7 @@
         "requests": "request | requests",
         "visitors": "visitor | visitors",
         "sparkLabel": "Requests per minute over the last 15 minutes, errors in red",
-        "quiet": "No traffic in the last 15 minutes.",
+        "quiet": "No traffic counted in the last 15 minutes. New requests take up to 3 minutes to appear.",
         "gatewayTime": "{ms} on average in the gateway",
         "earlyAnswers": "Answered early:",
         "splitNote": "Live numbers are for both releases together until the gateway reports which release answered.",

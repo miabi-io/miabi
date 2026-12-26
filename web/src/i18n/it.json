@@ -4803,7 +4803,7 @@
         "requests": "richiesta | richieste",
         "visitors": "visitatore | visitatori",
         "sparkLabel": "Richieste al minuto negli ultimi 15 minuti, errori in rosso",
-        "quiet": "Nessun traffico negli ultimi 15 minuti.",
+        "quiet": "Nessun traffico conteggiato negli ultimi 15 minuti. Le nuove richieste compaiono entro 3 minuti.",
         "gatewayTime": "{ms} in media nel gateway",
         "earlyAnswers": "Risposte anticipate:",
         "splitNote": "I numeri in tempo reale riguardano entrambe le release insieme finché il gateway non indica quale release ha risposto.",

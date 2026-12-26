@@ -4803,7 +4803,7 @@
         "requests": "requête | requêtes",
         "visitors": "visiteur | visiteurs",
         "sparkLabel": "Requêtes par minute sur les 15 dernières minutes, erreurs en rouge",
-        "quiet": "Aucun trafic ces 15 dernières minutes.",
+        "quiet": "Aucun trafic compté ces 15 dernières minutes. Les nouvelles requêtes apparaissent sous 3 minutes.",
         "gatewayTime": "{ms} en moyenne dans la passerelle",
         "earlyAnswers": "Réponses anticipées :",
         "splitNote": "Chiffres en direct pour les deux versions ensemble tant que la passerelle n’indique pas quelle version a répondu.",
