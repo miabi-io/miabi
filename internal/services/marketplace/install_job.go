@@ -40,6 +40,7 @@ const (
 	PhaseConfig    = "config"
 	PhaseDeploy    = "deploy"
 	PhaseRoutes    = "routes"
+	PhaseJobs      = "jobs"
 )
 
 // PhaseStatus is the state of a single install phase.
@@ -121,6 +122,9 @@ func buildPhases(m *manifest.Manifest) []InstallPhase {
 			add(PhaseConfigs, "Creating configuration files")
 		}
 		add(PhaseConfig, "Configuring environment & secrets")
+		if len(m.Jobs) > 0 {
+			add(PhaseJobs, "Creating jobs")
+		}
 		if len(m.Routes) > 0 {
 			add(PhaseRoutes, "Creating routes")
 		}
@@ -198,6 +202,9 @@ func (s *Service) StartInstall(workspaceID uint, in InstallInput) (InstallJob, e
 	}
 	m = m.Active(inputs)
 	if err := s.checkSecrets(workspaceID, m, inputs); err != nil {
+		return InstallJob{}, err
+	}
+	if err := s.checkJobs(workspaceID, m); err != nil {
 		return InstallJob{}, err
 	}
 

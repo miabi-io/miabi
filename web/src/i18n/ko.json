@@ -2972,7 +2972,8 @@
       "app": "앱",
       "database": "{engine} 데이터베이스",
       "volume": "볼륨",
-      "config": "컨피그"
+      "config": "컨피그",
+      "job": "작업"
     },
     "fileCount": "파일 {n}개 | 파일 {n}개",
     "installTemplate": "템플릿 설치",
@@ -2997,7 +2998,11 @@
     "verifiedHint": "업스트림 프로젝트가 게시함",
     "installCount": "설치 {count}회",
     "installsTitle": "설치 {installs}회 · 활성 {active}개",
-    "notInstalled": "이 설정으로는 설치되지 않음"
+    "notInstalled": "이 설정으로는 설치되지 않음",
+    "jobRunsIn": "{when}, {app}에서 실행",
+    "beforeEachRelease": "각 릴리스 전",
+    "afterEachRelease": "각 릴리스 후",
+    "upgradeJobs": "작업:"
   },
   "metadata": {
     "builtInPlatformManagedRead": "기본 제공: 플랫폼에서 관리(읽기 전용)",
@@ -6306,7 +6311,8 @@
     "attemptN": "시도 {n}",
     "exit": "종료 코드 {code}",
     "openInJobs": "Jobs에서 열기",
-    "viewRuns": "실행 보기"
+    "viewRuns": "실행 보기",
+    "lockedTemplate": "이 앱의 마켓플레이스 템플릿이 이미 각 릴리스 전에 작업을 실행합니다."
   },
   "maintenance": {
     "banner": {

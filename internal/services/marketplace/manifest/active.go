@@ -21,7 +21,7 @@ package manifest
 
 import "strings"
 
-// Active drops the applications whose condition the inputs fail, with the volumes, configs, databases and routes only they use.
+// Active drops the applications and jobs whose condition the inputs fail, with everything only those applications use.
 func (m *Manifest) Active(inputs map[string]string) *Manifest {
 	off := map[string]bool{}
 	for _, a := range m.Applications {
@@ -29,10 +29,17 @@ func (m *Manifest) Active(inputs map[string]string) *Manifest {
 			off[a.Name] = true
 		}
 	}
-	if len(off) == 0 {
+	var jobs []JobSpec
+	for _, j := range m.Jobs {
+		if !off[j.App] && j.When.Met(inputs) {
+			jobs = append(jobs, j)
+		}
+	}
+	if len(off) == 0 && len(jobs) == len(m.Jobs) {
 		return m
 	}
 	out := *m
+	out.Jobs = jobs
 	out.Applications = nil
 	for _, a := range m.Applications {
 		if !off[a.Name] {
@@ -70,7 +77,7 @@ func (m *Manifest) Active(inputs map[string]string) *Manifest {
 	out.Databases = nil
 	for _, d := range m.Databases {
 		token := ".databases." + d.Name + "."
-		if m.usesDatabase(token, off, usedCfg, mountedCfg) {
+		if m.usesDatabase(token, off, jobs, usedCfg, mountedCfg) {
 			out.Databases = append(out.Databases, d)
 		}
 	}
@@ -85,7 +92,7 @@ func (m *Manifest) Active(inputs map[string]string) *Manifest {
 }
 
 // usesDatabase keeps a database that nothing references, so only one used solely by disabled apps is dropped.
-func (m *Manifest) usesDatabase(token string, off, usedCfg, mountedCfg map[string]bool) bool {
+func (m *Manifest) usesDatabase(token string, off map[string]bool, jobs []JobSpec, usedCfg, mountedCfg map[string]bool) bool {
 	referenced, live := false, false
 	note := func(values map[string]string, enabled bool) {
 		for _, v := range values {
@@ -100,6 +107,12 @@ func (m *Manifest) usesDatabase(token string, off, usedCfg, mountedCfg map[strin
 	}
 	for _, a := range m.Applications {
 		note(a.Env, !off[a.Name])
+	}
+	for _, j := range m.Jobs {
+		note(j.Env, false)
+	}
+	for _, j := range jobs {
+		note(j.Env, true)
 	}
 	for _, c := range m.Configs {
 		note(c.Files, usedCfg[c.Name] || !mountedCfg[c.Name])

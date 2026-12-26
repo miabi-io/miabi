@@ -2972,7 +2972,8 @@
       "app": "Anwendung",
       "database": "{engine}-Datenbank",
       "volume": "Volume",
-      "config": "Config"
+      "config": "Config",
+      "job": "Job"
     },
     "fileCount": "{n} Datei | {n} Dateien",
     "installTemplate": "Vorlage installieren",
@@ -2997,7 +2998,11 @@
     "verifiedHint": "Vom Upstream-Projekt veröffentlicht",
     "installCount": "{count} Installationen",
     "installsTitle": "{installs} Installationen · {active} aktiv",
-    "notInstalled": "mit diesen Einstellungen nicht installiert"
+    "notInstalled": "mit diesen Einstellungen nicht installiert",
+    "jobRunsIn": "{when}, läuft in {app}",
+    "beforeEachRelease": "vor jedem Release",
+    "afterEachRelease": "nach jedem Release",
+    "upgradeJobs": "Jobs:"
   },
   "metadata": {
     "builtInPlatformManagedRead": "Integriert – von der Plattform verwaltet (schreibgeschützt)",
@@ -6306,7 +6311,8 @@
     "attemptN": "Versuch {n}",
     "exit": "Exit {code}",
     "openInJobs": "In Jobs öffnen",
-    "viewRuns": "Läufe anzeigen"
+    "viewRuns": "Läufe anzeigen",
+    "lockedTemplate": "Die Marketplace-Vorlage dieser App führt bereits vor jedem Release einen Job aus."
   },
   "maintenance": {
     "banner": {

@@ -277,8 +277,11 @@ func (h *JobHandler) DeleteCronJob(c *okapi.Context) error {
 	return message(c, "cronjob deleted")
 }
 
-// ownedErr explains a refused console edit: the next sync would revert it.
+// ownedErr explains a refused console edit: the next sync or template upgrade would revert it.
 func ownedErr(kind, owner string) error {
+	if owner == models.ManagedByMarketplace {
+		return fmt.Errorf("this %s is managed by its marketplace template; it changes with a template upgrade (run now, pause and resume stay available here)", kind)
+	}
 	return fmt.Errorf("this %s is managed by %s; change it in its manifest (run now, pause and resume stay available here)", kind, owner)
 }
 
@@ -302,6 +305,8 @@ func (h *JobHandler) RunJobDefinition(c *okapi.Context) error {
 	h.record(c, wsID, "job_definition.run", id)
 	return created(c, j)
 }
+
+var errTemplatePreRelease = errors.New("this application's marketplace template already runs a job before each release")
 
 type PreReleaseRequest struct {
 	Body job.PreReleaseCommand `json:"body"`
@@ -328,6 +333,15 @@ func (h *JobHandler) PutPreRelease(c *okapi.Context, req *PreReleaseRequest) err
 	if app == nil {
 		return abort
 	}
+	if app.Metadata[models.MetaManagedBy] == models.ManagedByMarketplace {
+		fromTemplate, err := h.svc.HasTemplatePreRelease(app.ID)
+		if err != nil {
+			return h.mapErr(c, err)
+		}
+		if fromTemplate {
+			return c.AbortWithError(http.StatusConflict, errTemplatePreRelease)
+		}
+	}
 	def, err := h.svc.SetPreReleaseCommand(c.Request().Context(), wsID, app, req.Body)
 	if err != nil {
 		return h.mapErr(c, err)
@@ -349,7 +363,7 @@ func (h *JobHandler) DeletePreRelease(c *okapi.Context) error {
 	return message(c, "pre-release command removed")
 }
 
-// preReleaseApp returns a nil app with the abort result; a GitOps or marketplace app takes its Jobs from its source.
+// preReleaseApp returns a nil app with the abort result; a GitOps app takes its Jobs from its source.
 func (h *JobHandler) preReleaseApp(c *okapi.Context, wsID uint, write bool) (*models.Application, error) {
 	id, err := appIDParam(c)
 	if err != nil {
@@ -359,10 +373,8 @@ func (h *JobHandler) preReleaseApp(c *okapi.Context, wsID uint, write bool) (*mo
 	if err != nil {
 		return nil, h.mapErr(c, err)
 	}
-	if write {
-		if owner, owned := models.SourceOwnedElsewhere(app.Metadata); owned {
-			return nil, c.AbortWithError(http.StatusConflict, ownedErr("application", owner))
-		}
+	if write && app.Metadata[models.MetaManagedBy] == models.ManagedByGitOps {
+		return nil, c.AbortWithError(http.StatusConflict, ownedErr("application", models.ManagedByGitOps))
 	}
 	return app, nil
 }

@@ -16,8 +16,9 @@ const current = ref<JobDefinition | null>(null)
 const form = ref({ command: '', timeout: 300, backoff: 0 })
 const saving = ref(false)
 
-// A GitOps or marketplace app declares its Jobs in its source; the API refuses the edit.
-const locked = computed(() => props.managedBy === 'gitops' || props.managedBy === 'marketplace')
+// A GitOps app declares its Jobs in its source, and a template may bring its own; the API refuses the edit.
+const templateJob = ref(false)
+const locked = computed(() => props.managedBy === 'gitops' || templateJob.value)
 const editable = computed(() => props.canEdit && !locked.value)
 const overBudget = computed(() => form.value.timeout * (form.value.backoff + 1) > BUDGET_SECS)
 
@@ -32,11 +33,15 @@ async function load() {
   if (!props.wsId || !props.appId) return
   try {
     fill((await jobApi.preRelease(props.wsId, props.appId)).data.data ?? null)
+    templateJob.value = props.managedBy === 'marketplace' &&
+      ((await jobApi.definitions(props.wsId, props.appId)).data.data ?? []).some(
+        (d) => d.run_policy === 'beforeRelease' && d.metadata?.['miabi.io/managed-by'] === 'marketplace',
+      )
   } catch (e) {
     notify.apiError(e)
   }
 }
-watch(() => [props.wsId, props.appId], load, { immediate: true })
+watch(() => [props.wsId, props.appId, props.managedBy], load, { immediate: true })
 
 async function save() {
   const command = form.value.command.trim().split(/\s+/).filter(Boolean)
@@ -87,7 +92,7 @@ async function remove() {
       </div>
     </div>
     <div class="card-body" style="max-width: 560px">
-      <p v-if="locked" class="form-hint"><span class="mdi mdi-lock-outline"></span> {{ $t('preRelease.locked') }}</p>
+      <p v-if="locked" class="form-hint"><span class="mdi mdi-lock-outline"></span> {{ templateJob ? $t('preRelease.lockedTemplate') : $t('preRelease.locked') }}</p>
       <div class="form-group">
         <label class="form-label">{{ $t('preRelease.command') }}</label>
         <input v-model="form.command" class="form-input mono" :disabled="!editable" placeholder="./web migrate up" />
@@ -106,8 +111,8 @@ async function remove() {
       <p class="form-hint" :class="{ 'hint-error': overBudget }" style="margin-top: -8px">
         {{ overBudget ? $t('preRelease.overBudget', { max: BUDGET_SECS }) : $t('preRelease.failHint') }}
       </p>
-      <div v-if="editable" class="btn-row">
-        <button class="btn btn-primary" :disabled="saving || overBudget" @click="save">
+      <div v-if="editable || (canEdit && templateJob && current)" class="btn-row">
+        <button v-if="editable" class="btn btn-primary" :disabled="saving || overBudget" @click="save">
           {{ saving ? $t('action.saving') : $t('preRelease.save') }}
         </button>
         <button v-if="current" class="btn btn-ghost" :disabled="saving" @click="remove">{{ $t('preRelease.remove') }}</button>

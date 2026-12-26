@@ -2972,7 +2972,8 @@
       "app": "アプリ",
       "database": "{engine} データベース",
       "volume": "ボリューム",
-      "config": "コンフィグ"
+      "config": "コンフィグ",
+      "job": "ジョブ"
     },
     "fileCount": "{n} 個のファイル | {n} 個のファイル",
     "installTemplate": "テンプレートをインストール",
@@ -2997,7 +2998,11 @@
     "verifiedHint": "アップストリームのプロジェクトが公開",
     "installCount": "{count} 件のインストール",
     "installsTitle": "インストール {installs} 件 · 稼働中 {active} 件",
-    "notInstalled": "この設定ではインストールされません"
+    "notInstalled": "この設定ではインストールされません",
+    "jobRunsIn": "{when}、{app} で実行",
+    "beforeEachRelease": "各リリースの前",
+    "afterEachRelease": "各リリースの後",
+    "upgradeJobs": "ジョブ:"
   },
   "metadata": {
     "builtInPlatformManagedRead": "組み込み: プラットフォーム管理（読み取り専用）",
@@ -6306,7 +6311,8 @@
     "attemptN": "試行 {n}",
     "exit": "終了コード {code}",
     "openInJobs": "Jobs で開く",
-    "viewRuns": "実行を表示"
+    "viewRuns": "実行を表示",
+    "lockedTemplate": "このアプリのマーケットプレイステンプレートは、すでに各リリースの前にジョブを実行します。"
   },
   "maintenance": {
     "banner": {

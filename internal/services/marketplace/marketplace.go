@@ -72,6 +72,11 @@ type Service struct {
 	// nil skips the pre-flight check; deploy still fails on a missing secret.
 	secrets SecretLookup
 
+	// nil makes a template declaring jobs fail validation rather than install without them.
+	jobStore JobStore
+
+	getApp func(workspaceID, id uint) (*models.Application, error)
+
 	// nil = embedded-only catalog (no sync).
 	remote RemoteCatalog
 
@@ -92,7 +97,7 @@ type SecretLookup interface {
 func (s *Service) SetSecrets(l SecretLookup) { s.secrets = l }
 
 func NewService(apps *application.Service, dbs *database.Service, volumes *storage.Service, stacks *stack.Service, installs *repositories.TemplateInstallRepository, templates TemplateStore) *Service {
-	return &Service{apps: apps, dbs: dbs, volumes: volumes, stacks: stacks, installs: installs, templates: templates, jobs: map[string]*InstallJob{}}
+	return &Service{apps: apps, dbs: dbs, volumes: volumes, stacks: stacks, installs: installs, templates: templates, jobs: map[string]*InstallJob{}, getApp: apps.Get}
 }
 
 // Optional: without it installs run without live progress.
@@ -273,6 +278,7 @@ type InstallResult struct {
 	Configs     []*models.Config           `json:"configs,omitempty"`
 	InstallID   uint                       `json:"install_id,omitempty"`
 	Routes      []*models.Route            `json:"routes,omitempty"`
+	Jobs        []InstalledJob             `json:"jobs,omitempty"`
 	// Warnings are problems the install worked around, e.g. a route skipped for lack of a domain.
 	Warnings []string `json:"warnings,omitempty"`
 }
@@ -302,7 +308,8 @@ func (s *Service) installOnce(ctx context.Context, workspaceID uint, in InstallI
 	if err := s.checkInstallable(m.Metadata.Name, source, m.Metadata.Version); err != nil {
 		return nil, err
 	}
-	pins := s.releaseOf(m.Metadata.Name, source, m.Metadata.Version).Images
+	release := s.releaseOf(m.Metadata.Name, source, m.Metadata.Version)
+	pins := release.Images
 
 	inputs, kept, err := resolveInputs(m, in.Inputs)
 	if err != nil {
@@ -311,6 +318,9 @@ func (s *Service) installOnce(ctx context.Context, workspaceID uint, in InstallI
 	full := m
 	m = m.Active(inputs)
 	if err := s.checkSecrets(workspaceID, m, inputs); err != nil {
+		return nil, err
+	}
+	if err := s.checkJobs(workspaceID, m); err != nil {
 		return nil, err
 	}
 
@@ -393,7 +403,7 @@ func (s *Service) installOnce(ctx context.Context, workspaceID uint, in InstallI
 
 	// Database-only template: nothing else to do.
 	if m.IsDatabaseOnly() {
-		result.InstallID = s.record(workspaceID, source, m, result, kept, nil)
+		result.InstallID = s.record(workspaceID, source, m, result, kept, nil, nil)
 		return result, nil
 	}
 
@@ -557,6 +567,16 @@ func (s *Service) installOnce(ctx context.Context, workspaceID uint, in InstallI
 	}
 	report.phase(PhaseConfig, PhaseDone)
 
+	// Before any deploy is queued: the worker reads beforeRelease jobs when it runs the deploy.
+	var jobRefs map[string]models.TemplateJobRef
+	if len(m.Jobs) > 0 {
+		report.phase(PhaseJobs, PhaseActive)
+		if jobRefs, result.Jobs, err = s.createJobs(ctx, workspaceID, m, created, r, result.DisplayName, release.JobImages); err != nil {
+			return nil, err
+		}
+		report.phase(PhaseJobs, PhaseDone)
+	}
+
 	if len(m.Routes) > 0 {
 		report.phase(PhaseRoutes, PhaseActive)
 		result.Routes, result.Warnings = s.createRoutes(ctx, workspaceID, m, created, r, result.DisplayName, report)
@@ -581,7 +601,7 @@ func (s *Service) installOnce(ctx context.Context, workspaceID uint, in InstallI
 		}
 	}
 
-	result.InstallID = s.record(workspaceID, source, m, result, kept, cfgIDs)
+	result.InstallID = s.record(workspaceID, source, m, result, kept, cfgIDs, jobRefs)
 	// Best-effort; powers "installed from <template>" on the app page.
 	if result.InstallID != 0 {
 		id := result.InstallID
@@ -772,7 +792,7 @@ func (s *Service) installNode(workspaceID uint, m *manifest.Manifest, in Install
 }
 
 // Best-effort: a failure here never fails an install that already succeeded.
-func (s *Service) record(workspaceID uint, source string, m *manifest.Manifest, r *InstallResult, inputs map[string]string, cfgIDs map[string]uint) uint {
+func (s *Service) record(workspaceID uint, source string, m *manifest.Manifest, r *InstallResult, inputs map[string]string, cfgIDs map[string]uint, jobRefs map[string]models.TemplateJobRef) uint {
 	if s.installs == nil {
 		return 0
 	}
@@ -780,6 +800,7 @@ func (s *Service) record(workspaceID uint, source string, m *manifest.Manifest, 
 		WorkspaceID: workspaceID, Source: source,
 		TemplateName: m.Metadata.Name, TemplateDisplayName: m.Metadata.DisplayName, Version: m.Metadata.Version,
 		DisplayName: r.DisplayName, StackID: stackIDOf(r), Inputs: inputs,
+		AppRefs: appRefs(m, r.Apps), JobRefs: jobRefs,
 	}
 	if len(cfgIDs) > 0 {
 		rec.ConfigIDs = cfgIDs

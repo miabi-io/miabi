@@ -48,47 +48,61 @@ func (m *Manifest) validateConditions() error {
 	}
 	primary, _ := m.PrimaryApp()
 	for _, a := range m.Applications {
-		c := a.When
-		if c == nil {
+		if a.When == nil {
 			continue
 		}
 		where := fmt.Sprintf("application %q: when", a.Name)
 		if a.Name == primary.Name {
 			return fmt.Errorf("%s: the primary application is always installed", where)
 		}
-		in, ok := inputs[c.Input]
-		if !ok {
-			return fmt.Errorf("%s: unknown input %q", where, c.Input)
+		if err := a.When.validate(where, inputs); err != nil {
+			return err
 		}
-		if c.Equals != "" && len(c.In) > 0 {
-			return fmt.Errorf("%s: set equals or in, not both", where)
+	}
+	for _, j := range m.Jobs {
+		if err := j.When.validate(fmt.Sprintf("job %q: when", j.Name), inputs); err != nil {
+			return err
 		}
-		values := c.In
-		if c.Equals != "" {
-			values = []string{c.Equals}
+	}
+	return nil
+}
+
+func (c *Condition) validate(where string, inputs map[string]Input) error {
+	if c == nil {
+		return nil
+	}
+	in, ok := inputs[c.Input]
+	if !ok {
+		return fmt.Errorf("%s: unknown input %q", where, c.Input)
+	}
+	if c.Equals != "" && len(c.In) > 0 {
+		return fmt.Errorf("%s: set equals or in, not both", where)
+	}
+	values := c.In
+	if c.Equals != "" {
+		values = []string{c.Equals}
+	}
+	switch in.Type {
+	case InputBool:
+		for _, v := range values {
+			if v != "true" && v != "false" {
+				return fmt.Errorf("%s: input %q is a bool; compare with true or false", where, c.Input)
+			}
 		}
-		switch in.Type {
-		case InputBool:
-			for _, v := range values {
-				if v != "true" && v != "false" {
-					return fmt.Errorf("%s: input %q is a bool; compare with true or false", where, c.Input)
-				}
+	case InputSelect:
+		if len(values) == 0 {
+			return fmt.Errorf("%s: input %q is a select; set equals or in", where, c.Input)
+		}
+		for _, v := range values {
+			if !slices.Contains(in.Options, v) {
+				return fmt.Errorf("%s: %q is not an option of input %q", where, v, c.Input)
 			}
-		case InputSelect:
-			if len(values) == 0 {
-				return fmt.Errorf("%s: input %q is a select; set equals or in", where, c.Input)
-			}
-			for _, v := range values {
-				if !slices.Contains(in.Options, v) {
-					return fmt.Errorf("%s: %q is not an option of input %q", where, v, c.Input)
-				}
-			}
-		case InputPassword, InputSecret:
-			return fmt.Errorf("%s: input %q is a %s and cannot drive a condition", where, c.Input, in.Type)
-		default:
-			if len(values) == 0 {
-				return fmt.Errorf("%s: input %q is not a bool; set equals or in", where, c.Input)
-			}
+		}
+	case InputPassword, InputSecret:
+		return fmt.Errorf("%s: input %q is a %s and cannot drive a condition", where, c.Input, in.Type)
+	default:
+		if len(values) == 0 {
+			return fmt.Errorf("%s: input %q is not a bool; set equals or in", where, c.Input)
 		}
 	}
 	return nil
@@ -115,6 +129,11 @@ func (m *Manifest) validateRefs() error {
 	}
 	for _, a := range m.Applications {
 		if err := checkEnv(fmt.Sprintf("application %q", a.Name), a.Env); err != nil {
+			return err
+		}
+	}
+	for _, j := range m.Jobs {
+		if err := checkEnv(fmt.Sprintf("job %q", j.Name), j.Env); err != nil {
 			return err
 		}
 	}

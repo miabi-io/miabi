@@ -2972,7 +2972,8 @@
       "app": "應用程式",
       "database": "{engine} 資料庫",
       "volume": "磁碟區",
-      "config": "設定檔"
+      "config": "設定檔",
+      "job": "工作"
     },
     "fileCount": "{n} 個檔案 | {n} 個檔案",
     "installTemplate": "安裝範本",
@@ -2997,7 +2998,11 @@
     "verifiedHint": "由上游專案發布",
     "installCount": "{count} 次安裝",
     "installsTitle": "{installs} 次安裝 · {active} 個使用中",
-    "notInstalled": "依目前設定不會安裝"
+    "notInstalled": "依目前設定不會安裝",
+    "jobRunsIn": "{when}，在 {app} 中執行",
+    "beforeEachRelease": "每次發行前",
+    "afterEachRelease": "每次發行後",
+    "upgradeJobs": "工作："
   },
   "metadata": {
     "builtInPlatformManagedRead": "內建：由平台管理（唯讀）",
@@ -6306,7 +6311,8 @@
     "attemptN": "第 {n} 次嘗試",
     "exit": "結束代碼 {code}",
     "openInJobs": "在 Jobs 中開啟",
-    "viewRuns": "檢視執行"
+    "viewRuns": "檢視執行",
+    "lockedTemplate": "此應用程式的市集範本已在每次發行前執行工作。"
   },
   "maintenance": {
     "banner": {

@@ -37,4 +37,22 @@ describe('templateConditions', () => {
     expect([...off.configs]).toEqual([])
     expect([...off.databases]).toEqual(['db'])
   })
+
+  it('skips jobs that are off or whose app is, and what only they use', () => {
+    const withJobs: TemplateManifest = {
+      ...m,
+      databases: [...(m.databases ?? []), { name: 'reports', engine: 'postgres' }],
+      jobs: [
+        { name: 'migrate', app: 'server', runPolicy: 'beforeRelease' },
+        { name: 'drain', app: 'worker', schedule: '@daily' },
+        { name: 'report', app: 'server', schedule: '@daily', when: { input: 'reports' }, env: { DB: '{{ .databases.reports.uri }}' } },
+      ],
+    }
+    const off = activeParts(withJobs, { worker_mode: 'embedded' })
+    expect([...off.jobs]).toEqual(['migrate'])
+    expect([...off.databases]).toEqual(['db'])
+    const on = activeParts(withJobs, { worker_mode: 'dedicated', reports: 'true' })
+    expect([...on.jobs]).toEqual(['migrate', 'drain', 'report'])
+    expect([...on.databases]).toEqual(['db', 'queue', 'reports'])
+  })
 })
