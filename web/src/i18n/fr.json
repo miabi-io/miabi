@@ -511,8 +511,8 @@
       "title": "Runtime",
       "current": "Cette application tourne en {runtime}.",
       "container": "Conteneur",
-      "service": "Service (répliqué)",
-      "containerHint": "Un seul conteneur sur un nœud.",
+      "service": "Service Swarm",
+      "containerHint": "Des conteneurs que Miabi place, vérifie et redémarre lui-même. Un ou plusieurs réplicas.",
       "serviceHint": "Un service Swarm dont les réplicas sont répartis sur le cluster.",
       "serviceUnavailable": "Nécessite le mode cluster et un plan qui autorise les services répliqués.",
       "replicas": "Réplicas",
@@ -681,7 +681,8 @@
       "replicatedNoIp": "Un service répliqué n’a pas d’IP de conteneur unique — ses tâches peuvent s’exécuter sur n’importe quel nœud et sont remplacées à chaque mise à jour. Utilisez le nom d’hôte ci-dessus ; Swarm répartit la charge entre les réplicas.",
       "spansNodes": "· couvre plusieurs nœuds",
       "stableAcrossRedeploys": "stable d’un redéploiement à l’autre",
-      "stackHostnameHint": "Ne se résout que pour les applications de la même stack."
+      "stackHostnameHint": "Ne se résout que pour les applications de la même stack.",
+      "containersNoIp": "Chaque réplica a sa propre IP de conteneur, qui change quand le réplica est remplacé. Utilisez plutôt le nom d’hôte ci-dessus."
     },
     "network": "Réseau",
     "networkDetails": "Détails du réseau",
@@ -1004,6 +1005,17 @@
       "configure": "Ajouter des identifiants",
       "recheck": "Vérifier à nouveau",
       "ok": "Le dépôt est accessible."
+    },
+    "replica": {
+      "node": "Nœud",
+      "state": "État",
+      "release": "Release",
+      "reason": "Raison",
+      "canary": "canari",
+      "viewLogs": "Voir les journaux du réplica {n}",
+      "openShell": "Ouvrir un shell dans le réplica {n}",
+      "all": "Tous les réplicas",
+      "one": "Réplica {n}"
     }
   },
   "apps": {
@@ -1060,8 +1072,8 @@
       "repository": "Dépôt",
       "repositoryUrl": "URL du dépôt",
       "runtime": "Runtime",
-      "runtimeContainer": "Conteneur (nœud unique)",
-      "runtimeService": "Service (répliqué, cluster)",
+      "runtimeContainer": "Conteneur",
+      "runtimeService": "Service Swarm",
       "selectSaved": "Sélectionnez un dépôt enregistré pour réutiliser son URL et ses identifiants.",
       "sourceGit": "Dépôt Git",
       "sourceImage": "Image Docker",
@@ -1112,7 +1124,8 @@
         "stopped": "Arrêtées",
         "running": "En marche"
       }
-    }
+    },
+    "replicasHint": "Miabi exécute {n} conteneurs, répartis sur les nœuds de l’emplacement."
   },
   "buildOptions": {
     "sourcePath": "Chemin source",
@@ -3998,7 +4011,7 @@
     "capHostMounts": "Autoriser les montages hôte privilégiés",
     "capLabels": "Autoriser les libellés de conteneur personnalisés (Traefik, etc.)",
     "capSharedRunners": "Autoriser l’usage du pool de runners partagé de la plateforme",
-    "capServiceRuntime": "Autoriser l’exécution des applications en services répliqués (mode cluster)",
+    "capServiceRuntime": "Autoriser plusieurs réplicas par application, et les services Swarm",
     "capSharedStorage": "Autoriser le stockage partagé (NFS / CIFS-SMB)",
     "capShell": "Autoriser l’accès shell aux conteneurs",
     "capTitle": "Votre édition autorise {limit} plans — mettez votre licence à niveau pour en ajouter",
@@ -4639,6 +4652,15 @@
       "application": "Application",
       "notDeployed": "Pas encore déployée",
       "replicas": "{running}/{desired} en cours",
+      "replica": {
+        "n": "Réplica {n}",
+        "unplaced": "non placé",
+        "more": "+{n} autres"
+      },
+      "balancer": {
+        "gateway": "Réparti à parts égales par la passerelle",
+        "swarm": "Réparti par Docker Swarm"
+      },
       "selectHint": "Sélectionnez un bloc pour voir ses paramètres et où les modifier.",
       "notServed": "non servie",
       "rulesOnly": "règles seules",
@@ -4695,6 +4717,7 @@
         "image": "Image",
         "health": "Santé",
         "target": "Cible",
+        "balancer": "Répartition de charge",
         "tlsNote": "Note TLS"
       },
       "host": {
@@ -4770,6 +4793,7 @@
           "canary_split": "Répartition pondérée : {chance} % de chances pour le canari.",
           "not_deployed": "L’application n’a pas de version déployée.",
           "no_replica": "Aucune réplique {role} ne tourne.",
+          "forwarded_replicas": "Transmise à l’un des {count} réplicas ({role}) en {path}.",
           "forwarded": "Transmise à {endpoint} en {path}."
         }
       },
@@ -4779,7 +4803,7 @@
         "requests": "requête | requêtes",
         "visitors": "visiteur | visiteurs",
         "sparkLabel": "Requêtes par minute sur les 15 dernières minutes, erreurs en rouge",
-        "quiet": "Aucun trafic ces 15 dernières minutes.",
+        "quiet": "Aucun trafic compté ces 15 dernières minutes. Les nouvelles requêtes apparaissent sous 3 minutes.",
         "gatewayTime": "{ms} en moyenne dans la passerelle",
         "earlyAnswers": "Réponses anticipées :",
         "splitNote": "Chiffres en direct pour les deux versions ensemble tant que la passerelle n’indique pas quelle version a répondu.",
@@ -5856,7 +5880,9 @@
     "service": "Service",
     "serviceTitle": "Service Swarm répliqué : répliques en cours / souhaitées",
     "clusterNetwork": "Réseau du cluster",
-    "clusterNetworkTitle": "Sur un réseau du cluster : les applications de tous les nœuds du cluster peuvent s’y lier"
+    "clusterNetworkTitle": "Sur un réseau du cluster : les applications de tous les nœuds du cluster peuvent s’y lier",
+    "replicas": "Réplicas",
+    "replicasTitle": "Réplicas de conteneur : en cours / souhaités"
   },
   "operator": {
     "restriction": {
@@ -6249,7 +6275,9 @@
       "backup_succeeded": "Sauvegarde terminée",
       "backup_failed": "Échec de la sauvegarde",
       "restore_succeeded": "Restauration terminée",
-      "restore_failed": "Échec de la restauration"
+      "restore_failed": "Échec de la restauration",
+      "replica_rescheduled": "Réplica déplacé vers un autre nœud",
+      "replica_failed": "Échec du démarrage d’un réplica"
     },
     "group": {
       "applications": "Applications",

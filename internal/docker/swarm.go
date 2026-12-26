@@ -78,6 +78,9 @@ type SwarmTask struct {
 	Message      string `json:"message,omitempty"`
 	Err          string `json:"error,omitempty"`
 	UpdatedAt    string `json:"updated_at,omitempty"` // RFC3339
+
+	ReservedNanoCPUs    int64 `json:"reserved_nano_cpus,omitempty"`
+	ReservedMemoryBytes int64 `json:"reserved_memory_bytes,omitempty"`
 }
 
 // SwarmJoinTokens are the secrets a node uses to join a swarm in either role.
@@ -303,6 +306,9 @@ func (e *engineClient) SwarmTasks(ctx context.Context, nodeID string) ([]SwarmTa
 		}
 		if cs := t.Spec.ContainerSpec; cs != nil {
 			st.Image = cs.Image
+		}
+		if r := t.Spec.Resources; r != nil && r.Reservations != nil {
+			st.ReservedNanoCPUs, st.ReservedMemoryBytes = r.Reservations.NanoCPUs, r.Reservations.MemoryBytes
 		}
 		if !t.Status.Timestamp.IsZero() {
 			st.UpdatedAt = t.Status.Timestamp.UTC().Format(time.RFC3339)

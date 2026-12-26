@@ -49,6 +49,10 @@ func (r *ServerRepository) Update(s *models.Server) error {
 	return r.db.Omit("GatewayRedisPasswordEnc").Save(s).Error
 }
 
+func (r *ServerRepository) SetScheduling(id uint, cols map[string]any) error {
+	return r.db.Model(&models.Server{}).Where("id = ?", id).Updates(cols).Error
+}
+
 func (r *ServerRepository) ClaimGatewayRedisPassword(id uint, enc string, replace bool) (bool, error) {
 	q := r.db.Model(&models.Server{}).Where("id = ?", id)
 	if !replace {

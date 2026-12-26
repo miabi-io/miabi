@@ -111,6 +111,7 @@ SELECT ?, id, workspace_id, template_name, source, version, '', ?, ?, '' FROM te
 			{&models.AppPort{}, "application_id IN (?)", []any{appIDs()}},
 			{&models.Deployment{}, "application_id IN (?)", []any{appIDs()}},
 			{&models.Release{}, "application_id IN (?)", []any{appIDs()}},
+			{&models.AppReplica{}, "workspace_id = ?", []any{id}},
 			{&models.AppEvent{}, "application_id IN (?)", []any{appIDs()}},
 			{&models.MetricSample{}, "application_id IN (?)", []any{appIDs()}},
 			{&models.PortBinding{}, "workspace_id = ?", []any{id}},

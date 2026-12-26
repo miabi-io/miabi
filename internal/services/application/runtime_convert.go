@@ -37,7 +37,7 @@ var (
 // RuntimeChange asks to move an app between the container and service runtimes.
 type RuntimeChange struct {
 	Runtime models.RuntimeKind
-	// Replicas applies to the service runtime; 0 keeps the stored count.
+	// Replicas of 0 keeps the stored count.
 	Replicas int
 }
 
@@ -107,15 +107,12 @@ func (s *Service) planRuntime(app *models.Application, ch RuntimeChange) (Runtim
 		block("%v", lerr)
 	}
 	next.RuntimeKind = ch.Runtime
+	next.Replicas = max(app.Replicas, 1)
+	if ch.Replicas > 0 {
+		next.Replicas = ch.Replicas
+	}
 	switch ch.Runtime {
 	case models.RuntimeService:
-		next.Replicas = app.Replicas
-		if ch.Replicas > 0 {
-			next.Replicas = ch.Replicas
-		}
-		if next.Replicas < 1 {
-			next.Replicas = 1
-		}
 		if app.GPUCount > 0 {
 			block("GPU apps must run as a single container")
 		}
@@ -128,10 +125,6 @@ func (s *Service) planRuntime(app *models.Application, ch RuntimeChange) (Runtim
 			}
 		}
 	case models.RuntimeContainer:
-		next.Replicas = 1
-		if app.RuntimeKind == models.RuntimeService && app.Replicas > 1 {
-			warn("replicas drop from %d to 1", app.Replicas)
-		}
 		// The node the app was placed on, unless its node-local volume lives elsewhere.
 		if localNode != nil {
 			next.ServerID = *localNode
@@ -151,6 +144,8 @@ func (s *Service) planRuntime(app *models.Application, ch RuntimeChange) (Runtim
 		block("%v", err)
 	} else if next.RuntimeKind != ch.Runtime {
 		block("the service runtime is not available for this app")
+	} else if err := s.validateReplicas(&next, app); err != nil {
+		block("%v", err)
 	}
 	if err := s.checkCompute(&next, next.Replicas); err != nil {
 		block("%v", err)
@@ -188,10 +183,7 @@ func (s *Service) ChangeRuntime(app *models.Application, ch RuntimeChange, trigg
 		return nil, err
 	}
 	*app = *next
-	msg := "Runtime changed to container"
-	if next.RuntimeKind == models.RuntimeService {
-		msg = fmt.Sprintf("Runtime changed to service (%d replica(s))", next.Replicas)
-	}
+	msg := fmt.Sprintf("Runtime changed to %s (%d replica(s))", next.RuntimeKind, next.Replicas)
 	s.emit(app, models.EventSettingsUpdated, msg)
 	if !p.Redeploy {
 		return nil, nil

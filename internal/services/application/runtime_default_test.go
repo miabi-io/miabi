@@ -24,33 +24,9 @@ import (
 	"testing"
 
 	"github.com/miabi-io/miabi/internal/models"
+	"github.com/miabi-io/miabi/internal/services/quota"
 	"gorm.io/gorm"
 )
-
-// Declarative sources are excluded so they stay deterministic.
-func TestDefaultToServiceRuntime(t *testing.T) {
-	cases := []struct {
-		name        string
-		explicit    models.RuntimeKind
-		clusterOn   bool
-		interactive bool
-		want        bool
-	}{
-		{"unspecified + cluster on + interactive -> service", "", true, true, true},
-		{"unspecified + cluster on + declarative -> stays container", "", true, false, false},
-		{"unspecified + cluster off + interactive -> container", "", false, true, false},
-		{"explicit container + cluster on + interactive -> opt out", models.RuntimeContainer, true, true, false},
-		{"explicit service + cluster on -> already service", models.RuntimeService, true, true, false},
-		{"explicit container + cluster off", models.RuntimeContainer, false, true, false},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := defaultToServiceRuntime(tc.explicit, tc.clusterOn, tc.interactive); got != tc.want {
-				t.Fatalf("defaultToServiceRuntime(%q, %v, %v) = %v, want %v", tc.explicit, tc.clusterOn, tc.interactive, got, tc.want)
-			}
-		})
-	}
-}
 
 func TestHasNodeLocalStorageHostBind(t *testing.T) {
 	s := &Service{}
@@ -224,5 +200,24 @@ func TestAttachVolumeNodeRules(t *testing.T) {
 		if err := s.AttachVolume(tc.app, tc.volume, ""); !errors.Is(err, tc.want) {
 			t.Errorf("%s: err = %v, want %v", tc.name, err, tc.want)
 		}
+	}
+}
+
+func TestValidateReplicas(t *testing.T) {
+	s := &Service{quota: &quota.Service{}}
+	for name, tc := range map[string]struct {
+		app  models.Application
+		want error
+	}{
+		"one replica":        {models.Application{Replicas: 1, Mounts: []models.AppMount{{HostPreset: "docker-sock"}}}, nil},
+		"several":            {models.Application{Replicas: 3}, nil},
+		"several, host path": {models.Application{Replicas: 3, Mounts: []models.AppMount{{HostPreset: "docker-sock", Path: "/x"}}}, ErrHostBindReplicated},
+		"too many":           {models.Application{Replicas: MaxReplicas + 1}, ErrTooManyReplicas},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if err := s.validateReplicas(&tc.app, nil); !errors.Is(err, tc.want) {
+				t.Errorf("err = %v, want %v", err, tc.want)
+			}
+		})
 	}
 }

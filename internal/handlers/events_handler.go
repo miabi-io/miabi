@@ -207,8 +207,9 @@ func (h *EventsHandler) Stream(c *okapi.Context) error {
 }
 
 type LogsStreamRequest struct {
-	Follow bool   `query:"follow" default:"true" description:"Keep the stream open for new lines"`
-	Tail   string `query:"tail" default:"200" description:"Lines of history to send first: a number or all"`
+	Follow  bool   `query:"follow" default:"true" description:"Keep the stream open for new lines"`
+	Tail    string `query:"tail" default:"200" description:"Lines of history to send first: a number or all"`
+	Replica uint   `query:"replica" description:"Only this replica's log, by replica id; by default all running replicas are merged"`
 }
 
 // LogsStream streams the active container's runtime logs over SSE.
@@ -217,7 +218,7 @@ func (h *EventsHandler) LogsStream(c *okapi.Context, req *LogsStreamRequest) err
 	if err != nil {
 		return c.AbortNotFound("application not found")
 	}
-	err = h.monitoring.StreamAppLogs(c.Request().Context(), app.WorkspaceID, app.ID, req.Follow, req.Tail, func(l docker.LogLine) error {
+	err = h.monitoring.StreamAppLogs(c.Request().Context(), app.WorkspaceID, app.ID, req.Replica, req.Follow, req.Tail, func(l docker.LogLine) error {
 		return c.SSESendJSON(l)
 	})
 	if errors.Is(err, monitoring.ErrNoActiveContainer) {

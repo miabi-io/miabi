@@ -151,3 +151,47 @@ func TestSlugifyCronJobNames(t *testing.T) {
 		t.Fatalf("second run: %v", err)
 	}
 }
+
+type legacyApp struct {
+	ID          uint `gorm:"primaryKey"`
+	RuntimeKind string
+	Replicas    int
+}
+
+func (legacyApp) TableName() string { return "applications" }
+
+type legacyRelease struct {
+	ID uint `gorm:"primaryKey"`
+}
+
+func (legacyRelease) TableName() string { return "releases" }
+
+// A later boot must not undo a scale the user asked for.
+func TestResetContainerReplicasRunsOnce(t *testing.T) {
+	db, err := gorm.Open(sqlite.Open("file:"+t.Name()+"?mode=memory&cache=shared"), &gorm.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.AutoMigrate(&legacyApp{}, &legacyRelease{}); err != nil {
+		t.Fatal(err)
+	}
+	db.Create(&[]legacyApp{{RuntimeKind: "container", Replicas: 3}, {RuntimeKind: "service", Replicas: 3}})
+	counts := func() (out []int) {
+		db.Table("applications").Order("id").Pluck("replicas", &out)
+		return out
+	}
+	if err := resetContainerReplicas(db); err != nil {
+		t.Fatal(err)
+	}
+	if got := counts(); got[0] != 1 || got[1] != 3 {
+		t.Fatalf("replicas = %v, want 1 and 3", got)
+	}
+	db.Exec("ALTER TABLE releases ADD COLUMN replicated BOOLEAN")
+	db.Exec("UPDATE applications SET replicas = 4 WHERE id = 1")
+	if err := resetContainerReplicas(db); err != nil {
+		t.Fatal(err)
+	}
+	if got := counts(); got[0] != 4 {
+		t.Fatalf("replicas = %v, want the new count kept", got)
+	}
+}

@@ -172,7 +172,7 @@ func TestGPUHolders(t *testing.T) {
 		gpuContainer("8", " GPU-a "),
 		gpuContainer("9", "GPU-c"),
 		{Labels: map[string]string{docker.LabelApp: "10"}},
-	}, 9)
+	}, 9, 0)
 	if h.others["GPU-a"] != 2 {
 		t.Errorf("GPU-a held by apps 7 and 8 should count 2 distinct apps, got %d", h.others["GPU-a"])
 	}
@@ -186,7 +186,7 @@ func TestGPUHolders(t *testing.T) {
 
 func TestPickDevices_SpreadsAcrossCards(t *testing.T) {
 	devs := []models.GPUDevice{dev("GPU-0", 0, true), dev("GPU-1", 1, true), dev("GPU-2", 2, true)}
-	h := gpuHolders([]docker.Container{gpuContainer("1", "GPU-0"), gpuContainer("2", "GPU-0"), gpuContainer("3", "GPU-1")}, 99)
+	h := gpuHolders([]docker.Container{gpuContainer("1", "GPU-0"), gpuContainer("2", "GPU-0"), gpuContainer("3", "GPU-1")}, 99, 0)
 	picked, busy := pickDevices(devs, 2, h)
 	if got := uuids(picked); len(got) != 2 || got[0] != "GPU-2" || got[1] != "GPU-1" {
 		t.Errorf("want least-loaded [GPU-2 GPU-1], got %v", got)
@@ -198,7 +198,7 @@ func TestPickDevices_SpreadsAcrossCards(t *testing.T) {
 
 func TestPickDevices_DedicatedHeldByOtherAppIsSkipped(t *testing.T) {
 	devs := []models.GPUDevice{dev("GPU-0", 0, false), dev("GPU-1", 1, false)}
-	h := gpuHolders([]docker.Container{gpuContainer("1", "GPU-0")}, 2)
+	h := gpuHolders([]docker.Container{gpuContainer("1", "GPU-0")}, 2, 0)
 	picked, busy := pickDevices(devs, 2, h)
 	if got := uuids(picked); len(got) != 1 || got[0] != "GPU-1" {
 		t.Errorf("want only the free dedicated card GPU-1, got %v", got)
@@ -210,7 +210,7 @@ func TestPickDevices_DedicatedHeldByOtherAppIsSkipped(t *testing.T) {
 
 func TestPickDevices_OwnDedicatedCardIsReusable(t *testing.T) {
 	devs := []models.GPUDevice{dev("GPU-0", 0, false), dev("GPU-1", 1, false)}
-	h := gpuHolders([]docker.Container{gpuContainer("5", "GPU-1")}, 5)
+	h := gpuHolders([]docker.Container{gpuContainer("5", "GPU-1")}, 5, 0)
 	picked, busy := pickDevices(devs, 1, h)
 	if got := uuids(picked); len(got) != 1 || got[0] != "GPU-1" {
 		t.Errorf("a canary or redeploy should stay on the app's own card GPU-1, got %v", got)

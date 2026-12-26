@@ -355,7 +355,8 @@ func (s *Service) analyzeDrift(ctx context.Context, dc docker.Client, nodeID uin
 			}
 			continue
 		}
-		if liveApps[a.ID] {
+		// The replica reconciler replaces missing replicas, which run on other nodes too.
+		if a.Replicated() || liveApps[a.ID] {
 			continue
 		}
 		out.Missing = append(out.Missing, drift.Item{

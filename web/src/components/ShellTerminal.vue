@@ -11,6 +11,8 @@ const props = defineProps<{
   // base is the app's API path, e.g. /workspaces/3/apps/12
   base: string
   appName: string
+  // 0 is the app's default container.
+  replica?: number
 }>()
 const emit = defineEmits<{ (e: 'close'): void }>()
 
@@ -71,7 +73,7 @@ onMounted(() => {
   // After the modal has placed itself, or its focus trap takes the caret back off the shell.
   void nextTick(() => term?.focus())
 
-  socket = new WebSocket(wsUrl(`${props.base}/exec`))
+  socket = new WebSocket(wsUrl(`${props.base}/exec${props.replica ? `?replica=${props.replica}` : ''}`))
   socket.binaryType = 'arraybuffer'
 
   socket.onopen = () => {

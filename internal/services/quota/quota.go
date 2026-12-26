@@ -66,7 +66,7 @@ const (
 	CapCustomBuilder Capability = "custom_builder"
 	// Device passthrough is privileged, so this is a hard gate, incompatible with the restricted profile.
 	CapGPU Capability = "gpu"
-	// CapServiceRuntime gates running an app as a replicated Swarm service.
+	// CapServiceRuntime gates the Swarm service runtime and more than one container replica.
 	CapServiceRuntime Capability = "service_runtime"
 )
 

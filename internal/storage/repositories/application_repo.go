@@ -58,7 +58,7 @@ func (r *ApplicationRepository) Delete(id uint) error {
 		}
 		for _, child := range []any{
 			&models.AppEnvVar{}, &models.AppPort{},
-			&models.Deployment{}, &models.Release{}, &models.AppEvent{}, &models.MetricSample{},
+			&models.Deployment{}, &models.Release{}, &models.AppReplica{}, &models.AppEvent{}, &models.MetricSample{},
 			&models.Job{}, &models.CronJob{}, &models.JobDefinition{},
 		} {
 			if err := tx.Where("application_id = ?", id).Delete(child).Error; err != nil {
@@ -237,6 +237,10 @@ func (r *ApplicationRepository) ExistsByID(id uint) (bool, error) {
 // SetRuntimeKind sets only the app's runtime, leaving the rest of the row to concurrent writers.
 func (r *ApplicationRepository) SetRuntimeKind(id uint, kind models.RuntimeKind) error {
 	return r.db.Model(&models.Application{}).Where("id = ?", id).Update("runtime_kind", kind).Error
+}
+
+func (r *ApplicationRepository) SetReplicas(id uint, replicas int) error {
+	return r.db.Model(&models.Application{}).Where("id = ?", id).Update("replicas", replicas).Error
 }
 
 func (r *ApplicationRepository) SetStatus(id uint, status models.AppStatus) error {

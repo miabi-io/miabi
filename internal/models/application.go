@@ -208,6 +208,17 @@ func ValidReconcilePolicy(p ReconcilePolicy) bool {
 	}
 }
 
+// Replicated reports whether Miabi places several containers for the app itself.
+func (a *Application) Replicated() bool {
+	return a.RuntimeKind != RuntimeService && a.Replicas > 1
+}
+
+// CanaryReplicas grows a replicated canary with its share of traffic, so a late ramp step does not land on one container.
+func (a *Application) CanaryReplicas() int {
+	w := min(max(a.CanaryWeight, 0), 100)
+	return max(1, (max(a.Replicas, 1)*w+99)/100)
+}
+
 // ValidRuntimeKind reports whether k is a known runtime kind.
 func ValidRuntimeKind(k RuntimeKind) bool {
 	switch k {
@@ -342,6 +353,12 @@ type Application struct {
 	// Transient: populated only on the detail read in cluster mode.
 	Nodes []NodePlacement `json:"nodes,omitempty" gorm:"-"`
 	// Transient, and nil when the swarm could not be asked, so the UI can tell unknown from zero.
+	// ReplicaAliases and CanaryReplicaAliases are the gateway backends of a replicated app, filled before a route is rendered.
+	ReplicaAliases       []string `json:"-" gorm:"-"`
+	CanaryReplicaAliases []string `json:"-" gorm:"-"`
+	// ReplicaDeploymentID lets a GPU card held by a sibling replica of the same deployment count as taken.
+	ReplicaDeploymentID uint `json:"-" gorm:"-"`
+
 	RunningReplicas *uint64 `json:"running_replicas,omitempty" gorm:"-"`
 	DesiredReplicas *uint64 `json:"desired_replicas,omitempty" gorm:"-"`
 	// Warnings are advisory notes on a create or update that still succeeded.
@@ -624,6 +641,8 @@ type Deployment struct {
 	Current       bool             `json:"current" gorm:"-"`
 	// ReleaseVersion is the MIABI_RELEASE the container was given, so the release row carries the same number.
 	ReleaseVersion int `json:"-" gorm:"-"`
+	// Quiet keeps a replica started long after the deploy from writing to its finished log.
+	Quiet bool `json:"-" gorm:"-"`
 }
 
 type DeploymentWithActor struct {
@@ -638,6 +657,9 @@ type PreReleaseSummary struct {
 	Runs   int       `json:"runs"`
 	Status JobStatus `json:"status"`
 }
+
+// HasWorkload reports whether the release still has something of its own to stop.
+func (r *Release) HasWorkload() bool { return r.Replicated || r.ContainerID != "" }
 
 func (d *Deployment) BeforeCreate(tx *gorm.DB) error {
 	if d.Number != 0 {
@@ -662,16 +684,18 @@ type Release struct {
 	Image         string `json:"image" gorm:"not null"`
 	ContainerID   string `json:"container_id"`
 	// Tells whether ContainerID is a container or a service id when the release is retired.
-	RuntimeKind   RuntimeKind `json:"runtime_kind" gorm:"size:16"`
-	Active        bool        `json:"active" gorm:"not null;default:false"`
-	Adopted       bool        `json:"adopted" gorm:"not null;default:false"`
-	Pinned        bool        `json:"pinned" gorm:"not null;default:false"`
-	Digest        string      `json:"digest,omitempty"`                       // sha256:… the release ran
-	Commit        string      `json:"commit,omitempty"`                       // source commit, when known
-	PipelineRunID *uint       `json:"pipeline_run_id,omitempty" gorm:"index"` // producing run
-	ImageID       *uint       `json:"image_id,omitempty" gorm:"index"`        // catalog artifact
-	ImageTag      string      `json:"image_tag,omitempty"`                    // policy version tag, e.g. v1.4.2
-	EnvironmentID *uint       `json:"environment_id,omitempty" gorm:"index"`  // promotion stage
+	RuntimeKind RuntimeKind `json:"runtime_kind" gorm:"size:16"`
+	// Replicated releases have no ContainerID: their containers are the deployment's app_replicas rows.
+	Replicated    bool   `json:"replicated" gorm:"not null;default:false"`
+	Active        bool   `json:"active" gorm:"not null;default:false"`
+	Adopted       bool   `json:"adopted" gorm:"not null;default:false"`
+	Pinned        bool   `json:"pinned" gorm:"not null;default:false"`
+	Digest        string `json:"digest,omitempty"`                       // sha256:… the release ran
+	Commit        string `json:"commit,omitempty"`                       // source commit, when known
+	PipelineRunID *uint  `json:"pipeline_run_id,omitempty" gorm:"index"` // producing run
+	ImageID       *uint  `json:"image_id,omitempty" gorm:"index"`        // catalog artifact
+	ImageTag      string `json:"image_tag,omitempty"`                    // policy version tag, e.g. v1.4.2
+	EnvironmentID *uint  `json:"environment_id,omitempty" gorm:"index"`  // promotion stage
 
 	CreatedAt time.Time `json:"created_at"`
 }

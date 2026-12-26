@@ -131,6 +131,7 @@ func runWorker() error {
 	secretService := secret.NewService(repositories.NewSecretRepository(db))
 	// Must apply the same domain-verification gate as the API server, or a deploy re-renders unverified routes live.
 	workerRouteSvc := route.NewService(repositories.NewRouteRepository(db), repositories.NewMiddlewareRepository(db), appRepo, repositories.NewReleaseRepository(db), repositories.NewServerRepository(db), proxyMgr)
+	workerRouteSvc.SetReplicas(repositories.NewAppReplicaRepository(db))
 	workerRouteSvc.SetDomains(repositories.NewDomainRepository(db))
 	workerRouteSvc.SetWorkspacePolicy(repositories.NewWorkspaceRepository(db))
 	deployHandler := worker.NewDeployHandler(

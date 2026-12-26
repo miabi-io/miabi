@@ -43,7 +43,7 @@ func (a *ApplicationSpec) NodeName() string {
 	return strings.TrimSpace(a.Placement.Node)
 }
 
-// Constraints are the app's Swarm placement constraints; nil when unstated, empty when cleared.
+// Constraints are the app's placement constraints; nil when unstated, empty when cleared.
 func (a *ApplicationSpec) Constraints() []string {
 	if a == nil || a.Placement == nil {
 		return nil
@@ -51,27 +51,19 @@ func (a *ApplicationSpec) Constraints() []string {
 	return a.Placement.Constraints
 }
 
-// Runtime is the runtime the app names, else service when it asks for a service-only setting, else "".
+// Runtime is the runtime the app names, or "" to keep an existing app's own and give a new one containers.
 func (a *ApplicationSpec) Runtime() string {
-	if a == nil {
+	if a == nil || a.Deployment == nil {
 		return ""
 	}
-	if a.Deployment != nil && a.Deployment.Runtime != "" {
-		return a.Deployment.Runtime
-	}
-	if a.ImpliedServiceBy() != "" {
-		return "service"
-	}
-	return ""
+	return a.Deployment.Runtime
 }
 
-// ImpliedServiceBy names the setting that makes an app without a stated runtime a service, or "" when none does.
-func (a *ApplicationSpec) ImpliedServiceBy() string {
+// NeedsReplicas names a setting that a single container would silently ignore, or "".
+func (a *ApplicationSpec) NeedsReplicas() string {
 	switch {
-	case a == nil || (a.Deployment != nil && a.Deployment.Runtime != ""):
+	case a == nil || a.Runtime() == "service" || a.Replicas() > 1:
 		return ""
-	case a.Replicas() > 1:
-		return "deployment.replicas: " + strconv.Itoa(a.Replicas())
 	case a.Update() != nil:
 		return "deployment.update"
 	case len(a.Constraints()) > 0:

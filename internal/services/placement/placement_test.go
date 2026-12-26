@@ -82,7 +82,17 @@ type placedTable struct {
 	ClusterID   uint
 	MemoryBytes int64
 	RuntimeKind string
+	Replicas    int
 }
+
+type replicaTable struct {
+	ID            uint `gorm:"primaryKey"`
+	ApplicationID uint
+	ServerID      *uint
+	DesiredState  string
+}
+
+func (replicaTable) TableName() string { return "app_replicas" }
 
 func newPlacement(t *testing.T, online map[uint]bool) (*Service, *gorm.DB) {
 	t.Helper()
@@ -90,7 +100,7 @@ func newPlacement(t *testing.T, online map[uint]bool) (*Service, *gorm.DB) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := db.AutoMigrate(&clusterTable{}, &serverTable{}, &workspaceTable{}); err != nil {
+	if err := db.AutoMigrate(&clusterTable{}, &serverTable{}, &workspaceTable{}, &replicaTable{}); err != nil {
 		t.Fatal(err)
 	}
 	for _, table := range []string{"applications", "database_instances", "volumes"} {

@@ -27,7 +27,6 @@ import (
 
 	"github.com/miabi-io/miabi/internal/declarative"
 	"github.com/miabi-io/miabi/internal/models"
-	"github.com/miabi-io/miabi/internal/services/application"
 	"github.com/miabi-io/miabi/internal/services/placement"
 )
 
@@ -68,15 +67,18 @@ func TestServiceAppRoundTrips(t *testing.T) {
 	}
 }
 
-func TestReplicasTurnAContainerIntoAService(t *testing.T) {
+func TestReplicasKeepAContainer(t *testing.T) {
 	live := appResource(&models.Application{Name: "web", SourceType: models.AppSourceImage, Image: "nginx", Replicas: 1}, nil, nil, nil, nil, nil)
 	desired, err := declarative.Parse([]byte(webApp + "  deployment:\n    replicas: 3\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[string][2]string{"deployment.runtime": {"container", "service"}, "deployment.replicas": {"", "3"}}
+	want := map[string][2]string{"deployment.replicas": {"", "3"}}
 	for _, ch := range declarative.BuildPlan(desired, setOf(live), declarative.PlanOptions{}).Changes {
 		for _, f := range ch.Fields {
+			if f.Field == "deployment.runtime" {
+				t.Errorf("replicas changed the runtime: %q → %q", f.From, f.To)
+			}
 			if w, ok := want[f.Field]; ok {
 				if f.From != w[0] || f.To != w[1] {
 					t.Errorf("%s: %q → %q, want %q → %q", f.Field, f.From, f.To, w[0], w[1])
@@ -111,18 +113,6 @@ func TestExportStatesTheServiceRuntime(t *testing.T) {
 	trimDefaults(spec, "eu")
 	if spec.Deployment == nil || spec.Deployment.Runtime != "service" {
 		t.Errorf("deployment = %+v, want runtime: service stated", spec.Deployment)
-	}
-}
-
-func TestImpliedServiceErrNamesTheSetting(t *testing.T) {
-	implied := &declarative.ApplicationSpec{Deployment: &declarative.DeploymentSpec{Replicas: 3}}
-	if err := impliedServiceErr(implied, application.ErrClusterDisabled); !errors.Is(err, application.ErrClusterDisabled) ||
-		!strings.Contains(err.Error(), "deployment.replicas: 3 runs the app as a service") {
-		t.Errorf("err = %v", err)
-	}
-	stated := &declarative.ApplicationSpec{Deployment: &declarative.DeploymentSpec{Runtime: "service", Replicas: 3}}
-	if err := impliedServiceErr(stated, application.ErrClusterDisabled); err != application.ErrClusterDisabled {
-		t.Errorf("a stated runtime was annotated: %v", err)
 	}
 }
 
@@ -251,7 +241,7 @@ func TestPlanRefusesAnUnusableLocation(t *testing.T) {
 		{"unknown", webApp + located("mars"), false, `location "mars"`},
 		{"restricted reads as unknown", webApp + located("gpu"), false, "no such location"},
 		{"service off swarm", webApp + located("us") + asService, false, "runs no swarm"},
-		{"implied service off swarm", webApp + located("us") + "  deployment:\n    replicas: 3\n", false, "deployment.replicas: 3 runs it as a service"},
+		{"constraints without replicas", webApp + "  placement:\n    constraints: [\"node.role==worker\"]\n", false, "placement.constraints applies to an app with several replicas"},
 		{"stack elsewhere", "apiVersion: miabi.io/v1\nkind: Stack\nmetadata:\n  name: shop\nspec:\n" + located("eu") + "---\n" +
 			webApp + "  stack: shop\n" + located("us"), false, `its stack "shop" is in "eu"`},
 		{"volume elsewhere", dataVolume("us") + webApp + located("eu") + mountsData, false, `mounts volume "data" in "us"`},
@@ -275,7 +265,8 @@ func TestPlanAcceptsUsableLocations(t *testing.T) {
 	}{
 		{"unstated", webApp, false},
 		{"service on swarm", webApp + located("eu") + asService, false},
-		{"implied service on swarm", webApp + located("eu") + "  deployment:\n    replicas: 3\n", false},
+		{"container replicas on swarm", webApp + located("eu") + "  deployment:\n    replicas: 3\n", false},
+		{"container replicas off swarm", webApp + located("us") + "  deployment:\n    replicas: 3\n", false},
 		{"one replica off swarm", webApp + located("us") + "  deployment:\n    replicas: 1\n", false},
 		{"restricted for an admin", webApp + located("gpu"), true},
 		{"volume in the app's location", dataVolume("eu") + webApp + located("eu") + mountsData, false},

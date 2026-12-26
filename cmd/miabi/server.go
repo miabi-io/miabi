@@ -67,6 +67,7 @@ import (
 	"github.com/miabi-io/miabi/internal/services/portforward"
 	"github.com/miabi-io/miabi/internal/services/quota"
 	"github.com/miabi-io/miabi/internal/services/registryserver"
+	"github.com/miabi-io/miabi/internal/services/replicaset"
 	"github.com/miabi-io/miabi/internal/services/restores"
 	"github.com/miabi-io/miabi/internal/services/route"
 	"github.com/miabi-io/miabi/internal/services/secret"
@@ -315,6 +316,8 @@ func runServer(cli *okapicli.CLI) {
 			deployRouteSvc := route.NewService(repositories.NewRouteRepository(res.db), repositories.NewMiddlewareRepository(res.db), repositories.NewApplicationRepository(res.db), repositories.NewReleaseRepository(res.db), serverRepo, proxyMgr)
 			deployRouteSvc.SetDomains(repositories.NewDomainRepository(res.db))
 			deployRouteSvc.SetWorkspacePolicy(repositories.NewWorkspaceRepository(res.db))
+			// A replica is removed seconds after the route drops it, sooner than an edge gateway's next poll.
+			deployRouteSvc.SetEdgeReloader(routes.NewEdgeReloader(res.redis, deployRouteSvc, nodeService, nodeGateway, serverRepo, repositories.NewClusterRepository(res.db)))
 			deployHandler := worker.NewDeployHandler(
 				repositories.NewApplicationRepository(res.db),
 				repositories.NewDeploymentRepository(res.db),
@@ -433,6 +436,19 @@ func runServer(cli *okapicli.CLI) {
 			)
 			gpuScheduler.SetQuota(securityQuota)
 			deployHandler.SetGPU(gpuScheduler)
+			replicaRepo := repositories.NewAppReplicaRepository(res.db)
+			replicaPlanner := &replicaset.Planner{
+				Servers: serverRepo, Replicas: replicaRepo, Volumes: repositories.NewVolumeRepository(res.db), Clusters: clusterRepo,
+				Clients: nodeClients, Cluster: clusterService, Pools: poolPlacement, GPUs: gpuScheduler,
+			}
+			deployHandler.SetReplicas(replicaRepo, replicaPlanner)
+			deployHandler.SetReplicaNodeNames(func(id uint) string {
+				if srv, err := serverRepo.FindByID(id); err == nil {
+					return srv.Label()
+				}
+				return ""
+			})
+			deployRouteSvc.SetReplicas(replicaRepo)
 			jobHandler.SetGPU(gpuScheduler)
 			jobHandler.SetSecurity(securityResolver, cfg.SecurityInitImage)
 			jobHandler.SetGrantGuard(grantGuard)
@@ -509,12 +525,14 @@ func runServer(cli *okapicli.CLI) {
 			pipelineHandler.SetSecrets(secretService)
 			// Filled by InitRoutes with the control manager, which exists only after the subscribers start.
 			removals := &events.RemovalHook{}
+			// Filled once the replica reconciler exists.
+			replicaKicks := &events.RemovalHook{}
 			eventCtx, cancelEvents := context.WithCancel(context.Background())
 			res.cancelEvents = cancelEvents
-			go events.NewSubscriber(dockerClient, appEventRepo, repositories.NewReleaseRepository(res.db), dbRepo, eventsSvc).SetRemovedHook(removals).Run(eventCtx)
+			go events.NewSubscriber(dockerClient, appEventRepo, repositories.NewReleaseRepository(res.db), dbRepo, eventsSvc).SetRemovedHook(removals).SetReplicaHook(replicaKicks).Run(eventCtx)
 			nodeManager.SetSubscriber(func(ctx context.Context, nodeID uint, dc docker.Client) {
 				logger.Info("starting node event subscriber", "node", nodeID)
-				events.NewSubscriber(dc, appEventRepo, repositories.NewReleaseRepository(res.db), dbRepo, eventsSvc).SetRemovedHook(removals).Run(ctx)
+				events.NewSubscriber(dc, appEventRepo, repositories.NewReleaseRepository(res.db), dbRepo, eventsSvc).SetRemovedHook(removals).SetReplicaHook(replicaKicks).Run(ctx)
 			})
 
 			// Direct-access nodes have no inbound tunnel, so their clients are built up front and polled.
@@ -579,7 +597,7 @@ func runServer(cli *okapicli.CLI) {
 			var wsBundleSvc *wsbackup.Service
 			var migrationSvc *locationmigration.Service
 			var registrySvc *registryserver.Service
-			res.forward, runnerDispatcher, _, wsBundleSvc, migrationSvc, registrySvc = routes.InitRoutes(app, res.db, res.redis, cfg, res.producer, dockerClient, nodeService, nodeManager, nodeGateway, clusterService, bus, proxyMgr, res.cron, logStore, removals, eventsSvc)
+			res.forward, runnerDispatcher, _, wsBundleSvc, migrationSvc, registrySvc = routes.InitRoutes(app, res.db, res.redis, cfg, res.producer, dockerClient, nodeService, nodeManager, nodeGateway, clusterService, bus, proxyMgr, res.cron, logStore, removals, replicaKicks, eventsSvc)
 			registryForQuota.Store(registrySvc)
 
 			// This process holds the runner tunnels, so it dispatches builds; must be wired before the worker starts.
@@ -614,6 +632,15 @@ func runServer(cli *okapicli.CLI) {
 				logger.Fatal("failed to start embedded worker", "error", err)
 			}
 
+			replicaReconciler := replicaset.NewReconciler(replicaset.Config{
+				Apps: repositories.NewApplicationRepository(res.db), Releases: repositories.NewReleaseRepository(res.db),
+				Replicas: replicaRepo, Servers: serverRepo, Clients: nodeClients, Picker: replicaPlanner, Runtime: deployHandler,
+				Lock: worker.NewRedisDeployLock(res.redis), Routes: deployRouteSvc, Events: eventsSvc, LostAfter: 2 * time.Minute,
+			})
+			replicaKicks.Set(replicaReconciler.Kick)
+			nodeManager.AddStatusListener(func(uint, string, bool) { replicaReconciler.Kick(0) })
+			go elector.While(eventCtx, replicaReconciler.Run)
+
 			if cfg.MetricsEnabled {
 				scrapeCtx, cancel := context.WithCancel(context.Background())
 				res.stopScraper = cancel
@@ -626,6 +653,7 @@ func runServer(cli *okapicli.CLI) {
 					repositories.NewMetricRepository(res.db),
 					nodeClients,
 				)
+				mon.SetReplicas(replicaRepo)
 				go elector.While(scrapeCtx, func(ctx context.Context) {
 					mon.StartScraper(ctx,
 						time.Duration(cfg.MetricsScrapeSeconds)*time.Second,

@@ -20,6 +20,7 @@
 package route
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/miabi-io/miabi/internal/models"
@@ -202,5 +203,44 @@ func TestCanaryWeightSplitsTheAliasUpstream(t *testing.T) {
 	}
 	if b[0].Weight != 80 || b[1].Weight != 20 {
 		t.Errorf("canary weights lost: got stable=%d canary=%d, want 80/20", b[0].Weight, b[1].Weight)
+	}
+}
+
+func TestBackendsOfReplicas(t *testing.T) {
+	relID := uint(9)
+	app := &models.Application{ID: 5, ReplicaAliases: []string{"a", "b", "c"}}
+	b := aliasBackends(app, 80, "http")
+	if len(b) != 3 || b[0].Endpoint != "http://a:80" || b[2].Endpoint != "http://c:80" {
+		t.Fatalf("backends = %+v, want one per replica", b)
+	}
+
+	app.CanaryReleaseID, app.CanaryWeight, app.CanaryReplicaAliases = &relID, 10, []string{"x", "y"}
+	stable, canary := 0, 0
+	for i, be := range aliasBackends(app, 80, "http") {
+		if i < 3 {
+			stable += be.Weight
+		} else {
+			canary += be.Weight
+		}
+	}
+	if canary*100 != 10*(stable+canary) {
+		t.Errorf("canary gets %d of %d, want 10%%", canary, stable+canary)
+	}
+}
+
+func TestSplitReplicasPrefersHealthyOnes(t *testing.T) {
+	rep := func(alias string, state models.ReplicaState, canary bool) models.AppReplica {
+		return models.AppReplica{Alias: alias, State: state, Canary: canary, DesiredState: models.ReplicaDesiredRunning}
+	}
+	leaving := rep("leaving", models.ReplicaRunning, false)
+	leaving.DesiredState = models.ReplicaDesiredShutdown
+	rows := []models.AppReplica{rep("ok", models.ReplicaRunning, false), rep("sick", models.ReplicaUnhealthy, false),
+		rep("new", models.ReplicaStarting, false), leaving, rep("canary", models.ReplicaRunning, true)}
+	canary, stable := splitReplicas(rows)
+	if !slices.Equal(stable, []string{"ok"}) || !slices.Equal(canary, []string{"canary"}) {
+		t.Errorf("stable = %v, canary = %v", stable, canary)
+	}
+	if _, stable = splitReplicas(rows[1:]); !slices.Equal(stable, []string{"sick"}) {
+		t.Errorf("stable = %v, want the unhealthy one when none is healthy", stable)
 	}
 }

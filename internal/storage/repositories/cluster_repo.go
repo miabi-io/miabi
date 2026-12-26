@@ -230,11 +230,20 @@ func (r *ClusterRepository) ServerLoads(clusterID uint) (map[uint]ServerLoad, er
 	}
 	if err := r.db.Model(&models.Application{}).
 		Select("server_id, COALESCE(SUM(memory_bytes),0) AS mem, COUNT(*) AS n").
-		Where("cluster_id = ? AND runtime_kind <> ?", clusterID, models.RuntimeService).
+		Where("cluster_id = ? AND runtime_kind <> ? AND replicas <= 1", clusterID, models.RuntimeService).
 		Group("server_id").Scan(&apps).Error; err != nil {
 		return nil, err
 	}
-	for _, row := range apps {
+	reps := apps[:0:0]
+	if err := r.db.Table("app_replicas").
+		Select("app_replicas.server_id, COALESCE(SUM(applications.memory_bytes),0) AS mem, COUNT(*) AS n").
+		Joins("JOIN applications ON applications.id = app_replicas.application_id").
+		Where("applications.cluster_id = ? AND applications.replicas > 1 AND app_replicas.server_id IS NOT NULL AND app_replicas.desired_state = ?",
+			clusterID, models.ReplicaDesiredRunning).
+		Group("app_replicas.server_id").Scan(&reps).Error; err != nil {
+		return nil, err
+	}
+	for _, row := range append(apps, reps...) {
 		l := out[row.ServerID]
 		l.MemoryBytes += row.Mem
 		l.Workloads += row.N

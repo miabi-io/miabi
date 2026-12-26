@@ -57,11 +57,11 @@ func TestPreflightContainerToService(t *testing.T) {
 	}
 }
 
-func TestPreflightServiceToContainerDropsReplicas(t *testing.T) {
+func TestPreflightServiceToContainerKeepsReplicas(t *testing.T) {
 	s := &Service{cluster: clusterOn{}}
 	app := deployed(&models.Application{RuntimeKind: models.RuntimeService, Replicas: 4})
 	p := s.PreflightRuntime(app, RuntimeChange{Runtime: models.RuntimeContainer})
-	if len(p.Blockers) != 0 || p.Replicas != 1 || !hasMsg(p.Warnings, "replicas drop from 4 to 1") {
+	if len(p.Blockers) != 0 || p.Replicas != 4 || len(p.Warnings) != 0 {
 		t.Fatalf("preflight = %+v", p)
 	}
 }

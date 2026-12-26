@@ -31,6 +31,8 @@ var NotifiableEvents = []AppEventType{
 	EventContainerDied,
 	EventContainerOOM,
 	EventContainerRemoved,
+	EventReplicaRescheduled,
+	EventReplicaFailed,
 	EventDriftDetected,
 	EventDriftResolved,
 	EventReconcileRedeploy,

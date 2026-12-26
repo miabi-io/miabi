@@ -114,7 +114,7 @@ func eventEmoji(t models.AppEventType) string {
 	switch t {
 	case models.EventDeploySucceeded, models.EventContainerStarted:
 		return "✅"
-	case models.EventDeployFailed, models.EventContainerDied, models.EventContainerOOM,
+	case models.EventDeployFailed, models.EventReplicaFailed, models.EventContainerDied, models.EventContainerOOM,
 		models.EventDatabaseProvisionFailed, models.EventDatabaseUpgradeFailed,
 		models.EventDatabaseBackupFailed, models.EventDatabaseRestoreFailed:
 		return "❌"

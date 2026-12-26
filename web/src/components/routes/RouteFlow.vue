@@ -411,6 +411,28 @@ function healthText(h?: { status: string; running: number; desired: number }) {
   return t('routes.flow.replicas', { running: h.running, desired: h.desired })
 }
 
+type Backend = RouteFlow['backends'][number]
+type Replica = NonNullable<Backend['replicas']>[number]
+const REPLICAS_SHOWN = 6
+// Replicas that need attention come first, so the cap never hides them.
+function shownReplicas(b: Backend): Replica[] {
+  const all = b.replicas ?? []
+  if (all.length <= REPLICAS_SHOWN) return all
+  return [...all.filter((r) => !r.serving), ...all.filter((r) => r.serving)].slice(0, REPLICAS_SHOWN).sort((a, c) => a.number - c.number)
+}
+// Swarm balances connections, so only the gateway's split can be stated per replica.
+function replicaShare(b: Backend, r: Replica): string {
+  if (b.balancer !== 'gateway' || !r.serving || !b.weight) return ''
+  return `${Math.round(b.weight / (b.replicas ?? []).filter((x) => x.serving).length)}%`
+}
+function otherRelease(b: Backend, r: Replica): string {
+  return r.release && b.release && r.release !== b.release.version ? `v${r.release}` : ''
+}
+function replicaText(b: Backend, r: Replica): string {
+  const parts = [r.node || t('routes.flow.replica.unplaced'), r.state, otherRelease(b, r), replicaShare(b, r), r.message]
+  return parts.filter(Boolean).join(' · ')
+}
+
 interface DetailRow { label: string; value: string; to?: string | { path: string; query?: Record<string, string> } }
 const details = computed<{ title: string; rows: DetailRow[]; link?: { label: string; to?: string | { path: string; query?: Record<string, string> }; settings?: boolean } } | null>(() => {
   const f = flow.value
@@ -491,7 +513,9 @@ const details = computed<{ title: string; rows: DetailRow[]; link?: { label: str
         rows.push({ label: t('routes.flow.d.image'), value: b.release.image + (b.release.digest ? ` @${shortDigest(b.release.digest)}` : '') })
       }
       if (b.health) rows.push({ label: t('routes.flow.d.health'), value: `${b.health.status} · ${healthText(b.health)}` })
-      rows.push({ label: t('routes.flow.d.target'), value: b.endpoint })
+      if (b.balancer && (b.replicas?.length ?? 0) > 1) rows.push({ label: t('routes.flow.d.balancer'), value: t(`routes.flow.balancer.${b.balancer}`) })
+      for (const r of b.replicas ?? []) rows.push({ label: t('routes.flow.replica.n', { n: r.number }), value: replicaText(b, r) })
+      if (b.endpoint) rows.push({ label: t('routes.flow.d.target'), value: b.endpoint })
       return { title: `${f.app.name} · ${t(`routes.flow.role.${b.role}`)}`, rows, link: { label: t('routes.flow.openApp'), to: appLink.value } }
     }
     case 'app':
@@ -728,10 +752,25 @@ const details = computed<{ title: string; rows: DetailRow[]; link?: { label: str
                   </div>
                 </div>
                 <div v-if="b.health" class="replicas">
-                  <i v-for="n in Math.min(Math.max(b.health.desired, b.health.running), 8)" :key="n" class="rep" :class="{ down: n > b.health.running }"></i>
+                  <template v-if="!b.replicas?.length">
+                    <i v-for="n in Math.min(Math.max(b.health.desired, b.health.running), 8)" :key="n" class="rep" :class="{ down: n > b.health.running }"></i>
+                  </template>
                   <span>{{ healthText(b.health) }}</span>
                 </div>
-                <span class="target mono">{{ b.endpoint }}</span>
+                <template v-if="b.replicas?.length">
+                  <span v-if="b.replicas.length > 1" class="node-sub">{{ $t(`routes.flow.balancer.${b.balancer}`) }}</span>
+                  <ul class="rep-list">
+                    <li v-for="(r, i) in shownReplicas(b)" :key="i" :class="{ down: !r.serving }" :title="replicaText(b, r)">
+                      <i class="rep" :class="{ down: !r.serving }"></i>
+                      <span class="rep-n">{{ r.number }}</span>
+                      <span class="rep-node">{{ r.node || $t('routes.flow.replica.unplaced') }}</span>
+                      <span v-if="otherRelease(b, r)" class="badge badge-neutral">{{ otherRelease(b, r) }}</span>
+                      <span class="rep-share">{{ r.serving ? replicaShare(b, r) : r.state }}</span>
+                    </li>
+                  </ul>
+                  <span v-if="b.replicas.length > REPLICAS_SHOWN" class="node-sub">{{ $t('routes.flow.replica.more', { n: b.replicas.length - REPLICAS_SHOWN }) }}</span>
+                </template>
+                <span v-if="b.endpoint" class="target mono">{{ b.endpoint }}</span>
                 <div v-if="liveStats && liveStats.variants?.[b.role]" class="live-stat" :class="{ 'is-bad': b.role === 'canary' && canaryWorse(liveStats) }">
                   {{ $t('routes.flow.live.releaseLine', { requests: liveStats.variants[b.role]!.requests.toLocaleString(), p95: formatMs(liveStats.variants[b.role]!.p95_ms), errors: formatPercent(liveStats.variants[b.role]!.error_rate) }) }}
                 </div>
@@ -915,6 +954,14 @@ const details = computed<{ title: string; rows: DetailRow[]; link?: { label: str
 .replicas { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 12px; color: var(--text-muted); }
 .rep { width: 10px; height: 10px; border-radius: 3px; background: var(--success-500); }
 .rep.down { background: var(--danger-500); }
+.rep-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.rep-list li { display: flex; align-items: center; gap: 7px; padding: 5px 8px; border: 1px solid var(--border-primary); border-radius: 8px; background: var(--bg-secondary); font-size: 12px; min-width: 0; }
+.rep-list li.down { border-color: var(--danger-500); }
+.rep-list .rep { flex: none; }
+.rep-n { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.rep-node { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rep-share { margin-left: auto; flex: none; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.rep-list li.down .rep-share { color: var(--danger-600); }
 .target { color: var(--text-muted); overflow-wrap: anywhere; font-size: 11.5px; }
 
 .wire { fill: none; stroke: var(--border-secondary, var(--border-primary)); stroke-width: 2; }

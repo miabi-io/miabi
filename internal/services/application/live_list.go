@@ -82,7 +82,7 @@ func summarize(app *models.Application, ls LiveStatus) LiveSummary {
 		RestartCount:  ls.RestartCount,
 		UptimeSeconds: ls.UptimeSeconds,
 	}
-	if app.RuntimeKind == models.RuntimeService {
+	if app.RuntimeKind == models.RuntimeService || ls.ServiceReplicas > 0 {
 		sum.Ready, sum.Desired = int(ls.ServiceRunningTasks), int(ls.ServiceReplicas)
 		return sum
 	}

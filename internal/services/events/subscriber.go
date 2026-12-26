@@ -40,6 +40,7 @@ type Subscriber struct {
 	databases *repositories.DatabaseRepository
 	rec       Recorder
 	removed   *RemovalHook
+	replica   *RemovalHook
 }
 
 // RemovalHook is filled in once the control manager exists, which is after the subscribers start.
@@ -49,13 +50,20 @@ type RemovalHook struct {
 
 func (h *RemovalHook) Set(fn func(appID uint)) { h.fn.Store(&fn) }
 
-func (h *RemovalHook) fire(appID uint) {
+// Fire is a no-op until the hook is set.
+func (h *RemovalHook) Fire(appID uint) {
 	if h == nil {
 		return
 	}
 	if fn := h.fn.Load(); fn != nil {
 		(*fn)(appID)
 	}
+}
+
+// SetReplicaHook is told when a container replica starts, dies, is removed or changes health.
+func (s *Subscriber) SetReplicaHook(h *RemovalHook) *Subscriber {
+	s.replica = h
+	return s
 }
 
 // SetRemovedHook is told when an app's active container is removed outside Miabi.
@@ -134,13 +142,17 @@ func (s *Subscriber) handleApp(ev docker.EngineEvent, appID uint) {
 		Metadata:      map[string]string{"container_id": ev.ContainerID},
 	})
 
+	if ev.Attributes[docker.LabelReplica] != "" {
+		s.replica.Fire(appID)
+		return
+	}
 	s.reconcileStatus(ev, app)
 	switch {
 	case ev.Action == "destroy":
-		s.removed.fire(appID)
+		s.removed.Fire(appID)
 	// Only an opted-in app is started again, so any other stop stays a report the sweep raises.
 	case ev.Action == "die" && app.RestartExternalStops && s.outsideMiabi(ev, app):
-		s.removed.fire(appID)
+		s.removed.Fire(appID)
 	}
 }
 

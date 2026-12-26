@@ -424,8 +424,9 @@ func (s *Service) plan(ctx context.Context) ([]item, error) {
 		} else {
 			it.kind = kindContainer
 			rel, rerr := s.releases.FindActive(a.ID)
-			if rerr != nil || rel.ContainerID == "" {
-				continue // no container recorded: nothing to judge it against
+			// Replicas belong to the replica reconciler; judging them here too would restore them twice.
+			if rerr != nil || rel.Replicated || rel.ContainerID == "" {
+				continue
 			}
 			it.containerID = rel.ContainerID
 		}

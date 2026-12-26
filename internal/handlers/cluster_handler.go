@@ -257,6 +257,9 @@ func (h *ClusterHandler) SetAvailability(c *okapi.Context, req *SetAvailabilityR
 	if err := h.cluster.SetAvailability(c.Request().Context(), id, swarmNodeID, req.Body.Availability); err != nil {
 		return h.mapErr(c, err, "failed to change node availability")
 	}
+	if err := h.nodes.FollowSwarmAvailability(swarmNodeID, req.Body.Availability); err != nil {
+		return c.AbortInternalServerError("the swarm was updated, but the node's app replicas will not follow", err)
+	}
 	h.record(c, "cluster.node.availability", id)
 	return message(c, "node availability set to "+req.Body.Availability)
 }

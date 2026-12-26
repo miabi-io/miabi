@@ -31,6 +31,7 @@ const (
 	LabelPrefix            = stackdocker.LabelPrefix
 	LabelApp               = stackdocker.LabelApp
 	LabelDeployment        = stackdocker.LabelDeployment
+	LabelReplica           = stackdocker.LabelReplica
 	LabelDatabase          = stackdocker.LabelDatabase
 	LabelStack             = stackdocker.LabelStack
 	LabelVolume            = stackdocker.LabelVolume

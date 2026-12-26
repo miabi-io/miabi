@@ -36,7 +36,7 @@ var wsScoped = []string{
 	"release_approvals", "template_sources", "template_installs", "routes", "certificates",
 	"dns_providers", "registries", "git_repositories", "git_sources", "networks",
 	"secrets", "middlewares", "notification_channels", "workspace_keys", "workspace_sealing_keys",
-	"workspace_backup_settings", "workspace_members", "workspace_invitations", "version_policies",
+	"workspace_backup_settings", "workspace_members", "workspace_invitations", "version_policies", "app_replicas",
 }
 
 // child table -> FK column and the parent table whose IDs it references.

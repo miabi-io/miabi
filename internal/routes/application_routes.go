@@ -472,9 +472,18 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Group:       apps,
 			Middlewares: appOp(models.PermAppDeploy),
 			Handler:     okapi.H(r.h.app.Scale),
-			Summary:     "Scale a cluster (service) application",
+			Summary:     "Scale an application",
 			Request:     &handlers.ScaleRequest{},
 			Response:    &dto.Response[dto.MessageData]{},
+		},
+		{
+			Method:      http.MethodGet,
+			Path:        base + "/{appID}/replicas",
+			Group:       apps,
+			Middlewares: scoped(models.WorkspaceRoleViewer),
+			Handler:     r.h.app.Replicas,
+			Summary:     "List an application's container replicas",
+			Response:    &dto.Response[[]models.AppReplica]{},
 		},
 		{
 			Method:        http.MethodPost,
@@ -689,6 +698,7 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Handler:     r.h.app.Processes,
 			Summary:     "List running processes in the container (docker top)",
 			Response:    &dto.Response[docker.ProcessList]{},
+			Options:     []okapi.RouteOption{okapi.DocQueryParam("replica", "integer", "Replica id; by default the app's first running container", false)},
 		},
 		// Admin+ and gated by the plan's shell-exec capability; auth via ?token= (WebSocket).
 		{
@@ -700,6 +710,7 @@ func (r *Router) applicationRoutes() []okapi.RouteDefinition {
 			Summary:     "Open an interactive shell in the container (WebSocket)",
 			Options: []okapi.RouteOption{
 				okapi.DocResponseDescription(101, "Switches to a WebSocket terminal session"),
+				okapi.DocQueryParam("replica", "integer", "Replica id; by default the app's first running container", false),
 			},
 		},
 

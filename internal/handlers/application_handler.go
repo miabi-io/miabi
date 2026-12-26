@@ -1229,13 +1229,23 @@ func (h *ApplicationHandler) Scale(c *okapi.Context, req *ScaleRequest) error {
 		return c.AbortNotFound("application not found")
 	}
 	if err := h.svc.Scale(c.Request().Context(), app, req.Body.Replicas); err != nil {
-		if errors.Is(err, application.ErrNotService) {
-			return c.AbortBadRequest("scaling is only available for service-runtime (cluster) applications")
-		}
 		return h.mapErr(c, err)
 	}
 	h.record(c, app.WorkspaceID, "app.scale", app.ID)
 	return message(c, "application scaled")
+}
+
+// Replicas lists the container replicas Miabi placed, with the reason a waiting one has no node yet.
+func (h *ApplicationHandler) Replicas(c *okapi.Context) error {
+	app, err := h.load(c)
+	if err != nil {
+		return c.AbortNotFound("application not found")
+	}
+	list, err := h.svc.Replicas(app)
+	if err != nil {
+		return c.AbortInternalServerError("failed to list replicas", err)
+	}
+	return ok(c, list)
 }
 
 func (h *ApplicationHandler) Rollback(c *okapi.Context, req *RollbackRequest) error {
@@ -1700,7 +1710,8 @@ func (h *ApplicationHandler) mapErr(c *okapi.Context, err error) error {
 	case errors.Is(err, application.ErrResourceCap), errors.Is(err, application.ErrClusterDisabled),
 		errors.Is(err, application.ErrLocalVolumeReplicated), errors.Is(err, application.ErrVolumeUnverifiable),
 		errors.Is(err, application.ErrTooManyReplicas), errors.Is(err, models.ErrDevicesOnService),
-		errors.Is(err, application.ErrHostBindService),
+		errors.Is(err, application.ErrHostBindService), errors.Is(err, application.ErrHostBindReplicated),
+		errors.Is(err, application.ErrPortsReplicated),
 		errors.Is(err, application.ErrPortRange), errors.Is(err, application.ErrPrimaryPorts),
 		errors.Is(err, application.ErrPrimaryUndeclared), errors.Is(err, models.ErrRunAsUserInvalid),
 		errors.Is(err, models.ErrRunAsUserRoot), errors.Is(err, models.ErrCapabilityNotLinux),

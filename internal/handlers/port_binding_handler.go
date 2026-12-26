@@ -198,7 +198,7 @@ func (h *PortBindingHandler) mapErr(c *okapi.Context, err error) error {
 		return c.AbortForbidden(err.Error())
 	case errors.Is(err, portbinding.ErrHostPortTaken):
 		return c.AbortWithError(409, err)
-	case errors.Is(err, portbinding.ErrPortNotExposed), errors.Is(err, portbinding.ErrHostPortRange), errors.Is(err, portbinding.ErrNotPending):
+	case errors.Is(err, portbinding.ErrPortNotExposed), errors.Is(err, portbinding.ErrAppReplicated), errors.Is(err, portbinding.ErrHostPortRange), errors.Is(err, portbinding.ErrNotPending):
 		return c.AbortBadRequest(err.Error())
 	case errors.Is(err, portbinding.ErrAppRequired):
 		return c.AbortBadRequest(err.Error())

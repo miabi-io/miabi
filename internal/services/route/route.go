@@ -87,6 +87,7 @@ type Service struct {
 	dnsAddr   DNSAddresser
 	reloader  EdgeReloader
 	cluster   ClusterCap
+	replicas  *repositories.AppReplicaRepository
 	onAddress func(app *models.Application)
 	external  ExternalDomains
 	// externalCerts serves a cluster's generated URLs from one certificate; nil leaves each its own.
@@ -919,7 +920,7 @@ func (s *Service) SyncWorkspaceProxy(ctx context.Context, workspaceID uint) erro
 			rt := &routes[j]
 			serve, status, reason := routeServeState(rt, domains, gate, privileged)
 			port := routePort(rt, app)
-			rr := renderedRoute(rt, gatewayBackends(app, port), !serve)
+			rr := renderedRoute(rt, s.backends(app, port), !serve)
 			s.applySuspension(&rr)
 			// A cert rides only a route the gateway will actually serve.
 			if serve {
@@ -1015,6 +1016,53 @@ func gatewayBackends(app *models.Application, port int) []proxy.Backend {
 	return aliasBackends(app, port, portScheme(app, port))
 }
 
+// SetReplicas makes a replicated app one backend per replica (nil-safe).
+func (s *Service) SetReplicas(r *repositories.AppReplicaRepository) { s.replicas = r }
+
+func (s *Service) backends(app *models.Application, port int) []proxy.Backend {
+	s.loadReplicas(app)
+	return gatewayBackends(app, port)
+}
+
+func (s *Service) loadReplicas(app *models.Application) {
+	app.ReplicaAliases, app.CanaryReplicaAliases = nil, nil
+	if s.replicas == nil || app.RuntimeKind == models.RuntimeService {
+		return
+	}
+	rows, err := s.replicas.ListByApp(app.ID)
+	if err != nil || len(rows) == 0 {
+		return
+	}
+	canary, stable := splitReplicas(rows)
+	app.CanaryReplicaAliases = canary
+	// A single container still serves while its first replicated deploy brings replicas up.
+	if rel, err := s.releases.FindActive(app.ID); err == nil && rel.Replicated {
+		app.ReplicaAliases = stable
+	}
+}
+
+// splitReplicas falls back to unhealthy replicas when a group has no healthy one: trying them beats a certain 502.
+func splitReplicas(rows []models.AppReplica) (canary, stable []string) {
+	aliases := func(forCanary bool) []string {
+		var serving, unhealthy []string
+		for i := range rows {
+			r := &rows[i]
+			switch {
+			case r.Canary != forCanary || r.Alias == "" || r.DesiredState != models.ReplicaDesiredRunning:
+			case r.Serving():
+				serving = append(serving, r.Alias)
+			case r.State == models.ReplicaUnhealthy:
+				unhealthy = append(unhealthy, r.Alias)
+			}
+		}
+		if len(serving) == 0 {
+			return unhealthy
+		}
+		return serving
+	}
+	return aliases(true), aliases(false)
+}
+
 // Apps the control-plane gateway serves use the default cluster's address.
 func (s *Service) dnsTarget(app *models.Application) models.PublicAddress {
 	if s.cluster == nil {
@@ -1065,7 +1113,7 @@ func (s *Service) enrichDNS(rt *models.Route) {
 }
 
 func (s *Service) displayBackends(app *models.Application, port int) []string {
-	backends := gatewayBackends(app, port)
+	backends := s.backends(app, port)
 	out := make([]string, 0, len(backends))
 	for _, b := range backends {
 		out = append(out, b.Endpoint)
@@ -1135,32 +1183,33 @@ func routePort(rt *models.Route, app *models.Application) int {
 }
 
 func aliasBackends(app *models.Application, port int, scheme string) []proxy.Backend {
-	stable := fmt.Sprintf("%s://%s:%d", scheme, node.AppAlias(app), port)
-	w := app.CanaryWeight
-	if w > 100 {
-		w = 100
+	group := func(aliases []string, fallback string, b proxy.Backend) []proxy.Backend {
+		if len(aliases) == 0 {
+			aliases = []string{fallback}
+		}
+		out := make([]proxy.Backend, 0, len(aliases))
+		for _, alias := range aliases {
+			b.Endpoint = fmt.Sprintf("%s://%s:%d", scheme, alias, port)
+			out = append(out, b)
+		}
+		return out
 	}
-	if w < 0 {
-		w = 0
-	}
+	w := min(max(app.CanaryWeight, 0), 100)
 	rules := canaryMatchRules(app)
 	if app.CanaryReleaseID == nil || (w <= 0 && !(app.CanaryExclusive && len(rules) > 0)) {
-		return []proxy.Backend{{Endpoint: stable}}
+		return group(app.ReplicaAliases, node.AppAlias(app), proxy.Backend{})
 	}
-	canary := proxy.Backend{
-		Endpoint: fmt.Sprintf("%s://%s:%d", scheme, node.CanaryAlias(app), port),
-		Weight:   w,
-		Match:    rules,
-	}
-
+	// Weights are per backend, so each side is scaled by the size of the other to keep the split at w%.
+	stableN, canaryN := max(len(app.ReplicaAliases), 1), max(len(app.CanaryReplicaAliases), 1)
+	canary := proxy.Backend{Weight: w * stableN, Match: rules}
 	if len(rules) > 0 {
 		canary.Exclusive = app.CanaryExclusive
 		canary.Priority = app.CanaryPriority
 	}
-	return []proxy.Backend{
-		{Endpoint: stable, Weight: 100 - w},
-		canary,
-	}
+	return append(
+		group(app.ReplicaAliases, node.AppAlias(app), proxy.Backend{Weight: (100 - w) * canaryN}),
+		group(app.CanaryReplicaAliases, node.CanaryAlias(app), canary)...,
+	)
 }
 
 // Returns nil for an empty set so an ordinary canary renders unchanged.
@@ -1275,7 +1324,7 @@ func (s *Service) renderBundle(apps []models.Application, serverID uint) ([]prox
 			rt := &routes[j]
 			serve, status, reason := routeServeState(rt, domains, gate, privileged)
 			// Disabled routes are emitted with enabled:false so the gateway stops serving them.
-			rr := renderedRoute(rt, gatewayBackends(app, routePort(rt, app)), !serve)
+			rr := renderedRoute(rt, s.backends(app, routePort(rt, app)), !serve)
 			s.applySuspension(&rr)
 			// Only a served route carries its cert.
 			if serve {

@@ -34,6 +34,11 @@ type replicaRun struct {
 	image       string
 	buildMethod models.AppBuildMethod
 	canary      bool
+	// The rest is set for a replica of a replicated app only.
+	uid     string
+	alias   string
+	slot    int
+	release int
 }
 
 type preparedReplica struct {
@@ -68,8 +73,17 @@ func (h *DeployHandler) prepareReplica(ctx context.Context, app *models.Applicat
 	if run.canary {
 		p.alias = node.CanaryAlias(app)
 	}
+	if run.alias != "" {
+		p.name, p.alias = run.alias, run.alias
+		app.ReplicaDeploymentID = dep.ID
+	}
 	// The same builder a one-off Job uses, so they can't drift.
-	rc, err := h.buildRuntimeContext(ctx, h.eng(app), app, h.deployRun(ctx, app, dep, run.image))
+	managed := h.deployRun(ctx, app, dep, run.image)
+	managed.slot = run.slot
+	if run.release != 0 {
+		managed.release = run.release
+	}
+	rc, err := h.buildRuntimeContext(ctx, h.eng(app), app, managed)
 	if err != nil {
 		return nil, fmt.Errorf("prepare the container: %w", err)
 	}
@@ -177,6 +191,9 @@ func (h *DeployHandler) runReplica(ctx context.Context, dep *models.Deployment, 
 		Healthcheck:      buildHealthcheck(app),
 		Labels:           containerLabels(app, dep.ID),
 	}
+	if p.uid != "" {
+		spec.Labels[docker.LabelReplica] = p.uid
+	}
 	if spec.Healthcheck != nil && app.HealthcheckType == models.HealthcheckHTTP {
 		if info, err := h.eng(app).Info(ctx); err == nil {
 			spec.Files = withBinaryHTTPProbe(app, spec.Healthcheck, spec.Files, info.Arch, sec.ReadOnlyRootfs)
@@ -205,7 +222,9 @@ func (h *DeployHandler) awaitReplica(ctx context.Context, dep *models.Deployment
 		h.log(dep, "waiting for container to become healthy")
 	}
 	if err := h.healthGate(ctx, p.app, containerID); err != nil {
-		h.logContainerOutput(p.app, dep.ID, containerID)
+		if !dep.Quiet {
+			h.logContainerOutput(p.app, dep.ID, containerID)
+		}
 		h.removeReplica(p, containerID)
 		return err
 	}

@@ -96,6 +96,7 @@ type Service struct {
 	orphaned func(serverID uint)
 	// A closure keeps cluster.Service out of this package's imports (it already depends on this one).
 	swarmCordon func(ctx context.Context, serverID uint, cordoned bool) error
+	swarmDrain  func(ctx context.Context, serverID uint) error
 }
 
 // SetOrphanHandler wires the reconciler run after a node is deleted (nil-safe).
@@ -813,6 +814,9 @@ func (s *Service) SetCordoned(ctx context.Context, id uint, cordoned bool) error
 		return ErrNodeNotFound
 	}
 	srv.Cordoned = cordoned
+	if !cordoned {
+		srv.Draining = false
+	}
 	if err := s.repo.Update(srv); err != nil {
 		return err
 	}
@@ -824,6 +828,52 @@ func (s *Service) SetCordoned(ctx context.Context, id uint, cordoned bool) error
 		return fmt.Errorf("%w: %v", ErrSwarmNotMirrored, err)
 	}
 	return nil
+}
+
+// Drain cordons the node and has its app replicas and service tasks moved elsewhere; everything else on it stays.
+func (s *Service) Drain(ctx context.Context, id uint) error {
+	if _, err := s.repo.FindByID(id); err != nil {
+		return ErrNodeNotFound
+	}
+	if err := s.repo.SetScheduling(id, map[string]any{"cordoned": true, "draining": true}); err != nil {
+		return err
+	}
+	if s.swarmDrain == nil {
+		return nil
+	}
+	if err := s.swarmDrain(ctx, id); err != nil {
+		logger.Warn("node drain was not mirrored to the swarm scheduler", "node", id, "error", err)
+		return fmt.Errorf("%w: %v", ErrSwarmNotMirrored, err)
+	}
+	return nil
+}
+
+// SetSwarmDrain wires the mirror of a drain, the counterpart of SetSwarmCordon.
+func (s *Service) SetSwarmDrain(f func(ctx context.Context, serverID uint) error) { s.swarmDrain = f }
+
+// FollowSwarmAvailability has app replicas leave a node that was drained through its swarm, or stop leaving it.
+func (s *Service) FollowSwarmAvailability(swarmNodeID, availability string) error {
+	servers, err := s.repo.List()
+	if err != nil {
+		return err
+	}
+	for i := range servers {
+		if drain := availability == "drain"; swarmNodeID != "" && servers[i].SwarmNodeID == swarmNodeID && servers[i].Draining != drain {
+			return s.repo.SetScheduling(servers[i].ID, map[string]any{"draining": drain})
+		}
+	}
+	return nil
+}
+
+// SetSchedulable decides whether app replicas may be placed on the node.
+func (s *Service) SetSchedulable(id uint, schedulable bool) (*models.Server, error) {
+	if _, err := s.repo.FindByID(id); err != nil {
+		return nil, ErrNodeNotFound
+	}
+	if err := s.repo.SetScheduling(id, map[string]any{"schedulable": schedulable}); err != nil {
+		return nil, err
+	}
+	return s.repo.FindByID(id)
 }
 
 // DeleteNode removes a remote node record.

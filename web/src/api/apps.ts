@@ -1,5 +1,5 @@
 import api from './client'
-import type { ApiResponse, Application, AppOverview, AppPort, Deployment, DeploymentLogHistory, Release, AppEnvVar, AppDatabase, ConnectionInfo, DeployStrategy, RestartPolicy, ImagePullPolicy, ReconcilePolicy, BuildMethod, HealthcheckType, ResourceLimits, LiveStatus, HostMountPreset, ProcessList, RuntimeKind, ServiceUpdateConfig, PipelineRun, PipelineDefinition, CanaryRoutingPayload, CanaryRoutingResult, CanaryPreview, ChangeRuntimeResult } from './types'
+import type { ApiResponse, Application, AppReplica, AppOverview, AppPort, Deployment, DeploymentLogHistory, Release, AppEnvVar, AppDatabase, ConnectionInfo, DeployStrategy, RestartPolicy, ImagePullPolicy, ReconcilePolicy, BuildMethod, HealthcheckType, ResourceLimits, LiveStatus, HostMountPreset, ProcessList, RuntimeKind, ServiceUpdateConfig, PipelineRun, PipelineDefinition, CanaryRoutingPayload, CanaryRoutingResult, CanaryPreview, ChangeRuntimeResult } from './types'
 
 export interface PipelineRunAccepted {
   kind: 'pipeline_run'
@@ -329,7 +329,9 @@ export const appApi = {
   changeRuntime(ws: number, id: number, body: { runtime: RuntimeKind; replicas?: number; dry_run?: boolean }) {
     return api.post<ApiResponse<ChangeRuntimeResult>>(`/workspaces/${ws}/apps/${id}/runtime`, body)
   },
-  // Scale a cluster (service) app to the given replica count (applied live).
+  replicas(ws: number, id: number) {
+    return api.get<ApiResponse<AppReplica[]>>(`/workspaces/${ws}/apps/${id}/replicas`)
+  },
   scale(ws: number, id: number, replicas: number) {
     return api.post<ApiResponse<{ message: string }>>(`/workspaces/${ws}/apps/${id}/scale`, { replicas })
   },

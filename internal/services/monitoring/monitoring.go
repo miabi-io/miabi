@@ -23,6 +23,7 @@ package monitoring
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sort"
 	"sync"
 	"time"
@@ -74,6 +75,7 @@ type Service struct {
 	serverInfo ServerInfo
 	swarm      SwarmManager
 	live       LiveStatuses
+	replicas   *repositories.AppReplicaRepository
 }
 
 func NewService(apps *repositories.ApplicationRepository, releases *repositories.ReleaseRepository, dbs *repositories.DatabaseRepository, stacks *repositories.StackRepository, events *repositories.AppEventRepository, metrics *repositories.MetricRepository, clients NodeDocker) *Service {
@@ -95,6 +97,42 @@ func (s *Service) SetServerInfo(si ServerInfo) { s.serverInfo = si }
 
 func (s *Service) SetLiveStatuses(fn LiveStatuses) { s.live = fn }
 
+// SetReplicas reads replicated container apps replica by replica (nil-safe).
+func (s *Service) SetReplicas(r *repositories.AppReplicaRepository) { s.replicas = r }
+
+// replicaTargets are the app's running replicas, or the asked one whatever its state; nil for an app with one container.
+func (s *Service) replicaTargets(app *models.Application, replica uint) ([]replicaTarget, error) {
+	if s.replicas == nil || app.RuntimeKind == models.RuntimeService {
+		return nil, nil
+	}
+	rows, err := s.replicas.ListByApp(app.ID)
+	if err != nil {
+		return nil, err
+	}
+	rel, err := s.releases.FindActive(app.ID)
+	replicated := err == nil && rel.Replicated
+	var out []replicaTarget
+	for i := range rows {
+		r := &rows[i]
+		if r.ServerID == nil || r.ContainerID == "" {
+			continue
+		}
+		if r.ID != replica && (replica != 0 || !replicated || !r.Serving()) {
+			continue
+		}
+		out = append(out, replicaTarget{sampleTarget{dc: s.eng(*r.ServerID), containerID: r.ContainerID}, fmt.Sprintf("%d", r.Slot+1)})
+	}
+	if len(out) == 0 && (replica != 0 || replicated) {
+		return nil, ErrNoActiveContainer
+	}
+	return out, nil
+}
+
+type replicaTarget struct {
+	sampleTarget
+	name string
+}
+
 func (s *Service) activeContainer(appID uint) (string, error) {
 	rel, err := s.releases.FindActive(appID)
 	if err != nil || rel.ContainerID == "" {
@@ -113,13 +151,20 @@ func (s *Service) eng(serverID uint) docker.Client {
 }
 
 // The app is loaded workspace-scoped, so a caller cannot read another workspace's container by guessing an id.
-func (s *Service) appEngine(ctx context.Context, workspaceID, appID uint) (docker.Client, string, error) {
+func (s *Service) appEngine(ctx context.Context, workspaceID, appID, replica uint) (docker.Client, string, error) {
 	app, err := s.apps.FindInWorkspace(workspaceID, appID)
 	if err != nil {
 		return nil, "", ErrNoActiveContainer
 	}
 	if app.RuntimeKind == models.RuntimeService {
 		return s.serviceEngine(ctx, app)
+	}
+	targets, err := s.replicaTargets(app, replica)
+	if err != nil {
+		return nil, "", err
+	}
+	if len(targets) > 0 {
+		return targets[0].dc, targets[0].containerID, nil
 	}
 	cid, err := s.activeContainer(appID)
 	if err != nil {
@@ -142,8 +187,8 @@ func (s *Service) serviceEngine(ctx context.Context, app *models.Application) (d
 }
 
 // AppMetrics returns a single resource-usage sample for an app's active container.
-func (s *Service) AppMetrics(ctx context.Context, workspaceID, appID uint) (docker.StatsSample, error) {
-	dc, cid, err := s.appEngine(ctx, workspaceID, appID)
+func (s *Service) AppMetrics(ctx context.Context, workspaceID, appID, replica uint) (docker.StatsSample, error) {
+	dc, cid, err := s.appEngine(ctx, workspaceID, appID, replica)
 	if err != nil {
 		return docker.StatsSample{}, err
 	}
@@ -151,8 +196,8 @@ func (s *Service) AppMetrics(ctx context.Context, workspaceID, appID uint) (dock
 }
 
 // StreamAppMetrics streams live samples for an app's active container.
-func (s *Service) StreamAppMetrics(ctx context.Context, workspaceID, appID uint, sink func(docker.StatsSample) error) error {
-	dc, cid, err := s.appEngine(ctx, workspaceID, appID)
+func (s *Service) StreamAppMetrics(ctx context.Context, workspaceID, appID, replica uint, sink func(docker.StatsSample) error) error {
+	dc, cid, err := s.appEngine(ctx, workspaceID, appID, replica)
 	if err != nil {
 		return err
 	}
@@ -160,7 +205,7 @@ func (s *Service) StreamAppMetrics(ctx context.Context, workspaceID, appID uint,
 }
 
 // StreamAppLogs reads cluster apps via the manager's service logs, the only path that works for tasks on unmanaged nodes.
-func (s *Service) StreamAppLogs(ctx context.Context, workspaceID, appID uint, follow bool, tail string, sink func(docker.LogLine) error) error {
+func (s *Service) StreamAppLogs(ctx context.Context, workspaceID, appID, replica uint, follow bool, tail string, sink func(docker.LogLine) error) error {
 	app, err := s.apps.FindInWorkspace(workspaceID, appID)
 	if err != nil {
 		return ErrNoActiveContainer
@@ -179,7 +224,14 @@ func (s *Service) StreamAppLogs(ctx context.Context, workspaceID, appID uint, fo
 		}
 		return lerr
 	}
-	dc, cid, err := s.appEngine(ctx, workspaceID, appID)
+	targets, err := s.replicaTargets(app, replica)
+	if err != nil {
+		return err
+	}
+	if len(targets) > 1 {
+		return streamMerged(ctx, targets, follow, tail, sink)
+	}
+	dc, cid, err := s.appEngine(ctx, workspaceID, appID, replica)
 	if err != nil {
 		return err
 	}
@@ -220,6 +272,12 @@ func (s *Service) workspaceTargets(ctx context.Context, workspaceID uint) []samp
 				// A task on an unmanaged node is left out: there is no engine to read it and no manager-side stats.
 				if dc, cid, err := s.clients.ForServiceTask(ctx, a.ClusterID, node.AppAlias(&a)); err == nil {
 					targets = append(targets, sampleTarget{dc: dc, containerID: cid})
+				}
+				continue
+			}
+			if reps, _ := s.replicaTargets(&a, 0); len(reps) > 0 {
+				for _, r := range reps {
+					targets = append(targets, r.sampleTarget)
 				}
 				continue
 			}
@@ -495,6 +553,10 @@ func (s *Service) scrapeOnce(ctx context.Context) {
 		return
 	}
 	for _, a := range apps {
+		if reps, _ := s.replicaTargets(&a, 0); len(reps) > 0 {
+			s.scrapeReplicas(ctx, a.ID, reps)
+			continue
+		}
 		cid, err := s.activeContainer(a.ID)
 		if err != nil {
 			continue
@@ -509,6 +571,33 @@ func (s *Service) scrapeOnce(ctx context.Context) {
 			MemoryPercent: sample.MemoryPercent, NetRxBytes: sample.NetworkRxBytes, NetTxBytes: sample.NetworkTxBytes,
 		})
 	}
+}
+
+// scrapeReplicas stores one sample for the app: its replicas added up, with memory as a share of all their limits.
+func (s *Service) scrapeReplicas(ctx context.Context, appID uint, targets []replicaTarget) {
+	total := models.MetricSample{ApplicationID: appID}
+	var limit uint64
+	read := 0
+	for _, t := range targets {
+		sample, err := s.sample(ctx, t.dc, t.containerID)
+		if err != nil {
+			continue
+		}
+		read++
+		total.CPUPercent += sample.CPUPercent
+		total.MemoryBytes += sample.MemoryUsage
+		total.NetRxBytes += sample.NetworkRxBytes
+		total.NetTxBytes += sample.NetworkTxBytes
+		limit += sample.MemoryLimit
+	}
+	if read == 0 {
+		return
+	}
+	if limit > 0 {
+		total.MemoryPercent = float64(total.MemoryBytes) / float64(limit) * 100
+	}
+	total.RecordedAt = time.Now()
+	_ = s.metrics.Insert(&total)
 }
 
 // Two samples so CPU is computed against a prior reading; a one-shot sample reports ~0%.
@@ -567,4 +656,37 @@ func healthOf(status models.AppStatus, hasCurrentRelease bool) string {
 	default: // created, stopped
 		return "unknown"
 	}
+}
+
+// streamMerged interleaves the replicas' logs; the caller's sink is never called from two of them at once.
+func streamMerged(ctx context.Context, targets []replicaTarget, follow bool, tail string, sink func(docker.LogLine) error) error {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	errs := make([]error, len(targets))
+	for i, t := range targets {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			errs[i] = t.dc.StreamLogs(ctx, t.containerID, follow, tail, func(l docker.LogLine) error {
+				l.Replica = t.name
+				mu.Lock()
+				defer mu.Unlock()
+				if err := sink(l); err != nil {
+					cancel()
+					return err
+				}
+				return nil
+			})
+		}()
+	}
+	wg.Wait()
+	for _, err := range errs {
+		// One replica going away must not read as a failure while the others were followed to the end.
+		if err == nil {
+			return nil
+		}
+	}
+	return errs[0]
 }

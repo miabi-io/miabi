@@ -39,6 +39,7 @@ type ProxyNetworkReconciler struct {
 	clients  NodeDocker
 	cluster  ClusterCap
 	alloc    *netalloc.Service
+	replicas *repositories.AppReplicaRepository
 }
 
 func NewProxyNetworkReconciler(apps *repositories.ApplicationRepository, releases *repositories.ReleaseRepository, clients NodeDocker) *ProxyNetworkReconciler {
@@ -48,6 +49,10 @@ func NewProxyNetworkReconciler(apps *repositories.ApplicationRepository, release
 func (r *ProxyNetworkReconciler) SetCluster(c ClusterCap) { r.cluster = c }
 
 func (r *ProxyNetworkReconciler) SetAllocator(a *netalloc.Service) { r.alloc = a }
+
+func (r *ProxyNetworkReconciler) SetReplicas(repo *repositories.AppReplicaRepository) {
+	r.replicas = repo
+}
 
 // Idempotent and best-effort: a missing container or offline node is a no-op, so it never blocks a route change.
 func (r *ProxyNetworkReconciler) ReconcileProxyAttachment(ctx context.Context, appID uint, attached bool) error {
@@ -59,6 +64,7 @@ func (r *ProxyNetworkReconciler) ReconcileProxyAttachment(ctx context.Context, a
 	if app.RuntimeKind == models.RuntimeService {
 		return r.reconcileServiceIngress(ctx, app, attached)
 	}
+	r.attachReplicas(ctx, app, attached)
 	eng, err := r.clients.For(app.ServerID)
 	if err != nil {
 		return nil // node offline: reconciles again on next deploy/route change
@@ -74,6 +80,28 @@ func (r *ProxyNetworkReconciler) ReconcileProxyAttachment(ctx context.Context, a
 	}
 	r.applyAttachment(ctx, eng, app.ClusterID, targets, attached)
 	return nil
+}
+
+func (r *ProxyNetworkReconciler) attachReplicas(ctx context.Context, app *models.Application, attached bool) {
+	if r.replicas == nil {
+		return
+	}
+	rows, err := r.replicas.ListByApp(app.ID)
+	if err != nil {
+		logger.Warn("could not list replicas for the proxy network", "app", app.ID, "error", err)
+		return
+	}
+	for i := range rows {
+		rep := &rows[i]
+		if rep.ServerID == nil || rep.ContainerID == "" || rep.DesiredState != models.ReplicaDesiredRunning {
+			continue
+		}
+		eng, err := r.clients.For(*rep.ServerID)
+		if err != nil {
+			continue
+		}
+		r.applyAttachment(ctx, eng, app.ClusterID, []attachTarget{{rep.ContainerID, rep.Alias}}, attached)
+	}
 }
 
 type attachTarget struct {

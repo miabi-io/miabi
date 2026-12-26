@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { serviceReplicas } from '@/utils/replicas'
+import { replicaCounts } from '@/utils/replicas'
 import { useI18n } from 'vue-i18n'
 import { ref, computed, watch } from 'vue'
 import { storeToRefs } from 'pinia'
@@ -116,6 +116,7 @@ const creating = ref(false)
 // Whether any location the workspace may use runs a swarm; the fallback when locations cannot be read.
 const anySwarm = ref(false)
 const servicePlanAllowed = ref(true)
+const replicasAllowed = ref(true)
 const planResources = ref({ required: false, cpuRequired: false, cpuMillicores: 0, memoryMB: 0 })
 const locations = ref<Location[]>([])
 
@@ -213,6 +214,7 @@ watch(clusterEnabled, (on) => {
   if (!on && form.value.runtime_kind === 'service') form.value.runtime_kind = 'container'
 })
 const isService = computed(() => clusterEnabled.value && form.value.runtime_kind === 'service')
+const replicated = computed(() => replicasAllowed.value && form.value.replicas > 1)
 function addPort() {
   form.value.ports.push({ container_port: 0, protocol: 'tcp', scheme: 'http', name: '' })
 }
@@ -304,6 +306,7 @@ async function load(id: number | null) {
         memoryMB: usage?.limits?.default_memory_mb ?? 0,
       }
       anySwarm.value = caps?.cluster_enabled === true
+      replicasAllowed.value = caps?.replicas === true
       servicePlanAllowed.value = caps?.service_runtime === true || !anySwarm.value
     } catch {
       anySwarm.value = false
@@ -327,7 +330,7 @@ async function loadLive(id: number) {
     apps.value = apps.value.map((a) => {
       const l = byId.get(a.id)
       if (!l || l.status === 'unknown') return a
-      return a.runtime_kind === 'service' ? { ...a, live: l, running_replicas: l.ready, desired_replicas: l.desired } : { ...a, live: l }
+      return a.runtime_kind === 'service' || l.desired > 1 ? { ...a, live: l, running_replicas: l.ready, desired_replicas: l.desired } : { ...a, live: l }
     })
   } catch {
     // The stored status stays on screen; the detail page shows the live one.
@@ -345,8 +348,6 @@ function openCreateFromLink() {
 
 function openCreate() {
   form.value = emptyForm()
-  // Mirrors the backend's cluster-mode default.
-  if (clusterEnabled.value) form.value.runtime_kind = 'service'
   form.value.cpu_cores = planResources.value.cpuMillicores / 1000
   form.value.memory_mb = planResources.value.memoryMB
   portsFromDockerfile.value = ''
@@ -376,10 +377,9 @@ async function create() {
       use_pipeline: !isImage && form.value.use_pipeline && inspected.value?.has_pipeline === true,
       stack_id: form.value.stack_id,
       ports: form.value.ports.filter((p) => p.container_port > 0),
-      // Omitted when hidden so the backend's cluster-mode default applies, self-healing if the UI misread cluster state.
       runtime_kind: clusterEnabled.value ? form.value.runtime_kind : undefined,
-      replicas: isService.value ? Math.max(1, form.value.replicas) : undefined,
-      placement_constraints: isService.value && form.value.placement_constraints.length ? form.value.placement_constraints : undefined,
+      replicas: isService.value || replicated.value ? Math.max(1, form.value.replicas) : undefined,
+      placement_constraints: (isService.value || replicated.value) && form.value.placement_constraints.length ? form.value.placement_constraints : undefined,
       // Omitted otherwise: the server fills the plan's defaults itself.
       ...(planResources.value.required ? {
         nano_cpus: Math.max(0, Math.round((form.value.cpu_cores || 0) * 1e9)),
@@ -491,8 +491,8 @@ function formatCreated(ts?: string) {
               </td>
               <td class="cell-sub">{{ a.source_type === 'git' ? a.git_repo : `${a.image}:${a.tag || 'latest'}` }}</td>
               <td class="cell-sub">
-                <span v-if="serviceReplicas(a)" class="badge" :class="serviceReplicas(a)!.degraded ? 'badge-warning' : 'badge-neutral'" :title="$t('runtime.serviceTitle')">
-                  <span class="mdi mdi-layers-triple-outline"></span> {{ $t('runtime.service') }} · {{ serviceReplicas(a)!.running ?? '' }}{{ serviceReplicas(a)!.running !== null ? '/' : '' }}{{ serviceReplicas(a)!.desired }}
+                <span v-if="replicaCounts(a)" class="badge" :class="replicaCounts(a)!.degraded ? 'badge-warning' : 'badge-neutral'" :title="$t(a.runtime_kind === 'service' ? 'runtime.serviceTitle' : 'runtime.replicasTitle')">
+                  <span class="mdi mdi-layers-triple-outline"></span> {{ $t(a.runtime_kind === 'service' ? 'runtime.service' : 'runtime.replicas') }} · {{ replicaCounts(a)!.running ?? '' }}{{ replicaCounts(a)!.running !== null ? '/' : '' }}{{ replicaCounts(a)!.desired }}
                 </span>
                 <span v-else-if="a.server_name"><span class="mdi mdi-server-network"></span> {{ a.server_name }}</span>
                 <span v-else>—</span>
@@ -531,25 +531,25 @@ function formatCreated(ts?: string) {
               </div>
             </div>
             <p v-if="planResources.required" class="form-hint" style="margin-top: -8px">{{ $t(planResources.cpuRequired ? 'apps.form.resourcesRequired' : 'apps.form.memoryRequired') }}</p>
-            <!-- Cluster runtime: only offered when cluster mode is enabled. -->
-            <div v-if="clusterEnabled" class="form-row">
-              <div class="form-group" style="flex: 2; margin-bottom: 0">
+            <div v-if="replicasAllowed" class="form-row">
+              <div v-if="clusterEnabled" class="form-group" style="flex: 2; margin-bottom: 0">
                 <label class="form-label">{{ $t('apps.form.runtime') }}</label>
                 <select v-model="form.runtime_kind" class="form-select">
                   <option value="container">{{ $t('apps.form.runtimeContainer') }}</option>
                   <option value="service">{{ $t('apps.form.runtimeService') }}</option>
                 </select>
               </div>
-              <div v-if="isService" class="form-group" style="flex: 1; margin-bottom: 0">
+              <div class="form-group" style="flex: 1; margin-bottom: 0">
                 <label class="form-label">{{ $t('apps.form.replicas') }}</label>
-                <input v-model.number="form.replicas" type="number" min="1" class="form-input" placeholder="1" />
+                <input v-model.number="form.replicas" type="number" min="1" max="100" class="form-input" placeholder="1" />
               </div>
             </div>
             <LocationPicker v-model="form.location" v-model:node-name="form.node" :node-hint="$t(isService ? 'apps.nodeHintService' : 'apps.nodeHintContainer')" />
-            <p v-if="isService && form.node && form.replicas > 1" class="form-hint form-hint-warn">{{ $t('apps.nodeReplicasWarn', { n: form.replicas }) }}</p>
+            <p v-if="form.node && replicated" class="form-hint form-hint-warn">{{ $t('apps.nodeReplicasWarn', { n: form.replicas }) }}</p>
             <p v-if="isService" class="form-hint">
               {{ $t('apps.serviceHint', Math.max(1, form.replicas)) }}
             </p>
+            <p v-else-if="replicated && !form.node" class="form-hint">{{ $t('apps.replicasHint', { n: form.replicas }) }}</p>
             <div class="form-group">
               <label class="form-label">{{ $t('apps.col.source') }}</label>
               <div class="tabs" style="margin-bottom: 0">
