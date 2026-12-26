@@ -38,7 +38,7 @@ type appComputeRow struct {
 
 func (appComputeRow) TableName() string { return "applications" }
 
-func TestSumResourcesCountsServiceReplicas(t *testing.T) {
+func TestSumResourcesCountsReplicasOfBothRuntimes(t *testing.T) {
 	db, err := gorm.Open(sqlite.Open("file:"+t.Name()+"?mode=memory&cache=shared"), &gorm.Config{})
 	if err != nil {
 		t.Fatalf("open sqlite: %v", err)
@@ -61,15 +61,15 @@ func TestSumResourcesCountsServiceReplicas(t *testing.T) {
 	if err != nil {
 		t.Fatalf("sum: %v", err)
 	}
-	if cpu != 4e9 || mem != 4*512+256+100 {
-		t.Errorf("sum = %d nano / %d bytes, want 4e9 / %d", cpu, mem, 4*512+256+100)
+	if cpu != 6e9 || mem != 4*512+3*256+100 {
+		t.Errorf("sum = %d nano / %d bytes, want 6e9 / %d", cpu, mem, 4*512+3*256+100)
 	}
 
 	cpu, mem, err = repo.SumResourcesByWorkspace(1, 1)
 	if err != nil {
 		t.Fatalf("sum excluding: %v", err)
 	}
-	if cpu != 2e9 || mem != 356 {
-		t.Errorf("sum excluding the service = %d nano / %d bytes, want 2e9 / 356", cpu, mem)
+	if cpu != 4e9 || mem != 868 {
+		t.Errorf("sum excluding the service = %d nano / %d bytes, want 4e9 / 868", cpu, mem)
 	}
 }

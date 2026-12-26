@@ -511,8 +511,8 @@
       "title": "런타임",
       "current": "이 앱은 {runtime}(으)로 실행됩니다.",
       "container": "컨테이너",
-      "service": "서비스(복제)",
-      "containerHint": "단일 노드의 컨테이너 하나입니다.",
+      "service": "Swarm 서비스",
+      "containerHint": "Miabi가 직접 배치하고 확인하고 다시 시작하는 컨테이너입니다. 레플리카는 하나 이상입니다.",
       "serviceHint": "클러스터 전체에 레플리카가 분산된 Swarm 서비스입니다.",
       "serviceUnavailable": "클러스터 모드와 복제 서비스를 허용하는 요금제가 필요합니다.",
       "replicas": "레플리카",
@@ -681,7 +681,8 @@
       "replicatedNoIp": "복제 서비스에는 단일 컨테이너 IP가 없습니다. 태스크는 어느 노드에서나 실행될 수 있으며 업데이트할 때마다 교체됩니다. 위의 호스트 이름을 사용하세요. Swarm이 레플리카 간에 부하를 분산합니다.",
       "spansNodes": "· 여러 노드에 걸침",
       "stableAcrossRedeploys": "다시 배포해도 바뀌지 않습니다",
-      "stackHostnameHint": "같은 스택의 앱에서만 확인됩니다."
+      "stackHostnameHint": "같은 스택의 앱에서만 확인됩니다.",
+      "containersNoIp": "각 레플리카에는 고유한 컨테이너 IP가 있으며 교체되면 바뀝니다. 위의 호스트 이름을 사용하세요."
     },
     "network": "네트워크",
     "networkDetails": "네트워크 세부 정보",
@@ -1004,6 +1005,17 @@
       "configure": "자격 증명 추가",
       "recheck": "다시 확인",
       "ok": "저장소에 연결할 수 있습니다."
+    },
+    "replica": {
+      "node": "노드",
+      "state": "상태",
+      "release": "릴리스",
+      "reason": "사유",
+      "canary": "카나리",
+      "viewLogs": "레플리카 {n}의 로그 보기",
+      "openShell": "레플리카 {n}에서 셸 열기",
+      "all": "모든 레플리카",
+      "one": "레플리카 {n}"
     }
   },
   "apps": {
@@ -1060,8 +1072,8 @@
       "repository": "저장소",
       "repositoryUrl": "저장소 URL",
       "runtime": "런타임",
-      "runtimeContainer": "컨테이너(단일 노드)",
-      "runtimeService": "서비스(복제, 클러스터)",
+      "runtimeContainer": "컨테이너",
+      "runtimeService": "Swarm 서비스",
       "selectSaved": "저장된 저장소를 선택하면 해당 URL과 자격 증명을 재사용합니다.",
       "sourceGit": "Git 저장소",
       "sourceImage": "Docker 이미지",
@@ -1112,7 +1124,8 @@
         "stopped": "중지됨",
         "running": "실행 중"
       }
-    }
+    },
+    "replicasHint": "Miabi가 컨테이너 {n}개를 위치의 노드에 분산하여 실행합니다."
   },
   "buildOptions": {
     "sourcePath": "소스 경로",
@@ -3998,7 +4011,7 @@
     "capHostMounts": "특권 호스트 마운트 허용",
     "capLabels": "사용자 지정 컨테이너 레이블 허용(Traefik 등)",
     "capSharedRunners": "플랫폼 공유 러너 풀 사용 허용",
-    "capServiceRuntime": "앱을 복제 서비스로 실행 허용(클러스터 모드)",
+    "capServiceRuntime": "앱당 여러 레플리카 및 Swarm 서비스 허용",
     "capSharedStorage": "공유 스토리지 허용(NFS / CIFS-SMB)",
     "capShell": "컨테이너 셸 액세스 허용",
     "capTitle": "현재 에디션은 요금제를 {limit}개까지 허용합니다. 더 추가하려면 라이선스를 업그레이드하세요",
@@ -5856,7 +5869,9 @@
     "service": "서비스",
     "serviceTitle": "복제된 Swarm 서비스: 실행 중 / 원하는 레플리카 수",
     "clusterNetwork": "클러스터 네트워크",
-    "clusterNetworkTitle": "클러스터 네트워크에 있음: 클러스터의 모든 노드에 있는 앱이 연결할 수 있습니다"
+    "clusterNetworkTitle": "클러스터 네트워크에 있음: 클러스터의 모든 노드에 있는 앱이 연결할 수 있습니다",
+    "replicas": "레플리카",
+    "replicasTitle": "컨테이너 레플리카: 실행 중 / 목표"
   },
   "operator": {
     "restriction": {
@@ -6249,7 +6264,9 @@
       "backup_succeeded": "백업 완료",
       "backup_failed": "백업 실패",
       "restore_succeeded": "복원 완료",
-      "restore_failed": "복원 실패"
+      "restore_failed": "복원 실패",
+      "replica_rescheduled": "레플리카가 다른 노드로 이동됨",
+      "replica_failed": "레플리카를 시작할 수 없음"
     },
     "group": {
       "applications": "애플리케이션",

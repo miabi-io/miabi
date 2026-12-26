@@ -511,8 +511,8 @@
       "title": "Runtime",
       "current": "Esta aplicação é executada como {runtime}.",
       "container": "Contêiner",
-      "service": "Serviço (replicado)",
-      "containerHint": "Um contêiner em um único nó.",
+      "service": "Serviço Swarm",
+      "containerHint": "Contêineres que o próprio Miabi posiciona, verifica e reinicia. Uma ou várias réplicas.",
       "serviceHint": "Um serviço Swarm com réplicas distribuídas pelo cluster.",
       "serviceUnavailable": "Requer o modo cluster e um plano que permita serviços replicados.",
       "replicas": "Réplicas",
@@ -681,7 +681,8 @@
       "replicatedNoIp": "Um serviço replicado não tem um IP de contêiner único — suas tarefas podem ser executadas em qualquer nó e são substituídas a cada atualização. Use o nome de host acima; o Swarm faz o balanceamento de carga entre as réplicas.",
       "spansNodes": "· abrange vários nós",
       "stableAcrossRedeploys": "estável entre reimplantações",
-      "stackHostnameHint": "Resolve apenas para aplicações da mesma stack."
+      "stackHostnameHint": "Resolve apenas para aplicações da mesma stack.",
+      "containersNoIp": "Cada réplica tem seu próprio IP de contêiner, que muda quando ela é substituída. Use o nome de host acima."
     },
     "network": "Rede",
     "networkDetails": "Detalhes da rede",
@@ -1004,6 +1005,17 @@
       "configure": "Adicionar credenciais",
       "recheck": "Verificar novamente",
       "ok": "O repositório está acessível."
+    },
+    "replica": {
+      "node": "Nó",
+      "state": "Estado",
+      "release": "Versão",
+      "reason": "Motivo",
+      "canary": "canary",
+      "viewLogs": "Ver logs da réplica {n}",
+      "openShell": "Abrir um shell na réplica {n}",
+      "all": "Todas as réplicas",
+      "one": "Réplica {n}"
     }
   },
   "apps": {
@@ -1060,8 +1072,8 @@
       "repository": "Repositório",
       "repositoryUrl": "URL do repositório",
       "runtime": "Runtime",
-      "runtimeContainer": "Contêiner (nó único)",
-      "runtimeService": "Serviço (replicado, cluster)",
+      "runtimeContainer": "Contêiner",
+      "runtimeService": "Serviço Swarm",
       "selectSaved": "Selecione um repositório salvo para reutilizar a URL e as credenciais dele.",
       "sourceGit": "Repositório Git",
       "sourceImage": "Imagem Docker",
@@ -1112,7 +1124,8 @@
         "stopped": "Paradas",
         "running": "Em execução"
       }
-    }
+    },
+    "replicasHint": "O Miabi executa {n} contêineres, distribuídos pelos nós do local."
   },
   "buildOptions": {
     "sourcePath": "Caminho de origem",
@@ -3998,7 +4011,7 @@
     "capHostMounts": "Permitir montagens privilegiadas do host",
     "capLabels": "Permitir rótulos de contêiner personalizados (Traefik etc.)",
     "capSharedRunners": "Permitir usar o pool de runners compartilhado da plataforma",
-    "capServiceRuntime": "Permitir executar aplicações como serviços replicados (modo cluster)",
+    "capServiceRuntime": "Permitir várias réplicas por aplicação e serviços Swarm",
     "capSharedStorage": "Permitir armazenamento compartilhado (NFS / CIFS-SMB)",
     "capShell": "Permitir acesso ao shell dos contêineres",
     "capTitle": "Sua edição permite {limit} planos — atualize sua licença para adicionar mais",
@@ -5856,7 +5869,9 @@
     "service": "Serviço",
     "serviceTitle": "Serviço Swarm replicado: réplicas em execução / desejadas",
     "clusterNetwork": "Rede do cluster",
-    "clusterNetworkTitle": "Em uma rede de cluster: aplicações em qualquer nó do cluster podem se conectar a ele"
+    "clusterNetworkTitle": "Em uma rede de cluster: aplicações em qualquer nó do cluster podem se conectar a ele",
+    "replicas": "Réplicas",
+    "replicasTitle": "Réplicas de contêiner: em execução / desejadas"
   },
   "operator": {
     "restriction": {
@@ -6249,7 +6264,9 @@
       "backup_succeeded": "Backup concluído",
       "backup_failed": "Falha no backup",
       "restore_succeeded": "Restauração concluída",
-      "restore_failed": "Falha na restauração"
+      "restore_failed": "Falha na restauração",
+      "replica_rescheduled": "Réplica movida para outro nó",
+      "replica_failed": "A réplica não pôde ser iniciada"
     },
     "group": {
       "applications": "Aplicações",

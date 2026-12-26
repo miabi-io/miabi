@@ -173,9 +173,9 @@ type ApplicationPlacementSpec struct {
 
 // DeploymentSpec is how an application runs and rolls out.
 type DeploymentSpec struct {
-	// Runtime service needs a location that runs a swarm; omitted, replicas above 1, update or constraints make a service, else an existing app keeps its runtime.
+	// Runtime service needs a location that runs a swarm; omitted, a new app runs as containers and an existing app keeps its runtime.
 	Runtime string `yaml:"runtime,omitempty" json:"runtime,omitempty"`
-	// Replicas is 1 to 100, above 1 runs a service; omitted keeps the current count, so a console scale is not undone.
+	// Replicas is 1 to 100, for either runtime; omitted keeps the current count, so a console scale is not undone.
 	Replicas int `yaml:"replicas,omitempty" json:"replicas,omitempty"`
 	// Strategy is recreate, rolling or canary; omitted keeps the configured strategy.
 	Strategy string `yaml:"strategy,omitempty" json:"strategy,omitempty"`

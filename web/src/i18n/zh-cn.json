@@ -511,8 +511,8 @@
       "title": "运行时",
       "current": "此应用以{runtime}方式运行。",
       "container": "容器",
-      "service": "服务（多副本）",
-      "containerHint": "单个节点上的一个容器。",
+      "service": "Swarm 服务",
+      "containerHint": "由 Miabi 自行调度、检查和重启的容器，可有一个或多个副本。",
       "serviceHint": "副本分布在整个集群中的 Swarm 服务。",
       "serviceUnavailable": "需要集群模式，以及允许多副本服务的套餐。",
       "replicas": "副本数",
@@ -681,7 +681,8 @@
       "replicatedNoIp": "多副本服务没有单一的容器 IP——其任务可在任意节点上运行，并在每次更新时被替换。请使用上方的主机名；Swarm 会在各副本之间对其进行负载均衡。",
       "spansNodes": "· 跨节点",
       "stableAcrossRedeploys": "在重新部署后保持不变",
-      "stackHostnameHint": "仅对同一堆栈中的应用可解析。"
+      "stackHostnameHint": "仅对同一堆栈中的应用可解析。",
+      "containersNoIp": "每个副本都有自己的容器 IP，副本被替换时会改变。请改用上方的主机名。"
     },
     "network": "网络",
     "networkDetails": "网络详情",
@@ -1004,6 +1005,17 @@
       "configure": "添加凭据",
       "recheck": "重新检查",
       "ok": "仓库可以访问。"
+    },
+    "replica": {
+      "node": "节点",
+      "state": "状态",
+      "release": "版本",
+      "reason": "原因",
+      "canary": "金丝雀",
+      "viewLogs": "查看副本 {n} 的日志",
+      "openShell": "在副本 {n} 中打开 Shell",
+      "all": "所有副本",
+      "one": "副本 {n}"
     }
   },
   "apps": {
@@ -1060,8 +1072,8 @@
       "repository": "仓库",
       "repositoryUrl": "仓库 URL",
       "runtime": "运行时",
-      "runtimeContainer": "容器（单节点）",
-      "runtimeService": "服务（多副本，集群）",
+      "runtimeContainer": "容器",
+      "runtimeService": "Swarm 服务",
       "selectSaved": "选择已保存的仓库以复用其 URL 和凭据。",
       "sourceGit": "Git 仓库",
       "sourceImage": "Docker 镜像",
@@ -1112,7 +1124,8 @@
         "stopped": "已停止",
         "running": "运行中"
       }
-    }
+    },
+    "replicasHint": "Miabi 运行 {n} 个容器，并分布在该位置的各节点上。"
   },
   "buildOptions": {
     "sourcePath": "源路径",
@@ -3998,7 +4011,7 @@
     "capHostMounts": "允许特权主机挂载",
     "capLabels": "允许自定义容器标签（Traefik 等）",
     "capSharedRunners": "允许使用平台共享 Runner 池",
-    "capServiceRuntime": "允许以副本服务方式运行应用（集群模式）",
+    "capServiceRuntime": "允许每个应用运行多个副本以及使用 Swarm 服务",
     "capSharedStorage": "允许共享存储（NFS / CIFS-SMB）",
     "capShell": "允许通过 Shell 访问容器",
     "capTitle": "您的版本最多允许 {limit} 个套餐，升级许可证以添加更多",
@@ -5856,7 +5869,9 @@
     "service": "服务",
     "serviceTitle": "多副本 Swarm 服务：运行中 / 期望副本数",
     "clusterNetwork": "集群网络",
-    "clusterNetworkTitle": "位于集群网络上：集群中每个节点上的应用都可以关联到它"
+    "clusterNetworkTitle": "位于集群网络上：集群中每个节点上的应用都可以关联到它",
+    "replicas": "副本",
+    "replicasTitle": "容器副本：运行中 / 期望"
   },
   "operator": {
     "restriction": {
@@ -6249,7 +6264,9 @@
       "backup_succeeded": "备份已完成",
       "backup_failed": "备份失败",
       "restore_succeeded": "恢复已完成",
-      "restore_failed": "恢复失败"
+      "restore_failed": "恢复失败",
+      "replica_rescheduled": "副本已移至其他节点",
+      "replica_failed": "副本无法启动"
     },
     "group": {
       "applications": "应用",

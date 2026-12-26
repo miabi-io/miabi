@@ -511,8 +511,8 @@
       "title": "Runtime",
       "current": "Esta aplicación se ejecuta como {runtime}.",
       "container": "Contenedor",
-      "service": "Servicio (replicado)",
-      "containerHint": "Un contenedor en un solo nodo.",
+      "service": "Servicio de Swarm",
+      "containerHint": "Contenedores que Miabi ubica, comprueba y reinicia por sí mismo. Una o varias réplicas.",
       "serviceHint": "Un servicio de Swarm con réplicas repartidas por el clúster.",
       "serviceUnavailable": "Requiere el modo clúster y un plan que permita servicios replicados.",
       "replicas": "Réplicas",
@@ -681,7 +681,8 @@
       "replicatedNoIp": "Un servicio replicado no tiene una única IP de contenedor: sus tareas pueden ejecutarse en cualquier nodo y se sustituyen en cada actualización. Usa el nombre de host de arriba; Swarm reparte la carga entre las réplicas.",
       "spansNodes": "· abarca varios nodos",
       "stableAcrossRedeploys": "estable entre despliegues",
-      "stackHostnameHint": "Solo se resuelve para las aplicaciones del mismo stack."
+      "stackHostnameHint": "Solo se resuelve para las aplicaciones del mismo stack.",
+      "containersNoIp": "Cada réplica tiene su propia IP de contenedor, que cambia cuando se sustituye. Usa el nombre de host de arriba."
     },
     "network": "Red",
     "networkDetails": "Detalles de red",
@@ -1004,6 +1005,17 @@
       "configure": "Añadir credenciales",
       "recheck": "Comprobar de nuevo",
       "ok": "El repositorio es accesible."
+    },
+    "replica": {
+      "node": "Nodo",
+      "state": "Estado",
+      "release": "Versión",
+      "reason": "Motivo",
+      "canary": "canary",
+      "viewLogs": "Ver los registros de la réplica {n}",
+      "openShell": "Abrir un shell en la réplica {n}",
+      "all": "Todas las réplicas",
+      "one": "Réplica {n}"
     }
   },
   "apps": {
@@ -1060,8 +1072,8 @@
       "repository": "Repositorio",
       "repositoryUrl": "URL del repositorio",
       "runtime": "Entorno de ejecución",
-      "runtimeContainer": "Contenedor (un solo nodo)",
-      "runtimeService": "Servicio (replicado, clúster)",
+      "runtimeContainer": "Contenedor",
+      "runtimeService": "Servicio de Swarm",
       "selectSaved": "Selecciona un repositorio guardado para reutilizar su URL y sus credenciales.",
       "sourceGit": "Repositorio Git",
       "sourceImage": "Imagen de Docker",
@@ -1112,7 +1124,8 @@
         "stopped": "Detenidas",
         "running": "En ejecución"
       }
-    }
+    },
+    "replicasHint": "Miabi ejecuta {n} contenedores, repartidos entre los nodos de la ubicación."
   },
   "buildOptions": {
     "sourcePath": "Ruta de origen",
@@ -3998,7 +4011,7 @@
     "capHostMounts": "Permitir montajes del host privilegiados",
     "capLabels": "Permitir etiquetas de contenedor personalizadas (Traefik, etc.)",
     "capSharedRunners": "Permitir usar el grupo de runners compartido de la plataforma",
-    "capServiceRuntime": "Permitir ejecutar aplicaciones como servicios replicados (modo clúster)",
+    "capServiceRuntime": "Permitir varias réplicas por aplicación y servicios de Swarm",
     "capSharedStorage": "Permitir almacenamiento compartido (NFS / CIFS-SMB)",
     "capShell": "Permitir acceso de shell a los contenedores",
     "capTitle": "Tu edición permite {limit} planes: actualiza tu licencia para añadir más",
@@ -5856,7 +5869,9 @@
     "service": "Servicio",
     "serviceTitle": "Servicio de Swarm replicado: réplicas en ejecución / deseadas",
     "clusterNetwork": "Red del clúster",
-    "clusterNetworkTitle": "En una red del clúster: las aplicaciones de todos los nodos del clúster pueden conectarse a ella"
+    "clusterNetworkTitle": "En una red del clúster: las aplicaciones de todos los nodos del clúster pueden conectarse a ella",
+    "replicas": "Réplicas",
+    "replicasTitle": "Réplicas de contenedor: en ejecución / deseadas"
   },
   "operator": {
     "restriction": {
@@ -6249,7 +6264,9 @@
       "backup_succeeded": "Copia de seguridad completada",
       "backup_failed": "Copia de seguridad fallida",
       "restore_succeeded": "Restauración completada",
-      "restore_failed": "Restauración fallida"
+      "restore_failed": "Restauración fallida",
+      "replica_rescheduled": "Réplica movida a otro nodo",
+      "replica_failed": "La réplica no pudo iniciarse"
     },
     "group": {
       "applications": "Aplicaciones",

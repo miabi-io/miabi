@@ -39,6 +39,8 @@ const (
 	EventContainerOOM        AppEventType = "container.oom"
 	EventContainerHealth     AppEventType = "container.health"
 	EventContainerRemoved    AppEventType = "container.removed"
+	EventReplicaRescheduled  AppEventType = "replica.rescheduled"
+	EventReplicaFailed       AppEventType = "replica.failed"
 	EventEnvUpdated          AppEventType = "env.updated"
 	EventDomainAttached      AppEventType = "domain.attached"
 	EventDomainVerified      AppEventType = "domain.verified"

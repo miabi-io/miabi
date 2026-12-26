@@ -511,8 +511,8 @@
       "title": "Runtime",
       "current": "This app runs as a {runtime}.",
       "container": "Container",
-      "service": "Service (replicated)",
-      "containerHint": "One container on a single node.",
+      "service": "Swarm service",
+      "containerHint": "Containers that Miabi places, checks and restarts itself. One or several replicas.",
       "serviceHint": "A Swarm service with replicas spread across the cluster.",
       "serviceUnavailable": "Needs cluster mode and a plan that allows replicated services.",
       "replicas": "Replicas",
@@ -681,7 +681,8 @@
       "replicatedNoIp": "A replicated service has no single container IP — its tasks can run on any node and are replaced on each update. Use the hostname above; Swarm load-balances it across the replicas.",
       "spansNodes": "· spans nodes",
       "stableAcrossRedeploys": "stable across redeploys",
-      "stackHostnameHint": "Resolves only for apps in the same stack."
+      "stackHostnameHint": "Resolves only for apps in the same stack.",
+      "containersNoIp": "Each replica has its own container IP, which changes when the replica is replaced. Use the hostname above instead."
     },
     "network": "Network",
     "networkDetails": "Network details",
@@ -1004,6 +1005,17 @@
       "configure": "Add credentials",
       "recheck": "Check again",
       "ok": "The repository is reachable."
+    },
+    "replica": {
+      "node": "Node",
+      "state": "State",
+      "release": "Release",
+      "reason": "Reason",
+      "canary": "canary",
+      "viewLogs": "View logs of replica {n}",
+      "openShell": "Open a shell in replica {n}",
+      "all": "All replicas",
+      "one": "Replica {n}"
     }
   },
   "apps": {
@@ -1060,8 +1072,8 @@
       "repository": "Repository",
       "repositoryUrl": "Repository URL",
       "runtime": "Runtime",
-      "runtimeContainer": "Container (single node)",
-      "runtimeService": "Service (replicated, cluster)",
+      "runtimeContainer": "Container",
+      "runtimeService": "Swarm service",
       "selectSaved": "Select a saved repository to reuse its URL and credentials.",
       "sourceGit": "Git repository",
       "sourceImage": "Docker image",
@@ -1112,7 +1124,8 @@
         "stopped": "Stopped",
         "running": "Running"
       }
-    }
+    },
+    "replicasHint": "Miabi runs {n} containers, spread over the nodes of the location."
   },
   "buildOptions": {
     "sourcePath": "Source path",
@@ -3998,7 +4011,7 @@
     "capHostMounts": "Allow privileged host mounts",
     "capLabels": "Allow custom container labels (Traefik &c.)",
     "capSharedRunners": "Allow using the platform-shared runner pool",
-    "capServiceRuntime": "Allow running apps as replicated services (cluster mode)",
+    "capServiceRuntime": "Allow several replicas per app, and Swarm services",
     "capSharedStorage": "Allow shared storage (NFS / CIFS-SMB)",
     "capShell": "Allow shell access into containers",
     "capTitle": "Your edition allows {limit} plans — upgrade your license to add more",
@@ -5856,7 +5869,9 @@
     "service": "Service",
     "serviceTitle": "Replicated Swarm service: running / desired replicas",
     "clusterNetwork": "Cluster network",
-    "clusterNetworkTitle": "On a cluster network: apps on every node of the cluster can link to it"
+    "clusterNetworkTitle": "On a cluster network: apps on every node of the cluster can link to it",
+    "replicas": "Replicas",
+    "replicasTitle": "Container replicas: running / desired"
   },
   "operator": {
     "restriction": {
@@ -6249,7 +6264,9 @@
       "backup_succeeded": "Backup completed",
       "backup_failed": "Backup failed",
       "restore_succeeded": "Restore completed",
-      "restore_failed": "Restore failed"
+      "restore_failed": "Restore failed",
+      "replica_rescheduled": "Replica moved to another node",
+      "replica_failed": "Replica could not start"
     },
     "group": {
       "applications": "Applications",

@@ -24,6 +24,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -40,14 +41,23 @@ func (h *ApplicationHandler) Processes(c *okapi.Context) error {
 	if err != nil {
 		return c.AbortNotFound("application not found")
 	}
-	list, err := h.svc.Processes(c.Request().Context(), app)
+	list, err := h.svc.Processes(c.Request().Context(), app, replicaParam(c))
 	if err != nil {
-		if errors.Is(err, application.ErrTaskOnUnmanagedNode) || errors.Is(err, application.ErrNoActiveContainer) {
+		if errors.Is(err, application.ErrTaskOnUnmanagedNode) || errors.Is(err, application.ErrNoActiveContainer) || errors.Is(err, application.ErrReplicaNotFound) {
 			return c.AbortWithError(http.StatusConflict, errors.New("the application has no running container"))
 		}
 		return c.AbortInternalServerError("failed to list processes", err)
 	}
 	return ok(c, list)
+}
+
+// replicaParam is the replica a request names, or 0 for the app's default container.
+func replicaParam(c *okapi.Context) uint {
+	id, err := strconv.ParseUint(c.Query("replica"), 10, 64)
+	if err != nil {
+		return 0
+	}
+	return uint(id)
 }
 
 // Any other program would let the exec open an arbitrary binary in the image as a TTY.
@@ -115,7 +125,7 @@ func (h *ApplicationHandler) ExecShell(c *okapi.Context) error {
 	})
 	defer stopClose()
 
-	stream, err := h.svc.Exec(ctx, app, docker.ExecOptions{
+	stream, err := h.svc.Exec(ctx, app, replicaParam(c), docker.ExecOptions{
 		Cmd: []string{shell},
 		Tty: true,
 		Env: []string{"TERM=xterm-256color"},

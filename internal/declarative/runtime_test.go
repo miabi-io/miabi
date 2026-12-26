@@ -47,9 +47,7 @@ func TestServiceRuntimeParses(t *testing.T) {
 func TestRuntimeValidation(t *testing.T) {
 	for _, tc := range []struct{ name, spec, want string }{
 		{"unknown runtime", "  deployment:\n    runtime: vm\n", "must be container or service"},
-		{"replicas on a container", "  deployment:\n    runtime: container\n    replicas: 3\n", "not runtime: container"},
-		{"constraints on a container", "  deployment:\n    runtime: container\n  placement:\n    constraints: [\"node.role==worker\"]\n", "not runtime: container"},
-		{"devices on an implied service", "  deployment:\n    replicas: 2\n  security:\n    devices: [/dev/net/tun]\n", "deployment.replicas: 2 runs the app as a service"},
+		{"constraints on a container", "  deployment:\n    runtime: container\n  placement:\n    constraints: [\"node.role==worker\"]\n", "placement.constraints applies to an app with several replicas"},
 		{"too many replicas", "  deployment:\n    runtime: service\n    replicas: 101\n", "between 1 and 100"},
 		{"malformed constraint", "  deployment:\n    runtime: service\n  placement:\n    constraints: [\"node.role worker\"]\n", "must read"},
 		{"negative delay", "  deployment:\n    runtime: service\n    update:\n      delaySeconds: -1\n", "cannot be negative"},
@@ -64,16 +62,16 @@ func TestRuntimeValidation(t *testing.T) {
 	}
 }
 
-func TestRuntimeImpliedByServiceSettings(t *testing.T) {
-	for _, tc := range []struct{ name, spec, runtime, by string }{
-		{"replicas above 1", "  deployment:\n    replicas: 3\n", "service", "deployment.replicas: 3"},
-		{"update", "  deployment:\n    update:\n      parallelism: 1\n", "service", "deployment.update"},
-		{"constraints", "  placement:\n    constraints: [\"node.role==worker\"]\n", "service", "placement.constraints"},
-		{"one replica keeps the current runtime", "  deployment:\n    replicas: 1\n", "", ""},
-		{"cleared constraints keep the current runtime", "  placement:\n    constraints: []\n", "", ""},
-		{"nothing stated", "", "", ""},
-		{"stated service", "  deployment:\n    runtime: service\n    replicas: 3\n", "service", ""},
-		{"one replica on a stated container", "  deployment:\n    runtime: container\n    replicas: 1\n", "container", ""},
+func TestServiceIsOnlyChosenExplicitly(t *testing.T) {
+	for _, tc := range []struct{ name, spec, runtime, needs string }{
+		{"replicas above 1", "  deployment:\n    replicas: 3\n", "", ""},
+		{"replicas on a stated container", "  deployment:\n    runtime: container\n    replicas: 3\n", "container", ""},
+		{"update with replicas", "  deployment:\n    replicas: 2\n    update:\n      parallelism: 1\n", "", ""},
+		{"update alone", "  deployment:\n    update:\n      parallelism: 1\n", "", "deployment.update"},
+		{"constraints alone", "  placement:\n    constraints: [\"node.role==worker\"]\n", "", "placement.constraints"},
+		{"cleared constraints", "  placement:\n    constraints: []\n", "", ""},
+		{"devices with replicas", "  deployment:\n    replicas: 2\n  security:\n    devices: [/dev/net/tun]\n", "", ""},
+		{"stated service", "  deployment:\n    runtime: service\n  placement:\n    constraints: [\"node.role==worker\"]\n", "service", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			set, err := d.Parse(appManifest(tc.spec))
@@ -84,8 +82,8 @@ func TestRuntimeImpliedByServiceSettings(t *testing.T) {
 			if got := r.Application.Runtime(); got != tc.runtime {
 				t.Errorf("Runtime() = %q, want %q", got, tc.runtime)
 			}
-			if got := r.Application.ImpliedServiceBy(); got != tc.by {
-				t.Errorf("ImpliedServiceBy() = %q, want %q", got, tc.by)
+			if got := r.Application.NeedsReplicas(); got != tc.needs {
+				t.Errorf("NeedsReplicas() = %q, want %q", got, tc.needs)
 			}
 		})
 	}
@@ -142,5 +140,32 @@ func TestStatedServiceSettingsConverge(t *testing.T) {
 	fields = appFields(d.ApplicationSpec{Deployment: &d.DeploymentSpec{Runtime: "container"}}, live)
 	if len(fields) != 1 || fields[0].Field != "deployment.runtime" {
 		t.Errorf("fields = %+v, want the runtime change alone", fields)
+	}
+}
+
+func TestPlanNamesTheDefaultRuntimeOfANewReplicatedApp(t *testing.T) {
+	spec := func(runtime string, replicas int) d.ApplicationSpec {
+		return d.ApplicationSpec{Image: "nginx", Deployment: &d.DeploymentSpec{Runtime: runtime, Replicas: replicas}}
+	}
+	none := d.NewResourceSet()
+	for name, tc := range map[string]struct {
+		desired d.ApplicationSpec
+		actual  *d.ResourceSet
+		want    bool
+	}{
+		"new app, replicas":        {spec("", 3), none, true},
+		"new app, one replica":     {spec("", 1), none, false},
+		"new app, stated service":  {spec("service", 3), none, false},
+		"existing service, scaled": {spec("", 3), appSet(spec("service", 2)), false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got := false
+			for _, ch := range d.BuildPlan(appSet(tc.desired), tc.actual, d.PlanOptions{IncludeNoop: true}).Changes {
+				got = got || strings.Contains(ch.Reason, "runtime: container (default), 3 replicas")
+			}
+			if got != tc.want {
+				t.Errorf("default runtime named = %v, want %v", got, tc.want)
+			}
+		})
 	}
 }

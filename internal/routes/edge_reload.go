@@ -28,7 +28,9 @@ import (
 	"github.com/miabi-io/miabi/internal/services/edgegateway"
 	"github.com/miabi-io/miabi/internal/services/gatewayinstance"
 	"github.com/miabi-io/miabi/internal/services/node"
+	"github.com/miabi-io/miabi/internal/services/route"
 	"github.com/miabi-io/miabi/internal/storage/repositories"
+	"github.com/redis/go-redis/v9"
 )
 
 // Best-effort: a node still converges on its next provider poll.
@@ -40,6 +42,13 @@ type edgeReloader struct {
 
 func newEdgeReloader(nodes *node.Service, gw *edgegateway.Service, instances *gatewayinstance.Service) edgeReloader {
 	return edgeReloader{nodes: nodes, gw: gw, instances: instances}
+}
+
+// NewEdgeReloader gives a route service outside the HTTP server the same reload its own one has.
+func NewEdgeReloader(rdb *redis.Client, bundles gatewayinstance.Bundles, nodes *node.Service, gw *edgegateway.Service, servers *repositories.ServerRepository, clusters *repositories.ClusterRepository) route.EdgeReloader {
+	instances := gatewayinstance.New(rdb, bundles, bundleKeys{servers: servers}, clusters)
+	instances.SetServers(servers)
+	return newEdgeReloader(nodes, gw, instances)
 }
 
 // Every gateway that polled the cluster lately is reloaded, not only the one the route change names.

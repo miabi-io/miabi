@@ -25,6 +25,8 @@ export const NOTIFIABLE_EVENT_GROUPS: NotifiableEventGroup[] = [
       { value: 'container.died', label: 'Container exited' },
       { value: 'container.oom', label: 'Container out of memory' },
       { value: 'container.removed', label: 'Container removed' },
+      { value: 'replica.rescheduled', label: 'Replica moved to another node' },
+      { value: 'replica.failed', label: 'Replica could not start' },
       { value: 'drift.detected', label: 'Workload missing' },
       { value: 'drift.resolved', label: 'Workload back' },
       { value: 'reconcile.redeploy', label: 'Redeployed automatically' },

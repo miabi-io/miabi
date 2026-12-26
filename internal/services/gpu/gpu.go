@@ -147,7 +147,7 @@ func (s *Service) ResolveDevices(ctx context.Context, app *models.Application, e
 		release()
 		return nil, noop, fmt.Errorf("list node containers for GPU holders: %w", err)
 	}
-	picked, busy := pickDevices(matched, app.GPUCount, gpuHolders(containers, app.ID))
+	picked, busy := pickDevices(matched, app.GPUCount, gpuHolders(containers, app.ID, app.ReplicaDeploymentID))
 	if len(picked) < app.GPUCount {
 		release()
 		return nil, noop, &NoDeviceError{Node: node, Kind: app.GPUKind, Requested: app.GPUCount, Available: len(picked), Busy: busy}
@@ -188,7 +188,8 @@ type cardHolders struct {
 	own    map[string]bool
 }
 
-func gpuHolders(containers []docker.Container, appID uint) cardHolders {
+// siblings is the deployment whose other replicas compete for a card; 0 for an app with one container.
+func gpuHolders(containers []docker.Container, appID, siblings uint) cardHolders {
 	h := cardHolders{others: map[string]int{}, own: map[string]bool{}}
 	seen := map[string]map[string]bool{}
 	self := strconv.FormatUint(uint64(appID), 10)
@@ -198,6 +199,10 @@ func gpuHolders(containers []docker.Container, appID uint) cardHolders {
 			continue
 		}
 		holder := c.Labels[docker.LabelApp]
+		sibling := siblings != 0 && holder == self && c.Labels[docker.LabelDeployment] == strconv.FormatUint(uint64(siblings), 10)
+		if sibling {
+			holder += "/" + c.Labels[docker.LabelReplica]
+		}
 		for _, uuid := range docker.ParseGPULabel(raw) {
 			if holder == self {
 				h.own[uuid] = true
@@ -450,6 +455,31 @@ func (s *Service) nodesWithCards(app *models.Application, kind string) []string 
 		}
 	}
 	return out
+}
+
+// FreeCards counts the cards of a node one more replica of app could take; offers is whether it has any.
+func (s *Service) FreeCards(ctx context.Context, app *models.Application, serverID uint) (free int, offers bool) {
+	if !s.Enabled() {
+		return 0, false
+	}
+	enabled, err := s.devices.ListEnabledByServer(serverID)
+	if err != nil || len(enabled) == 0 {
+		return 0, false
+	}
+	if app.GPUCount <= 0 {
+		return 0, true
+	}
+	cli, err := s.clients.For(serverID)
+	if err != nil {
+		return 0, true
+	}
+	containers, err := cli.ListContainers(ctx, false)
+	if err != nil {
+		return 0, true
+	}
+	matched := filterByKind(enabled, app.GPUKind)
+	picked, _ := pickDevices(matched, len(matched), gpuHolders(containers, app.ID, app.ReplicaDeploymentID))
+	return len(picked), true
 }
 
 type Kind struct {

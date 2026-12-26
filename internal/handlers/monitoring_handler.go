@@ -56,7 +56,7 @@ func (h *MonitoringHandler) AppMetrics(c *okapi.Context) error {
 	if err != nil {
 		return c.AbortBadRequest("invalid app id")
 	}
-	sample, err := h.svc.AppMetrics(c.Request().Context(), middlewares.WorkspaceID(c), appID)
+	sample, err := h.svc.AppMetrics(c.Request().Context(), middlewares.WorkspaceID(c), appID, replicaParam(c))
 	if err != nil {
 		// The app is running on an unmanaged node; claiming "no active container" would be false.
 		if errors.Is(err, monitoring.ErrTaskOnUnmanagedNode) {
@@ -141,7 +141,7 @@ func (h *MonitoringHandler) AppMetricsStream(c *okapi.Context) error {
 	if err != nil {
 		return c.AbortBadRequest("invalid app id")
 	}
-	err = h.svc.StreamAppMetrics(c.Request().Context(), middlewares.WorkspaceID(c), appID, func(s docker.StatsSample) error {
+	err = h.svc.StreamAppMetrics(c.Request().Context(), middlewares.WorkspaceID(c), appID, replicaParam(c), func(s docker.StatsSample) error {
 		return c.SSESendJSON(s)
 	})
 	if errors.Is(err, monitoring.ErrTaskOnUnmanagedNode) || errors.Is(err, monitoring.ErrNoActiveContainer) {

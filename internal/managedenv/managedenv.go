@@ -110,7 +110,9 @@ type Input struct {
 	Location      string
 	Node          string
 	// Service marks a Swarm service, whose env is shared by every task, so per-task values become templates.
-	Service     bool
+	Service bool
+	// Slot is a container replica's position, 0 for an app with one container.
+	Slot        int
 	NanoCPUs    int64
 	MemoryBytes int64
 }
@@ -172,7 +174,7 @@ func Build(in Input) []Var {
 		out = append(out, Var{Name: NodeID, Value: nodeIDTemplate, PerReplica: true})
 		out = append(out, Var{Name: Replica, Value: taskSlotTemplate, PerReplica: true})
 	} else {
-		set(Replica, "1")
+		set(Replica, strconv.Itoa(max(in.Slot, 1)))
 	}
 	set(CPULimit, cpuLimit(in.NanoCPUs))
 	if in.MemoryBytes > 0 {

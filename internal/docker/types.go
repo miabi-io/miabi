@@ -111,6 +111,8 @@ type Network struct {
 type LogLine struct {
 	Stream string `json:"stream"` // "stdout" | "stderr"
 	Text   string `json:"text"`
+	// Replica names the source when several replicas' logs are merged.
+	Replica string `json:"replica,omitempty"`
 }
 
 // StatsSample is a point-in-time resource usage sample for a container.

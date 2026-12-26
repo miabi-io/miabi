@@ -104,6 +104,10 @@ type DeployHandler struct {
 	// Optional; nil deploys ignore GPUs.
 	gpu GPUScheduler
 
+	replicas    *repositories.AppReplicaRepository
+	picker      NodePicker
+	replicaNode func(serverID uint) string
+
 	preJobs preReleaseRunner
 	preDefs PreReleaseSource
 }
@@ -361,6 +365,16 @@ func (h *DeployHandler) ProcessTask(ctx context.Context, task *asynq.Task) error
 		return h.fail(dep, errAppDeleting)
 	}
 
+	if app.Replicated() {
+		if h.picker == nil {
+			// Its replicas run on several nodes, which only the worker holding the tunnels can reach.
+			return h.producer.EnqueueDeployToBuilder(dep.ID)
+		}
+		// The image is resolved and the pre-release jobs run on this node, so it must be one that can take the app now.
+		if id, err := h.picker.Pick(ctx, app, dep.Image); err == nil {
+			app.ServerID = id
+		}
+	}
 	h.run(ctx, app, dep)
 	return nil
 }
@@ -537,6 +551,10 @@ func (h *DeployHandler) run(ctx context.Context, app *models.Application, dep *m
 		h.deployService(ctx, app, dep, image, buildMethod)
 		return
 	}
+	if app.Replicated() {
+		h.deployReplicated(ctx, app, dep, image, buildMethod)
+		return
+	}
 
 	h.log(dep, "creating container")
 	dep.Status = models.DeploymentDeploying
@@ -565,7 +583,7 @@ func (h *DeployHandler) run(ctx context.Context, app *models.Application, dep *m
 
 	// Recreate accepts brief downtime; required when versions can't coexist.
 	if dep.Strategy == models.DeployRecreate {
-		if prev, err := h.releases.FindActive(app.ID); err == nil && prev.ContainerID != "" {
+		if prev, err := h.releases.FindActive(app.ID); err == nil && prev.HasWorkload() {
 			h.log(dep, "recreate: stopping current release v"+fmt.Sprint(prev.Version))
 			h.retireRelease(context.Background(), app, prev)
 		}
@@ -804,7 +822,7 @@ func (h *DeployHandler) deployService(ctx context.Context, app *models.Applicati
 
 	// The container goes first so the two never hold the same node-local volume at once.
 	if dep.Strategy == models.DeployRecreate {
-		if prev, err := h.releases.FindActive(app.ID); err == nil && prev.RuntimeKind == models.RuntimeContainer && prev.ContainerID != "" {
+		if prev, err := h.releases.FindActive(app.ID); err == nil && prev.RuntimeKind == models.RuntimeContainer && prev.HasWorkload() {
 			h.log(dep, "recreate: stopping current container release v"+fmt.Sprint(prev.Version))
 			h.retireRelease(ctx, app, prev)
 		}
@@ -974,7 +992,7 @@ func (h *DeployHandler) releaseService(app *models.Application, dep *models.Depl
 		}
 	}
 
-	retirePrev := prev != nil && prev.RuntimeKind == models.RuntimeContainer && prev.ContainerID != ""
+	retirePrev := prev != nil && prev.RuntimeKind == models.RuntimeContainer && prev.HasWorkload()
 	if retirePrev || canary != nil {
 		h.log(dep, fmt.Sprintf("draining previous release for %s", routeDrainDelay))
 		time.Sleep(routeDrainDelay)
@@ -1010,7 +1028,7 @@ func (h *DeployHandler) releaseCanary(app *models.Application, dep *models.Deplo
 	// Replace any previous canary (re-running canary supersedes it); a canary service updated in place keeps its ID.
 	if cur, err := h.apps.FindByID(app.ID); err == nil && cur.CanaryReleaseID != nil {
 		if prev, err := h.releases.FindByID(*cur.CanaryReleaseID); err == nil {
-			if prev.ContainerID != "" && prev.ContainerID != containerID {
+			if prev.HasWorkload() && (prev.Replicated || prev.ContainerID != containerID) {
 				h.retireRelease(context.Background(), app, prev)
 			}
 			h.finalizeCanary(prev.DeploymentID, models.DeploymentSucceeded, "superseded by a newer canary")
@@ -1022,7 +1040,8 @@ func (h *DeployHandler) releaseCanary(app *models.Application, dep *models.Deplo
 	rel := &models.Release{
 		ApplicationID: app.ID, DeploymentID: dep.ID, Version: version,
 		Image: image, ContainerID: containerID, Active: false, RuntimeKind: kind,
-		Commit: dep.Commit, ImageID: dep.ImageID, ImageTag: h.releaseImageTag(app.ID, dep, image),
+		Replicated: kind == models.RuntimeContainer && containerID == "",
+		Commit:     dep.Commit, ImageID: dep.ImageID, ImageTag: h.releaseImageTag(app.ID, dep, image),
 		PipelineRunID: dep.PipelineRunID,
 	}
 	if err := h.releases.Create(rel); err != nil {
@@ -1129,7 +1148,7 @@ func (h *DeployHandler) detachCanary(app *models.Application) *models.Release {
 
 func (h *DeployHandler) retireCanaryRelease(app *models.Application, dep *models.Deployment, rel *models.Release) {
 	h.log(dep, "retiring canary release v"+fmt.Sprint(rel.Version))
-	if rel.ContainerID != "" {
+	if rel.HasWorkload() {
 		h.retireRelease(context.Background(), app, rel)
 	}
 	h.finalizeCanary(rel.DeploymentID, models.DeploymentSucceeded, fmt.Sprintf("canary superseded by deployment #%d", dep.Number))
@@ -1155,7 +1174,12 @@ func (h *DeployHandler) ProcessCanaryStep(ctx context.Context, task *asynq.Task)
 	}
 
 	// Health gate: if the canary container died, or its service's tasks keep crashing, roll back automatically.
-	if rel.ContainerID != "" && rel.RuntimeKind == models.RuntimeService {
+	if rel.Replicated {
+		if h.replicasFailing(rel) {
+			h.autoAbortCanary(app, rel)
+			return nil
+		}
+	} else if rel.ContainerID != "" && rel.RuntimeKind == models.RuntimeService {
 		if st, err := h.manager(ctx, app).ServiceInspect(ctx, rel.ContainerID); err == nil && st.RunningTasks == 0 &&
 			taskCrashLoop(st.Failures, rel.CreatedAt, h.nodeName) != nil {
 			h.autoAbortCanary(app, rel)
@@ -1286,8 +1310,10 @@ func (h *DeployHandler) autoPromoteCanary(app *models.Application, rel *models.R
 }
 
 func (h *DeployHandler) autoAbortCanary(app *models.Application, rel *models.Release) {
-	if rel.ContainerID != "" {
-		if rel.RuntimeKind == models.RuntimeService {
+	if rel.HasWorkload() {
+		if rel.Replicated {
+			h.logReplicas(app, rel)
+		} else if rel.RuntimeKind == models.RuntimeService {
 			h.logServiceOutput(h.manager(context.Background(), app), rel.DeploymentID, node.CanaryAlias(app))
 		} else {
 			h.logContainerOutput(app, rel.DeploymentID, rel.ContainerID)
@@ -1991,8 +2017,27 @@ func (h *DeployHandler) retireRelease(ctx context.Context, app *models.Applicati
 		}
 		return
 	}
-	_ = h.eng(app).StopContainer(ctx, rel.ContainerID, 10)
-	_ = h.eng(app).RemoveContainer(ctx, rel.ContainerID, true)
+	if rel.Replicated {
+		if h.replicas == nil {
+			return
+		}
+		reps, err := h.replicas.ListByDeployment(rel.DeploymentID)
+		if err != nil {
+			logger.Warn("could not list the previous release's replicas", "app", app.ID, "release", rel.ID, "error", err)
+			return
+		}
+		h.RetireReplicas(app, reps)
+		return
+	}
+	home := app
+	// A replicated deploy works from whichever node can take it, while a single container is on the app's own.
+	if app.Replicated() {
+		if stored, err := h.apps.FindByID(app.ID); err == nil {
+			home = stored
+		}
+	}
+	_ = h.eng(home).StopContainer(ctx, rel.ContainerID, 10)
+	_ = h.eng(home).RemoveContainer(ctx, rel.ContainerID, true)
 }
 
 // Goma reloads its file provider after a 500ms debounce and edge gateways pull async.
@@ -2007,7 +2052,8 @@ func (h *DeployHandler) swapAndRelease(app *models.Application, dep *models.Depl
 	rel := &models.Release{
 		ApplicationID: app.ID, DeploymentID: dep.ID, Version: version,
 		Image: image, ContainerID: containerID, Active: true, RuntimeKind: models.RuntimeContainer,
-		Commit: dep.Commit, ImageID: dep.ImageID, ImageTag: h.releaseImageTag(app.ID, dep, image),
+		Replicated: containerID == "",
+		Commit:     dep.Commit, ImageID: dep.ImageID, ImageTag: h.releaseImageTag(app.ID, dep, image),
 		PipelineRunID: dep.PipelineRunID,
 	}
 	if err := h.releases.Create(rel); err != nil {
@@ -2041,7 +2087,12 @@ func (h *DeployHandler) swapAndRelease(app *models.Application, dep *models.Depl
 		}
 	}
 
-	retirePrev := prev != nil && prev.ContainerID != "" && prev.ContainerID != containerID
+	retirePrev := prev != nil && prev.HasWorkload() && (prev.Replicated || prev.ContainerID != containerID)
+	if retirePrev && prev.Replicated {
+		// A rolling update already retired them one batch at a time.
+		left, _ := h.replicas.ListByDeployment(prev.DeploymentID)
+		retirePrev = len(left) > 0
+	}
 	if retirePrev || canary != nil {
 		h.log(dep, fmt.Sprintf("draining previous release for %s", routeDrainDelay))
 		time.Sleep(routeDrainDelay)
@@ -2152,6 +2203,9 @@ func (h *DeployHandler) externalizeLog(deploymentID uint) {
 }
 
 func (h *DeployHandler) log(dep *models.Deployment, line string) {
+	if dep.Quiet {
+		return
+	}
 	h.logTo(dep.ID, line)
 }
 

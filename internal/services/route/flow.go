@@ -188,6 +188,7 @@ func (s *Service) Flow(ctx context.Context, workspaceID, id uint) (*Flow, error)
 	if err != nil {
 		return nil, err
 	}
+	s.loadReplicas(app)
 	in := flowInput{
 		rt: rt, app: app, domains: s.workspaceDomains(workspaceID), gated: s.domains != nil,
 		privileged: s.privileged(workspaceID), suspended: s.suspended != nil && s.suspended(workspaceID),
@@ -467,7 +468,7 @@ func flowBackends(app *models.Application, port int, releases map[uint]*models.R
 	for i, b := range backends {
 		fb := FlowBackend{Role: "stable", Endpoint: b.Endpoint, Weight: b.Weight}
 		relID := app.CurrentReleaseID
-		if i > 0 {
+		if i >= max(len(app.ReplicaAliases), 1) {
 			fb.Role = "canary"
 			relID = app.CanaryReleaseID
 			fb.Exclusive, fb.Priority = b.Exclusive, b.Priority

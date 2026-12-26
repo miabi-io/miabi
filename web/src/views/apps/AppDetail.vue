@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { serviceReplicas } from '@/utils/replicas'
+import { replicaCounts } from '@/utils/replicas'
+import AppReplicas from '@/components/AppReplicas.vue'
 import { canReachDatabase } from '@/utils/dbReach'
 import { useI18n } from 'vue-i18n'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
@@ -41,7 +42,7 @@ import CanaryPanel from '@/components/CanaryPanel.vue'
 import AppAccessPanel from '@/components/AppAccessPanel.vue'
 import PreReleasePanel from '@/components/PreReleasePanel.vue'
 import PreReleaseRuns from '@/components/PreReleaseRuns.vue'
-import type { Application, AppOverview, Deployment, Release, AppEnvVar, Route, Network, Stack, Volume, StatsSample, Registry, GitRepository, AppEvent, AppPort, LastDeploy, PortBinding, WorkspacePortPolicy, AppDatabase, ConnectionInfo, DeployStrategy, RestartPolicy, ImagePullPolicy, ReconcilePolicy, BuildMethod, HealthcheckType, ResourceLimits, LiveStatus, HostMountPreset, DatabaseInstance, LogicalDatabase, NodePlacement, PipelineDefinition, CapabilityCatalog, RuntimeKind, RuntimePreflight } from '@/api/types'
+import type { Application, AppReplica, AppOverview, Deployment, Release, AppEnvVar, Route, Network, Stack, Volume, StatsSample, Registry, GitRepository, AppEvent, AppPort, LastDeploy, PortBinding, WorkspacePortPolicy, AppDatabase, ConnectionInfo, DeployStrategy, RestartPolicy, ImagePullPolicy, ReconcilePolicy, BuildMethod, HealthcheckType, ResourceLimits, LiveStatus, HostMountPreset, DatabaseInstance, LogicalDatabase, NodePlacement, PipelineDefinition, CapabilityCatalog, RuntimeKind, RuntimePreflight } from '@/api/types'
 import AppModal from '@/components/AppModal.vue'
 import { fmtSize } from '@/utils/format'
 import { copyText, copyLoaded } from '@/utils/clipboard'
@@ -916,6 +917,11 @@ async function abortCanary() {
 
 // Gated by Admin+ and the plan's shell-exec capability.
 const shellOpen = ref(false)
+const shellReplica = ref(0)
+function openShell(replica = 0) {
+  shellReplica.value = replica
+  shellOpen.value = true
+}
 const processesOpen = ref(false)
 const shellExecAllowed = ref(false)
 
@@ -1148,6 +1154,7 @@ async function loadApp() {
     gpuAllowed.value = !!usage.limits.allow_gpu && !requireNonRoot.value
     if (gpuAllowed.value) void loadGpuKinds()
     serviceRuntimeAllowed.value = !!usage.capabilities.service_runtime
+    replicasAllowed.value = !!usage.capabilities.replicas
     planResources.value = {
       required: usage.enforced && !!usage.limits.require_resource_limits,
       cpuRequired: usage.enforced && !!usage.limits.require_resource_limits && (usage.limits.max_cpu_cores ?? 0) >= 0,
@@ -1156,6 +1163,7 @@ async function loadApp() {
     }
   } catch {
     serviceRuntimeAllowed.value = false
+    replicasAllowed.value = false
     shellExecAllowed.value = false
     customLabelsAllowed.value = false
     gpuAllowed.value = false
@@ -1296,19 +1304,30 @@ async function loadMoreEvents() {
   }
 }
 
+const replicas = ref<AppReplica[]>([])
+const logReplica = ref(0)
+function showReplicaLogs(id: number) {
+  logReplica.value = id
+  tab.value = 'logs'
+}
+function restartRuntimeLogs() {
+  runtimeES?.close()
+  startRuntimeLogs()
+}
+
 function startRuntimeLogs() {
   if (!wid.value) return
   runtimeLogs.value = []
   failedStart.value = null
   logsTrimmed.value = false
   logFollow.value = true // a fresh stream starts pinned to the latest output
-  runtimeES = new EventSource(eventsApi.logsUrl(wid.value, appId.value))
+  runtimeES = new EventSource(eventsApi.logsUrl(wid.value, appId.value, logReplica.value))
   runtimeES.onopen = () => { runtimeConnected.value = true }
   runtimeES.onmessage = (ev) => {
     try {
-      const l = JSON.parse(ev.data) as { stream?: string; text?: string }
+      const l = JSON.parse(ev.data) as { stream?: string; text?: string; replica?: string }
       if (l.text != null) {
-        runtimeLogs.value.push(l.text)
+        runtimeLogs.value.push(l.replica ? `[${l.replica}] ${l.text}` : l.text)
         if (runtimeLogs.value.length > RUNTIME_LOG_CAP) {
           runtimeLogs.value.splice(0, runtimeLogs.value.length - RUNTIME_LOG_CAP)
           logsTrimmed.value = true
@@ -2099,6 +2118,9 @@ function depBadge(s: string) {
 
 // Cluster (service) runtime: scaling controls on the overview.
 const isService = computed(() => app.value?.runtime_kind === 'service')
+const isReplicated = computed(() => !isService.value && !!app.value && !!replicaCounts(app.value))
+// A single container can only be scaled out when the plan allows replicas.
+const canScale = computed(() => isService.value || isReplicated.value || (replicasAllowed.value && !!app.value?.current_release_id))
 const replicaTarget = computed(() => liveStatus.value?.service_replicas || app.value?.replicas || 1)
 // Empty until tasks are running.
 const nodePlacement = computed(() => app.value?.nodes ?? [])
@@ -2118,6 +2140,7 @@ const planResourcesHint = computed(() => {
 
 // Runtime switch (Settings → Runtime): a dry run on every change, then a redeploy that hands over.
 const serviceRuntimeAllowed = ref(false)
+const replicasAllowed = ref(false)
 const runtimeTarget = ref<RuntimeKind>('container')
 const runtimeReplicas = ref(1)
 const runtimePreflight = ref<RuntimePreflight | null>(null)
@@ -2138,7 +2161,7 @@ async function checkRuntime() {
   const seq = ++preflightSeq
   try {
     const res = await appApi.changeRuntime(wid.value, appId.value, {
-      runtime: runtimeTarget.value, replicas: runtimeTarget.value === 'service' ? runtimeReplicas.value : undefined, dry_run: true,
+      runtime: runtimeTarget.value, replicas: runtimeReplicas.value, dry_run: true,
     })
     if (seq === preflightSeq) runtimePreflight.value = res.data.data.preflight
   } catch (e) {
@@ -2161,7 +2184,7 @@ async function applyRuntime() {
   runtimeBusy.value = true
   try {
     const res = (await appApi.changeRuntime(wid.value, appId.value, {
-      runtime: p.to, replicas: p.to === 'service' ? runtimeReplicas.value : undefined,
+      runtime: p.to, replicas: runtimeReplicas.value,
     })).data.data
     notify.success(t('appDetail.runtime.changed', { runtime: target }))
     await loadApp()
@@ -2389,17 +2412,17 @@ async function detachDatabase(d: AppDatabase) {
           <div>
             <div class="flex items-center gap-2">
               <h1>{{ app.display_name || app.name }}</h1>
-              <span v-if="serviceReplicas(app)" class="badge" :class="serviceReplicas(app)!.degraded ? 'badge-warning' : 'badge-neutral'" :title="$t('runtime.serviceTitle')">
-                <span class="mdi mdi-layers-triple-outline"></span> {{ $t('runtime.service') }} · {{ serviceReplicas(app)!.running ?? '' }}{{ serviceReplicas(app)!.running !== null ? '/' : '' }}{{ serviceReplicas(app)!.desired }}
+              <span v-if="replicaCounts(app)" class="badge" :class="replicaCounts(app)!.degraded ? 'badge-warning' : 'badge-neutral'" :title="$t(isService ? 'runtime.serviceTitle' : 'runtime.replicasTitle')">
+                <span class="mdi mdi-layers-triple-outline"></span> {{ $t(isService ? 'runtime.service' : 'runtime.replicas') }} · {{ replicaCounts(app)!.running ?? '' }}{{ replicaCounts(app)!.running !== null ? '/' : '' }}{{ replicaCounts(app)!.desired }}
               </span>
             </div>
             <div class="text-muted text-sm">
               <span class="mdi" :class="app.source_type === 'git' ? 'mdi-git' : 'mdi-docker'"></span>
               <router-link v-if="app.source_type === 'git' && app.git_repository_id" class="prov-link" :to="{ name: 'git-repository', params: { id: app.git_repository_id } }">{{ app.git_repo }}</router-link>
               <template v-else>{{ imageRef(app.image) || app.git_repo }}</template>
-              <!-- A service's replicas are spread by the scheduler, so its placement is shown in the overview. -->
-              <template v-if="!isService && app.server_name"> · <span class="mdi mdi-server-network"></span> <span :title="app.node">{{ app.server_name }}</span></template>
-              <template v-else-if="isService && nodePlacement.length"> · <span class="mdi mdi-server-network"></span> {{ nodePlacementLabel }}</template>
+              <!-- Replicas run on several nodes, so the app's own node would mislead. -->
+              <template v-if="!isService && !isReplicated && app.server_name"> · <span class="mdi mdi-server-network"></span> <span :title="app.node">{{ app.server_name }}</span></template>
+              <template v-else-if="nodePlacement.length"> · <span class="mdi mdi-server-network"></span> {{ nodePlacementLabel }}</template>
               <LocationName :cluster-id="app.cluster_id" />
               <!-- Provenance: where this app came from, linking to its source. -->
               <template v-if="template"> · <span class="mdi mdi-storefront-outline"></span>
@@ -2447,7 +2470,7 @@ async function detachDatabase(d: AppDatabase) {
             class="btn btn-secondary btn-sm"
             :disabled="app.status !== 'running'"
             :title="$t(app.status === 'running' ? 'appDetail.openShell' : 'appDetail.startToOpenShell')"
-            @click="shellOpen = true"
+            @click="openShell()"
           >
             <span class="mdi mdi-console-line"></span>{{ $t('appDetail.shell') }}</button>
         </template>
@@ -2496,15 +2519,15 @@ async function detachDatabase(d: AppDatabase) {
           <span class="summary-label">{{ $t('dashboard.col.status') }}</span>
           <span class="badge badge-dot" :class="badge(displayStatus)">{{ displayStatus }}</span>
         </div>
-        <div v-if="isService" class="summary-item">
+        <div v-if="canScale" class="summary-item">
           <span class="summary-label">{{ $t('appDetail.replicas') }}</span>
           <span class="summary-value" style="display: inline-flex; align-items: center; gap: 6px">
-            <button class="btn-icon btn-icon-muted" :disabled="scaleBusy || replicaTarget <= 1" :title="$t('appDetail.scaleDown')" :aria-label="$t('appDetail.scaleDown')" @click="scaleBy(-1)"><span class="mdi mdi-minus"></span></button>
-            <span><span class="mdi mdi-server-network"></span> {{ liveStatus?.service_running_tasks ?? 0 }}/{{ replicaTarget }}</span>
-            <button class="btn-icon btn-icon-muted" :disabled="scaleBusy" :title="$t('appDetail.scaleUp')" :aria-label="$t('appDetail.scaleUp')" @click="scaleBy(1)"><span class="mdi mdi-plus"></span></button>
+            <button class="btn-icon btn-icon-muted" :disabled="scaleBusy || !ws.canEdit || replicaTarget <= 1" :title="$t('appDetail.scaleDown')" :aria-label="$t('appDetail.scaleDown')" @click="scaleBy(-1)"><span class="mdi mdi-minus"></span></button>
+            <span><span class="mdi mdi-server-network"></span> {{ isService || isReplicated ? liveStatus?.service_running_tasks ?? 0 : liveStatus?.running ? 1 : 0 }}/{{ replicaTarget }}</span>
+            <button class="btn-icon btn-icon-muted" :disabled="scaleBusy || !ws.canEdit" :title="$t('appDetail.scaleUp')" :aria-label="$t('appDetail.scaleUp')" @click="scaleBy(1)"><span class="mdi mdi-plus"></span></button>
           </span>
         </div>
-        <div v-if="isService && nodePlacement.length" class="summary-item">
+        <div v-if="nodePlacement.length" class="summary-item">
           <span class="summary-label">{{ $t('appDetail.nodes') }}</span>
           <span class="summary-value" :title="$t('appDetail.runningOn', { nodes: nodePlacementLabel })">
             <span class="mdi mdi-server-network"></span> {{ nodePlacementLabel }}
@@ -2574,6 +2597,11 @@ async function detachDatabase(d: AppDatabase) {
           <span class="summary-value">{{ overview.created_at ? new Date(overview.created_at).toLocaleDateString() : '—' }}</span>
         </div>
       </div>
+
+      <AppReplicas
+        v-if="wid && !isService && app.current_release_id" v-model="replicas" :ws="wid" :app-id="appId"
+        :can-shell="ws.isWorkspaceAdmin && shellExecAllowed" @logs="showReplicaLogs" @shell="openShell"
+      />
 
       <h2 class="section-title">
         {{ $t('appDetail.metrics.resourceUsage') }}
@@ -2749,6 +2777,7 @@ async function detachDatabase(d: AppDatabase) {
         </div>
         <!-- A service has no single container IP; falling through to "no IP yet" would read as broken. -->
         <div v-if="isService" class="card-body text-muted text-sm" style="padding-top: 0">{{ $t('appDetail.net.replicatedNoIp') }}</div>
+        <div v-else-if="isReplicated" class="card-body text-muted text-sm" style="padding-top: 0">{{ $t('appDetail.net.containersNoIp') }}</div>
         <div v-else-if="liveStatus?.networks?.length" class="table-wrapper">
           <table>
             <thead>
@@ -2823,6 +2852,10 @@ async function detachDatabase(d: AppDatabase) {
         <div class="log-header-left">
           <h2>{{ $t('appDetail.runtimeLogs') }}</h2>
           <LogSizeControl v-model="logSize" />
+          <select v-if="replicas.length > 1 || logReplica" v-model.number="logReplica" class="form-select form-select-sm" :aria-label="$t('appDetail.replicas')" @change="restartRuntimeLogs">
+            <option :value="0">{{ $t('appDetail.replica.all') }}</option>
+            <option v-for="r in replicas" :key="r.id" :value="r.id">{{ $t('appDetail.replica.one', { n: r.slot + 1 }) }}{{ r.node_name ? ` · ${r.node_name}` : '' }}</option>
+          </select>
         </div>
         <div class="log-toolbar">
           <div class="log-search" :class="{ 'log-search-error': logRegexError }">
@@ -3849,7 +3882,7 @@ async function detachDatabase(d: AppDatabase) {
                 </label>
               </div>
             </div>
-            <div v-if="runtimeTarget === 'service' && !isService" class="form-group" style="max-width: 200px">
+            <div v-if="runtimeTarget !== app.runtime_kind && replicasAllowed" class="form-group" style="max-width: 200px">
               <label class="form-label">{{ $t('appDetail.runtime.replicas') }}</label>
               <input v-model.number="runtimeReplicas" type="number" min="1" max="100" class="form-input" :disabled="!ws.canEdit" @change="checkRuntime" />
             </div>
@@ -4698,7 +4731,7 @@ async function detachDatabase(d: AppDatabase) {
         </div>
       </AppModal>
 
-      <ShellTerminal v-if="shellOpen && app" :base="base" :app-name="app.name" @close="shellOpen = false" />
+      <ShellTerminal v-if="shellOpen && app" :base="base" :app-name="app.name" :replica="shellReplica" @close="shellOpen = false" />
       <ContainerProcesses v-if="processesOpen && app && wid" :ws="wid" :app-id="appId" :app-name="app.name" @close="processesOpen = false" />
     </Teleport>
   </div>

@@ -239,6 +239,10 @@ func (r *ApplicationRepository) SetRuntimeKind(id uint, kind models.RuntimeKind)
 	return r.db.Model(&models.Application{}).Where("id = ?", id).Update("runtime_kind", kind).Error
 }
 
+func (r *ApplicationRepository) SetReplicas(id uint, replicas int) error {
+	return r.db.Model(&models.Application{}).Where("id = ?", id).Update("replicas", replicas).Error
+}
+
 func (r *ApplicationRepository) SetStatus(id uint, status models.AppStatus) error {
 	return r.db.Model(&models.Application{}).Where("id = ?", id).Update("status", status).Error
 }

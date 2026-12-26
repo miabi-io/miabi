@@ -28,8 +28,8 @@ export const eventsApi = {
   workspaceStreamUrl(ws: number) {
     return sseUrl(`/workspaces/${ws}/events/stream`)
   },
-  logsUrl(ws: number, app: number, tail = 1000) {
+  logsUrl(ws: number, app: number, replica = 0, tail = 1000) {
     // Request a fuller (server-capped) backlog so the log viewer's search and resize have real history.
-    return sseUrl(`/workspaces/${ws}/apps/${app}/logs/stream?tail=${tail}`)
+    return sseUrl(`/workspaces/${ws}/apps/${app}/logs/stream?tail=${tail}${replica ? `&replica=${replica}` : ''}`)
   },
 }

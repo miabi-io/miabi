@@ -164,6 +164,13 @@ func (p *planner) checkApp() {
 	if app.CanaryReleaseID != nil {
 		p.block("canary", app.Name, "%s has a canary rollout in progress; promote or abort it first", app.Name)
 	}
+	if app.Replicated() {
+		p.block("replicas", app.Name, "%s runs %d container replicas; scale it to 1 and redeploy it before moving it", app.Name, app.Replicas)
+	} else if app.CurrentReleaseID != nil && p.s.App != nil {
+		if rel, err := p.s.App.ActiveRelease(app.ID); err == nil && rel.Replicated {
+			p.block("replicas", app.Name, "%s still runs as a container replica; redeploy it before moving it", app.Name)
+		}
+	}
 	if app.StackID != nil {
 		for i := range p.peers {
 			if p.peers[i].StackID != nil && *p.peers[i].StackID == *app.StackID {

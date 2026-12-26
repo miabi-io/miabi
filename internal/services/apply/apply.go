@@ -384,6 +384,14 @@ func stackLocationError(app, location, stack, stackLocation string) error {
 
 // Existing resources are not judged: a location cordoned since is not an error.
 func (s *Service) checkLocations(workspaceID uint, plan *declarative.Plan, desired *declarative.ResourceSet, admin bool) error {
+	for _, ch := range plan.Changes {
+		r, ok := desired.Get(string(ch.Kind) + "/" + ch.Name)
+		if ch.Action != declarative.ActionCreate || !ok || r.Application == nil || r.Application.NeedsReplicas() == "" {
+			continue
+		}
+		return fmt.Errorf("%w: application %q: %s applies to an app with several replicas. "+
+			"Set deployment.replicas above 1, or deployment.runtime: service", ErrInvalidManifest, ch.Name, r.Application.NeedsReplicas())
+	}
 	if s.placer == nil {
 		return nil
 	}
@@ -415,10 +423,6 @@ func (s *Service) checkLocations(workspaceID uint, plan *declarative.Plan, desir
 			continue
 		}
 		if a.Runtime() == string(models.RuntimeService) && s.cluster != nil && !s.cluster.IsSwarm(c.ID) {
-			if by := a.ImpliedServiceBy(); by != "" {
-				return fmt.Errorf("%w: application %q: %s runs it as a service, but location %q runs no swarm. "+
-					"Use a location that runs a swarm", ErrInvalidManifest, ch.Name, by, location)
-			}
 			return fmt.Errorf("%w: application %q runs as a service, but location %q runs no swarm. "+
 				"Use runtime: container or a location that runs a swarm", ErrInvalidManifest, ch.Name, location)
 		}
@@ -442,16 +446,11 @@ func (s *Service) checkMountLocations(workspaceID uint, desired *declarative.Res
 		if appLocation == "" && existing != nil {
 			appLocation = s.placer.LocationName(existing.ClusterID)
 		}
-		runtime, replicas := a.Runtime(), a.Replicas()
-		if existing != nil {
-			if runtime == "" {
-				runtime = string(existing.RuntimeKind)
-			}
-			if replicas == 0 {
-				replicas = existing.Replicas
-			}
+		replicas := a.Replicas()
+		if existing != nil && replicas == 0 {
+			replicas = existing.Replicas
 		}
-		replicated := runtime == string(models.RuntimeService) && replicas > 1
+		replicated := replicas > 1
 		for _, m := range a.Mounts {
 			if m.Volume == "" {
 				continue
@@ -2305,7 +2304,7 @@ func appResource(app *models.Application, ext, pub map[int]bool, volNameByID, re
 	// Always stated, for the same reason as miabiEnv; trimDefaults drops it from an export when it says nothing.
 	restartStops := app.RestartExternalStops
 	spec.Reconcile = &declarative.ReconcileSpec{Policy: string(validPolicy(app.ReconcilePolicy)), RestartExternalStops: &restartStops}
-	if app.RuntimeKind == models.RuntimeService && len(app.PlacementConstraints) > 0 {
+	if (app.RuntimeKind == models.RuntimeService || app.Replicated()) && len(app.PlacementConstraints) > 0 {
 		spec.Placement = &declarative.ApplicationPlacementSpec{Constraints: app.PlacementConstraints}
 	}
 	// Privileged host-preset binds (VolumeID 0) aren't manifest-expressible.
@@ -3183,7 +3182,7 @@ func (s *Service) applyApplication(ctx context.Context, workspaceID uint, ch dec
 		}
 		app, err := s.apps.Create(workspaceID, in)
 		if err != nil {
-			return impliedServiceErr(spec, err)
+			return err
 		}
 		if err := s.reconcileEnv(app.ID, spec); err != nil {
 			return err
@@ -3284,7 +3283,7 @@ func (s *Service) applyApplication(ctx context.Context, workspaceID uint, ch dec
 		}
 		app.Stack = nil // a preloaded association would be saved back over StackID
 		if err := s.apps.Update(app); err != nil {
-			return impliedServiceErr(spec, err)
+			return err
 		}
 		if err := s.reconcileEnv(app.ID, spec); err != nil {
 			return err
@@ -3551,14 +3550,6 @@ func portSpecsOf(spec *declarative.ApplicationSpec) []application.PortSpec {
 			Primary: p.Container == primary.Container})
 	}
 	return out
-}
-
-// A manifest with no runtime line must say which setting asked for the service.
-func impliedServiceErr(spec *declarative.ApplicationSpec, err error) error {
-	if by := spec.ImpliedServiceBy(); by != "" && errors.Is(err, application.ErrClusterDisabled) {
-		return fmt.Errorf("%s runs the app as a service: %w", by, err)
-	}
-	return err
 }
 
 func updateConfigOf(spec *declarative.ApplicationSpec) *models.ServiceUpdateConfig {
@@ -4030,6 +4021,8 @@ func deploymentSpecOf(app *models.Application) *declarative.DeploymentSpec {
 	}
 	if app.RuntimeKind == models.RuntimeService {
 		d.Runtime = string(models.RuntimeService)
+	}
+	if app.RuntimeKind == models.RuntimeService || app.Replicated() {
 		d.Replicas = max(app.Replicas, 1)
 		if u := app.UpdateConfig; u != nil {
 			d.Update = &declarative.UpdateSpec{Parallelism: u.Parallelism, DelaySeconds: u.DelaySeconds}

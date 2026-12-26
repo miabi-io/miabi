@@ -511,8 +511,8 @@
       "title": "Laufzeit",
       "current": "Diese Anwendung läuft als {runtime}.",
       "container": "Container",
-      "service": "Service (repliziert)",
-      "containerHint": "Ein Container auf einem einzelnen Knoten.",
+      "service": "Swarm-Service",
+      "containerHint": "Container, die Miabi selbst platziert, prüft und neu startet. Ein oder mehrere Replikate.",
       "serviceHint": "Ein Swarm-Service mit Replikaten, verteilt über den Cluster.",
       "serviceUnavailable": "Erfordert den Cluster-Modus und einen Plan, der replizierte Services erlaubt.",
       "replicas": "Replikate",
@@ -681,7 +681,8 @@
       "replicatedNoIp": "Ein replizierter Service hat keine einzelne Container-IP – seine Tasks können auf jedem Knoten laufen und werden bei jedem Update ersetzt. Verwenden Sie den Hostnamen oben; Swarm verteilt die Last auf die Replikate.",
       "spansNodes": "· knotenübergreifend",
       "stableAcrossRedeploys": "über Neu-Deployments hinweg stabil",
-      "stackHostnameHint": "Wird nur für Anwendungen im selben Stack aufgelöst."
+      "stackHostnameHint": "Wird nur für Anwendungen im selben Stack aufgelöst.",
+      "containersNoIp": "Jedes Replikat hat eine eigene Container-IP, die sich beim Ersetzen ändert. Verwenden Sie stattdessen den Hostnamen oben."
     },
     "network": "Netzwerk",
     "networkDetails": "Netzwerkdetails",
@@ -1004,6 +1005,17 @@
       "configure": "Zugangsdaten hinzufügen",
       "recheck": "Erneut prüfen",
       "ok": "Das Repository ist erreichbar."
+    },
+    "replica": {
+      "node": "Knoten",
+      "state": "Status",
+      "release": "Release",
+      "reason": "Grund",
+      "canary": "Canary",
+      "viewLogs": "Logs von Replikat {n} anzeigen",
+      "openShell": "Shell in Replikat {n} öffnen",
+      "all": "Alle Replikate",
+      "one": "Replikat {n}"
     }
   },
   "apps": {
@@ -1060,8 +1072,8 @@
       "repository": "Repository",
       "repositoryUrl": "Repository-URL",
       "runtime": "Laufzeit",
-      "runtimeContainer": "Container (einzelner Knoten)",
-      "runtimeService": "Service (repliziert, Cluster)",
+      "runtimeContainer": "Container",
+      "runtimeService": "Swarm-Service",
       "selectSaved": "Wählen Sie ein gespeichertes Repository, um dessen URL und Zugangsdaten wiederzuverwenden.",
       "sourceGit": "Git-Repository",
       "sourceImage": "Docker-Image",
@@ -1112,7 +1124,8 @@
         "stopped": "Gestoppt",
         "running": "Läuft"
       }
-    }
+    },
+    "replicasHint": "Miabi betreibt {n} Container, verteilt auf die Knoten des Standorts."
   },
   "buildOptions": {
     "sourcePath": "Quellpfad",
@@ -3998,7 +4011,7 @@
     "capHostMounts": "Privilegierte Host-Mounts erlauben",
     "capLabels": "Benutzerdefinierte Container-Labels erlauben (Traefik usw.)",
     "capSharedRunners": "Nutzung des plattformweit geteilten Runner-Pools erlauben",
-    "capServiceRuntime": "Ausführen von Anwendungen als replizierte Dienste erlauben (Cluster-Modus)",
+    "capServiceRuntime": "Mehrere Replikate pro Anwendung und Swarm-Services erlauben",
     "capSharedStorage": "Geteilten Speicher erlauben (NFS / CIFS-SMB)",
     "capShell": "Shell-Zugriff auf Container erlauben",
     "capTitle": "Ihre Edition erlaubt {limit} Pläne – aktualisieren Sie Ihre Lizenz, um weitere hinzuzufügen",
@@ -5856,7 +5869,9 @@
     "service": "Service",
     "serviceTitle": "Replizierter Swarm-Service: laufende / gewünschte Replikate",
     "clusterNetwork": "Cluster-Netzwerk",
-    "clusterNetworkTitle": "In einem Cluster-Netzwerk: Anwendungen auf jedem Knoten des Clusters können sich damit verbinden"
+    "clusterNetworkTitle": "In einem Cluster-Netzwerk: Anwendungen auf jedem Knoten des Clusters können sich damit verbinden",
+    "replicas": "Replikate",
+    "replicasTitle": "Container-Replikate: laufend / gewünscht"
   },
   "operator": {
     "restriction": {
@@ -6249,7 +6264,9 @@
       "backup_succeeded": "Backup abgeschlossen",
       "backup_failed": "Backup fehlgeschlagen",
       "restore_succeeded": "Wiederherstellung abgeschlossen",
-      "restore_failed": "Wiederherstellung fehlgeschlagen"
+      "restore_failed": "Wiederherstellung fehlgeschlagen",
+      "replica_rescheduled": "Replikat auf einen anderen Knoten verschoben",
+      "replica_failed": "Replikat konnte nicht starten"
     },
     "group": {
       "applications": "Anwendungen",

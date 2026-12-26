@@ -84,6 +84,8 @@ type nameRow struct {
 	TLSCert                 string
 	TLSKeyEnc               string
 	Cordoned                bool
+	Draining                bool
+	Schedulable             bool
 	GatewayTokenEnc         string
 	GatewayConfigYAML       string
 	GatewayImage            string
@@ -293,5 +295,47 @@ func TestSetCordonedMirrorsToTheSwarmScheduler(t *testing.T) {
 	}
 	if !cordoned() {
 		t.Error("the flag should be saved even when the mirror fails")
+	}
+}
+
+func TestDrainAndUncordon(t *testing.T) {
+	repo := nameRepo(t)
+	srv := &models.Server{Name: "worker-a", SwarmNodeID: "sw1", Schedulable: true}
+	if err := repo.Create(srv); err != nil {
+		t.Fatal(err)
+	}
+	s := NewService(repo, nil)
+	mirrored := 0
+	s.SetSwarmDrain(func(context.Context, uint) error { mirrored++; return nil })
+	state := func() (cordoned, draining bool) {
+		t.Helper()
+		got, err := repo.FindByID(srv.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got.Cordoned, got.Draining
+	}
+
+	if err := s.Drain(context.Background(), srv.ID); err != nil {
+		t.Fatal(err)
+	}
+	if c, d := state(); !c || !d || mirrored != 1 {
+		t.Fatalf("after drain: cordoned %v, draining %v, mirrored %d", c, d, mirrored)
+	}
+	if err := s.SetCordoned(context.Background(), srv.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	if c, d := state(); c || d {
+		t.Fatalf("after uncordon: cordoned %v, draining %v", c, d)
+	}
+
+	// Draining through the swarm's own page has to move Miabi's replicas as well.
+	for availability, want := range map[string]bool{"drain": true, "active": false} {
+		if err := s.FollowSwarmAvailability("sw1", availability); err != nil {
+			t.Fatal(err)
+		}
+		if _, d := state(); d != want {
+			t.Errorf("availability %s: draining %v, want %v", availability, d, want)
+		}
 	}
 }

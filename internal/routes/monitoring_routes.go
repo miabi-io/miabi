@@ -86,6 +86,7 @@ func (r *Router) monitoringRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.monitoring.AppMetrics,
 			Summary:     "App resource metrics (snapshot)",
+			Options:     []okapi.RouteOption{okapi.DocQueryParam("replica", "integer", "Replica id; by default the app's first running container", false)},
 			Response:    &dto.Response[docker.StatsSample]{},
 		},
 		{
@@ -95,7 +96,7 @@ func (r *Router) monitoringRoutes() []okapi.RouteDefinition {
 			Middlewares: scoped(models.WorkspaceRoleViewer),
 			Handler:     r.h.monitoring.AppMetricsStream,
 			Summary:     "App resource metrics (SSE)",
-			Options:     []okapi.RouteOption{okapi.DocResponseDescription(200, "Server-sent events stream: one container stats sample per tick")},
+			Options:     []okapi.RouteOption{okapi.DocResponseDescription(200, "Server-sent events stream: one container stats sample per tick"), okapi.DocQueryParam("replica", "integer", "Replica id; by default the app's first running container", false)},
 		},
 		{
 			Method:      http.MethodGet,

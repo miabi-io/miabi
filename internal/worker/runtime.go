@@ -212,6 +212,7 @@ type managedRun struct {
 	commit       string
 	image        string
 	digest       string
+	slot         int
 	// jobEnv is a run's own layer, on top of the app's; isolated leaves the app's and stack's out.
 	jobEnv   models.JobEnv
 	isolated bool
@@ -228,6 +229,7 @@ func (b *runtimeBuilder) managedVars(app *models.Application, run managedRun) []
 	in.JobName, in.JobRunID = run.jobName, run.jobRunID
 	in.DeploymentID, in.Release = run.deploymentID, run.release
 	in.ImageTag, in.Image, in.Digest = run.imageTag, run.image, run.digest
+	in.Slot = run.slot
 	if run.commit != "" {
 		in.Commit = run.commit
 	}

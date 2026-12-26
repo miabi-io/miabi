@@ -40,6 +40,7 @@ const maxPortNumber = 65535
 var (
 	ErrNotFound       = errors.New("port binding not found")
 	ErrAppRequired    = errors.New("application not found in workspace")
+	ErrAppReplicated  = errors.New("an app with several container replicas cannot publish a host port; route it through the gateway or scale it to one")
 	ErrPortNotExposed = errors.New("the application does not expose this container port")
 	ErrHostPortRange  = errors.New("host port is outside the allowed range")
 	ErrHostPortTaken  = errors.New("host port is already in use")
@@ -179,6 +180,9 @@ func (s *Service) newPendingBinding(workspaceID, userID uint, in RequestInput, p
 	app, err := s.apps.FindInWorkspace(workspaceID, in.ApplicationID)
 	if err != nil {
 		return nil, ErrAppRequired
+	}
+	if app.Replicated() {
+		return nil, ErrAppReplicated
 	}
 	proto := normProto(in.Protocol)
 	declared, err := s.ports.ListByApp(app.ID)

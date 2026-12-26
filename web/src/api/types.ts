@@ -225,6 +225,8 @@ export interface WorkspaceUsage {
     cluster_enabled?: boolean
     // The replicated "service" runtime is offered: the cluster is on and the plan allows it.
     service_runtime?: boolean
+    // More than one container replica is allowed, with or without a swarm.
+    replicas?: boolean
     // A run-as user must then be a non-root numeric uid, not any account the image defines.
     require_non_root?: boolean
   }
@@ -1364,7 +1366,7 @@ export interface LiveStatus {
   stored_status: AppStatus
   stats?: StatsSample
   networks?: ContainerNetwork[]
-  // Cluster (service) runtime: desired replicas and currently-running tasks.
+  // Desired and running replicas, for a service or a replicated container app.
   service_replicas?: number
   service_running_tasks?: number
 }
@@ -1466,6 +1468,22 @@ export interface NodePlacement {
   tasks: number
 }
 
+export interface AppReplica {
+  id: number
+  slot: number
+  canary: boolean
+  server_id: number | null
+  node_name?: string
+  container_id?: string
+  alias?: string
+  desired_state: 'running' | 'shutdown'
+  state: 'pending' | 'assigned' | 'starting' | 'running' | 'unhealthy' | 'failed' | 'lost' | 'stopped'
+  message?: string
+  restarts: number
+  last_exit_code?: number
+  release?: number
+}
+
 export interface AppLiveSummary {
   status: string
   health?: string
@@ -1491,7 +1509,7 @@ export interface Application {
   cluster_id?: number
   // Where Swarm actually scheduled the running tasks.
   nodes?: NodePlacement[]
-  // A service app's task counts as Swarm reports them; absent when the swarm could not be asked.
+  // Absent for a single container, or when the swarm could not be asked.
   running_replicas?: number
   desired_replicas?: number
   display_name: string
@@ -2946,6 +2964,9 @@ export interface Server {
   cluster_name?: string
   engine_version?: string
   cordoned?: boolean
+  // False keeps new app replicas off the node; draining moves the ones it has.
+  schedulable?: boolean
+  draining?: boolean
   labels?: Record<string, string>
   gateway_deployed_at?: string | null
   /** Filesystem holding Docker's data root, from the node capacity sweep; 0 until measured. */

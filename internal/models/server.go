@@ -127,10 +127,14 @@ type Server struct {
 	AgentLatestVersion      string                 `json:"agent_latest_version,omitempty" gorm:"-"`
 	EngineVersion           string                 `json:"engine_version,omitempty"`
 	Cordoned                bool                   `json:"cordoned" gorm:"not null;default:false"`
-	Labels                  map[string]string      `json:"labels,omitempty" gorm:"serializer:json"`
-	SwarmNodeID             string                 `json:"swarm_node_id,omitempty" gorm:"index"`
-	AutoJoined              bool                   `json:"auto_joined" gorm:"not null;default:false"`
-	SwarmRole               string                 `json:"swarm_role,omitempty" gorm:"-"`
+	// Schedulable is whether app replicas may be placed on the node; unlike a cordon it leaves everything else alone.
+	Schedulable bool `json:"schedulable" gorm:"not null;default:true"`
+	// Draining moves the node's app replicas elsewhere; it implies Cordoned.
+	Draining    bool              `json:"draining" gorm:"not null;default:false"`
+	Labels      map[string]string `json:"labels,omitempty" gorm:"serializer:json"`
+	SwarmNodeID string            `json:"swarm_node_id,omitempty" gorm:"index"`
+	AutoJoined  bool              `json:"auto_joined" gorm:"not null;default:false"`
+	SwarmRole   string            `json:"swarm_role,omitempty" gorm:"-"`
 	// SwarmAvailability is the scheduling availability: active | pause | drain.
 	SwarmAvailability string `json:"swarm_availability,omitempty" gorm:"-"`
 	SwarmState        string `json:"swarm_state,omitempty" gorm:"-"`

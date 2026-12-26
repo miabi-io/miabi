@@ -573,11 +573,11 @@
       "description": "DeploymentSpec is how an application runs and rolls out.",
       "properties": {
         "replicas": {
-          "description": "Replicas is 1 to 100, above 1 runs a service; omitted keeps the current count, so a console scale is not undone.",
+          "description": "Replicas is 1 to 100, for either runtime; omitted keeps the current count, so a console scale is not undone.",
           "type": "integer"
         },
         "runtime": {
-          "description": "Runtime service needs a location that runs a swarm; omitted, replicas above 1, update or constraints make a service, else an existing app keeps its runtime.",
+          "description": "Runtime service needs a location that runs a swarm; omitted, a new app runs as containers and an existing app keeps its runtime.",
           "enum": [
             "container",
             "service"

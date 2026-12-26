@@ -480,6 +480,45 @@ func (h *NodeHandler) RegenerateToken(c *okapi.Context) error {
 func (h *NodeHandler) Cordon(c *okapi.Context) error   { return h.setCordon(c, true) }
 func (h *NodeHandler) Uncordon(c *okapi.Context) error { return h.setCordon(c, false) }
 
+// Drain moves the node's app replicas to other nodes; single containers, databases and volumes stay.
+func (h *NodeHandler) Drain(c *okapi.Context) error {
+	id, err := h.id(c)
+	if err != nil {
+		return c.AbortBadRequest("invalid node id")
+	}
+	err = h.nodes.Drain(c.Request().Context(), id)
+	if err != nil && !errors.Is(err, node.ErrSwarmNotMirrored) {
+		return h.mapErr(c, err)
+	}
+	h.record(c, "node.drain", id)
+	if err != nil {
+		return message(c, err.Error())
+	}
+	return message(c, "node is draining")
+}
+
+type SetNodeSchedulableRequest struct {
+	Body SetNodeSchedulableRequestBody `json:"body"`
+}
+
+type SetNodeSchedulableRequestBody struct {
+	// Schedulable is whether app replicas may be placed on the node.
+	Schedulable bool `json:"schedulable"`
+}
+
+func (h *NodeHandler) SetSchedulable(c *okapi.Context, req *SetNodeSchedulableRequest) error {
+	id, err := h.id(c)
+	if err != nil {
+		return c.AbortBadRequest("invalid node id")
+	}
+	srv, err := h.nodes.SetSchedulable(id, req.Body.Schedulable)
+	if err != nil {
+		return h.mapErr(c, err)
+	}
+	h.record(c, "node.schedulable", id)
+	return ok(c, srv)
+}
+
 func (h *NodeHandler) setCordon(c *okapi.Context, v bool) error {
 	id, err := h.id(c)
 	if err != nil {

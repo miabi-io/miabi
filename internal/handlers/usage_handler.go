@@ -108,6 +108,8 @@ type WorkspaceUsage struct {
 		// A platform-level flag, not a plan capability.
 		ClusterEnabled bool `json:"cluster_enabled"`
 		ServiceRuntime bool `json:"service_runtime"`
+		// More than one container replica, which needs no swarm.
+		Replicas bool `json:"replicas"`
 	} `json:"capabilities"`
 
 	// The database budget, summed over instance limits and apart from the apps' CPU and memory.
@@ -168,6 +170,7 @@ func (h *UsageHandler) Get(c *okapi.Context) error {
 	u.Capabilities.OfficialImageUser = l.AllowOfficialImageUser
 	u.Capabilities.RequireNonRoot = h.quota.RequireNonRootUser(wsID, false)
 	u.Capabilities.ClusterEnabled = h.swarmAvailable(c, wsID)
+	u.Capabilities.Replicas = !u.Enforced || l.AllowServiceRuntime
 	u.Capabilities.ServiceRuntime = u.Capabilities.ClusterEnabled && (!u.Enforced || l.AllowServiceRuntime)
 	return ok(c, u)
 }

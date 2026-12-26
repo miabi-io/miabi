@@ -54,6 +54,10 @@ func (s *Service) ReleaseHealth(ctx context.Context, app *models.Application, re
 		}
 		return h
 	}
+	if rel != nil && rel.Replicated && s.replicas != nil {
+		h.Running, h.Desired, _, h.Status = s.replicaSummary(app, rel)
+		return h
+	}
 	if rel == nil || rel.ContainerID == "" {
 		h.Status = "no_container"
 		return h

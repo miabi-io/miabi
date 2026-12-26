@@ -511,8 +511,8 @@
       "title": "ランタイム",
       "current": "このアプリは {runtime} として実行されています。",
       "container": "コンテナー",
-      "service": "サービス（レプリケート）",
-      "containerHint": "単一ノード上の 1 つのコンテナー。",
+      "service": "Swarm サービス",
+      "containerHint": "Miabi 自身が配置、確認、再起動するコンテナー。レプリカは 1 つ以上です。",
       "serviceHint": "レプリカをクラスター全体に分散する Swarm サービス。",
       "serviceUnavailable": "クラスターモードと、レプリケートサービスを許可するプランが必要です。",
       "replicas": "レプリカ",
@@ -681,7 +681,8 @@
       "replicatedNoIp": "レプリケートサービスには単一のコンテナー IP がありません — タスクは任意のノードで実行され、更新のたびに置き換えられます。上のホスト名を使用してください。Swarm がレプリカ間で負荷分散します。",
       "spansNodes": "· 複数ノードにまたがる",
       "stableAcrossRedeploys": "再デプロイしても変わらないもの",
-      "stackHostnameHint": "同じスタック内のアプリからのみ名前解決できます。"
+      "stackHostnameHint": "同じスタック内のアプリからのみ名前解決できます。",
+      "containersNoIp": "各レプリカは固有のコンテナー IP を持ち、置き換え時に変わります。上のホスト名を使用してください。"
     },
     "network": "ネットワーク",
     "networkDetails": "ネットワークの詳細",
@@ -1004,6 +1005,17 @@
       "configure": "認証情報を追加",
       "recheck": "再チェック",
       "ok": "リポジトリに接続できます。"
+    },
+    "replica": {
+      "node": "ノード",
+      "state": "状態",
+      "release": "リリース",
+      "reason": "理由",
+      "canary": "カナリア",
+      "viewLogs": "レプリカ {n} のログを表示",
+      "openShell": "レプリカ {n} でシェルを開く",
+      "all": "すべてのレプリカ",
+      "one": "レプリカ {n}"
     }
   },
   "apps": {
@@ -1060,8 +1072,8 @@
       "repository": "リポジトリ",
       "repositoryUrl": "リポジトリ URL",
       "runtime": "ランタイム",
-      "runtimeContainer": "コンテナー（単一ノード）",
-      "runtimeService": "サービス（レプリケート、クラスター）",
+      "runtimeContainer": "コンテナー",
+      "runtimeService": "Swarm サービス",
       "selectSaved": "保存済みのリポジトリを選択すると、その URL と認証情報を再利用できます。",
       "sourceGit": "Git リポジトリ",
       "sourceImage": "Docker イメージ",
@@ -1112,7 +1124,8 @@
         "stopped": "停止中",
         "running": "稼働中"
       }
-    }
+    },
+    "replicasHint": "Miabi が {n} 個のコンテナーを、ロケーションのノードに分散して実行します。"
   },
   "buildOptions": {
     "sourcePath": "ソースパス",
@@ -3998,7 +4011,7 @@
     "capHostMounts": "特権ホストマウントを許可",
     "capLabels": "カスタムコンテナーラベルを許可（Traefik など）",
     "capSharedRunners": "プラットフォーム共有ランナープールの使用を許可",
-    "capServiceRuntime": "アプリをレプリケートされたサービスとして実行することを許可（クラスターモード）",
+    "capServiceRuntime": "アプリごとの複数レプリカと Swarm サービスを許可",
     "capSharedStorage": "共有ストレージを許可（NFS / CIFS-SMB）",
     "capShell": "コンテナーへのシェルアクセスを許可",
     "capTitle": "ご利用のエディションでは {limit} 個までプランを作成できます。追加するにはライセンスをアップグレードしてください",
@@ -5856,7 +5869,9 @@
     "service": "サービス",
     "serviceTitle": "レプリケートされた Swarm サービス: 実行中 / 必要なレプリカ数",
     "clusterNetwork": "クラスターネットワーク",
-    "clusterNetworkTitle": "クラスターネットワーク上: クラスターのすべてのノードのアプリからリンクできます"
+    "clusterNetworkTitle": "クラスターネットワーク上: クラスターのすべてのノードのアプリからリンクできます",
+    "replicas": "レプリカ",
+    "replicasTitle": "コンテナーレプリカ：実行中 / 希望数"
   },
   "operator": {
     "restriction": {
@@ -6249,7 +6264,9 @@
       "backup_succeeded": "バックアップ完了",
       "backup_failed": "バックアップ失敗",
       "restore_succeeded": "復元完了",
-      "restore_failed": "復元失敗"
+      "restore_failed": "復元失敗",
+      "replica_rescheduled": "レプリカを別のノードへ移動",
+      "replica_failed": "レプリカを起動できません"
     },
     "group": {
       "applications": "アプリケーション",

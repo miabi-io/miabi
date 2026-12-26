@@ -228,6 +228,7 @@ func BuildPlan(desired, actual *ResourceSet, opts PlanOptions) *Plan {
 
 	notePreRelease(plan, desired)
 	noteDeprecatedSource(plan, desired)
+	noteDefaultRuntime(plan, desired)
 	noteDomainCertificates(plan, desired)
 	sortChanges(plan.Changes)
 	return plan
@@ -256,6 +257,20 @@ func noteDeprecatedSource(plan *Plan, desired *ResourceSet) {
 		if r.Application != nil && r.Application.Source != nil && r.Application.Source.usedDeprecated {
 			plan.Warnings = append(plan.Warnings, fmt.Sprintf(
 				"application %q: source.buildMethod, builder, buildpacks and buildEnv are deprecated; use source.build (method, dockerfile, buildpack)", r.Metadata.Name))
+		}
+	}
+}
+
+// An existing app keeps its runtime when none is stated, so only a new one is told which was chosen.
+func noteDefaultRuntime(plan *Plan, desired *ResourceSet) {
+	for i := range plan.Changes {
+		ch := &plan.Changes[i]
+		if ch.Kind != KindApplication || ch.Action != ActionCreate {
+			continue
+		}
+		r, ok := desired.Get(string(ch.Kind) + "/" + ch.Name)
+		if ok && r.Application != nil && r.Application.Runtime() == "" && r.Application.Replicas() > 1 {
+			ch.Reason = fmt.Sprintf("runtime: container (default), %d replicas", r.Application.Replicas())
 		}
 	}
 }

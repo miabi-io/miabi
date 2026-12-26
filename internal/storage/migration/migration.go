@@ -69,6 +69,21 @@ func backfillBackupNumbers(db *gorm.DB) error {
 	return nil
 }
 
+// A container app always ran one container whatever count it stored; acting on that count now would scale it unasked.
+func resetContainerReplicas(db *gorm.DB) error {
+	m := db.Migrator()
+	if !m.HasTable("applications") || !m.HasTable("releases") || m.HasColumn("releases", "replicated") {
+		return nil
+	}
+	if !m.HasColumn("applications", "replicas") || !m.HasColumn("applications", "runtime_kind") {
+		return nil
+	}
+	if err := db.Exec(`UPDATE applications SET replicas = 1 WHERE runtime_kind <> 'service' AND replicas > 1`).Error; err != nil {
+		return fmt.Errorf("reset container replicas: %w", err)
+	}
+	return nil
+}
+
 // Runs before AutoMigrate, which adds the (workspace_id, name) unique index free-text names would violate.
 func slugifyCronJobNames(db *gorm.DB) error {
 	m := db.Migrator()
@@ -131,6 +146,9 @@ func Run(db *gorm.DB) error {
 		return err
 	}
 	if err := slugifyCronJobNames(db); err != nil {
+		return err
+	}
+	if err := resetContainerReplicas(db); err != nil {
 		return err
 	}
 

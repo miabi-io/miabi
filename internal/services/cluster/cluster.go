@@ -1103,6 +1103,19 @@ func (s *Service) MirrorCordon(ctx context.Context, serverID uint, cordoned bool
 	return s.SetAvailability(ctx, srv.ClusterID, nodeID, want)
 }
 
+// MirrorDrain makes Swarm move its service tasks off the node too.
+func (s *Service) MirrorDrain(ctx context.Context, serverID uint) error {
+	srv, err := s.nodes.Get(serverID)
+	if err != nil || !s.IsSwarm(srv.ClusterID) {
+		return nil
+	}
+	nodeID := s.swarmNodeIDOf(srv)
+	if nodeID == "" {
+		return nil
+	}
+	return s.SetAvailability(ctx, srv.ClusterID, nodeID, "drain")
+}
+
 func (s *Service) swarmNodeIDOf(srv *models.Server) string {
 	if srv.SwarmNodeID != "" {
 		return srv.SwarmNodeID

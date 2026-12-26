@@ -747,12 +747,35 @@ async function teardownGateway() {
   } catch (e) { notify.apiError(e) } finally { gwBusy.value = false }
 }
 
+const showDrain = ref(false)
+async function drain() {
+  showDrain.value = false
+  try {
+    await nodesApi.drain(id)
+    notify.success('Node is draining')
+    load()
+  } catch (e) {
+    notify.apiError(e)
+  }
+}
+
+async function toggleSchedulable() {
+  if (!node.value) return
+  try {
+    await nodesApi.setSchedulable(id, node.value.schedulable === false)
+    load()
+  } catch (e) {
+    notify.apiError(e)
+  }
+}
+
 async function toggleCordon() {
   if (!node.value) return
   try {
-    if (node.value.cordoned) await nodesApi.uncordon(id)
+    const held = node.value.cordoned || node.value.draining
+    if (held) await nodesApi.uncordon(id)
     else await nodesApi.cordon(id)
-    notify.success(node.value.cordoned ? 'Node uncordoned' : 'Node cordoned')
+    notify.success(held ? 'Node uncordoned' : 'Node cordoned')
     load()
   } catch (e) {
     notify.apiError(e)
@@ -965,7 +988,8 @@ const gwBadge = computed(() => {
         <button class="btn btn-secondary" @click="openConnectivity"><span class="mdi mdi-lan-connect"></span> Change connectivity</button>
         <template v-if="!node.is_local">
           <button v-if="node.access_mode === 'agent'" class="btn btn-secondary" @click="showJoinCommand()"><span class="mdi mdi-console"></span> Join command</button>
-          <button class="btn btn-secondary" @click="toggleCordon">{{ node.cordoned ? 'Uncordon' : 'Cordon' }}</button>
+          <button class="btn btn-secondary" @click="toggleCordon">{{ node.cordoned || node.draining ? 'Uncordon' : 'Cordon' }}</button>
+          <button v-if="!node.draining" class="btn btn-secondary" @click="showDrain = true">Drain</button>
           <button class="btn btn-secondary" @click="regenerate">Regenerate token</button>
           <button class="btn btn-danger" @click="showDelete = true">Remove</button>
         </template>
@@ -996,8 +1020,11 @@ const gwBadge = computed(() => {
               <button type="button" class="chip" :title="pool ? 'Change the node pool' : 'Put the node in a pool'" @click="openPool">
                 <span class="mdi mdi-tag-outline"></span> {{ pool ? `pool: ${pool}` : 'no pool' }}
               </button>
-              <span v-if="node.cordoned" class="chip chip-warn"><span class="mdi mdi-cancel"></span> cordoned</span>
-              <span v-else class="chip chip-ok"><span class="mdi mdi-check"></span> schedulable</span>
+              <span v-if="node.draining" class="chip chip-warn"><span class="mdi mdi-tray-arrow-up"></span> draining</span>
+              <span v-else-if="node.cordoned" class="chip chip-warn"><span class="mdi mdi-cancel"></span> cordoned</span>
+              <button v-else type="button" class="chip" :class="node.schedulable === false ? 'chip-warn' : 'chip-ok'" :title="node.schedulable === false ? 'Let the scheduler place app replicas here' : 'Keep new app replicas off this node'" @click="toggleSchedulable">
+                <span class="mdi" :class="node.schedulable === false ? 'mdi-cancel' : 'mdi-check'"></span> {{ node.schedulable === false ? 'no replicas' : 'takes replicas' }}
+              </button>
             </div>
           </div>
         </div>
@@ -1881,6 +1908,16 @@ const gwBadge = computed(() => {
 
     <!-- Swarm never moves tasks back after drain; reactivating only makes the node eligible, leaving the cluster lopsided. -->
     <ConfirmDialog
+      :open="showDrain"
+      title="Drain this node?"
+      message="Its app replicas and Swarm tasks move to other nodes, each one after its replacement is running. Single containers, databases and volumes stay. The node takes no new work until you uncordon it."
+      confirm-label="Drain"
+      cancel-label="Cancel"
+      variant="primary"
+      @confirm="drain"
+      @cancel="showDrain = false"
+    />
+    <ConfirmDialog
       :open="!!pendingDrain"
       :title="`Drain ${pendingDrain?.hostname || 'node'}?`"
       :message="$t('confirm.message.nodeDetail.swarmReschedulesThisNode')"
@@ -1932,7 +1969,9 @@ const gwBadge = computed(() => {
 
 .text-muted { color: var(--text-muted); }
 .label-row { display: inline-flex; align-items: center; gap: 6px; }
-.header-actions { display: flex; gap: 8px; }
+.page-header { gap: 16px; }
+.page-header > div:first-child { min-width: 240px; }
+.header-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .conn-note {
   display: flex; align-items: flex-start; gap: 8px;
   font-size: 13px; color: var(--text-muted);

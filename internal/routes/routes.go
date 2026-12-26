@@ -281,7 +281,7 @@ type routerHandlers struct {
 }
 
 // Returns the port-forward service so the caller can release live sessions on shutdown.
-func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *config.Config, producer *worker.Producer, dockerClient docker.Client, nodeService *node.Service, nodeManager *nodes.Manager, nodeGateway *edgegateway.Service, clusterService *cluster.Service, bus *eventbus.Bus, proxyMgr proxy.Manager, cronManager *cronpkg.Manager, logStore *logstore.Store, removals *events.RemovalHook, sharedEvents *events.Service) (*portforward.Service, *runners.Dispatcher, *runners.Manager, *wsbackup.Service, *locationmigration.Service, *registryserver.Service) {
+func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *config.Config, producer *worker.Producer, dockerClient docker.Client, nodeService *node.Service, nodeManager *nodes.Manager, nodeGateway *edgegateway.Service, clusterService *cluster.Service, bus *eventbus.Bus, proxyMgr proxy.Manager, cronManager *cronpkg.Manager, logStore *logstore.Store, removals, replicaKicks *events.RemovalHook, sharedEvents *events.Service) (*portforward.Service, *runners.Dispatcher, *runners.Manager, *wsbackup.Service, *locationmigration.Service, *registryserver.Service) {
 	metrics.SetBuildInfo(config.Version, config.CommitID)
 
 	userRepo := repositories.NewUserRepository(db)
@@ -564,7 +564,9 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 		ProbeImage:    cfg.GPUProbeImage,
 	})
 	gpuService.SetQuota(quotaService)
+	replicaRepo := repositories.NewAppReplicaRepository(db)
 	appService := application.NewService(appRepo, deploymentRepo, releaseRepo, volumeRepo, routeRepo, networkRepo, stackRepo, appPortRepo, appEventRepo, nodeClients, producer, eventsService)
+	appService.SetReplicas(replicaRepo, replicaKicks.Fire)
 	// Lets the app service clean a deleted app's bindings.
 	appService.SetPortBindings(portBindingRepo)
 	storageService := storage.NewService(volumeRepo, appRepo, nodeClients)
@@ -595,8 +597,10 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 	// Node housekeeping: reclaim disk + reconcile drift between Docker and the DB.
 	housekeepingService := housekeeping.NewService(nodeClients, appRepo, dbRepo, stackRepo, volumeRepo)
 	routeService := route.NewService(routeRepo, middlewareRepo, appRepo, releaseRepo, serverRepo, proxyMgr)
+	routeService.SetReplicas(replicaRepo)
 	// Only route-exposed apps stay on the proxy network, reconciled live without a redeploy.
 	proxyReconciler := worker.NewProxyNetworkReconciler(appRepo, releaseRepo, nodeClients)
+	proxyReconciler.SetReplicas(replicaRepo)
 	routeService.SetProxyAttacher(proxyReconciler)
 	routeService.SetAddressListener(appService.MarkAddressConsumers)
 	routeService.SetReleaseHealth(appService)
@@ -636,6 +640,7 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 	workspaceService.SetOrgLimitsEntitled(func() bool { return ee.Has(enterprise.FlagOrganizations) })
 	// A cordon binds Miabi's placement; Swarm schedules service tasks itself and has to be told too.
 	nodeService.SetSwarmCordon(clusterService.MirrorCordon)
+	nodeService.SetSwarmDrain(clusterService.MirrorDrain)
 	if cronManager != nil {
 		cronManager.SetRecoveryPointGate(func() error { return ee.Require(enterprise.FlagRecoveryPoints) })
 	}
@@ -996,6 +1001,7 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 	go storageService.AuditSharedVolumes()
 	go databaseService.AuditSharedNetworkInstances()
 	monitoringService := monitoring.NewService(appRepo, releaseRepo, dbRepo, stackRepo, appEventRepo, repositories.NewMetricRepository(db), nodeClients)
+	monitoringService.SetReplicas(replicaRepo)
 	monitoringService.SetSwarmManager(clusterService)
 	monitoringService.SetServerInfo(nodeService)
 	monitoringService.SetLiveStatuses(func(ctx context.Context, apps []models.Application) map[uint]string {

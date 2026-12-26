@@ -295,6 +295,10 @@ export const nodesApi = {
     api.post<ApiResponse<{ message: string }>>(`/admin/nodes/${id}/cordon`),
   uncordon: (id: number) =>
     api.post<ApiResponse<{ message: string }>>(`/admin/nodes/${id}/uncordon`),
+  drain: (id: number) =>
+    api.post<ApiResponse<{ message: string }>>(`/admin/nodes/${id}/drain`),
+  setSchedulable: (id: number, schedulable: boolean) =>
+    api.put<ApiResponse<Server>>(`/admin/nodes/${id}/schedulable`, { schedulable }),
   remove: (id: number) =>
     api.delete<ApiResponse<{ message: string }>>(`/admin/nodes/${id}`),
   // Single dashboard request: engine info + volume/network counts.

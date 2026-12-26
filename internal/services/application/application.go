@@ -96,8 +96,7 @@ var (
 	ErrGPURestricted   = errors.New("this workspace runs the restricted security profile, which does not allow GPU device passthrough")
 
 	ErrClusterDisabled       = errors.New("cluster mode is not enabled; cannot run this application as a service")
-	ErrNotService            = errors.New("this operation is only valid for service-runtime (cluster) applications")
-	ErrLocalVolumeReplicated = errors.New("a replicated (replicas>1) service cannot mount a node-local volume; use a shared (nfs/cifs) volume or set replicas to 1")
+	ErrLocalVolumeReplicated = errors.New("an app with more than one replica cannot mount a node-local volume; use a shared (nfs/cifs) volume or set replicas to 1")
 	ErrHostBindService       = errors.New("a service-runtime app cannot use a privileged host mount; host paths are node-local and don't follow a rescheduled task — use the container runtime or a managed volume")
 	// A guard that cannot read a mounted volume cannot prove it shared; guessing forks the data.
 	ErrVolumeUnverifiable = errors.New("a mounted volume could not be read, so it cannot be confirmed as shared storage; replication is refused until it resolves")
@@ -213,6 +212,8 @@ type Service struct {
 	configs       ConfigReader
 	stackEnv      StackEnvReader
 	managedEnv    *managedenv.Source
+	replicas      *repositories.AppReplicaRepository
+	kickReplicas  func(appID uint)
 }
 
 // ConfigReader reads a mounted config's files, for the secret-reference scan.
@@ -394,7 +395,11 @@ func (s *Service) annotateServer(app *models.Application) {
 
 // Only called on the app-detail read, never per app in a list.
 func (s *Service) annotatePlacement(ctx context.Context, app *models.Application) {
-	if app == nil || app.RuntimeKind != models.RuntimeService {
+	if app == nil {
+		return
+	}
+	if app.RuntimeKind != models.RuntimeService {
+		s.annotateContainerReplicas(app)
 		return
 	}
 	if !s.isSwarm(app.ClusterID) {
@@ -851,6 +856,9 @@ func (s *Service) liveStatus(ctx context.Context, app *models.Application, withS
 	if app.RuntimeKind == models.RuntimeService {
 		return s.serviceLiveStatus(ctx, app, ls, withStats)
 	}
+	if rel := s.replicatedRelease(app); rel != nil {
+		return s.replicaLiveStatus(ctx, app, rel, ls, withStats)
+	}
 	cid, err := s.activeContainerID(app.ID)
 	if err != nil {
 		return ls // no active release/container — report the stored status
@@ -1136,20 +1144,11 @@ func (s *Service) Create(workspaceID uint, in CreateInput) (*models.Application,
 		app.HealthcheckType = models.HealthcheckImage
 	}
 	normalizeRuntime(app)
-	// Only interactive creates default to a service; normalizeRuntime already filled the kind, so branch on input.
-	interactive := app.Metadata[models.MetaManagedBy] == models.ManagedByUser
-	serviceOK := s.isSwarm(app.ClusterID) && s.quota.Require(workspaceID, quota.CapServiceRuntime) == nil
-	if defaultToServiceRuntime(in.RuntimeKind, serviceOK, interactive) {
-		app.RuntimeKind = models.RuntimeService
-		app.Metadata = models.SetBuiltin(app.Metadata, models.MetaRuntimeAutoService, "true")
-	}
 	if err := s.validateRuntime(app, ""); err != nil {
-		// For the cluster-mode default, degrade to a container rather than failing a create nobody asked to be a service.
-		if in.RuntimeKind != "" {
-			return nil, err
-		}
-		app.RuntimeKind = models.RuntimeContainer
-		delete(app.Metadata, models.MetaRuntimeAutoService)
+		return nil, err
+	}
+	if err := s.validateReplicas(app, nil); err != nil {
+		return nil, err
 	}
 	if err := s.checkCompute(app, app.Replicas); err != nil {
 		return nil, err
@@ -1323,6 +1322,9 @@ func (s *Service) annotateReplicas(apps []models.Application) {
 	byCluster := map[uint]map[string]docker.ServiceStatus{}
 	for i := range apps {
 		app := &apps[i]
+		if app.Replicated() {
+			s.annotateContainerReplicas(app)
+		}
 		if app.RuntimeKind != models.RuntimeService || !s.isSwarm(app.ClusterID) {
 			continue
 		}
@@ -1583,10 +1585,16 @@ func (s *Service) Update(app *models.Application) error {
 	normalizeHealthcheck(app)
 	// The app arrives already mutated, so the previous runtime has to be read back.
 	stored := models.RuntimeKind("")
-	if current, err := s.apps.FindByID(app.ID); err == nil {
+	current, err := s.apps.FindByID(app.ID)
+	if err == nil {
 		stored = current.RuntimeKind
+	} else {
+		current = nil
 	}
 	if err := s.validateRuntime(app, stored); err != nil {
+		return err
+	}
+	if err := s.validateReplicas(app, current); err != nil {
 		return err
 	}
 	if err := s.checkCompute(app, app.Replicas); err != nil {
@@ -1626,11 +1634,6 @@ func normalizeDeployConfig(app *models.Application) {
 	normalizeRuntime(app)
 }
 
-// Declarative sources are excluded so a manifest must ask for a service on purpose.
-func defaultToServiceRuntime(explicit models.RuntimeKind, clusterOn, interactive bool) bool {
-	return explicit == "" && clusterOn && interactive
-}
-
 func normalizeRuntime(app *models.Application) {
 	if !models.ValidRuntimeKind(app.RuntimeKind) {
 		app.RuntimeKind = models.RuntimeContainer
@@ -1657,21 +1660,15 @@ func (s *Service) validateRuntime(app *models.Application, stored models.Runtime
 			return err
 		}
 	}
-	if app.Replicas > MaxReplicas {
-		return ErrTooManyReplicas
-	}
 	if app.RuntimeKind == models.RuntimeService && len(app.Devices) > 0 {
 		return models.ErrDevicesOnService
 	}
 	return s.requireSharedStorage(app, app.Replicas)
 }
 
-// A container app always counts once; its stored contribution is excluded.
+// The app's stored contribution is excluded.
 func (s *Service) checkCompute(app *models.Application, replicas int) error {
-	n := int64(1)
-	if app.RuntimeKind == models.RuntimeService && replicas > 1 {
-		n = int64(replicas)
-	}
+	n := int64(max(replicas, 1))
 	return s.quota.CheckComputeAdd(app.WorkspaceID, app.NanoCPUs*n, app.MemoryBytes*n, app.ID)
 }
 
@@ -1693,10 +1690,14 @@ func (s *Service) resolveMountVolume(workspaceID, volumeID uint) (*models.Volume
 
 // Host-path binds never follow a task to another node; rwo volumes are rejected once replicas > 1.
 func (s *Service) requireSharedStorage(app *models.Application, replicas int) error {
-	if app.RuntimeKind != models.RuntimeService {
+	service := app.RuntimeKind == models.RuntimeService
+	if !service && replicas <= 1 {
 		return nil
 	}
 	for _, m := range app.Mounts {
+		if !service && (m.HostPreset != "" || m.HostPath != "") {
+			return ErrHostBindReplicated
+		}
 		if m.HostPreset != "" {
 			return ErrHostBindService // node-local bind, can't move with the task
 		}
@@ -1821,8 +1822,8 @@ func (s *Service) EnsureExecAllowed(workspaceID uint) error {
 }
 
 // The caller owns the returned stream and must Close it.
-func (s *Service) Exec(ctx context.Context, app *models.Application, opts docker.ExecOptions) (docker.ExecStream, error) {
-	cid, dc, err := s.runtimeContainerID(ctx, app)
+func (s *Service) Exec(ctx context.Context, app *models.Application, replica uint, opts docker.ExecOptions) (docker.ExecStream, error) {
+	cid, dc, err := s.containerOf(ctx, app, replica)
 	if err != nil {
 		return nil, ErrNoActiveContainer
 	}
@@ -1832,8 +1833,8 @@ func (s *Service) Exec(ctx context.Context, app *models.Application, opts docker
 // Never caller-supplied: ps runs as root and a flag like `e` would print process environments, secrets included.
 const processListArgs = "aux"
 
-func (s *Service) Processes(ctx context.Context, app *models.Application) (docker.ProcessList, error) {
-	cid, dc, err := s.runtimeContainerID(ctx, app)
+func (s *Service) Processes(ctx context.Context, app *models.Application, replica uint) (docker.ProcessList, error) {
+	cid, dc, err := s.containerOf(ctx, app, replica)
 	if err != nil {
 		return docker.ProcessList{}, ErrNoActiveContainer
 	}
@@ -1859,6 +1860,13 @@ func (s *Service) runtimeContainerID(ctx context.Context, app *models.Applicatio
 		default:
 			return "", nil, ErrNoActiveContainer
 		}
+	}
+	if s.replicatedRelease(app) != nil {
+		rep, err := s.pickReplica(app, 0)
+		if err != nil {
+			return "", nil, ErrNoActiveContainer
+		}
+		return rep.ContainerID, s.replicaEngine(app, rep), nil
 	}
 	cid, err := s.activeContainerID(app.ID)
 	if err != nil {
@@ -1900,6 +1908,9 @@ func (s *Service) Start(ctx context.Context, app *models.Application) (*models.D
 		_ = s.apps.SetStatus(app.ID, models.AppStatusRunning)
 		return nil, nil
 	}
+	if s.replicatedRelease(app) != nil {
+		return nil, s.startReplicas(ctx, app)
+	}
 	cid, err := s.activeContainerID(app.ID)
 	if err != nil {
 		return nil, err
@@ -1938,6 +1949,9 @@ func (s *Service) stopRuntime(ctx context.Context, app *models.Application) erro
 			return err
 		}
 		return mgr.ServiceScale(ctx, node.AppAlias(app), 0)
+	}
+	if s.replicatedRelease(app) != nil {
+		return s.stopReplicas(ctx, app)
 	}
 	cid, err := s.activeContainerID(app.ID)
 	if err != nil {
@@ -1987,6 +2001,10 @@ func (s *Service) Restart(ctx context.Context, app *models.Application) (*models
 		_ = s.apps.SetStatus(app.ID, models.AppStatusRunning)
 		return nil, nil
 	}
+	if rel := s.replicatedRelease(app); rel != nil {
+		// Rolled through a deploy, so replicas are replaced one at a time and the app stays up.
+		return s.enqueue(app.ID, app.ServerID, rel.Image, "restart", app.RegistryID, models.DeployRolling, false, nil)
+	}
 	cid, err := s.activeContainerID(app.ID)
 	if err != nil {
 		return nil, err
@@ -2006,20 +2024,25 @@ func (s *Service) RecordLifecycle(appID uint, action string, by *uint) {
 }
 
 func (s *Service) Scale(ctx context.Context, app *models.Application, replicas int) error {
+	if replicas < 1 {
+		replicas = 1
+	}
 	if app.RuntimeKind != models.RuntimeService {
-		return ErrNotService
+		return s.scaleContainers(app, replicas)
 	}
 	if !s.isSwarm(app.ClusterID) {
 		return ErrClusterDisabled
-	}
-	if replicas < 1 {
-		replicas = 1
 	}
 	if replicas > MaxReplicas {
 		return ErrTooManyReplicas
 	}
 	if err := s.requireSharedStorage(app, replicas); err != nil {
 		return err
+	}
+	if replicas > 1 && app.Replicas <= 1 {
+		if err := s.quota.Require(app.WorkspaceID, quota.CapServiceRuntime); err != nil {
+			return err
+		}
 	}
 	if err := s.checkCompute(app, replicas); err != nil {
 		return err
@@ -2041,6 +2064,9 @@ func (s *Service) Scale(ctx context.Context, app *models.Application, replicas i
 
 // Readiness gate for rolling restarts.
 func (s *Service) WaitRunning(ctx context.Context, app *models.Application) error {
+	if s.replicatedRelease(app) != nil {
+		return s.waitReplicas(ctx, app)
+	}
 	cid, err := s.activeContainerID(app.ID)
 	if err != nil {
 		return err
@@ -2076,6 +2102,7 @@ func (s *Service) removeService(ctx context.Context, app *models.Application) {
 // A delete already under way resumes even if its container still runs: the user asked for it before the interruption.
 // By label, not just the active release: an in-flight deploy may have created one the release table doesn't know yet.
 func (s *Service) removeAppContainers(ctx context.Context, app *models.Application) {
+	s.removeReplicas(ctx, app)
 	ids := map[string]bool{}
 	if rel, err := s.releases.FindActive(app.ID); err == nil && rel.ContainerID != "" {
 		ids[rel.ContainerID] = true
@@ -2310,8 +2337,7 @@ func (s *Service) attachVolume(app *models.Application, volumeID uint, path stri
 	if path == "" {
 		return ErrMountPathRequired
 	}
-	// A replicated service must not mount a node-local volume.
-	if app.RuntimeKind == models.RuntimeService && app.Replicas > 1 && vol.AccessMode != models.AccessRWX {
+	if app.Replicas > 1 && vol.AccessMode != models.AccessRWX {
 		return ErrLocalVolumeReplicated
 	}
 	for i, m := range app.Mounts {
@@ -2855,6 +2881,8 @@ func (s *Service) AbortCanary(ctx context.Context, app *models.Application) erro
 	}
 	if rel, err := s.releases.FindByID(*app.CanaryReleaseID); err == nil {
 		switch {
+		case rel.Replicated:
+			s.retireCanaryReplicas(app, rel.DeploymentID)
 		case rel.ContainerID == "":
 		case rel.RuntimeKind == models.RuntimeService:
 			if mgr, err := s.swarmManager(ctx, app); err == nil {

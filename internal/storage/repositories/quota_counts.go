@@ -84,13 +84,13 @@ func (r *DatabaseRepository) CountDatabasesByInstance(instanceID uint) (int64, e
 	return n, err
 }
 
-// SumResourcesByWorkspace counts every replica of a service app; excludeAppID = 0 excludes nothing.
+// SumResourcesByWorkspace counts every replica; excludeAppID = 0 excludes nothing.
 func (r *ApplicationRepository) SumResourcesByWorkspace(workspaceID, excludeAppID uint) (nanoCPUs, memoryBytes int64, err error) {
 	var row struct {
 		CPU int64
 		Mem int64
 	}
-	replicas := "CASE WHEN runtime_kind = 'service' AND replicas > 1 THEN replicas ELSE 1 END"
+	replicas := "CASE WHEN replicas > 1 THEN replicas ELSE 1 END"
 	q := r.db.Model(&models.Application{}).
 		Select("COALESCE(SUM(nano_cpus * "+replicas+"),0) AS cpu, COALESCE(SUM(memory_bytes * "+replicas+"),0) AS mem").
 		Where("workspace_id = ?", workspaceID)
