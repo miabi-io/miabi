@@ -53,6 +53,7 @@ var (
 	ErrOwnerInvalid     = coded(http.StatusBadRequest, "BILLING_OWNER_INVALID", "the owner needs a valid e-mail address")
 	ErrOwnerProtected   = coded(http.StatusConflict, "BILLING_OWNER_PROTECTED", "the owner e-mail belongs to a platform admin or a service account")
 	ErrOwnerInactive    = coded(http.StatusConflict, "BILLING_OWNER_INACTIVE", "the owner account is disabled")
+	ErrOwnerUnproven    = coded(http.StatusConflict, "BILLING_OWNER_EMAIL_UNPROVEN", "an account with the owner e-mail exists but never confirmed the address; a platform admin must verify it first")
 	ErrOwnerOrgMismatch = coded(http.StatusConflict, "BILLING_OWNER_ORG_MISMATCH", "the owner belongs to another organization")
 	ErrOwnerChange      = coded(http.StatusConflict, "BILLING_OWNER_CHANGE_UNSUPPORTED", "the owner of a billing account cannot be changed")
 	ErrUnknownOrg       = coded(http.StatusBadRequest, "BILLING_UNKNOWN_ORGANIZATION", "no organization with this name")
@@ -366,6 +367,8 @@ func (s *Service) resolveOwner(tx *gorm.DB, o Owner, email string, orgID, defaul
 			return nil, false, ErrOwnerProtected
 		case !u.Active:
 			return nil, false, ErrOwnerInactive
+		case u.EmailUnproven:
+			return nil, false, ErrOwnerUnproven
 		}
 		home := defaultOrg
 		if u.OrganizationID != nil {
