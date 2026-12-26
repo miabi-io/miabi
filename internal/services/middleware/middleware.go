@@ -122,6 +122,9 @@ func (s *Service) Update(ctx context.Context, workspaceID, id uint, in Input) (*
 	if err := mwcatalog.Validate(effectiveType, in.Rule); err != nil {
 		return nil, err
 	}
+	if err := mwcatalog.CheckKeptSecrets(m.Type, effectiveType, in.Rule, m.Rule); err != nil {
+		return nil, err
+	}
 	// Restore redacted ("***") secrets before re-encrypting, so editing other fields never wipes a password.
 	merged := mwcatalog.MergeKeptSecrets(effectiveType, in.Rule, m.Rule)
 	rule, err := mwcatalog.EncryptSecrets(effectiveType, workspaceID, merged)

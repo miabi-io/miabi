@@ -1551,6 +1551,7 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 	if subnetAllocator != nil {
 		poolStats = subnetAllocator
 	}
+	liveAccess := &middlewares.LiveAccess{Users: userRepo, Sessions: sessionStore, Keys: repositories.NewAPIKeyRepository(db)}
 	r := &Router{
 		app: app,
 		cfg: cfg,
@@ -1566,11 +1567,11 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 		authenticate: middlewares.Authenticate(jwtAuth, apiKeyService, userRepo, appRepo),
 		scope: middlewares.WorkspaceScope(workspaceRepo, customRoleRepo, restrictionService,
 			&middlewares.SystemUnlock{Users: userRepo, Gate: elevationService},
-			&middlewares.LiveAccess{Users: userRepo, Sessions: sessionStore, Keys: repositories.NewAPIKeyRepository(db)}, appRepo),
+			liveAccess, appRepo),
 		audit:           auditLogger,
 		maintenance:     maintenanceService,
-		systemAdmin:     middlewares.RequireSystemAdmin(userRepo, elevationService),
-		systemAdminRole: middlewares.RequireSystemAdmin(userRepo, nil),
+		systemAdmin:     middlewares.RequireSystemAdmin(userRepo, elevationService, liveAccess),
+		systemAdminRole: middlewares.RequireSystemAdmin(userRepo, nil, liveAccess),
 		freshElevation:  middlewares.RequireFreshElevation(elevationService),
 		// Auth falls back to a local limiter if Redis is down; agent tunnels fail open (availability over throttling).
 		authRateLimit:       middlewares.RateLimit(redisClient, 10, time.Minute, true),

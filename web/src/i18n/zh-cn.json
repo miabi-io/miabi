@@ -2816,7 +2816,8 @@
       "registrationClosed": "此账号不存在，且已禁用注册。",
       "tokenError": "无法建立会话，请重试。",
       "emailNotVerified": "您的身份提供商尚未验证此邮箱地址，因此无法将其关联到现有账号。管理员可以在提供商设置中允许未验证的地址。",
-      "identityConflict": "此账号已关联到该提供商的另一个身份。"
+      "identityConflict": "此账号已关联到该提供商的另一个身份。",
+      "emailUnproven": "已有账号使用此邮箱地址，但该地址从未得到确认。请联系管理员进行验证，然后重新登录。"
     },
     "orContinueWith": "或使用以下方式继续",
     "password": "密码",

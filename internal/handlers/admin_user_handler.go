@@ -644,11 +644,12 @@ func (h *AdminUserHandler) VerifyEmail(c *okapi.Context) error {
 	if err != nil {
 		return c.AbortNotFound("user not found")
 	}
-	if target.EmailVerifiedAt != nil {
+	if target.EmailVerifiedAt != nil && !target.EmailUnproven {
 		return c.AbortBadRequest("email is already verified")
 	}
 	now := time.Now()
 	target.EmailVerifiedAt = &now
+	target.EmailUnproven = false
 	if err := h.users.Update(target); err != nil {
 		return c.AbortInternalServerError("failed to verify email", err)
 	}

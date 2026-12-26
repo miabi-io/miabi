@@ -2816,7 +2816,8 @@
       "registrationClosed": "此帳號不存在，且已停用註冊。",
       "tokenError": "無法啟動您的工作階段，請再試一次。",
       "emailNotVerified": "您的身分識別供應商尚未驗證此電子郵件地址，因此無法連結到現有帳號。管理員可以在供應商設定中接受未驗證的地址。",
-      "identityConflict": "此帳號已連結到此供應商的另一個身分。"
+      "identityConflict": "此帳號已連結到此供應商的另一個身分。",
+      "emailUnproven": "已有帳號使用此電子郵件地址，但該地址從未經過確認。請聯絡管理員進行驗證，然後重新登入。"
     },
     "orContinueWith": "或使用以下方式繼續",
     "password": "密碼",

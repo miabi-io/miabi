@@ -2816,7 +2816,8 @@
       "registrationClosed": "Esta conta não existe e o cadastro está desativado.",
       "tokenError": "Não foi possível iniciar sua sessão. Tente novamente.",
       "emailNotVerified": "Seu provedor de identidade não verificou este endereço de e-mail, então ele não pode ser vinculado a uma conta existente. Um administrador pode aceitar endereços não verificados nas configurações do provedor.",
-      "identityConflict": "Esta conta já está vinculada a outra identidade neste provedor."
+      "identityConflict": "Esta conta já está vinculada a outra identidade neste provedor.",
+      "emailUnproven": "Uma conta já usa este endereço de e-mail, mas ele nunca foi confirmado. Peça a um administrador que o verifique e entre novamente."
     },
     "orContinueWith": "ou continue com",
     "password": "Senha",

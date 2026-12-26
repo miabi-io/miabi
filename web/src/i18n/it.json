@@ -2816,7 +2816,8 @@
       "registrationClosed": "Questo account non esiste e la registrazione è disattivata.",
       "tokenError": "Impossibile avviare la sessione. Riprova.",
       "emailNotVerified": "Il tuo provider di identità non ha verificato questo indirizzo email, quindi non può essere collegato a un account esistente. Un amministratore può accettare indirizzi non verificati nelle impostazioni del provider.",
-      "identityConflict": "Questo account è già collegato a un’altra identità presso questo provider."
+      "identityConflict": "Questo account è già collegato a un’altra identità presso questo provider.",
+      "emailUnproven": "Un account usa già questo indirizzo email, ma non è mai stato confermato. Chiedi a un amministratore di verificarlo, poi accedi di nuovo."
     },
     "orContinueWith": "oppure continua con",
     "password": "Password",

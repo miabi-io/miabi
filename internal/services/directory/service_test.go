@@ -130,10 +130,10 @@ func TestLogin_ProvisionsFirstUserAsAdmin(t *testing.T) {
 	}
 }
 
-func TestLogin_MatchesExistingByUsername(t *testing.T) {
+func TestLogin_MatchesDirectoryAccountByUsername(t *testing.T) {
 	db := newTestDB(t)
 	users := repositories.NewUserRepository(db)
-	if err := users.Create(&models.User{Name: "Bob", Email: "bob@corp.com", Username: "bob", Role: models.SystemRoleUser, Active: true}); err != nil {
+	if err := users.Create(&models.User{Name: "Bob", Email: "bob@corp.com", Username: "bob", Role: models.SystemRoleUser, Active: true, AuthSource: AuthSourceLDAP}); err != nil {
 		t.Fatal(err)
 	}
 	s := newService(t, db, &fakeAuth{ident: enterprise.LDAPIdentity{Email: "different@corp.com", Username: "bob"}})
@@ -148,6 +148,42 @@ func TestLogin_MatchesExistingByUsername(t *testing.T) {
 	db.Model(&models.User{}).Count(&count)
 	if count != 1 {
 		t.Errorf("expected no new user created, have %d", count)
+	}
+}
+
+func TestLogin_IgnoresALocalAccountHoldingTheUsername(t *testing.T) {
+	db := newTestDB(t)
+	squatter := &models.User{Name: "Mallory", Email: "mallory@evil.test", Username: "alice", Role: models.SystemRoleUser, Active: true}
+	if err := db.Create(squatter).Error; err != nil {
+		t.Fatal(err)
+	}
+	s := newService(t, db, &fakeAuth{ident: enterprise.LDAPIdentity{Email: "alice@corp.com", Name: "Alice", Username: "alice"}})
+	first, err := s.Login(context.Background(), "alice", "pw")
+	if err != nil {
+		t.Fatalf("login: %v", err)
+	}
+	if first.ID == squatter.ID || first.Email != "alice@corp.com" || first.Username == "alice" {
+		t.Fatalf("got user %d %q %q, want a separate account", first.ID, first.Email, first.Username)
+	}
+	again, err := s.Login(context.Background(), "alice", "pw")
+	if err != nil || again.ID != first.ID {
+		t.Fatalf("second login = %v, %v; want the same account", again, err)
+	}
+}
+
+func TestLogin_LinksALocalAccountOnlyWithAProvenEmail(t *testing.T) {
+	db := newTestDB(t)
+	local := &models.User{Name: "Alice", Email: "alice@corp.com", Username: "al", Role: models.SystemRoleUser, Active: true, EmailUnproven: true}
+	if err := db.Create(local).Error; err != nil {
+		t.Fatal(err)
+	}
+	s := newService(t, db, &fakeAuth{ident: enterprise.LDAPIdentity{Email: "alice@corp.com", Username: "alice"}})
+	if _, err := s.Login(context.Background(), "alice", "pw"); !errors.Is(err, models.ErrEmailUnproven) {
+		t.Fatalf("err = %v, want ErrEmailUnproven", err)
+	}
+	db.Model(local).Update("email_unproven", false)
+	if u, err := s.Login(context.Background(), "alice", "pw"); err != nil || u.ID != local.ID {
+		t.Fatalf("got %v, %v; want the proven local account", u, err)
 	}
 }
 

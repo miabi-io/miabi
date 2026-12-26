@@ -43,7 +43,7 @@ func hasAPIKeyScope(c *okapi.Context, want string) bool {
 }
 
 // A missing unlock is a 403 ADMIN_ELEVATION_REQUIRED, never a 401, which the web reads as signed out.
-func RequireSystemAdmin(users *repositories.UserRepository, gate *elevation.Service) okapi.Middleware {
+func RequireSystemAdmin(users *repositories.UserRepository, gate *elevation.Service, live *LiveAccess) okapi.Middleware {
 	return func(c *okapi.Context) error {
 		uid := UserID(c)
 		if uid == 0 {
@@ -66,6 +66,9 @@ func RequireSystemAdmin(users *repositories.UserRepository, gate *elevation.Serv
 			if err := checkElevation(c, gate, user); err != nil {
 				return c.AbortForbidden(err.Error(), err)
 			}
+		}
+		if live != nil {
+			defer live.watchAdmin(c)()
 		}
 		return c.Next()
 	}

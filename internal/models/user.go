@@ -20,12 +20,16 @@
 package models
 
 import (
+	"errors"
 	"strings"
 	"time"
 
 	"github.com/miabi-io/miabi/internal/slug"
 	"gorm.io/gorm"
 )
+
+// ErrEmailUnproven refuses to hand an account to whoever proves its address, since its creator never did.
+var ErrEmailUnproven = errors.New("an account whose email address was never confirmed already uses this email; ask an administrator to verify it")
 
 type SystemRole string
 
@@ -77,10 +81,12 @@ type User struct {
 	WorkspaceLimit           *int  `json:"workspace_limit,omitempty"`
 	WorkspaceMembershipLimit *int  `json:"workspace_membership_limit,omitempty"`
 	// nil inherits the organization's workspace creation mode.
-	CanCreateWorkspaces   *bool      `json:"can_create_workspaces,omitempty"`
-	SignupSource          string     `json:"signup_source" gorm:"not null;default:''"`
-	ScheduledDeletionAt   *time.Time `json:"scheduled_deletion_at" gorm:"index"`
-	EmailVerifiedAt       *time.Time `json:"email_verified_at"`
+	CanCreateWorkspaces *bool      `json:"can_create_workspaces,omitempty"`
+	SignupSource        string     `json:"signup_source" gorm:"not null;default:''"`
+	ScheduledDeletionAt *time.Time `json:"scheduled_deletion_at" gorm:"index"`
+	EmailVerifiedAt     *time.Time `json:"email_verified_at"`
+	// EmailUnproven marks an address nobody confirmed; EmailVerifiedAt is also set when sign-up needs no confirmation.
+	EmailUnproven         bool       `json:"email_unproven" gorm:"not null;default:false"`
 	LastLoginAt           *time.Time `json:"last_login_at"`
 	OnboardingDismissedAt *time.Time `json:"onboarding_dismissed_at"`
 	DefaultWorkspaceID    *uint      `json:"default_workspace_id" gorm:"index"`

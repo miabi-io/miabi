@@ -36,6 +36,7 @@ type claimUserRow struct {
 	Email           string
 	AuthSource      string
 	EmailVerifiedAt *time.Time
+	EmailUnproven   bool
 	CreatedAt       time.Time
 }
 
@@ -82,6 +83,21 @@ func TestInvitationNotClaimableByLaterUnverifiedSignup(t *testing.T) {
 	}
 	if _, err := s.AcceptByID(inv.ID, 50); !errors.Is(err, ErrInvalidInvite) {
 		t.Fatalf("a later self-signup must not accept by id: %v", err)
+	}
+	if _, err := s.Accept("claim", 50); err != nil {
+		t.Fatalf("the emailed token still works: %v", err)
+	}
+}
+
+func TestInvitationNotClaimableByAnOlderUnprovenAccount(t *testing.T) {
+	s, db, inv, t0 := seedClaim(t)
+	before := t0.Add(-time.Hour)
+	addClaimUser(t, db, claimUserRow{ID: 50, Email: "newhire@corp.com", AuthSource: models.AuthSourceLocal, EmailVerifiedAt: &before, EmailUnproven: true, CreatedAt: before})
+	if list, err := s.ListInvitationsForUser(50); err != nil || len(list) != 0 {
+		t.Fatalf("an unproven address must not see the invitation: %v %v", list, err)
+	}
+	if _, err := s.AcceptByID(inv.ID, 50); !errors.Is(err, ErrInvalidInvite) {
+		t.Fatalf("an unproven address must not accept by id: %v", err)
 	}
 	if _, err := s.Accept("claim", 50); err != nil {
 		t.Fatalf("the emailed token still works: %v", err)

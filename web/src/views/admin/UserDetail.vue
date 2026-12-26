@@ -300,6 +300,8 @@ function resetPassword() {
   }
 }
 
+const emailProven = computed(() => !!user.value?.email_verified_at && !user.value.email_unproven)
+
 async function verifyEmail() {
   if (!user.value) return
   busy.value = true
@@ -516,7 +518,7 @@ function eventSeverity(e: AdminEvent): string {
             <span class="mdi mdi-delete-alert"></span> Delete now
           </button>
           <template v-else>
-            <button v-if="!user.email_verified_at" class="btn btn-secondary btn-sm" :disabled="busy" @click="verifyEmail">
+            <button v-if="!emailProven" class="btn btn-secondary btn-sm" :disabled="busy" @click="verifyEmail">
               <span class="mdi mdi-email-check-outline"></span> Verify email
             </button>
             <!-- Disable stops the user's workloads; only a disabled account can be deleted. -->
@@ -615,8 +617,8 @@ function eventSeverity(e: AdminEvent): string {
           </div>
           <div class="detail">
             <span class="text-muted">Email verified</span>
-            <span class="badge" :class="user.email_verified_at ? 'badge-success' : 'badge-warning'">
-              {{ user.email_verified_at ? fmtDate(user.email_verified_at) : 'Not verified' }}
+            <span class="badge" :class="emailProven ? 'badge-success' : 'badge-warning'">
+              {{ emailProven ? fmtDate(user.email_verified_at) : 'Not verified' }}
             </span>
           </div>
           <div v-if="user.organization_name" class="detail">

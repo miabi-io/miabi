@@ -94,4 +94,7 @@ func TestSelfSignUpRecordsItsSource(t *testing.T) {
 	if u.SignupSource != models.SignupSourceSelf {
 		t.Errorf("signup source %q, want %q", u.SignupSource, models.SignupSourceSelf)
 	}
+	if !u.EmailUnproven {
+		t.Error("a self-chosen address was recorded as proven")
+	}
 }

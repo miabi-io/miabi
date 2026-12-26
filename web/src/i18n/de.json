@@ -2816,7 +2816,8 @@
       "registrationClosed": "Dieses Konto existiert nicht und die Registrierung ist deaktiviert.",
       "tokenError": "Ihre Sitzung konnte nicht gestartet werden. Bitte versuchen Sie es erneut.",
       "emailNotVerified": "Ihr Identitätsanbieter hat diese E-Mail-Adresse nicht verifiziert, daher kann sie nicht mit einem bestehenden Konto verknüpft werden. Ein Administrator kann in den Anbietereinstellungen nicht verifizierte Adressen zulassen.",
-      "identityConflict": "Dieses Konto ist bei diesem Anbieter bereits mit einer anderen Identität verknüpft."
+      "identityConflict": "Dieses Konto ist bei diesem Anbieter bereits mit einer anderen Identität verknüpft.",
+      "emailUnproven": "Ein Konto verwendet diese E-Mail-Adresse bereits, sie wurde jedoch nie bestätigt. Bitten Sie einen Administrator, sie zu bestätigen, und melden Sie sich dann erneut an."
     },
     "orContinueWith": "oder fortfahren mit",
     "password": "Passwort",
