@@ -131,6 +131,19 @@ func (h *DeployHandler) replicaPorts(app *models.Application, dep *models.Deploy
 	return ports, bindIPs
 }
 
+// The app's hostname is shared on its own networks only: on the proxy network the gateway addresses each replica.
+func (p *preparedReplica) nameAliases() map[string][]string {
+	out := nameAliasesByNetwork(p.app, p.canary)
+	host := node.AppAlias(p.app)
+	if p.canary || p.alias == host {
+		return out
+	}
+	for n := range out {
+		out[n] = appendUniqueAlias(out[n], host)
+	}
+	return out
+}
+
 // runReplica starts the container and returns its ID; a container that failed to start is removed.
 func (h *DeployHandler) runReplica(ctx context.Context, dep *models.Deployment, p *preparedReplica) (string, error) {
 	app := p.app
@@ -183,7 +196,7 @@ func (h *DeployHandler) runReplica(ctx context.Context, dep *models.Deployment, 
 		PortBindIPs:    p.portIPs,
 		NetworkAliases: []string{p.alias},
 		// A Job never registers these: it must not impersonate the service.
-		AliasesByNetwork: nameAliasesByNetwork(app, p.canary),
+		AliasesByNetwork: p.nameAliases(),
 		MemoryBytes:      p.rc.MemoryBytes,
 		NanoCPUs:         p.rc.NanoCPUs,
 		GPUs:             gpuReqs,

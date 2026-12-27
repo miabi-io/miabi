@@ -32,6 +32,7 @@ import (
 	"github.com/miabi-io/miabi/internal/docker"
 	"github.com/miabi-io/miabi/internal/models"
 	"github.com/miabi-io/miabi/internal/services/analytics"
+	"github.com/miabi-io/miabi/internal/services/node"
 	"github.com/miabi-io/miabi/internal/services/replicaset"
 	"github.com/miabi-io/miabi/internal/storage/repositories"
 	"gorm.io/gorm"
@@ -233,6 +234,26 @@ func TestRecreateStopsEverythingFirst(t *testing.T) {
 	s.deploy(t, s.next(t, models.DeployRecreate))
 	if len(f.steps) != 4 || !strings.Contains(f.steps[1], "stop") || !strings.Contains(f.steps[2], "run") {
 		t.Fatalf("steps = %v, want both stops before both starts", f.steps)
+	}
+}
+
+// Other apps use the hostname, but a canary answering it would take their traffic.
+func TestStableReplicasShareTheAppHostname(t *testing.T) {
+	s, f := newFleet(t, models.DeployRolling, 2)
+	host := node.AppAlias(s.app)
+	s.app.CanaryWeight = 10
+	s.deploy(t, s.dep)
+	s.deploy(t, s.next(t, models.DeployCanary))
+	if len(f.specs) != 3 {
+		t.Fatalf("%d containers, want 2 stable and a canary", len(f.specs))
+	}
+	for i, spec := range f.specs {
+		if got, want := slices.Contains(spec.AliasesByNetwork["ws-net"], host), i < 2; got != want {
+			t.Errorf("container %s answers %s = %v, want %v", spec.Name, host, got, want)
+		}
+		if slices.Contains(spec.NetworkAliases, host) {
+			t.Errorf("container %s takes %s on the shared proxy network", spec.Name, host)
+		}
 	}
 }
 
