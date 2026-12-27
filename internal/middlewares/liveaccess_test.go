@@ -92,6 +92,12 @@ func TestAdminStreamEndsWhenAdminIsRemoved(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			sqlDB, err := db.DB()
+			if err != nil {
+				t.Fatal(err)
+			}
+			// Shared-cache SQLite fails a write while the poller reads on another connection.
+			sqlDB.SetMaxOpenConns(1)
 			if err := db.AutoMigrate(&models.User{}); err != nil {
 				t.Fatal(err)
 			}
