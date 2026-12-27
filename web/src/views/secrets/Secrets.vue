@@ -417,7 +417,7 @@ const createdRef = computed(() => `\${{ secrets.${createdName.value} }}`)
               <p class="form-hint">{{ $t('secrets.valueHint') }}</p>
             </div>
             <div class="form-group" style="margin-bottom: 0">
-              <label class="form-label">{{ $t('plans.description') }}<span class="text-muted">{{ $t('secrets.optional') }}</span></label>
+              <label class="form-label">{{ $t('plans.description') }} <span class="text-muted">{{ $t('secrets.optional') }}</span></label>
               <input v-model="form.description" class="form-input" :placeholder="$t('secrets.descriptionPlaceholder')"
                 :aria-label="$t('plans.description')" />
             </div>

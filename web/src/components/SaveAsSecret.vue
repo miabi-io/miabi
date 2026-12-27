@@ -68,7 +68,7 @@ async function submit() {
         <p v-else class="form-hint">{{ $t('saveAsSecret.storedInThisWorkspaceS') }}</p>
       </div>
       <div class="form-group">
-        <label class="form-label">{{ $t('plans.description') }}<span class="text-muted">{{ $t('saveAsSecret.optional') }}</span></label>
+        <label class="form-label">{{ $t('plans.description') }} <span class="text-muted">{{ $t('saveAsSecret.optional') }}</span></label>
         <input v-model="description" class="form-input" :placeholder="$t('secrets.descriptionPlaceholder')"
           :aria-label="$t('plans.description')" />
       </div>

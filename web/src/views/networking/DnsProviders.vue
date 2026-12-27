@@ -267,7 +267,7 @@ async function disconnect() {
               </p>
             </template>
             <div class="form-group" style="margin-bottom: 0">
-              <label class="form-label">{{ $t('dnsProviders.testZone') }}<span class="text-muted">{{ $t('dnsProviders.optional') }}</span></label>
+              <label class="form-label">{{ $t('dnsProviders.testZone') }} <span class="text-muted">{{ $t('dnsProviders.optional') }}</span></label>
               <input v-model="testZone" class="form-input" placeholder="example.com" style="font-family: monospace" />
               <p class="form-hint">{{ $t('dnsProviders.testZoneHint') }}</p>
             </div>
@@ -301,7 +301,7 @@ async function disconnect() {
               />
             </template>
             <div class="form-group" style="margin-bottom: 0">
-              <label class="form-label" for="rotate-zone">{{ $t('dnsProviders.testZone') }}<span class="text-muted">{{ $t('dnsProviders.optional') }}</span></label>
+              <label class="form-label" for="rotate-zone">{{ $t('dnsProviders.testZone') }} <span class="text-muted">{{ $t('dnsProviders.optional') }}</span></label>
               <input id="rotate-zone" v-model="rotateZone" class="form-input" placeholder="example.com" style="font-family: monospace" />
               <p class="form-hint">{{ $t('dnsProviders.rotateHint') }}</p>
             </div>

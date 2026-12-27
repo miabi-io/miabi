@@ -242,7 +242,7 @@ async function setDefault(p: Plan) {
               </div>
             </div>
 
-            <label class="form-label">{{ $t('plans.limits') }}<span class="text-muted" style="font-weight: 400">{{ $t('plans.limitsHint') }}</span></label>
+            <label class="form-label">{{ $t('plans.limits') }} <span class="text-muted" style="font-weight: 400">{{ $t('plans.limitsHint') }}</span></label>
             <div class="limit-grid">
               <div v-for="f in limitFields" :key="f.key" class="form-group" style="margin-bottom: 0">
                 <label class="form-label form-label-sm">{{ $t(f.label) }}</label>

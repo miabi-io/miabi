@@ -216,7 +216,7 @@ async function save() {
           </div>
 
           <div class="form-group">
-            <label class="form-label">{{ $t('middlewares.paths') }}<span class="text-muted">{{ $t('middlewares.commaSeparatedRegularExpressionsDefault') }}</span></label>
+            <label class="form-label">{{ $t('middlewares.paths') }} <span class="text-muted">{{ $t('middlewares.commaSeparatedRegularExpressionsDefault') }}</span></label>
             <input v-model="form.paths" class="form-input" placeholder="/.*" :aria-label="$t('middlewares.paths')" />
             <!-- Regexes, not globs: "/admin/*" means "zero or more slashes" after /admin. -->
             <i18n-t keypath="middlewares.pathsHint" tag="small" class="form-hint">
@@ -231,7 +231,7 @@ async function save() {
           </template>
 
           <div v-else class="form-group" style="margin-bottom: 0">
-            <label class="form-label">{{ $t('middlewares.rule') }}<span class="text-muted">{{ $t('middlewares.yaml') }}</span></label>
+            <label class="form-label">{{ $t('middlewares.rule') }} <span class="text-muted">{{ $t('middlewares.yaml') }}</span></label>
             <textarea v-model="ruleText" class="form-textarea mono" rows="8" spellcheck="false" placeholder="requestsPerUnit: 100&#10;unit: minute" :aria-label="$t('middlewares.ruleYaml')"></textarea>
             <p v-if="ruleError" class="form-error">{{ ruleError }}</p>
           </div>

@@ -241,7 +241,7 @@ async function runImport() {
               <input v-model="form.name" class="form-input" :placeholder="$t('db.eGBlog')" :aria-label="$t('apps.form.name')" required autofocus />
             </div>
             <div class="form-group">
-              <label class="form-label">{{ $t('plans.description') }}<span class="text-muted">{{ $t('stacks.optional') }}</span></label>
+              <label class="form-label">{{ $t('plans.description') }} <span class="text-muted">{{ $t('stacks.optional') }}</span></label>
               <input v-model="form.description" class="form-input" placeholder="WordPress + MySQL + Redis" :aria-label="$t('plans.description')" />
             </div>
             <LocationPicker v-model="form.location" :allow-pin="false" />

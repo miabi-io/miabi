@@ -2620,7 +2620,7 @@ async function detachDatabase(d: AppDatabase) {
           <div class="stat-value">{{ fmtSize(metrics.memory_usage_bytes) }}</div>
           <div class="usage-bar"><div class="usage-fill" :class="usageTone(metrics.memory_percent)" :style="{ width: Math.min(100, metrics.memory_percent) + '%' }"></div></div>
           <div class="stat-sub">
-            {{ metrics.memory_percent.toFixed(1) }}%<template v-if="metrics.memory_limit_bytes"> {{ $t('appDetail.metrics.ofLimit', { limit: fmtSize(metrics.memory_limit_bytes) }) }}</template>
+            {{ metrics.memory_percent.toFixed(1) }}% {{ metrics.memory_limit_bytes ? $t('appDetail.metrics.ofLimit', { limit: fmtSize(metrics.memory_limit_bytes) }) : '' }}
           </div>
         </div>
         <div class="stat-card">
@@ -2754,8 +2754,7 @@ async function detachDatabase(d: AppDatabase) {
                 </td>
                 <td class="cell-sub mono">{{ n.docker_name }}</td>
                 <td class="cell-sub">
-                  {{ n.driver }}<span v-if="n.internal"> {{ $t('appDetail.net.internal') }}</span>
-                  <span v-if="n.driver === 'overlay'" class="text-muted"> {{ $t('appDetail.net.spansNodes') }}</span>
+                  {{ n.driver }} <span v-if="n.internal">{{ $t('appDetail.net.internal') }}</span> <span v-if="n.driver === 'overlay'" class="text-muted">{{ $t('appDetail.net.spansNodes') }}</span>
                 </td>
                 <td class="text-right">
                   <button class="btn-icon btn-icon-sm btn-icon-accent" :title="$t('appDetail.networkDetails')" :aria-label="$t('appDetail.networkDetails')" @click="router.push(`/networks/${n.id}`)">
@@ -3675,7 +3674,7 @@ async function detachDatabase(d: AppDatabase) {
                 <input v-model="settingsForm.image" class="form-input" placeholder="nginx" />
               </div>
               <div class="form-group" style="flex: 1">
-                <label class="form-label">{{ $t('appDetail.tag') }}<span class="text-muted">{{ $t('appDetail.optional') }}</span></label>
+                <label class="form-label">{{ $t('appDetail.tag') }} <span class="text-muted">{{ $t('appDetail.optional') }}</span></label>
                 <input v-model="settingsForm.tag" class="form-input" placeholder="latest" />
               </div>
             </div>
@@ -3683,7 +3682,7 @@ async function detachDatabase(d: AppDatabase) {
               <template #image><code>{{ settingsForm.image || 'image' }}:{{ settingsForm.tag || 'latest' }}</code></template>
             </i18n-t>
             <div class="form-group">
-              <label class="form-label">{{ $t('appDetail.registryCredential') }}<span class="text-muted">{{ $t('apps.form.forPrivate') }}</span></label>
+              <label class="form-label">{{ $t('appDetail.registryCredential') }} <span class="text-muted">{{ $t('apps.form.forPrivate') }}</span></label>
               <select v-model="settingsForm.registry_id" class="form-select">
                 <option :value="null">{{ $t('apps.form.registryNone') }}</option>
                 <option v-for="r in registries" :key="r.id" :value="r.id">{{ r.name }} ({{ r.server }})</option>
@@ -3711,7 +3710,7 @@ async function detachDatabase(d: AppDatabase) {
                 <p class="form-hint">{{ $t('apps.form.urlCreatesRepository') }}</p>
               </div>
               <div class="form-group" style="flex: 1">
-                <label class="form-label">{{ $t('appDetail.branchRef') }}<span class="text-muted">{{ $t('appDetail.optional') }}</span></label>
+                <label class="form-label">{{ $t('appDetail.branchRef') }} <span class="text-muted">{{ $t('appDetail.optional') }}</span></label>
                 <input v-model="settingsForm.git_ref" class="form-input" placeholder="main" />
               </div>
             </div>
@@ -3734,7 +3733,7 @@ async function detachDatabase(d: AppDatabase) {
               <p class="form-hint">{{ $t('apps.form.buildAutoHint') }}</p>
             </div>
             <div v-if="settingsForm.build_method !== 'dockerfile'" class="form-group">
-              <label class="form-label">{{ $t('appDetail.builderImage') }}<span class="text-muted">{{ $t('apps.form.optionalAdvanced') }}</span></label>
+              <label class="form-label">{{ $t('appDetail.builderImage') }} <span class="text-muted">{{ $t('apps.form.optionalAdvanced') }}</span></label>
               <input v-model="settingsForm.builder" class="form-input" placeholder="paketobuildpacks/builder-jammy-base" :disabled="deploysViaPipeline && !sourceSwitching" />
               <p class="form-hint">{{ $t('apps.form.builderHint') }}</p>
             </div>
@@ -3811,12 +3810,12 @@ async function detachDatabase(d: AppDatabase) {
         </div>
         <div class="card-body" style="max-width: 460px">
           <div class="form-group">
-            <label class="form-label">{{ $t('appDetail.command') }}<span class="text-muted">{{ $t('appDetail.optional') }}</span></label>
+            <label class="form-label">{{ $t('appDetail.command') }} <span class="text-muted">{{ $t('appDetail.optional') }}</span></label>
             <input v-model="settingsForm.command" class="form-input mono" :placeholder="$t('appDetail.imageDefault')" :disabled="!ws.canEdit" />
             <p class="form-hint">{{ $t('appDetail.settings.commandHint') }}</p>
           </div>
           <div v-if="entrypointApplies" class="form-group">
-            <label class="form-label">{{ $t('appDetail.entrypoint') }}<span class="text-muted">{{ $t('appDetail.optional') }}</span></label>
+            <label class="form-label">{{ $t('appDetail.entrypoint') }} <span class="text-muted">{{ $t('appDetail.optional') }}</span></label>
             <input v-model="settingsForm.entrypoint" class="form-input mono" :placeholder="$t('appDetail.imageDefault')" :disabled="!ws.canEdit" />
             <p class="form-hint">{{ $t('appDetail.settings.entrypointHint') }}</p>
           </div>
@@ -3845,7 +3844,7 @@ async function detachDatabase(d: AppDatabase) {
             </label>
           </div>
           <div class="form-group">
-            <label class="form-label">{{ $t('appDetail.stack') }}<span class="text-muted">{{ $t('appDetail.optional') }}</span></label>
+            <label class="form-label">{{ $t('appDetail.stack') }} <span class="text-muted">{{ $t('appDetail.optional') }}</span></label>
             <select v-model="settingsForm.stack_id" class="form-select" :disabled="!ws.canEdit">
               <option :value="null">{{ $t('apps.form.none') }}</option>
               <option v-for="s in stacks" :key="s.id" :value="s.id">{{ s.name }}</option>
@@ -4239,7 +4238,7 @@ async function detachDatabase(d: AppDatabase) {
                 <input v-model="settingsForm.hc_path" class="form-input" placeholder="/health" :disabled="!ws.canEdit" />
               </div>
               <div class="form-group" style="flex: 1">
-                <label class="form-label">{{ $t('appDetail.port') }}<span class="text-muted">{{ $t('appDetail.opt') }}</span></label>
+                <label class="form-label">{{ $t('appDetail.port') }} <span class="text-muted">{{ $t('appDetail.opt') }}</span></label>
                 <input v-model.number="settingsForm.hc_port" type="number" class="form-input" :placeholder="String(app.port || 80)" :disabled="!ws.canEdit" />
               </div>
             </div>
@@ -4418,7 +4417,7 @@ async function detachDatabase(d: AppDatabase) {
               </div>
             </template>
 
-            <label class="form-label" style="margin-top: 14px">{{ $t('appDetail.envVarPrefix') }}<span class="text-muted">{{ $t('appDetail.optional') }}</span></label>
+            <label class="form-label" style="margin-top: 14px">{{ $t('appDetail.envVarPrefix') }} <span class="text-muted">{{ $t('appDetail.optional') }}</span></label>
             <input v-model="linkForm.env_prefix" class="form-input" :placeholder="$t('appDetail.db.prefixPlaceholder')" style="width: 100%" />
 
             <button type="button" class="btn btn-ghost btn-sm" style="margin-top: 10px; padding-left: 0" @click="envOpen = !envOpen">
@@ -4544,7 +4543,7 @@ async function detachDatabase(d: AppDatabase) {
               </div>
             </div>
             <div class="form-group" style="margin-bottom: 0">
-              <label class="form-label">{{ $t('apps.form.name') }}<span class="text-muted">{{ $t('appDetail.optional') }}</span></label>
+              <label class="form-label">{{ $t('apps.form.name') }} <span class="text-muted">{{ $t('appDetail.optional') }}</span></label>
               <input v-model="portForm.name" class="form-input" placeholder="http" />
             </div>
             <p class="form-hint">{{ $t('appDetail.ports.declareHint') }}</p>
@@ -4605,7 +4604,7 @@ async function detachDatabase(d: AppDatabase) {
             <div v-if="template" class="tpl-notice">
               <span class="mdi mdi-store-outline"></span>
               <div class="tpl-notice-text">
-                <strong>{{ $t('appDetail.deploy.templateTitle', { name: template.name }) }}</strong>{{ $t('appDetail.settings.templateImageWarning') }}<button type="button" class="tpl-notice-link" @click="goToUpgrade">{{ $t('appDetail.upgradeViaMarketplace') }}</button>
+                <strong>{{ $t('appDetail.deploy.templateTitle', { name: template.name }) }}</strong> {{ $t('appDetail.settings.templateImageWarning') }} <button type="button" class="tpl-notice-link" @click="goToUpgrade">{{ $t('appDetail.upgradeViaMarketplace') }}</button>
               </div>
             </div>
             <div v-else-if="managedBy === 'gitops'" class="tpl-notice">

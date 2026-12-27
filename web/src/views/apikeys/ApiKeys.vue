@@ -328,7 +328,7 @@ function formatDate(s: string | null): string {
               </div>
 
               <div class="form-group" style="margin-bottom: 0">
-                <label class="form-label">{{ $t('apiKeys.allowedIps') }}<span style="font-weight: 400; color: var(--text-muted)">{{ $t('apiKeys.optional') }}</span></label>
+                <label class="form-label">{{ $t('apiKeys.allowedIps') }} <span style="font-weight: 400; color: var(--text-muted)">{{ $t('apiKeys.optional') }}</span></label>
                 <textarea
                   v-model="allowedIPs"
                   class="form-input"

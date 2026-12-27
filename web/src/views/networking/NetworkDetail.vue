@@ -90,7 +90,7 @@ async function confirmDelete() {
             <div class="detail-grid">
               <span class="text-muted">{{ $t('networks.reach') }}</span>
               <span class="text-sm">
-                {{ detail.driver === 'overlay' ? $t('networks.reachLocation') : $t('networks.reachNode') }}<span v-if="detail.internal">{{ $t('appDetail.net.internal') }}</span>
+                {{ detail.driver === 'overlay' ? $t('networks.reachLocation') : $t('networks.reachNode') }} <span v-if="detail.internal">{{ $t('appDetail.net.internal') }}</span>
               </span>
               <template v-if="detail.subnet">
                 <span class="text-muted">{{ $t('networks.ipv4Subnet') }}</span>

@@ -427,7 +427,7 @@ function itemPercent(it: { bytes: number; total?: number }) {
             <span>{{ $t('migration.cutoverManual') }}</span>
           </label>
           <div class="form-group" style="margin-top: 12px">
-            <label class="form-label">{{ $t('migration.bandwidth') }}<span class="text-muted">{{ $t('appDetail.optional') }}</span></label>
+            <label class="form-label">{{ $t('migration.bandwidth') }} <span class="text-muted">{{ $t('appDetail.optional') }}</span></label>
             <input v-model.number="bandwidthMB" type="number" min="0" step="1" class="form-input" style="max-width: 160px" placeholder="MB/s" />
             <p class="form-hint">{{ $t('migration.bandwidthHint') }}</p>
           </div>

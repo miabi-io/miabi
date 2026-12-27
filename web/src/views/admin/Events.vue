@@ -1,16 +1,18 @@
 <script setup lang="ts">
-import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
+import { ref, watch, onBeforeUnmount } from 'vue'
 import { adminApi } from '@/api/admin'
 import type { AdminEvent } from '@/api/types'
 import { sseUrl } from '@/api/client'
 import { downloadAudit } from '@/api/rbac'
 import { useEntitlement } from '@/composables/useEntitlement'
+import { useLicenseStore } from '@/stores/license'
 import { useNotificationStore } from '@/stores/notification'
 import { usePagination } from '@/composables/usePagination'
 import Pagination from '@/components/Pagination.vue'
 import AppModal from '@/components/AppModal.vue'
 
 const notify = useNotificationStore()
+const license = useLicenseStore()
 // The audit log itself is an Enterprise feature; export is a further entitlement.
 const auditLog = useEntitlement('audit_log')
 const auditExport = useEntitlement('audit_export')
@@ -41,12 +43,14 @@ let es: EventSource | null = null
 let searchTimer: ReturnType<typeof setTimeout> | null = null
 
 const { pageable, goToPage } = usePagination(async (page) => {
-  if (!auditLog.has.value) {
-    events.value = []
-    return
-  }
   loading.value = true
   try {
+    // On a page refresh the entitlement is unknown until the license has loaded.
+    await license.load()
+    if (!auditLog.has.value) {
+      events.value = []
+      return
+    }
     const res = await adminApi.listEvents(search.value, action.value, page, pageable.value.size, order.value, from.value, to.value)
     events.value = res.data.data ?? []
     pageable.value = res.data.pageable
@@ -105,9 +109,9 @@ function fmtDate(s: string): string {
   return new Date(s).toLocaleString()
 }
 
-onMounted(() => {
-  if (auditLog.has.value) startStream()
-})
+watch(auditLog.has, (has) => {
+  if (has && !es) startStream()
+}, { immediate: true })
 
 onBeforeUnmount(() => {
   if (searchTimer) clearTimeout(searchTimer)
@@ -198,7 +202,7 @@ onBeforeUnmount(() => {
                   <span class="badge" :class="actionBadge(ev.action)">{{ ev.action }}</span>
                 </span>
                 <span v-if="ev.target_type" class="cell-sub">
-                  {{ ev.target_type }}<template v-if="ev.target_id"> {{ ev.target_id }}</template>
+                  {{ ev.target_type }} <template v-if="ev.target_id">{{ ev.target_id }}</template>
                 </span>
               </td>
               <td class="cell-sub">
@@ -239,7 +243,7 @@ onBeforeUnmount(() => {
             <dt class="text-muted">Action</dt>
             <dd>{{ selected.action }}</dd>
             <dt class="text-muted">Target</dt>
-            <dd>{{ selected.target_type }}<template v-if="selected.target_id"> {{ selected.target_id }}</template></dd>
+            <dd>{{ selected.target_type }} <template v-if="selected.target_id">{{ selected.target_id }}</template></dd>
             <dt class="text-muted">Actor</dt>
             <dd>
               <template v-if="selected.actor">

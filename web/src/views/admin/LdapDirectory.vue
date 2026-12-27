@@ -304,7 +304,7 @@ function tlsLabel(m: string) {
               <input v-model="form.user_base_dn" class="form-input mono" placeholder="ou=Users,dc=corp,dc=example,dc=com" />
             </div>
             <div class="form-group">
-              <label class="form-label">User filter<span class="text-muted">(%s = login)</span></label>
+              <label class="form-label">User filter <span class="text-muted">(%s = login)</span></label>
               <input v-model="form.user_filter" class="form-input mono" placeholder="(sAMAccountName=%s) or (uid=%s)" />
             </div>
             <div class="form-row">
@@ -334,7 +334,7 @@ function tlsLabel(m: string) {
               </div>
             </div>
             <div class="form-group" style="margin-top: 12px">
-              <label class="form-label">Group filter<span class="text-muted">(%s = user DN; blank uses member attr)</span></label>
+              <label class="form-label">Group filter <span class="text-muted">(%s = user DN; blank uses member attr)</span></label>
               <input v-model="form.group_filter" class="form-input mono" placeholder="(member=%s)" />
             </div>
             <label class="check-row">

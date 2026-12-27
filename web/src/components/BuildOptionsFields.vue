@@ -50,7 +50,7 @@ function updateArg(i: number, p: Partial<BuildArgRow>) {
 
 <template>
   <div class="form-group">
-    <label class="form-label">{{ t('buildOptions.sourcePath') }}<span class="text-muted">{{ t('apps.form.optional') }}</span></label>
+    <label class="form-label">{{ t('buildOptions.sourcePath') }} <span class="text-muted">{{ t('apps.form.optional') }}</span></label>
     <input
       :value="opts.source_path" class="form-input mono" placeholder="services/web" :disabled="props.disabled"
       @input="patch({ source_path: ($event.target as HTMLInputElement).value })"
@@ -61,7 +61,7 @@ function updateArg(i: number, p: Partial<BuildArgRow>) {
     <summary>{{ t('buildOptions.dockerfileOptions') }}</summary>
     <div class="form-row">
       <div class="form-group" style="flex: 2">
-        <label class="form-label">{{ t('buildOptions.dockerfile') }}<span class="text-muted">{{ t('apps.form.optional') }}</span></label>
+        <label class="form-label">{{ t('buildOptions.dockerfile') }} <span class="text-muted">{{ t('apps.form.optional') }}</span></label>
         <input
           :value="opts.dockerfile" class="form-input mono" placeholder="Dockerfile" :disabled="props.disabled"
           @input="patch({ dockerfile: ($event.target as HTMLInputElement).value })"
@@ -69,7 +69,7 @@ function updateArg(i: number, p: Partial<BuildArgRow>) {
         <p class="form-hint">{{ t('buildOptions.dockerfileHint') }}</p>
       </div>
       <div class="form-group" style="flex: 1">
-        <label class="form-label">{{ t('buildOptions.target') }}<span class="text-muted">{{ t('apps.form.optional') }}</span></label>
+        <label class="form-label">{{ t('buildOptions.target') }} <span class="text-muted">{{ t('apps.form.optional') }}</span></label>
         <input
           :value="opts.build_target" class="form-input mono" placeholder="runtime" :disabled="props.disabled"
           @input="patch({ build_target: ($event.target as HTMLInputElement).value })"
@@ -78,7 +78,7 @@ function updateArg(i: number, p: Partial<BuildArgRow>) {
       </div>
     </div>
     <div class="form-group">
-      <label class="form-label">{{ t('buildOptions.buildArgs') }}<span class="text-muted">{{ t('apps.form.optional') }}</span></label>
+      <label class="form-label">{{ t('buildOptions.buildArgs') }} <span class="text-muted">{{ t('apps.form.optional') }}</span></label>
       <div v-for="(a, i) in opts.build_args" :key="i" class="build-arg-row">
         <input
           :value="a.key" class="form-input mono build-arg-key" placeholder="NAME" :aria-label="t('buildOptions.argName')" :disabled="props.disabled"

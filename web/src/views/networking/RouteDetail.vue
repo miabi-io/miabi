@@ -405,7 +405,7 @@ async function removeRoute() {
       <div class="card mb-4">
         <div class="card-header"><h2>{{ $t('routes.middlewares') }}</h2></div>
         <div class="card-body">
-          <p class="text-muted text-sm" style="margin-top: 0">{{ $t('routes.middlewaresHint') }}<template v-if="item.generated">{{ $t('routes.middlewaresOnGeneratedHint') }}</template>
+          <p class="text-muted text-sm" style="margin-top: 0">{{ $t('routes.middlewaresHint') }} <template v-if="item.generated">{{ $t('routes.middlewaresOnGeneratedHint') }}</template>
           </p>
           <ol v-if="chain.length" class="mw-chain">
             <li v-for="(m, i) in chain" :key="m" class="mw-chain-item">
