@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { permissionApi, roleApi } from '@/api/rbac'
 import type { CustomRoleInput } from '@/api/rbac'
 import type { PermissionInfo, CustomRole, WorkspaceRole } from '@/api/types'
+import { useLicenseStore } from '@/stores/license'
 import { useNotificationStore } from '@/stores/notification'
 import { useEntitlement } from '@/composables/useEntitlement'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
@@ -14,6 +15,7 @@ const emit = defineEmits<{ (e: 'changed'): void }>()
 
 const { t } = useI18n()
 const notify = useNotificationStore()
+const license = useLicenseStore()
 const customRoles = useEntitlement('custom_roles')
 
 const loading = ref(false)
@@ -40,6 +42,8 @@ async function load() {
     const cat = (await permissionApi.catalog()).data.data
     perms.value = cat.permissions
     presets.value = Object.fromEntries(cat.roles.map((r) => [r.role, r.permissions]))
+    // On a page refresh the entitlement is unknown until the license has loaded.
+    await license.load()
     if (customRoles.has.value) {
       roles.value = (await roleApi.list(props.wsId)).data.data ?? []
     }
