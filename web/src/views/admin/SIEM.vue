@@ -18,9 +18,11 @@ const loading = ref(false)
 const testing = ref<number | null>(null)
 
 async function load() {
-  if (!siem.has.value) return
   loading.value = true
   try {
+    // On a page refresh the entitlement is unknown until the license has loaded.
+    await licenseStore.load()
+    if (!siem.has.value) return
     targets.value = (await adminApi.listSIEM()).data.data ?? []
   } catch (e) {
     notify.apiError(e)
@@ -28,10 +30,7 @@ async function load() {
     loading.value = false
   }
 }
-onMounted(() => {
-  licenseStore.load()
-  load()
-})
+onMounted(load)
 
 function sinkIcon(s: string): string {
   return s === 'webhook' ? 'mdi-webhook' : 'mdi-console-network-outline'

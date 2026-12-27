@@ -19,9 +19,11 @@ const configs = ref<LdapConfig[]>([])
 const loading = ref(false)
 
 async function load() {
-  if (!ldap.has.value) return
   loading.value = true
   try {
+    // On a page refresh the entitlement is unknown until the license has loaded.
+    await licenseStore.load()
+    if (!ldap.has.value) return
     configs.value = (await adminApi.listLdap()).data.data ?? []
   } catch (e) {
     notify.apiError(e)
@@ -30,10 +32,7 @@ async function load() {
   }
 }
 
-onMounted(() => {
-  licenseStore.load() // ensure entitlements are available for the gate
-  load()
-})
+onMounted(load)
 
 // --- Create / edit ---
 const showForm = ref(false)
