@@ -182,6 +182,28 @@ func TestRollingReplacesOneReplicaAtATime(t *testing.T) {
 	}
 }
 
+func TestRollingLogsTheDrainOfEachOldReplica(t *testing.T) {
+	s, _ := newFleet(t, models.DeployRolling, 2)
+	s.deploy(t, s.dep)
+	dep := s.next(t, models.DeployRolling)
+	s.deploy(t, dep)
+	logs := depState(t, s.h, dep.ID).Logs
+	at := 0
+	for _, want := range []string{
+		"replica 1 of 2 is running", "draining 1 replica(s) of previous release v2", "retired 1 of 2 replica(s)",
+		"replica 2 of 2 is running", "draining 1 replica(s) of previous release v2", "retired 2 of 2 replica(s)", "deployment succeeded",
+	} {
+		i := strings.Index(logs[at:], want)
+		if i < 0 {
+			t.Fatalf("%q is missing or out of order in:\n%s", want, logs)
+		}
+		at += i + len(want)
+	}
+	if first := depState(t, s.h, s.dep.ID).Logs; strings.Contains(first, "retired") {
+		t.Errorf("a first deploy retired something:\n%s", first)
+	}
+}
+
 func TestRollingHonorsParallelismAndRetiresAScaleDown(t *testing.T) {
 	s, f := newFleet(t, models.DeployRolling, 5)
 	s.deploy(t, s.dep)
