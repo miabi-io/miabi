@@ -23,6 +23,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/jkaninda/logger"
@@ -277,6 +278,7 @@ func (h *DeployHandler) deployReplicated(ctx context.Context, app *models.Applic
 	if prev != nil && prev.Replicated && !canary {
 		old, _ = h.replicas.ListByDeployment(prev.DeploymentID)
 	}
+	oldTotal := len(old)
 	restorable := true
 	if dep.Strategy == models.DeployRecreate && prev != nil {
 		h.log(dep, "recreate: stopping current release v"+fmt.Sprint(prev.Version))
@@ -330,8 +332,12 @@ func (h *DeployHandler) deployReplicated(ctx context.Context, app *models.Applic
 				n = len(old)
 			}
 			h.syncRoutes(app.ID)
+			if slices.ContainsFunc(old[:n], func(r models.AppReplica) bool { return r.Serving() }) {
+				h.log(dep, fmt.Sprintf("draining %d replica(s) of previous release v%d for %s", n, prev.Version, routeDrainDelay))
+			}
 			h.RetireReplicas(app, old[:n])
 			old = old[n:]
+			h.log(dep, fmt.Sprintf("retired %d of %d replica(s) of previous release v%d", oldTotal-len(old), oldTotal, prev.Version))
 		}
 		if slot < want && delay > 0 {
 			select {
