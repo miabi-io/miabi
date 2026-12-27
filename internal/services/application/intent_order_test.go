@@ -67,6 +67,10 @@ type singleNode struct{ dc docker.Client }
 
 func (n singleNode) For(uint) (docker.Client, error) { return n.dc, nil }
 func (n singleNode) LocalID() uint                   { return 1 }
+func (singleNode) ForServiceTasks(context.Context, uint, string) ([]docker.StatsTarget, error) {
+	return nil, docker.ErrNotFound
+}
+
 func (n singleNode) ForServiceTask(context.Context, uint, string) (docker.Client, string, error) {
 	return n.dc, "", nil
 }

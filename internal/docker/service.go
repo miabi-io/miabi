@@ -477,6 +477,22 @@ func (e *engineClient) ServiceTaskContainerID(ctx context.Context, serviceName s
 	return "", ErrNotFound
 }
 
+func (e *engineClient) ServiceTaskContainerIDs(ctx context.Context, serviceName string) ([]string, error) {
+	res, err := e.cli.ContainerList(ctx, client.ContainerListOptions{
+		Filters: selectorFilters("label", SwarmServiceNameLabel+"="+serviceName),
+	})
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]string, 0, len(res.Items))
+	for _, c := range res.Items {
+		if c.State == "running" {
+			ids = append(ids, c.ID)
+		}
+	}
+	return ids, nil
+}
+
 // ServiceEnv usually carries secrets, so it is for the service layer to inspect, never to return to a client.
 func (e *engineClient) ServiceEnv(ctx context.Context, idOrName string) ([]string, error) {
 	res, err := e.cli.ServiceInspect(ctx, idOrName, client.ServiceInspectOptions{})

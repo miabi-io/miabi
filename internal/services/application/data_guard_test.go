@@ -50,6 +50,10 @@ func (g guardClients) For(serverID uint) (docker.Client, error) {
 	return nil, errors.New("node is offline")
 }
 func (g guardClients) LocalID() uint { return 1 }
+func (guardClients) ForServiceTasks(context.Context, uint, string) ([]docker.StatsTarget, error) {
+	return nil, docker.ErrNotFound
+}
+
 func (g guardClients) ForServiceTask(context.Context, uint, string) (docker.Client, string, error) {
 	return nil, "", docker.ErrNotFound
 }

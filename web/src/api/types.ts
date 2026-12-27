@@ -2832,6 +2832,7 @@ export interface StatsSample {
   memory_percent: number
   network_rx_bytes: number
   network_tx_bytes: number
+  containers?: number // set on the total of a replicated app
 }
 
 export interface ApiKey {

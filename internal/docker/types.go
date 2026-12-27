@@ -123,6 +123,8 @@ type StatsSample struct {
 	MemoryPercent  float64 `json:"memory_percent"`
 	NetworkRxBytes uint64  `json:"network_rx_bytes"`
 	NetworkTxBytes uint64  `json:"network_tx_bytes"`
+	// Containers is set only on a total: how many containers it adds up.
+	Containers int `json:"containers,omitempty"`
 }
 
 type ProcessList struct {

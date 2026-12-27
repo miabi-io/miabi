@@ -178,6 +178,8 @@ type Client interface {
 	// ServiceRestart forces a rolling restart of a service's tasks in place.
 	ServiceRestart(ctx context.Context, idOrName string) error
 	ServiceTaskContainerID(ctx context.Context, serviceName string) (string, error)
+	// ServiceTaskContainerIDs lists only running tasks, and only those on this engine.
+	ServiceTaskContainerIDs(ctx context.Context, serviceName string) ([]string, error)
 	// ServiceEnv can carry secrets, so it is for the service layer to inspect, never to return to a client.
 	ServiceEnv(ctx context.Context, idOrName string) ([]string, error)
 	// StreamServiceLogs reads from the manager, the only way to reach tasks on nodes Miabi has no client for.
