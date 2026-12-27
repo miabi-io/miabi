@@ -472,6 +472,8 @@ func oauthErrorCode(err error) string {
 		return "email_not_verified"
 	case errors.Is(err, oauth.ErrIdentityConflict):
 		return "identity_conflict"
+	case errors.Is(err, models.ErrEmailUnproven):
+		return "email_unproven"
 	default:
 		return "oauth_failed"
 	}

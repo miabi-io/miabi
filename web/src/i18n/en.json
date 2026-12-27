@@ -2829,7 +2829,8 @@
       "registrationClosed": "This account does not exist and sign-up is disabled.",
       "tokenError": "Could not start your session. Please try again.",
       "emailNotVerified": "Your identity provider has not verified this email address, so it cannot be linked to an existing account. An administrator can accept unverified addresses in the provider settings.",
-      "identityConflict": "This account is already linked to a different identity at this provider."
+      "identityConflict": "This account is already linked to a different identity at this provider.",
+      "emailUnproven": "An account already uses this email address, but the address was never confirmed. Ask an administrator to verify it, then sign in again."
     },
     "orContinueWith": "or continue with",
     "password": "Password",

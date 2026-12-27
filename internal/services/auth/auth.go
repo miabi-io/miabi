@@ -214,9 +214,10 @@ func (s *Service) ConfirmEmailVerification(rawToken string) (*models.User, error
 	if err := s.verifications.MarkUsed(rec.ID); err != nil {
 		return nil, err
 	}
-	if user.EmailVerifiedAt == nil {
+	if user.EmailVerifiedAt == nil || user.EmailUnproven {
 		now := time.Now()
 		user.EmailVerifiedAt = &now
+		user.EmailUnproven = false
 		if err := s.users.Update(user); err != nil {
 			return nil, err
 		}

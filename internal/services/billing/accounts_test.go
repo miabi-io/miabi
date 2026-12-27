@@ -221,17 +221,29 @@ func TestAccounts(t *testing.T) {
 	db.Create(&admin)
 	db.Create(&inactive)
 	db.Model(&inactive).Update("active", false)
+	squatter := models.User{Name: "Squatter", Username: "squatter", Email: "customer@acme.test", PasswordHash: "x", Role: models.SystemRoleUser, Active: true, EmailUnproven: true}
+	db.Create(&squatter)
 	for _, tc := range []struct {
 		email string
 		want  *CodedError
 	}{
 		{"root@acme.test", ErrOwnerProtected},
 		{"gone@acme.test", ErrOwnerInactive},
+		{"customer@acme.test", ErrOwnerUnproven},
 		{"not-an-email", ErrOwnerInvalid},
 	} {
 		if _, err := s.UpsertAccount(ctx, "cus_"+tc.email, AccountUpsert{Owner: Owner{Email: tc.email}}); !isCode(err, tc.want) {
 			t.Errorf("owner %s: %v, want %s", tc.email, err, tc.want.Code())
 		}
+	}
+	var refused int64
+	db.Model(&models.BillingAccount{}).Where("owner_user_id = ?", squatter.ID).Count(&refused)
+	if refused != 0 {
+		t.Error("a refused owner was left with a billing account")
+	}
+	db.Model(&squatter).Update("email_unproven", false)
+	if _, err := s.UpsertAccount(ctx, "cus_customer@acme.test", AccountUpsert{Owner: Owner{Email: "customer@acme.test"}}); err != nil {
+		t.Errorf("owner with a verified address: %v", err)
 	}
 	if _, err := s.UpsertAccount(ctx, "cus_x", AccountUpsert{Owner: Owner{Email: "x@acme.test"}, Organization: "nope"}); !isCode(err, ErrUnknownOrg) {
 		t.Errorf("unknown organization: %v", err)

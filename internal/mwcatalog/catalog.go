@@ -56,14 +56,16 @@ const (
 
 // Field is one key of a middleware's rule.
 type Field struct {
-	Key      string   `json:"key"`
-	Label    string   `json:"label"`
-	Type     string   `json:"type"`
-	Required bool     `json:"required,omitempty"`
-	Secret   bool     `json:"secret,omitempty"` // encrypted at rest, redacted in responses
-	Default  any      `json:"default,omitempty"`
-	Options  []string `json:"options,omitempty"` // for enum
-	Help     string   `json:"help,omitempty"`
+	Key      string `json:"key"`
+	Label    string `json:"label"`
+	Type     string `json:"type"`
+	Required bool   `json:"required,omitempty"`
+	Secret   bool   `json:"secret,omitempty"` // encrypted at rest, redacted in responses
+	// Changing a Destination may send a kept secret somewhere new, so the secret must be entered again.
+	Destination bool     `json:"-"`
+	Default     any      `json:"default,omitempty"`
+	Options     []string `json:"options,omitempty"` // for enum
+	Help        string   `json:"help,omitempty"`
 	// Fields is the sub-schema for FieldList rows and structured FieldObject groups.
 	Fields []Field `json:"fields,omitempty"`
 
@@ -102,24 +104,28 @@ const MinGomaRedirectHostVersion = "1.2.0"
 const MinGomaCompressVersion = "1.2.0"
 
 // Lets nested keys like session.secret be encrypted rather than silently stored in clear.
-type secretPath struct {
+type fieldPath struct {
 	keys  []string
 	field Field
 }
 
-func (d Descriptor) secretPaths() []secretPath {
-	return collectSecretPaths(d.Fields, nil)
+func (d Descriptor) secretPaths() []fieldPath {
+	return collectPaths(d.Fields, nil, func(f Field) bool { return f.Secret })
 }
 
-func collectSecretPaths(fields []Field, prefix []string) []secretPath {
-	var out []secretPath
+func (d Descriptor) destinationPaths() []fieldPath {
+	return collectPaths(d.Fields, nil, func(f Field) bool { return f.Destination })
+}
+
+func collectPaths(fields []Field, prefix []string, want func(Field) bool) []fieldPath {
+	var out []fieldPath
 	for _, f := range fields {
 		keys := append(append([]string{}, prefix...), f.Key)
 		switch {
-		case f.Secret:
-			out = append(out, secretPath{keys: keys, field: f})
+		case want(f):
+			out = append(out, fieldPath{keys: keys, field: f})
 		case f.Type == FieldObject && len(f.Fields) > 0:
-			out = append(out, collectSecretPaths(f.Fields, keys)...)
+			out = append(out, collectPaths(f.Fields, keys, want)...)
 		}
 	}
 	return out
@@ -190,11 +196,11 @@ var registry = []Descriptor{
 		Category:          CategoryAccess,
 		MinGatewayVersion: MinGomaOIDCVersion,
 		Fields: []Field{
-			{Key: "issuer", Label: "Issuer URL", Type: FieldString, Placeholder: "https://id.example.com/application/o/app/",
+			{Key: "issuer", Label: "Issuer URL", Type: FieldString, Destination: true, Placeholder: "https://id.example.com/application/o/app/",
 				Help: "The provider's issuer. Everything else is discovered from it, so the endpoints below are only for a provider without a discovery document."},
 			{Key: "clientId", Label: "Client ID", Type: FieldString, Required: true},
 			{Key: "clientSecret", Label: "Client secret", Type: FieldString, Required: true, Secret: true},
-			{Key: "provider", Label: "Provider", Type: FieldEnum,
+			{Key: "provider", Label: "Provider", Type: FieldEnum, Destination: true,
 				Options: []string{"custom", "google", "github", "gitlab", "amazon", "facebook"},
 				Help:    "A well-known provider fills in its own endpoints."},
 			{Key: "scopes", Label: "Scopes", Type: FieldStrings, Placeholder: "openid", AddLabel: "scope",
@@ -206,7 +212,7 @@ var registry = []Descriptor{
 				Help: "Only needed without an issuer, or to override what discovery returns.",
 				Fields: []Field{
 					{Key: "authUrl", Label: "Authorization URL", Type: FieldString},
-					{Key: "tokenUrl", Label: "Token URL", Type: FieldString},
+					{Key: "tokenUrl", Label: "Token URL", Type: FieldString, Destination: true},
 					{Key: "jwksUrl", Label: "JWKS URL", Type: FieldString, Help: "Verifies JWT access tokens and ID tokens."},
 					{Key: "userInfoUrl", Label: "User info URL", Type: FieldString, Help: "Verifies opaque tokens, and supplies claims."},
 				}},
@@ -303,15 +309,15 @@ var registry = []Descriptor{
 		Description: "Authenticate users against an LDAP / Active Directory directory.",
 		Category:    CategoryAccess,
 		Fields: []Field{
-			{Key: "url", Label: "Server URL", Type: FieldString, Required: true, Help: "e.g. ldap://ldap.example.com:389."},
+			{Key: "url", Label: "Server URL", Type: FieldString, Required: true, Destination: true, Help: "e.g. ldap://ldap.example.com:389."},
 			{Key: "baseDN", Label: "Base DN", Type: FieldString, Required: true, Help: "e.g. ou=users,dc=example,dc=com."},
 			{Key: "bindDN", Label: "Bind DN", Type: FieldString, Required: true, Help: "DN used to bind for user lookups."},
 			{Key: "bindPass", Label: "Bind password", Type: FieldString, Required: true, Secret: true},
 			{Key: "userFilter", Label: "User filter", Type: FieldString, Required: true, Help: "e.g. (uid=%s)."},
 			{Key: "realm", Label: "Realm", Type: FieldString, Help: "Shown by the browser's auth prompt."},
 			{Key: "forwardUsername", Label: "Forward username to backend", Type: FieldBool},
-			{Key: "startTLS", Label: "StartTLS", Type: FieldBool, Help: "Upgrade the connection to TLS."},
-			{Key: "insecureSkipVerify", Label: "Skip TLS verification", Type: FieldBool},
+			{Key: "startTLS", Label: "StartTLS", Type: FieldBool, Destination: true, Help: "Upgrade the connection to TLS."},
+			{Key: "insecureSkipVerify", Label: "Skip TLS verification", Type: FieldBool, Destination: true},
 			{Key: "connPool", Label: "Connection pool", Type: FieldObject, Help: "Reuse LDAP connections for bind lookups.", Fields: []Field{
 				{Key: "size", Label: "Size", Type: FieldInt, Help: "Max pooled connections."},
 				{Key: "burst", Label: "Burst", Type: FieldInt, Help: "Extra connections allowed in a spike."},

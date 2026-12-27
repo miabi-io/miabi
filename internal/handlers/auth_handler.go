@@ -364,6 +364,8 @@ func (h *AuthHandler) abortCredential(c *okapi.Context, err error) error {
 	switch {
 	case errors.Is(err, auth.ErrAccountDisabled), errors.Is(err, directory.ErrAccountDisabled):
 		return c.AbortForbidden("account is disabled")
+	case errors.Is(err, models.ErrEmailUnproven):
+		return c.AbortForbidden(err.Error())
 	case errors.Is(err, errEmailUnverified):
 		return c.AbortForbidden("email address is not verified")
 	case errors.Is(err, errSSORequired):

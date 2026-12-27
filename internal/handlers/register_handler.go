@@ -108,12 +108,13 @@ func (h *RegisterHandler) Register(c *okapi.Context, req *RegisterRequest) error
 	}
 
 	user := &models.User{
-		Name:         name,
-		Email:        email,
-		PasswordHash: string(hash),
-		Role:         models.SystemRoleUser,
-		Active:       true,
-		SignupSource: models.SignupSourceSelf,
+		Name:          name,
+		Email:         email,
+		PasswordHash:  string(hash),
+		Role:          models.SystemRoleUser,
+		Active:        true,
+		SignupSource:  models.SignupSourceSelf,
+		EmailUnproven: true,
 	}
 	if !h.reg.RequiresVerification() {
 		now := time.Now()

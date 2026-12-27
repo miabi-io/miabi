@@ -54,7 +54,7 @@ func TestRequireSystemAdminRefusesAServiceAccount(t *testing.T) {
 				return c.Next()
 			}
 			app.Get("/admin", func(c *okapi.Context) error { return c.JSON(http.StatusOK, nil) },
-				okapi.UseMiddleware(seed), okapi.UseMiddleware(RequireSystemAdmin(h.users, nil)))
+				okapi.UseMiddleware(seed), okapi.UseMiddleware(RequireSystemAdmin(h.users, nil, nil)))
 			rec := httptest.NewRecorder()
 			app.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/admin", nil))
 			if rec.Code != tc.want {

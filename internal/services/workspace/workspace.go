@@ -749,8 +749,11 @@ func (s *Service) AcceptByID(invitationID, userID uint) (*models.Workspace, erro
 	return s.acceptInvitation(inv, userID)
 }
 
-// Self-registration (and OAuth with AllowUnverifiedEmail) need not confirm the email, so those must predate the invitation.
+// Without proof of the address only the emailed token may claim the invitation.
 func ownsInvitedEmail(user *models.User, inv *models.WorkspaceInvitation) bool {
+	if user.EmailUnproven {
+		return false
+	}
 	if user.CreatedAt.Before(inv.CreatedAt) {
 		return true
 	}

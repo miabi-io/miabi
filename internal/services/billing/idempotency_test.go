@@ -83,6 +83,18 @@ func TestIdempotency(t *testing.T) {
 		t.Fatalf("retry after 503: %v %v", st, err)
 	}
 
+	for code, replayed := range map[string]bool{ErrOwnerUnproven.Code(): false, ErrOwnerProtected.Code(): true} {
+		if _, err := s.BeginIdempotent(code, h1); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.FinishIdempotent(code, 409, []byte(`{"error":{"code":"`+code+`"}}`)); err != nil {
+			t.Fatal(err)
+		}
+		if st, err := s.BeginIdempotent(code, h1); err != nil || (st != nil) != replayed {
+			t.Fatalf("retry after %s: %+v %v, replayed want %v", code, st, err, replayed)
+		}
+	}
+
 	// A request that never finished is taken over after a while.
 	clock = clock.Add(abandonAfter + time.Second)
 	if st, err := s.BeginIdempotent("k2", h1); st != nil || err != nil {

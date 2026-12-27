@@ -92,14 +92,18 @@ func (s *Service) provision(ident enterprise.LDAPIdentity) (*models.User, error)
 	username := slug.Make(ident.Username, "")
 	email := strings.ToLower(strings.TrimSpace(ident.Email))
 
-	// Links across auth sources so local accounts that predate the directory are not duplicated.
+	// Local users choose their own username, so it identifies only accounts the directory created.
 	if username != "" {
-		if u, err := s.users.FindByUsername(username); err == nil {
+		if u, err := s.users.FindByUsername(username); err == nil && u.AuthSource == AuthSourceLDAP {
 			return activeOrErr(u)
 		}
 	}
+	// Links across auth sources so local accounts that predate the directory are not duplicated.
 	if email != "" {
 		if u, err := s.users.FindByEmail(email); err == nil {
+			if u.EmailUnproven {
+				return nil, models.ErrEmailUnproven
+			}
 			return activeOrErr(u)
 		}
 	}

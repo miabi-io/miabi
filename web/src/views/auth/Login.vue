@@ -82,6 +82,7 @@ const oauthErrors: Record<string, string> = {
   token_error: 'login.oauthError.tokenError',
   email_not_verified: 'login.oauthError.emailNotVerified',
   identity_conflict: 'login.oauthError.identityConflict',
+  email_unproven: 'login.oauthError.emailUnproven',
 }
 
 onMounted(async () => {

@@ -19,7 +19,12 @@
 
 package mwcatalog
 
-import "github.com/miabi-io/miabi/internal/services/crypto"
+import (
+	"fmt"
+	"strings"
+
+	"github.com/miabi-io/miabi/internal/services/crypto"
+)
 
 // On update, a value equal to the sentinel means keep the stored secret.
 const RedactedSentinel = "***"
@@ -70,6 +75,50 @@ func Redact(mwType string, rule map[string]any) map[string]any {
 		return RedactedSentinel, nil
 	})
 	return out
+}
+
+// CheckKeptSecrets refuses to carry a stored secret over to another type or destination, where its reader may differ.
+func CheckKeptSecrets(oldType, newType string, incoming, existing map[string]any) error {
+	d, ok := Get(newType)
+	if !ok || !d.keepsSecret(incoming) {
+		return nil
+	}
+	if oldType != newType {
+		return fmt.Errorf("%w: enter the secret again when changing the middleware type", ErrInvalidRule)
+	}
+	for _, p := range d.destinationPaths() {
+		was, _ := valueAt(existing, p.keys)
+		now, _ := valueAt(incoming, p.keys)
+		if destination(was) != destination(now) {
+			return fmt.Errorf("%w: enter the secret again when changing %q", ErrInvalidRule, strings.Join(p.keys, "."))
+		}
+	}
+	return nil
+}
+
+func (d Descriptor) keepsSecret(rule map[string]any) bool {
+	for _, sp := range d.secretPaths() {
+		v, _ := valueAt(rule, sp.keys)
+		if s, _ := v.(string); s == RedactedSentinel {
+			return true
+		}
+		users, _ := v.([]any)
+		for _, e := range users {
+			u, _ := e.(map[string]any)
+			if pw, _ := u["password"].(string); pw == RedactedSentinel {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// An unset field, an empty string and false all mean the default.
+func destination(v any) string {
+	if v == nil || v == false {
+		return ""
+	}
+	return strings.TrimRight(strings.TrimSpace(fmt.Sprint(v)), "/")
 }
 
 // Keeps a client editing a redacted rule from wiping stored secrets; basicAuth users match by username.

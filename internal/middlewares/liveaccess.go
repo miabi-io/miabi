@@ -30,7 +30,7 @@ import (
 	"github.com/miabi-io/miabi/internal/storage/repositories"
 )
 
-var ErrAccessRevoked = errors.New("workspace access was revoked while the connection was open")
+var ErrAccessRevoked = errors.New("access was revoked while the connection was open")
 
 // LiveAccess re-checks requests that stay open (shells, event and log streams) so a removal ends them.
 type LiveAccess struct {
@@ -59,6 +59,17 @@ func (l *LiveAccess) still(ctx context.Context, roleOf roleResolver, g liveGrant
 			return ErrAccessRevoked
 		}
 	}
+	return l.credentialStill(ctx, g)
+}
+
+func (l *LiveAccess) stillAdmin(ctx context.Context, g liveGrant) error {
+	if u, err := l.Users.FindByID(g.userID); err != nil || !u.Active || !u.IsAdmin() {
+		return ErrAccessRevoked
+	}
+	return l.credentialStill(ctx, g)
+}
+
+func (l *LiveAccess) credentialStill(ctx context.Context, g liveGrant) error {
 	if g.jti != "" && l.Sessions != nil && l.Sessions.IsRevoked(ctx, g.jti) {
 		return ErrAccessRevoked
 	}
@@ -72,13 +83,23 @@ func (l *LiveAccess) still(ctx context.Context, roleOf roleResolver, g liveGrant
 
 // watch cancels the request's context once the grant lapses; the returned stop ends the watch.
 func (l *LiveAccess) watch(c *okapi.Context, roleOf roleResolver, role models.WorkspaceRole) func() {
-	every := l.Every
-	if every <= 0 {
-		every = 30 * time.Second
-	}
 	g := liveGrant{
 		workspaceID: WorkspaceID(c), userID: UserID(c), keyID: APIKeyID(c),
 		jti: SessionJTI(c), rank: role.Rank(),
+	}
+	return l.poll(c, func(ctx context.Context) error { return l.still(ctx, roleOf, g) })
+}
+
+// watchAdmin is watch for platform admin routes, which have no workspace role to compare.
+func (l *LiveAccess) watchAdmin(c *okapi.Context) func() {
+	g := liveGrant{userID: UserID(c), keyID: APIKeyID(c), jti: SessionJTI(c)}
+	return l.poll(c, func(ctx context.Context) error { return l.stillAdmin(ctx, g) })
+}
+
+func (l *LiveAccess) poll(c *okapi.Context, check func(context.Context) error) func() {
+	every := l.Every
+	if every <= 0 {
+		every = 30 * time.Second
 	}
 	req := c.Request()
 	ctx, cancel := context.WithCancelCause(req.Context())
@@ -95,7 +116,7 @@ func (l *LiveAccess) watch(c *okapi.Context, roleOf roleResolver, role models.Wo
 			case <-ctx.Done():
 				return
 			case <-t.C:
-				if err := l.still(ctx, roleOf, g); err != nil {
+				if err := check(ctx); err != nil {
 					cancel(err)
 					return
 				}

@@ -304,6 +304,9 @@ func (s *Service) Authenticate(ctx context.Context, p *models.OAuthProvider, cod
 			if !info.EmailVerified && !p.AllowUnverifiedEmail {
 				return nil, ErrEmailNotVerified
 			}
+			if existing.EmailUnproven {
+				return nil, models.ErrEmailUnproven
+			}
 			if err := s.link(p, info.Sub, existing.ID); err != nil {
 				return nil, err
 			}
@@ -344,6 +347,7 @@ func (s *Service) Authenticate(ctx context.Context, p *models.OAuthProvider, cod
 		Role:            role,
 		Active:          true,
 		EmailVerifiedAt: verifiedAt,
+		EmailUnproven:   !info.EmailVerified && !p.AllowUnverifiedEmail,
 		AuthSource:      models.AuthSourceOAuth,
 		// Set only on creation: signing in never moves an existing account between tenants.
 		OrganizationID: p.OrganizationID,
@@ -498,6 +502,9 @@ func (s *Service) ProvisionSSOUser(ctx context.Context, email, name, username st
 	if user, err := s.users.FindByEmail(email); err == nil {
 		if !user.Active || user.IsService() {
 			return nil, ErrAccountDisabled
+		}
+		if user.EmailUnproven {
+			return nil, models.ErrEmailUnproven
 		}
 		return user, nil
 	}

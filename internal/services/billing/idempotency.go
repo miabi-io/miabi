@@ -20,6 +20,7 @@
 package billing
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -88,9 +89,10 @@ func (s *Service) BeginIdempotent(key, hash string) (*Stored, error) {
 	return nil, ErrInFlight
 }
 
-// Server errors and 402s are not final, so their key is released for a retry.
+// Server errors, 402s and an owner awaiting verification are not final, so their key is released for a retry.
 func (s *Service) FinishIdempotent(key string, status int, body []byte) error {
-	if status >= 500 || status == 402 {
+	unproven := status == ErrOwnerUnproven.Status && bytes.Contains(body, []byte(`"`+ErrOwnerUnproven.Code()+`"`))
+	if status >= 500 || status == 402 || unproven {
 		return s.db.Where("key = ? AND done = ?", key, false).Delete(&models.BillingIdempotencyKey{}).Error
 	}
 	return s.db.Model(&models.BillingIdempotencyKey{}).Where("key = ?", key).
