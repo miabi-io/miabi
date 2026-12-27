@@ -1159,7 +1159,7 @@ onUnmounted(() => { stopStatusStream(); stopMetricsPoll(); if (backstop) clearIn
           <div class="stat-value">{{ fmtSize(metrics.memory_usage_bytes) }}</div>
           <div class="usage-bar"><div class="usage-fill" :class="usageTone(metrics.memory_percent)" :style="{ width: Math.min(100, metrics.memory_percent) + '%' }"></div></div>
           <div class="stat-sub">
-            {{ metrics.memory_percent.toFixed(1) }}%<template v-if="metrics.memory_limit_bytes"> {{ $t('db.ofLimit', { limit: fmtSize(metrics.memory_limit_bytes) }) }}</template>
+            {{ metrics.memory_percent.toFixed(1) }}% {{ metrics.memory_limit_bytes ? $t('db.ofLimit', { limit: fmtSize(metrics.memory_limit_bytes) }) : '' }}
           </div>
         </div>
         <div class="stat-card">
@@ -1554,7 +1554,7 @@ onUnmounted(() => { stopStatusStream(); stopMetricsPoll(); if (backstop) clearIn
               <span v-else class="badge badge-info">{{ $t('db.notInThisInstall') }}</span>
               <span v-if="d.encrypted" class="badge badge-success"><span class="mdi mdi-lock-outline"></span>{{ $t('db.encrypted') }}</span>
               <span class="text-muted text-sm">
-                {{ d.engine }}<template v-if="d.version"> {{ d.version }}</template> ·
+                {{ d.engine }} <template v-if="d.version">{{ d.version }}</template> ·
                 {{ $t('db.databaseCount', d.artifacts.length) }}<template v-if="d.size_bytes"> · {{ fmtBytes(d.size_bytes) }}</template>
               </span>
               <span v-if="d.reason" class="text-warning text-sm">{{ d.reason }}</span>
@@ -1878,12 +1878,12 @@ onUnmounted(() => { stopStatusStream(); stopMetricsPoll(); if (backstop) clearIn
               <p class="form-hint">{{ $t('db.aDedicatedUserIsCreated') }}</p>
             </div>
             <div class="form-group" style="margin-bottom: 0">
-              <label class="form-label">{{ $t('db.attachToApp') }}<span class="text-muted">{{ $t('apps.form.optional') }}</span></label>
+              <label class="form-label">{{ $t('db.attachToApp') }} <span class="text-muted">{{ $t('apps.form.optional') }}</span></label>
               <select v-model="dbForm.app" class="form-select">
                 <option :value="null">{{ $t('db.donTAttach') }}</option>
                 <option v-for="a in appsOnNode" :key="a.id" :value="a.id">{{ a.name }}</option>
               </select>
-              <p class="form-hint">{{ $t('db.injectsDatabaseUrlDbEnv') }}<template v-if="hiddenAppCount > 0"> {{ $t('db.hiddenApps', hiddenAppCount) }}</template>
+              <p class="form-hint">{{ $t('db.injectsDatabaseUrlDbEnv') }} <template v-if="hiddenAppCount > 0">{{ $t('db.hiddenApps', hiddenAppCount) }}</template>
               </p>
             </div>
           </div>

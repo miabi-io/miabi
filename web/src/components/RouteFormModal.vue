@@ -449,7 +449,7 @@ async function save() {
             </div>
           </div>
           <div class="form-group">
-            <label class="form-label">{{ $t('routes.rewrite') }}<span class="text-muted">{{ $t('routes.optional') }}</span>
+            <label class="form-label">{{ $t('routes.rewrite') }} <span class="text-muted">{{ $t('routes.optional') }}</span>
               <span
                 class="mdi mdi-information-outline info-icon"
                 :title="$t('routes.form.rewriteHelp')"
@@ -458,7 +458,7 @@ async function save() {
             <input v-model="form.rewrite" class="form-input" placeholder="/new-prefix/" />
           </div>
           <div class="form-group">
-            <label class="form-label">{{ $t('routes.middlewares') }}<span class="text-muted">{{ $t('routes.form.selectedCount', form.middlewares.length) }}</span></label>
+            <label class="form-label">{{ $t('routes.middlewares') }} <span class="text-muted">{{ $t('routes.form.selectedCount', form.middlewares.length) }}</span></label>
             <div v-if="middlewares.length === 0" class="text-muted text-sm">{{ $t('routes.noMiddlewaresDefinedYet') }}</div>
             <div v-else class="middleware-select">
               <label v-for="m in middlewares" :key="m.id" class="middleware-option" :class="{ active: form.middlewares.includes(m.name) }">

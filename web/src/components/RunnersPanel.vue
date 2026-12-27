@@ -276,11 +276,11 @@ function platform(r: Runner): string {
               <input v-model="name" class="form-input" :placeholder="$t('runners.namePlaceholder')" required autofocus :aria-label="$t('apps.form.name')" />
             </div>
             <div class="form-group">
-              <label class="form-label">{{ $t('oauth.displayName') }}<span class="text-muted">{{ $t('runners.optional') }}</span></label>
+              <label class="form-label">{{ $t('oauth.displayName') }} <span class="text-muted">{{ $t('runners.optional') }}</span></label>
               <input v-model="displayName" class="form-input" :placeholder="$t('runners.displayNamePlaceholder')" :aria-label="$t('oauth.displayName')" />
             </div>
             <div class="form-group">
-              <label class="form-label">{{ $t('runners.labels') }}<span class="text-muted">{{ $t('runners.commaSeparated') }}</span></label>
+              <label class="form-label">{{ $t('runners.labels') }} <span class="text-muted">{{ $t('runners.commaSeparated') }}</span></label>
               <input v-model="labelsText" class="form-input" placeholder="arch=amd64, buildkit, gpu" style="font-family: monospace" :aria-label="$t('runners.labels')" />
               <p class="form-hint">{{ $t('runners.labelsHint') }}</p>
             </div>

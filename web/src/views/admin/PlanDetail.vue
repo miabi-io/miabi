@@ -346,7 +346,7 @@ function fmtDate(s?: string): string {
               <option value="default">{{ $t('plans.profileDefault') }}</option>
               <option value="restricted">{{ $t('plans.profileRestricted') }}</option>
             </select>
-            <p class="form-hint">{{ $t('planDetail.restrictedHint') }}<template v-if="!securityProfile.has.value">{{ $t('planDetail.storageClassRequiresEE') }}</template></p>
+            <p class="form-hint">{{ $t('planDetail.restrictedHint') }} <template v-if="!securityProfile.has.value">{{ $t('planDetail.storageClassRequiresEE') }}</template></p>
             <label class="checkbox-label" style="margin-top: 10px" :class="{ 'is-disabled': form.security_profile !== 'restricted' }">
               <input v-model="form.allow_official_image_user" type="checkbox" :disabled="form.security_profile !== 'restricted'" />{{ $t('plans.exemptMarketplace') }}</label>
             <i18n-t keypath="planDetail.officialExemptHint" tag="p" class="form-hint"><template #official><strong>{{ $t('planDetail.official') }}</strong></template></i18n-t>
@@ -361,7 +361,7 @@ function fmtDate(s?: string): string {
             <span class="mdi mdi-lock-outline"></span>{{ $t('planDetail.enterprise') }}</span>
         </div>
         <div class="card-body">
-          <p class="form-hint" style="margin-top: 0">{{ $t('planDetail.placementHint') }}<template v-if="!placementPolicy.has.value">{{ $t('planDetail.placementRequiresEEHint') }}</template>
+          <p class="form-hint" style="margin-top: 0">{{ $t('planDetail.placementHint') }} <template v-if="!placementPolicy.has.value">{{ $t('planDetail.placementRequiresEEHint') }}</template>
           </p>
           <label class="form-label" style="margin-top: 12px">{{ $t('planDetail.locations') }}</label>
           <label v-for="c in clusters" :key="c.id" class="checkbox-label">
@@ -401,8 +401,7 @@ function fmtDate(s?: string): string {
         </div>
         <div class="card-body">
           <p class="form-hint" style="margin-top: 0">
-            <i18n-t keypath="planDetail.databaseSizesHint" tag="span"><template #link><router-link to="/admin/database-sizes">{{ $t('planDetail.databaseSizes2') }}</router-link></template></i18n-t>
-            <template v-if="!databaseSizesPolicy.has.value"> {{ $t('planDetail.requiresAnEnterpriseLicense') }}</template>
+            <i18n-t keypath="planDetail.databaseSizesHint" tag="span"><template #link><router-link to="/admin/database-sizes">{{ $t('planDetail.databaseSizes2') }}</router-link></template></i18n-t> <template v-if="!databaseSizesPolicy.has.value">{{ $t('planDetail.requiresAnEnterpriseLicense') }}</template>
           </p>
           <p v-if="databaseSizesPolicy.has.value && !databaseSizes.length" class="text-muted text-sm">{{ $t('planDetail.noDatabaseSizes') }}</p>
           <label v-for="s in databaseSizes" :key="s.id" class="checkbox-label">
@@ -453,8 +452,7 @@ function fmtDate(s?: string): string {
         </div>
         <div class="card-body">
           <p class="form-hint" style="margin-top: 0">
-            <i18n-t keypath="planDetail.platformRunnersHint" tag="span"><template #link><router-link to="/admin/runners">{{ $t('planDetail.platformRunners2') }}</router-link></template></i18n-t>
-            <template v-if="!platformRunnersPolicy.has.value"> {{ $t('planDetail.requiresAnEnterpriseLicense') }}</template>
+            <i18n-t keypath="planDetail.platformRunnersHint" tag="span"><template #link><router-link to="/admin/runners">{{ $t('planDetail.platformRunners2') }}</router-link></template></i18n-t> <template v-if="!platformRunnersPolicy.has.value">{{ $t('planDetail.requiresAnEnterpriseLicense') }}</template>
           </p>
           <p v-if="!sharedRunners.length" class="text-muted text-sm">{{ $t('planDetail.noPlatformRunners') }}</p>
           <label v-for="r in sharedRunners" :key="r.id" class="checkbox-label">

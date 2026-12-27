@@ -151,7 +151,7 @@ onMounted(() => {
               <input v-model="form.name" class="form-input" :placeholder="$t('workspaces.namePlaceholder')" :aria-label="$t('apps.form.name')" required autofocus />
             </div>
             <div class="form-group" style="margin-bottom: 0">
-              <label class="form-label">{{ $t('plans.description') }}<span class="text-muted">{{ $t('workspaces.optional') }}</span></label>
+              <label class="form-label">{{ $t('plans.description') }} <span class="text-muted">{{ $t('workspaces.optional') }}</span></label>
               <input v-model="form.description" class="form-input" :placeholder="$t('wsSettings.descriptionPlaceholder')" :aria-label="$t('plans.description')" />
             </div>
           </div>

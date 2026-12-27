@@ -91,8 +91,7 @@ onMounted(async () => {
             <div class="empty-invite-info">
               <span class="empty-invite-name">{{ inv.workspace_name }}</span>
               <span class="empty-invite-sub">
-                <i18n-t keypath="workspaceLayout.invitedAs" tag="span"><template #role><strong>{{ inv.role }}</strong></template></i18n-t>
-                <template v-if="inv.invited_by_name"> {{ $t('workspaceLayout.invitedBy', { name: inv.invited_by_name }) }}</template>
+                <i18n-t keypath="workspaceLayout.invitedAs" tag="span"><template #role><strong>{{ inv.role }}</strong></template></i18n-t> <template v-if="inv.invited_by_name">{{ $t('workspaceLayout.invitedBy', { name: inv.invited_by_name }) }}</template>
               </span>
             </div>
             <button class="btn btn-primary btn-sm" :disabled="acceptingId === inv.id" @click="acceptInvitation(inv)">

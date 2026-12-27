@@ -165,7 +165,7 @@ async function confirmDelete() {
               <input v-model="form.name" class="form-input" :placeholder="$t('registries.namePlaceholder')" required autofocus :aria-label="$t('apps.form.name')" />
             </div>
             <div class="form-group">
-              <label class="form-label">{{ $t('registries.server') }}<span class="text-muted">{{ $t('registries.serverHint') }}</span></label>
+              <label class="form-label">{{ $t('registries.server') }} <span class="text-muted">{{ $t('registries.serverHint') }}</span></label>
               <input v-model="form.server" class="form-input" placeholder="ghcr.io" :aria-label="$t('registries.server')" />
             </div>
             <div class="form-group">

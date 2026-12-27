@@ -235,7 +235,7 @@ const SUBNET_SOURCES: Record<string, { label: string; title: string }> = {
           <ul v-if="g.cluster.length" class="findings">
             <li v-for="(f, i) in g.cluster" :key="'c' + i" :class="SEVERITY[f.severity].cls">
               <span class="mdi" :class="SEVERITY[f.severity].icon"></span>
-              <span><code>{{ f.network }}</code> · {{ f.message }}<span v-if="f.actual" class="cell-sub mono"> {{ f.actual }}<template v-if="f.expected"> → expected {{ f.expected }}</template></span></span>
+              <span><code>{{ f.network }}</code> · {{ f.message }} <span v-if="f.actual" class="cell-sub mono">{{ f.actual }}<template v-if="f.expected"> → expected {{ f.expected }}</template></span></span>
             </li>
           </ul>
           <div v-for="n in g.nodes" :key="n.node_id" class="fabric-node">
@@ -253,7 +253,7 @@ const SUBNET_SOURCES: Record<string, { label: string; title: string }> = {
             <ul v-if="n.findings.length" class="findings">
               <li v-for="(f, i) in n.findings" :key="i" :class="SEVERITY[f.severity].cls">
                 <span class="mdi" :class="SEVERITY[f.severity].icon"></span>
-                <span class="finding-text"><code>{{ f.network }}</code> · {{ f.message }}<span v-if="f.actual" class="cell-sub mono"> {{ f.actual }}<template v-if="f.expected"> → expected {{ f.expected }}</template></span></span>
+                <span class="finding-text"><code>{{ f.network }}</code> · {{ f.message }} <span v-if="f.actual" class="cell-sub mono">{{ f.actual }}<template v-if="f.expected"> → expected {{ f.expected }}</template></span></span>
                 <button
                   v-if="f.kind === 'orphan' && f.removable"
                   class="btn btn-ghost btn-xs"

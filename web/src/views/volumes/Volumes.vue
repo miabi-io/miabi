@@ -211,8 +211,7 @@ function fmtDate(s?: string) {
       <template v-else>
         <div class="vol-toolbar">
           <div class="vol-count text-muted">
-            <strong>{{ filteredVolumes.length }}</strong>
-            <template v-if="filteredVolumes.length !== volumes.length"> {{ $t('volumes.ofTotal', { total: volumes.length }) }}</template>
+            <strong>{{ filteredVolumes.length }}</strong> <template v-if="filteredVolumes.length !== volumes.length">{{ $t('volumes.ofTotal', { total: volumes.length }) }}</template>
             {{ $t('volumes.volumeNoun', volumes.length) }}
           </div>
           <div class="vol-search">
@@ -361,7 +360,7 @@ function fmtDate(s?: string) {
               </div>
             </template>
             <div class="form-group" style="margin-bottom: 0; margin-top: 16px">
-              <label class="form-label">{{ $t('volumes.sizeLimitMb') }}<span class="text-muted" style="font-weight: 400">{{ $t('volumes.optional') }}</span></label>
+              <label class="form-label">{{ $t('volumes.sizeLimitMb') }} <span class="text-muted" style="font-weight: 400">{{ $t('volumes.optional') }}</span></label>
               <input v-model.number="sizeMb" type="number" min="0" class="form-input" :placeholder="$t('databases.form.noLimit')" />
               <p class="form-hint">{{ $t('volumes.sizeHint') }}</p>
             </div>

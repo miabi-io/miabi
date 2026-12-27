@@ -524,23 +524,23 @@ const noApps = computed(() => apps.value.length === 0)
               <p class="form-hint">{{ $t('jobs.commandHint') }}</p>
             </div>
             <div class="form-group">
-              <label class="form-label">{{ $t('jobs.image') }}<span class="text-muted">{{ $t('jobs.optional') }}</span></label>
+              <label class="form-label">{{ $t('jobs.image') }} <span class="text-muted">{{ $t('jobs.optional') }}</span></label>
               <input v-model="runForm.image" class="form-input" :placeholder="$t('jobs.imagePlaceholder')" style="font-family: monospace" :aria-label="$t('jobs.image')" />
               <p class="form-hint">{{ $t('jobs.imageHint') }}</p>
             </div>
             <div v-if="runForm.image.trim()" class="form-group">
-              <label class="form-label">{{ $t('jobs.registry') }}<span class="text-muted">{{ $t('apps.form.forPrivate') }}</span></label>
+              <label class="form-label">{{ $t('jobs.registry') }} <span class="text-muted">{{ $t('apps.form.forPrivate') }}</span></label>
               <select v-model="runForm.registry" class="form-select" :aria-label="$t('jobs.registry')">
                 <option :value="null">{{ $t('jobs.registryPublic') }}</option>
                 <option v-for="r in registries" :key="r.id" :value="r.id">{{ r.name }}</option>
               </select>
             </div>
             <div class="form-group">
-              <label class="form-label">{{ $t('apps.form.name') }}<span class="text-muted">{{ $t('jobs.optional') }}</span></label>
+              <label class="form-label">{{ $t('apps.form.name') }} <span class="text-muted">{{ $t('jobs.optional') }}</span></label>
               <input v-model="runForm.name" class="form-input" placeholder="migrate" :aria-label="$t('apps.form.name')" />
             </div>
             <div class="form-group">
-              <label class="form-label">{{ $t('jobs.runAsUser') }}<span class="text-muted">{{ $t('jobs.optional') }}</span></label>
+              <label class="form-label">{{ $t('jobs.runAsUser') }} <span class="text-muted">{{ $t('jobs.optional') }}</span></label>
               <input
                 v-model="runForm.run_as_user" class="form-input" style="font-family: monospace"
                 :placeholder="requireNonRoot ? '1000:1000' : $t('jobs.runAsUserPlaceholder')" :aria-label="$t('jobs.runAsUser')"
@@ -581,12 +581,12 @@ const noApps = computed(() => apps.value.length === 0)
               </select>
             </div>
             <div class="form-group">
-              <label class="form-label">{{ $t('apps.form.name') }}<span class="text-muted">{{ $t('jobs.optional') }}</span></label>
+              <label class="form-label">{{ $t('apps.form.name') }} <span class="text-muted">{{ $t('jobs.optional') }}</span></label>
               <input v-model="cronForm.name" class="form-input" placeholder="nightly-cleanup" style="font-family: monospace" :aria-label="$t('apps.form.name')" />
               <p class="form-hint">{{ $t('jobs.nameHint') }}</p>
             </div>
             <div class="form-group">
-              <label class="form-label">{{ $t('jobs.displayName') }}<span class="text-muted">{{ $t('jobs.optional') }}</span></label>
+              <label class="form-label">{{ $t('jobs.displayName') }} <span class="text-muted">{{ $t('jobs.optional') }}</span></label>
               <input v-model="cronForm.display_name" class="form-input" :placeholder="$t('jobs.displayNamePlaceholder')" :aria-label="$t('jobs.displayName')" />
             </div>
             <div class="form-group">
@@ -598,18 +598,18 @@ const noApps = computed(() => apps.value.length === 0)
               <input v-model="cronCommandStr" class="form-input" placeholder="rake cleanup" required style="font-family: monospace" :aria-label="$t('jobs.command')" />
             </div>
             <div class="form-group">
-              <label class="form-label">{{ $t('jobs.image') }}<span class="text-muted">{{ $t('jobs.optional') }}</span></label>
+              <label class="form-label">{{ $t('jobs.image') }} <span class="text-muted">{{ $t('jobs.optional') }}</span></label>
               <input v-model="cronForm.image" class="form-input" :placeholder="$t('jobs.imagePlaceholder')" style="font-family: monospace" :aria-label="$t('jobs.image')" />
             </div>
             <div v-if="cronForm.image.trim()" class="form-group">
-              <label class="form-label">{{ $t('jobs.registry') }}<span class="text-muted">{{ $t('apps.form.forPrivate') }}</span></label>
+              <label class="form-label">{{ $t('jobs.registry') }} <span class="text-muted">{{ $t('apps.form.forPrivate') }}</span></label>
               <select v-model="cronForm.registry" class="form-select" :aria-label="$t('jobs.registry')">
                 <option :value="null">{{ $t('jobs.registryPublic') }}</option>
                 <option v-for="r in registries" :key="r.id" :value="r.id">{{ r.name }}</option>
               </select>
             </div>
             <div class="form-group">
-              <label class="form-label">{{ $t('jobs.runAsUser') }}<span class="text-muted">{{ $t('jobs.optional') }}</span></label>
+              <label class="form-label">{{ $t('jobs.runAsUser') }} <span class="text-muted">{{ $t('jobs.optional') }}</span></label>
               <input
                 v-model="cronForm.run_as_user" class="form-input" style="font-family: monospace"
                 :placeholder="requireNonRoot ? '1000:1000' : $t('jobs.runAsUserPlaceholder')" :aria-label="$t('jobs.runAsUser')"

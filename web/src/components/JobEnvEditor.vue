@@ -41,7 +41,7 @@ function update(i: number, patch: Partial<JobEnvVar>) {
 
 <template>
   <div class="form-group">
-    <label class="form-label">{{ t('jobs.env.label') }}<span class="text-muted">{{ t('jobs.optional') }}</span></label>
+    <label class="form-label">{{ t('jobs.env.label') }} <span class="text-muted">{{ t('jobs.optional') }}</span></label>
     <div v-for="(v, i) in env" :key="i" class="job-env-row">
       <input
         :value="v.key" class="form-input job-env-key" placeholder="KEY" :aria-label="t('jobs.env.key')" :disabled="props.disabled"

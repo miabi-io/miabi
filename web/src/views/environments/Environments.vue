@@ -153,7 +153,7 @@ async function confirmDelete() {
               <input v-model="form.name" class="form-input" :placeholder="$t('gitops.namePlaceholder')" :aria-label="$t('apps.form.name')" required autofocus />
             </div>
             <div class="form-group">
-              <label class="form-label">{{ $t('plans.description') }}<span class="text-muted">{{ $t('environments.optional') }}</span></label>
+              <label class="form-label">{{ $t('plans.description') }} <span class="text-muted">{{ $t('environments.optional') }}</span></label>
               <input v-model="form.description" class="form-input" :placeholder="$t('environments.descriptionPlaceholder')" :aria-label="$t('plans.description')" />
             </div>
             <div class="form-row">

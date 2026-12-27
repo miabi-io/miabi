@@ -249,7 +249,7 @@ const authTypes: { value: GitAuthType; label: string }[] = [
             </div>
             <template v-if="form.auth_type !== 'public'">
               <div class="form-group">
-                <label class="form-label">{{ $t('gitRepos.username') }}<span class="text-muted">{{ $t('gitRepos.optional') }}</span></label>
+                <label class="form-label">{{ $t('gitRepos.username') }} <span class="text-muted">{{ $t('gitRepos.optional') }}</span></label>
                 <input v-model="form.username" class="form-input" :placeholder="form.auth_type === 'ssh' ? 'git' : 'x-access-token'" autocomplete="off" :aria-label="$t('gitRepos.username')" />
               </div>
               <CredentialSecretField

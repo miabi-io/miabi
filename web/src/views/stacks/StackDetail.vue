@@ -631,7 +631,7 @@ const appName = (id: number) => allApps.value.find((a) => a.id === id)?.name ?? 
               <i18n-t keypath="stacks.nameHint" tag="p" class="form-hint"><template #project><code>{{ stack.docker_name }}</code></template></i18n-t>
             </div>
             <div class="form-group" style="margin-bottom: 0">
-              <label class="form-label">{{ $t('plans.description') }}<span class="text-muted">{{ $t('stacks.optional') }}</span></label>
+              <label class="form-label">{{ $t('plans.description') }} <span class="text-muted">{{ $t('stacks.optional') }}</span></label>
               <input v-model="editForm.description" class="form-input" :aria-label="$t('plans.description')" />
             </div>
           </div>

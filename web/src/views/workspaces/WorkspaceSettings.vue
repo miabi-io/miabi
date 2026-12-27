@@ -635,7 +635,7 @@ watch(activeTab, (t) => loadTab(t))
         <div class="form-group">
           <label class="form-label">{{ $t('oauth.displayName') }}</label>
           <input v-model="form.displayName" class="form-input" :disabled="!isAdmin || isSystemWs" :aria-label="$t('oauth.displayName')" style="max-width: 420px" />
-          <p class="text-muted text-sm" style="margin-top: 4px">{{ $t('wsSettings.displayNameHint') }}<template v-if="isSystemWs">{{ $t('wsSettings.systemNameLocked') }}</template>
+          <p class="text-muted text-sm" style="margin-top: 4px">{{ $t('wsSettings.displayNameHint') }} <template v-if="isSystemWs">{{ $t('wsSettings.systemNameLocked') }}</template>
           </p>
         </div>
         <div class="form-group">
@@ -664,8 +664,7 @@ watch(activeTab, (t) => loadTab(t))
             <i18n-t keypath="wsSettings.handleHint" tag="span">
               <template #docker><code>docker login</code></template>
               <template #warning><strong>{{ $t('wsSettings.changingItUpdatesEveryUrl') }}</strong></template>
-            </i18n-t>
-            <template v-if="isSystemWs"> {{ $t('wsSettings.theSystemWorkspaceNameIs') }}</template>
+            </i18n-t> <template v-if="isSystemWs">{{ $t('wsSettings.theSystemWorkspaceNameIs') }}</template>
           </p>
         </div>
         <div v-if="locationPinned" class="form-group">
@@ -957,7 +956,7 @@ watch(activeTab, (t) => loadTab(t))
             </div>
 
             <div class="form-group">
-              <label class="form-label">{{ $t('wsSettings.endpoint') }}<span class="text-muted">{{ $t('wsSettings.optionalForS3Compatible') }}</span></label>
+              <label class="form-label">{{ $t('wsSettings.endpoint') }} <span class="text-muted">{{ $t('wsSettings.optionalForS3Compatible') }}</span></label>
               <input v-model="backup.s3_endpoint" class="form-input" placeholder="https://s3.amazonaws.com" :aria-label="$t('wsSettings.endpoint')" />
             </div>
 

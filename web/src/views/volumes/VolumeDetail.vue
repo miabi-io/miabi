@@ -868,7 +868,7 @@ function isFileVisible(file: VolumeFile): boolean {
         <div class="card-body flex items-center justify-between gap-3">
           <div>
             <div class="cell-title">{{ $t('volumes.deleteThisVolume') }}</div>
-            <div class="cell-sub">{{ $t('volumes.deleteHint') }}<template v-if="vol.in_use">{{ $t('volumes.detachFirst') }}</template>
+            <div class="cell-sub">{{ $t('volumes.deleteHint') }} <template v-if="vol.in_use">{{ $t('volumes.detachFirst') }}</template>
             </div>
           </div>
           <button

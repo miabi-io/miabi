@@ -284,7 +284,7 @@ function fmtTime(s: string) {
               </div>
             </div>
             <div class="form-group">
-              <label class="form-label">{{ $t('webhooks.customHeaders') }}<span class="text-muted">{{ $t('webhooks.optional') }}</span></label>
+              <label class="form-label">{{ $t('webhooks.customHeaders') }} <span class="text-muted">{{ $t('webhooks.optional') }}</span></label>
               <textarea v-model="headersText" class="form-input" rows="3" placeholder="Authorization: Bearer xyz&#10;X-Custom: value" :aria-label="$t('webhooks.customHeaders')" style="font-family: monospace; resize: vertical"></textarea>
               <i18n-t keypath="webhooks.headersHint" tag="p" class="form-hint"><template #format><code>Key: Value</code></template></i18n-t>
             </div>

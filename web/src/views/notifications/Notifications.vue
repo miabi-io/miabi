@@ -201,7 +201,7 @@ async function confirmDelete() {
             <!-- Telegram -->
             <template v-if="form.type === 'telegram'">
               <div class="form-group">
-                <label class="form-label">{{ $t('notifications.botToken') }}<span v-if="editing" class="text-muted">{{ $t('secrets.keepCurrent') }}</span></label>
+                <label class="form-label">{{ $t('notifications.botToken') }} <span v-if="editing" class="text-muted">{{ $t('secrets.keepCurrent') }}</span></label>
                 <input v-model="form.bot_token" type="password" class="form-input" placeholder="123456:ABC-DEF…" autocomplete="new-password" :aria-label="$t('notifications.botToken')" :required="!editing" />
                 <i18n-t keypath="notifications.botFatherHint" tag="p" class="form-hint"><template #bot><strong>@BotFather</strong></template></i18n-t>
               </div>
@@ -215,7 +215,7 @@ async function confirmDelete() {
             <!-- Slack / Discord -->
             <template v-else>
               <div class="form-group">
-                <label class="form-label">{{ $t('notifications.webhookUrl') }}<span v-if="editing" class="text-muted">{{ $t('secrets.keepCurrent') }}</span></label>
+                <label class="form-label">{{ $t('notifications.webhookUrl') }} <span v-if="editing" class="text-muted">{{ $t('secrets.keepCurrent') }}</span></label>
                 <input v-model="form.webhook_url" type="password" class="form-input" :placeholder="form.type === 'slack' ? 'https://hooks.slack.com/services/…' : 'https://discord.com/api/webhooks/…'" autocomplete="new-password" :aria-label="$t('notifications.webhookUrl')" :required="!editing" />
                 <p class="form-hint">{{ $t('notifications.incomingWebhookHint', { service: typeLabel(form.type || '') }) }}</p>
               </div>
