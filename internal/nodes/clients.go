@@ -125,7 +125,49 @@ var ErrTaskUnreachable = errors.New("the service's task runs on a swarm node wit
 
 // Asks each engine directly because correlating the task's swarm node id is unreliable.
 func (c *Clients) ForServiceTask(ctx context.Context, clusterID uint, serviceName string) (docker.Client, string, error) {
+	for _, dc := range c.engines() {
+		if cid, err := dc.ServiceTaskContainerID(ctx, serviceName); err == nil && cid != "" {
+			return dc, cid, nil
+		}
+	}
+	return nil, "", c.missingTask(ctx, clusterID, serviceName)
+}
+
+const taskLookupTimeout = 5 * time.Second
+
+// ForServiceTasks finds every running task Miabi can read; tasks on nodes it has no client for are left out.
+func (c *Clients) ForServiceTasks(ctx context.Context, clusterID uint, serviceName string) ([]docker.StatsTarget, error) {
+	engines := c.engines()
+	found := make([][]string, len(engines))
+	var wg sync.WaitGroup
+	for i, dc := range engines {
+		wg.Go(func() {
+			ectx, cancel := context.WithTimeout(ctx, taskLookupTimeout)
+			defer cancel()
+			found[i], _ = dc.ServiceTaskContainerIDs(ectx, serviceName)
+		})
+	}
+	wg.Wait()
+	var out []docker.StatsTarget
+	seen := map[string]bool{} // two clients can reach the same engine
+	for i, ids := range found {
+		for _, id := range ids {
+			if seen[id] {
+				continue
+			}
+			seen[id] = true
+			out = append(out, docker.StatsTarget{Client: engines[i], ContainerID: id})
+		}
+	}
+	if len(out) == 0 {
+		return nil, c.missingTask(ctx, clusterID, serviceName)
+	}
+	return out, nil
+}
+
+func (c *Clients) engines() []docker.Client {
 	c.mu.RLock()
+	defer c.mu.RUnlock()
 	engines := make([]docker.Client, 0, len(c.remote)+1)
 	if c.local != nil {
 		engines = append(engines, c.local) // local first: free, and the common case
@@ -133,16 +175,14 @@ func (c *Clients) ForServiceTask(ctx context.Context, clusterID uint, serviceNam
 	for _, cl := range c.remote {
 		engines = append(engines, cl)
 	}
-	managers := c.managers
-	c.mu.RUnlock()
+	return engines
+}
 
-	for _, dc := range engines {
-		if cid, err := dc.ServiceTaskContainerID(ctx, serviceName); err == nil && cid != "" {
-			return dc, cid, nil
-		}
-	}
-	// If the manager says it runs, the task is on a node we have no client for; "nothing running" would be a lie.
-	mgr := c.local
+// If the manager says it runs, the task is on a node we have no client for; "nothing running" would be a lie.
+func (c *Clients) missingTask(ctx context.Context, clusterID uint, serviceName string) error {
+	c.mu.RLock()
+	mgr, managers := c.local, c.managers
+	c.mu.RUnlock()
 	if managers != nil {
 		mgr = nil
 		if m, err := managers(ctx, clusterID); err == nil {
@@ -151,10 +191,10 @@ func (c *Clients) ForServiceTask(ctx context.Context, clusterID uint, serviceNam
 	}
 	if mgr != nil {
 		if st, err := mgr.ServiceInspect(ctx, serviceName); err == nil && st.RunningTasks > 0 {
-			return nil, "", ErrTaskUnreachable
+			return ErrTaskUnreachable
 		}
 	}
-	return nil, "", docker.ErrNotFound
+	return docker.ErrNotFound
 }
 
 // Connected reports whether a node currently has a usable Docker client.

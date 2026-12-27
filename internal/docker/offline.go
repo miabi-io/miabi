@@ -182,6 +182,9 @@ func (o offlineClient) ServiceRestart(context.Context, string) error         { r
 func (o offlineClient) ServiceTaskContainerID(context.Context, string) (string, error) {
 	return "", o.err
 }
+func (o offlineClient) ServiceTaskContainerIDs(context.Context, string) ([]string, error) {
+	return nil, o.err
+}
 func (o offlineClient) ServiceEnv(context.Context, string) ([]string, error) {
 	return nil, o.err
 }

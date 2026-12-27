@@ -49,7 +49,7 @@ var errStopStream = errors.New("stop")
 type NodeDocker interface {
 	For(serverID uint) (docker.Client, error)
 	// Only the node running a service task can see its container.
-	ForServiceTask(ctx context.Context, clusterID uint, serviceName string) (docker.Client, string, error)
+	ForServiceTasks(ctx context.Context, clusterID uint, serviceName string) ([]docker.StatsTarget, error)
 }
 
 type ServerInfo interface {
@@ -120,7 +120,7 @@ func (s *Service) replicaTargets(app *models.Application, replica uint) ([]repli
 		if r.ID != replica && (replica != 0 || !replicated || !r.Serving()) {
 			continue
 		}
-		out = append(out, replicaTarget{sampleTarget{dc: s.eng(*r.ServerID), containerID: r.ContainerID}, fmt.Sprintf("%d", r.Slot+1)})
+		out = append(out, replicaTarget{docker.StatsTarget{Client: s.eng(*r.ServerID), ContainerID: r.ContainerID}, fmt.Sprintf("%d", r.Slot+1)})
 	}
 	if len(out) == 0 && (replica != 0 || replicated) {
 		return nil, ErrNoActiveContainer
@@ -129,7 +129,7 @@ func (s *Service) replicaTargets(app *models.Application, replica uint) ([]repli
 }
 
 type replicaTarget struct {
-	sampleTarget
+	docker.StatsTarget
 	name string
 }
 
@@ -150,58 +150,93 @@ func (s *Service) eng(serverID uint) docker.Client {
 	return dc
 }
 
+// usageTargets are the containers whose usage is the app's; total is false when it is one container's own reading.
 // The app is loaded workspace-scoped, so a caller cannot read another workspace's container by guessing an id.
-func (s *Service) appEngine(ctx context.Context, workspaceID, appID, replica uint) (docker.Client, string, error) {
+func (s *Service) usageTargets(ctx context.Context, workspaceID, appID, replica uint) (targets []docker.StatsTarget, total bool, err error) {
 	app, err := s.apps.FindInWorkspace(workspaceID, appID)
 	if err != nil {
-		return nil, "", ErrNoActiveContainer
+		return nil, false, ErrNoActiveContainer
 	}
 	if app.RuntimeKind == models.RuntimeService {
-		return s.serviceEngine(ctx, app)
+		targets, err = s.serviceTargets(ctx, app)
+		return targets, true, err
 	}
-	targets, err := s.replicaTargets(app, replica)
+	reps, err := s.replicaTargets(app, replica)
 	if err != nil {
-		return nil, "", err
+		return nil, false, err
 	}
-	if len(targets) > 0 {
-		return targets[0].dc, targets[0].containerID, nil
+	if len(reps) > 0 {
+		return statsTargets(reps), replica == 0, nil
 	}
 	cid, err := s.activeContainer(appID)
 	if err != nil {
-		return nil, "", err
+		return nil, false, err
 	}
-	return s.eng(app.ServerID), cid, nil
+	return []docker.StatsTarget{{Client: s.eng(app.ServerID), ContainerID: cid}}, false, nil
+}
+
+func statsTargets(reps []replicaTarget) []docker.StatsTarget {
+	out := make([]docker.StatsTarget, len(reps))
+	for i := range reps {
+		out[i] = reps[i].StatsTarget
+	}
+	return out
 }
 
 // Only metrics/stats need this; logs go through the manager, which works even when the task is unreachable.
-func (s *Service) serviceEngine(ctx context.Context, app *models.Application) (docker.Client, string, error) {
-	dc, cid, err := s.clients.ForServiceTask(ctx, app.ClusterID, node.AppAlias(app))
+func (s *Service) serviceTargets(ctx context.Context, app *models.Application) ([]docker.StatsTarget, error) {
+	targets, err := s.clients.ForServiceTasks(ctx, app.ClusterID, node.AppAlias(app))
 	switch {
 	case err == nil:
-		return dc, cid, nil
+		return targets, nil
 	case errors.Is(err, nodes.ErrTaskUnreachable):
-		return nil, "", ErrTaskOnUnmanagedNode
+		return nil, ErrTaskOnUnmanagedNode
 	default:
-		return nil, "", ErrNoActiveContainer
+		return nil, ErrNoActiveContainer
 	}
 }
 
-// AppMetrics returns a single resource-usage sample for an app's active container.
+// AppMetrics returns the usage of all the app's running containers added up, or of the asked replica.
 func (s *Service) AppMetrics(ctx context.Context, workspaceID, appID, replica uint) (docker.StatsSample, error) {
-	dc, cid, err := s.appEngine(ctx, workspaceID, appID, replica)
+	targets, total, err := s.usageTargets(ctx, workspaceID, appID, replica)
 	if err != nil {
 		return docker.StatsSample{}, err
 	}
-	return dc.StatsOnce(ctx, cid)
+	if !total {
+		return targets[0].Client.StatsOnce(ctx, targets[0].ContainerID)
+	}
+	return docker.TotalStats(ctx, targets, docker.ReadStatsOnce)
 }
 
-// StreamAppMetrics streams live samples for an app's active container.
+// StreamAppMetrics streams what AppMetrics returns; a total looks its containers up again each time, so scaling shows.
 func (s *Service) StreamAppMetrics(ctx context.Context, workspaceID, appID, replica uint, sink func(docker.StatsSample) error) error {
-	dc, cid, err := s.appEngine(ctx, workspaceID, appID, replica)
+	targets, total, err := s.usageTargets(ctx, workspaceID, appID, replica)
 	if err != nil {
 		return err
 	}
-	return dc.StreamStats(ctx, cid, sink)
+	if !total {
+		return targets[0].Client.StreamStats(ctx, targets[0].ContainerID, sink)
+	}
+	sample, err := docker.TotalStats(ctx, targets, docker.ReadStatsOnce)
+	if err != nil {
+		return err
+	}
+	ticker := time.NewTicker(minWorkspaceUsageInterval)
+	defer ticker.Stop()
+	for {
+		if err := sink(sample); err != nil {
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-ticker.C:
+		}
+		// The response has started, so an app that stops mid-stream ends it rather than failing it.
+		if sample, err = s.AppMetrics(ctx, workspaceID, appID, replica); err != nil {
+			return nil
+		}
+	}
 }
 
 // StreamAppLogs reads cluster apps via the manager's service logs, the only path that works for tasks on unmanaged nodes.
@@ -231,11 +266,14 @@ func (s *Service) StreamAppLogs(ctx context.Context, workspaceID, appID, replica
 	if len(targets) > 1 {
 		return streamMerged(ctx, targets, follow, tail, sink)
 	}
-	dc, cid, err := s.appEngine(ctx, workspaceID, appID, replica)
+	if len(targets) == 1 {
+		return targets[0].Client.StreamLogs(ctx, targets[0].ContainerID, follow, tail, sink)
+	}
+	cid, err := s.activeContainer(appID)
 	if err != nil {
 		return err
 	}
-	return dc.StreamLogs(ctx, cid, follow, tail, sink)
+	return s.eng(app.ServerID).StreamLogs(ctx, cid, follow, tail, sink)
 }
 
 // WorkspaceSample is live container consumption, unlike /usage which reports declared reservations and quotas.
@@ -250,18 +288,12 @@ type WorkspaceSample struct {
 	NetTxBytes       uint64    `json:"net_tx_bytes"`
 }
 
-// Holds the resolved client, not a node id: a service app's task has no fixed node.
-type sampleTarget struct {
-	dc          docker.Client
-	containerID string
-}
-
 // Floors the live-stream cadence so a client cannot hammer every node's Docker daemon.
 const minWorkspaceUsageInterval = time.Second
 
 // Best-effort: an app with no active container or an unreachable task is skipped rather than failing the reading.
-func (s *Service) workspaceTargets(ctx context.Context, workspaceID uint) []sampleTarget {
-	var targets []sampleTarget
+func (s *Service) workspaceTargets(ctx context.Context, workspaceID uint) []docker.StatsTarget {
+	var targets []docker.StatsTarget
 	if apps, err := s.apps.ListByWorkspace(workspaceID); err == nil {
 		for i := range apps {
 			a := apps[i]
@@ -270,19 +302,17 @@ func (s *Service) workspaceTargets(ctx context.Context, workspaceID uint) []samp
 			}
 			if a.RuntimeKind == models.RuntimeService {
 				// A task on an unmanaged node is left out: there is no engine to read it and no manager-side stats.
-				if dc, cid, err := s.clients.ForServiceTask(ctx, a.ClusterID, node.AppAlias(&a)); err == nil {
-					targets = append(targets, sampleTarget{dc: dc, containerID: cid})
+				if tasks, err := s.serviceTargets(ctx, &a); err == nil {
+					targets = append(targets, tasks...)
 				}
 				continue
 			}
 			if reps, _ := s.replicaTargets(&a, 0); len(reps) > 0 {
-				for _, r := range reps {
-					targets = append(targets, r.sampleTarget)
-				}
+				targets = append(targets, statsTargets(reps)...)
 				continue
 			}
 			if cid, err := s.activeContainer(a.ID); err == nil {
-				targets = append(targets, sampleTarget{dc: s.eng(a.ServerID), containerID: cid})
+				targets = append(targets, docker.StatsTarget{Client: s.eng(a.ServerID), ContainerID: cid})
 			}
 		}
 	}
@@ -290,7 +320,7 @@ func (s *Service) workspaceTargets(ctx context.Context, workspaceID uint) []samp
 		for i := range dbs {
 			d := dbs[i]
 			if d.Status == models.DBStatusRunning && d.ContainerID != "" {
-				targets = append(targets, sampleTarget{dc: s.eng(d.ServerID), containerID: d.ContainerID})
+				targets = append(targets, docker.StatsTarget{Client: s.eng(d.ServerID), ContainerID: d.ContainerID})
 			}
 		}
 	}
@@ -310,9 +340,9 @@ func (s *Service) WorkspaceLiveUsage(ctx context.Context, workspaceID uint) (Wor
 	)
 	for _, t := range targets {
 		wg.Add(1)
-		go func(t sampleTarget) {
+		go func(t docker.StatsTarget) {
 			defer wg.Done()
-			sample, err := s.sample(ctx, t.dc, t.containerID)
+			sample, err := s.sample(ctx, t.Client, t.ContainerID)
 			if err != nil {
 				return
 			}
@@ -553,8 +583,14 @@ func (s *Service) scrapeOnce(ctx context.Context) {
 		return
 	}
 	for _, a := range apps {
+		if a.RuntimeKind == models.RuntimeService {
+			if tasks, err := s.serviceTargets(ctx, &a); err == nil {
+				s.scrapeTotal(ctx, a.ID, tasks)
+			}
+			continue
+		}
 		if reps, _ := s.replicaTargets(&a, 0); len(reps) > 0 {
-			s.scrapeReplicas(ctx, a.ID, reps)
+			s.scrapeTotal(ctx, a.ID, statsTargets(reps))
 			continue
 		}
 		cid, err := s.activeContainer(a.ID)
@@ -573,31 +609,16 @@ func (s *Service) scrapeOnce(ctx context.Context) {
 	}
 }
 
-// scrapeReplicas stores one sample for the app: its replicas added up, with memory as a share of all their limits.
-func (s *Service) scrapeReplicas(ctx context.Context, appID uint, targets []replicaTarget) {
-	total := models.MetricSample{ApplicationID: appID}
-	var limit uint64
-	read := 0
-	for _, t := range targets {
-		sample, err := s.sample(ctx, t.dc, t.containerID)
-		if err != nil {
-			continue
-		}
-		read++
-		total.CPUPercent += sample.CPUPercent
-		total.MemoryBytes += sample.MemoryUsage
-		total.NetRxBytes += sample.NetworkRxBytes
-		total.NetTxBytes += sample.NetworkTxBytes
-		limit += sample.MemoryLimit
-	}
-	if read == 0 {
+func (s *Service) scrapeTotal(ctx context.Context, appID uint, targets []docker.StatsTarget) {
+	total, err := docker.TotalStats(ctx, targets, s.sample)
+	if err != nil {
 		return
 	}
-	if limit > 0 {
-		total.MemoryPercent = float64(total.MemoryBytes) / float64(limit) * 100
-	}
-	total.RecordedAt = time.Now()
-	_ = s.metrics.Insert(&total)
+	_ = s.metrics.Insert(&models.MetricSample{
+		ApplicationID: appID, RecordedAt: time.Now(),
+		CPUPercent: total.CPUPercent, MemoryBytes: total.MemoryUsage,
+		MemoryPercent: total.MemoryPercent, NetRxBytes: total.NetworkRxBytes, NetTxBytes: total.NetworkTxBytes,
+	})
 }
 
 // Two samples so CPU is computed against a prior reading; a one-shot sample reports ~0%.
@@ -669,7 +690,7 @@ func streamMerged(ctx context.Context, targets []replicaTarget, follow bool, tai
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			errs[i] = t.dc.StreamLogs(ctx, t.containerID, follow, tail, func(l docker.LogLine) error {
+			errs[i] = t.Client.StreamLogs(ctx, t.ContainerID, follow, tail, func(l docker.LogLine) error {
 				l.Replica = t.name
 				mu.Lock()
 				defer mu.Unlock()

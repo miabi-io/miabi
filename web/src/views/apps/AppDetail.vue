@@ -512,6 +512,8 @@ const releases = ref<Release[]>([])
 
 // Metrics
 const metrics = ref<StatsSample | null>(null)
+// The total can pass 100% with every replica idle enough, so the bar shows their average.
+const cpuLoad = computed(() => (metrics.value ? metrics.value.cpu_percent / (metrics.value.containers || 1) : 0))
 
 // Settings: full app configuration form (PATCH replaces these fields)
 const registries = ref<Registry[]>([])
@@ -2606,12 +2608,13 @@ async function detachDatabase(d: AppDatabase) {
       <h2 class="section-title">
         {{ $t('appDetail.metrics.resourceUsage') }}
         <span v-if="metrics" class="live-tag"><span class="live-dot"></span> {{ $t('appDetail.metrics.live') }}</span>
+        <span v-if="metrics?.containers && (isService || isReplicated)" class="badge badge-neutral">{{ $t('appDetail.replica.all') }} · {{ metrics.containers }}</span>
       </h2>
       <div v-if="metrics" class="stats-grid">
         <div class="stat-card">
           <div class="stat-header"><span class="stat-label">CPU</span><span class="stat-icon stat-icon-primary"><span class="mdi mdi-chip"></span></span></div>
           <div class="stat-value">{{ metrics.cpu_percent.toFixed(1) }}%</div>
-          <div class="usage-bar"><div class="usage-fill" :class="usageTone(metrics.cpu_percent)" :style="{ width: Math.min(100, metrics.cpu_percent) + '%' }"></div></div>
+          <div class="usage-bar"><div class="usage-fill" :class="usageTone(cpuLoad)" :style="{ width: Math.min(100, cpuLoad) + '%' }"></div></div>
         </div>
         <div class="stat-card">
           <div class="stat-header"><span class="stat-label">{{ $t('appDetail.memory') }}</span><span class="stat-icon stat-icon-info"><span class="mdi mdi-memory"></span></span></div>

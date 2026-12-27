@@ -330,6 +330,7 @@ type NodeDocker interface {
 	LocalID() uint
 	// Only the node running a service task can see its container.
 	ForServiceTask(ctx context.Context, clusterID uint, serviceName string) (docker.Client, string, error)
+	ForServiceTasks(ctx context.Context, clusterID uint, serviceName string) ([]docker.StatsTarget, error)
 }
 
 type NodeGuard interface {
@@ -928,8 +929,8 @@ func (s *Service) serviceLiveStatus(ctx context.Context, app *models.Application
 	}
 	// There is no manager-side service stats, so this only works on nodes Miabi has a client for.
 	if ls.Running && withStats {
-		if dc, cid, cerr := s.clients.ForServiceTask(ctx, app.ClusterID, node.AppAlias(app)); cerr == nil {
-			if sample, serr := dc.StatsOnce(ctx, cid); serr == nil {
+		if tasks, cerr := s.clients.ForServiceTasks(ctx, app.ClusterID, node.AppAlias(app)); cerr == nil {
+			if sample, serr := docker.TotalStats(ctx, tasks, docker.ReadStatsOnce); serr == nil {
 				ls.Stats = &sample
 			}
 		}

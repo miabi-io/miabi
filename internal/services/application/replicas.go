@@ -324,12 +324,26 @@ func (s *Service) replicaLiveStatus(ctx context.Context, app *models.Application
 			ls.UptimeSeconds = int64(time.Since(t).Seconds())
 		}
 		if withStats {
-			if st, serr := dc.StatsOnce(ctx, rep.ContainerID); serr == nil {
+			if st, serr := docker.TotalStats(ctx, s.servingTargets(app), docker.ReadStatsOnce); serr == nil {
 				ls.Stats = &st
 			}
 		}
 	}
 	return ls
+}
+
+func (s *Service) servingTargets(app *models.Application) []docker.StatsTarget {
+	rows, err := s.replicas.ListByApp(app.ID)
+	if err != nil {
+		return nil
+	}
+	var out []docker.StatsTarget
+	for i := range rows {
+		if rows[i].Serving() && rows[i].ContainerID != "" {
+			out = append(out, docker.StatsTarget{Client: s.replicaEngine(app, &rows[i]), ContainerID: rows[i].ContainerID})
+		}
+	}
+	return out
 }
 
 func (s *Service) containerOf(ctx context.Context, app *models.Application, replica uint) (string, docker.Client, error) {

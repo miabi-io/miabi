@@ -122,6 +122,7 @@ type taskClient struct {
 	containerID string // "" = this engine is not running the task
 	// The manager's swarm view distinguishes running-but-unreachable from nothing running.
 	runningTasks uint64
+	running      []string
 }
 
 func (t *taskClient) ServiceTaskContainerID(context.Context, string) (string, error) {
@@ -216,5 +217,23 @@ func TestForServiceTaskManagerUnreachable(t *testing.T) {
 
 	if _, _, err := c.ForServiceTask(context.Background(), 7, "mb-app-1"); !errors.Is(err, docker.ErrNotFound) {
 		t.Fatalf("want docker.ErrNotFound, got %v", err)
+	}
+}
+
+func (t *taskClient) ServiceTaskContainerIDs(context.Context, string) ([]string, error) {
+	return t.running, nil
+}
+
+func TestForServiceTasksFindsEveryTask(t *testing.T) {
+	c := NewClients(1, &taskClient{running: []string{"a"}})
+	c.SetRemote(2, &taskClient{running: []string{"b", "c"}})
+	c.SetRemote(3, &taskClient{running: []string{"a"}})
+	got, err := c.ForServiceTasks(context.Background(), 0, "mb-app-1")
+	if err != nil || len(got) != 3 {
+		t.Fatalf("targets = %v, %v; want a, b and c once each", got, err)
+	}
+	c = NewClients(1, &taskClient{runningTasks: 2})
+	if _, err := c.ForServiceTasks(context.Background(), 0, "mb-app-1"); !errors.Is(err, ErrTaskUnreachable) {
+		t.Fatalf("want ErrTaskUnreachable, got %v", err)
 	}
 }
