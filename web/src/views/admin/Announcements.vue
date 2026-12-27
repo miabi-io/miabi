@@ -4,6 +4,7 @@ import { announcementApi, type Announcement, type AnnouncementAudience, type Ann
 import { adminApi } from '@/api/admin'
 import type { AdminWorkspace } from '@/api/types'
 import type { AlertSeverity } from '@/api/inbox'
+import { useLicenseStore } from '@/stores/license'
 import { useNotificationStore } from '@/stores/notification'
 import { useEntitlement } from '@/composables/useEntitlement'
 import AnnouncementBannerItem from '@/components/AnnouncementBannerItem.vue'
@@ -11,6 +12,7 @@ import AppModal from '@/components/AppModal.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 
 const notify = useNotificationStore()
+const license = useLicenseStore()
 const announcements = useEntitlement('announcements')
 
 const items = ref<Announcement[]>([])
@@ -71,9 +73,11 @@ async function loadReach() {
 watch(() => [form.value.audience, form.value.workspace_ids], loadReach, { deep: true })
 
 async function load() {
-  if (!announcements.has.value) return
   loading.value = true
   try {
+    // On a page refresh the entitlement is unknown until the license has loaded.
+    await license.load()
+    if (!announcements.has.value) return
     items.value = (await announcementApi.list()).data.data ?? []
   } catch (e) {
     notify.apiError(e)
