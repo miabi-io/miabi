@@ -11,7 +11,7 @@ import { useNotificationStore } from '@/stores/notification'
 import { appApi, isPipelineRun, type ExternalAccess, type GPUKind, type ManagedEnvPreview, type PipelineRunAccepted, type SetSourceInput } from '@/api/apps'
 import { locationApi, type LocationNode } from '@/api/locations'
 import { pipelineApi } from '@/api/pipelines'
-import { volumeApi, monitoringApi, databaseApi, usageApi } from '@/api/resources'
+import { volumeApi, databaseApi, usageApi } from '@/api/resources'
 import { registryApi } from '@/api/registries'
 import { gitRepositoryApi } from '@/api/gitRepositories'
 import BuildOptionsFields, { type BuildOptions } from '@/components/BuildOptionsFields.vue'
@@ -1233,26 +1233,24 @@ function closeAllStreams() {
 
 // loadLiveStatus polls the real container status (best-effort).
 async function loadLiveStatus() {
-  if (!wid.value) return
+  const ws = wid.value, id = appId.value
+  if (!ws) return
   try {
-    liveStatus.value = (await appApi.status(wid.value, appId.value)).data.data
+    const st = (await appApi.status(ws, id)).data.data
+    if (ws !== wid.value || id !== appId.value) return
+    liveStatus.value = st
+    // One failed stats read must not blank the usage of an app that still runs.
+    metrics.value = st.stats ?? (st.running ? metrics.value : null)
   } catch { /* transient; keep last value */ }
 }
 
 async function loadOverview() {
   if (!wid.value) return
   overviewLoading.value = true
-  metrics.value = null
   try {
     overview.value = (await appApi.overview(wid.value, appId.value)).data.data
     // Seed the events list (if not yet streaming) so the Overview shows history.
     if (appEvents.value.length === 0) appEvents.value = overview.value?.recent_events ?? []
-    // Metrics snapshot is best-effort (409 when the app has no running container).
-    try {
-      metrics.value = (await monitoringApi.metrics(wid.value, appId.value)).data.data
-    } catch {
-      metrics.value = null
-    }
   } catch (e) {
     notify.apiError(e)
   } finally {
@@ -1555,6 +1553,7 @@ watch([appId, wid], () => {
   if (statusPoll) { clearInterval(statusPoll); statusPoll = null }
   appEvents.value = []
   liveStatus.value = null
+  metrics.value = null
   startEventsStream()
   loadLiveStatus()
   statusPoll = setInterval(loadLiveStatus, 5000)
@@ -2633,6 +2632,7 @@ async function detachDatabase(d: AppDatabase) {
           <div class="stat-value">{{ fmtSize(metrics.network_tx_bytes) }}</div>
         </div>
       </div>
+      <div v-else-if="!liveStatus" class="card mb-4"><div class="card-body"><span class="spinner"></span></div></div>
       <div v-else class="card mb-4">
         <div class="empty-state" style="padding: 28px">
           <span class="mdi mdi-chart-line" style="font-size: 32px; color: var(--text-muted)"></span>
