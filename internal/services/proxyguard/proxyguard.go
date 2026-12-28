@@ -138,10 +138,14 @@ func NewService(d Deps) *Service { return &Service{d: d} }
 // SetImageResolver wires the deployment-config resolver for the helper image.
 func (s *Service) SetImageResolver(r nodeguard.ImageResolver) { s.images = r }
 
-func (s *Service) spec(srv *models.Server) docker.RunSpec {
+func (s *Service) spec(srv *models.Server, gateway bool) docker.RunSpec {
 	gateways := []string{edgegateway.CentralContainerName}
 	if srv.GatewayContainer != "" && srv.GatewayContainer != edgegateway.CentralContainerName {
 		gateways = append(gateways, srv.GatewayContainer)
+	}
+	expectGateway := "0"
+	if gateway {
+		expectGateway = "1"
 	}
 	return nodeguard.Helper{
 		Name:   ContainerName,
@@ -150,26 +154,35 @@ func (s *Service) spec(srv *models.Server) docker.RunSpec {
 		Script: guardScript,
 		Env: []string{
 			"MB_NETWORK=" + node.AppNetwork,
+			"MB_OVERLAY=" + node.IngressOverlay,
+			"MB_GATEWAY=" + expectGateway,
 			"MB_INSPECT=" + inspectFormat(gateways),
 			"MB_NFT_RULES=" + base64.StdEncoding.EncodeToString([]byte(Ruleset())),
+			"MB_OVERLAY_RULES=" + base64.StdEncoding.EncodeToString([]byte(OverlayRuleset())),
 		},
-		// Entering the gateway's network namespace is the only way to learn which bridge port is its own.
-		CapAdd: []string{"SYS_ADMIN", "SYS_PTRACE"},
+		CapAdd: guardCaps,
 		// Two Docker CLI processes at once were measured at 50 MB.
 		MemoryBytes: 128 << 20,
 	}.Spec()
 }
 
+// Entering another network namespace takes SYS_ADMIN, and finding a container's takes SYS_PTRACE.
+var guardCaps = []string{"SYS_ADMIN", "SYS_PTRACE"}
+
 // Ensure makes the node's helper match its switch; cheap when nothing changed.
 func (s *Service) Ensure(ctx context.Context, srv *models.Server, dc docker.Client) error {
 	if !srv.ProxyIsolationEnabled {
-		removed, err := nodeguard.Remove(ctx, dc, ContainerName, nodeguard.Image(s.images), family+" "+Table)
+		removed, err := nodeguard.Remove(ctx, dc, ContainerName, nodeguard.Image(s.images), cleanupScript, guardCaps...)
 		if removed && err == nil {
 			logger.Info("proxy guard removed", "node", srv.Name)
 		}
 		return err
 	}
-	deployed, err := nodeguard.Ensure(ctx, dc, s.spec(srv))
+	c, err := s.d.Clusters.FindByID(srv.ClusterID)
+	if err != nil {
+		return err
+	}
+	deployed, err := nodeguard.Ensure(ctx, dc, s.spec(srv, hasGateway(c, srv)))
 	if deployed {
 		logger.Info("proxy guard deployed", "node", srv.Name)
 	}
@@ -235,7 +248,7 @@ func (s *Service) SetEnabled(ctx context.Context, id uint, enabled bool) error {
 	}
 	if !enabled {
 		// Also covers a helper someone removed by hand, which leaves its table behind.
-		return nodeguard.DeleteTable(ctx, dc, ContainerName, nodeguard.Image(s.images), family+" "+Table)
+		return nodeguard.CleanUp(ctx, dc, ContainerName, nodeguard.Image(s.images), cleanupScript, guardCaps...)
 	}
 	return nil
 }
@@ -270,15 +283,14 @@ func (s *Service) Status(ctx context.Context, id uint) (*Status, error) {
 	return st, nil
 }
 
-const statusCommand = "cat /tmp/status 2>/dev/null; chroot /host nft list chain " + family + " " + Table + " forward 2>/dev/null"
-
 func parseStatus(out string, now time.Time, st *Status) {
-	st.State = StateUnknown
+	st.State, st.Dropped = StateUnknown, 0
 	st.Reason = "the helper has not reported yet"
 	for _, line := range strings.Split(out, "\n") {
 		line = strings.TrimSpace(line)
 		if rest, ok := strings.CutPrefix(line, "counter packets "); ok {
-			st.Dropped, _ = strconv.ParseInt(strings.Fields(rest)[0], 10, 64)
+			n, _ := strconv.ParseInt(strings.Fields(rest)[0], 10, 64)
+			st.Dropped += n
 			continue
 		}
 		key, value, _ := strings.Cut(line, "=")
@@ -308,7 +320,7 @@ func (s *Service) blockers(srv *models.Server) ([]Blocker, error) {
 	for i := range apps {
 		app := &apps[i]
 		capability := models.NetworkForgingCapability(app.AddCapabilities)
-		if capability == "" || app.RuntimeKind == models.RuntimeService || !mayRunOn(app, srv) {
+		if capability == "" || !mayRunOn(app, srv) {
 			continue
 		}
 		if n, err := s.d.Routes.CountByApp(app.ID); err != nil {

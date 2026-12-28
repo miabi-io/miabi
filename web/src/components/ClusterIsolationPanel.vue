@@ -70,9 +70,9 @@ onBeforeUnmount(() => clearTimeout(timer))
         Stops apps from reaching each other directly over a node's shared proxy network. The gateway still reaches every
         app. Turned on for the cluster, it also covers nodes that join later.
       </p>
-      <div v-if="info?.shared_overlay" class="isolation-gap">
-        <strong>Only partly effective on Docker Swarm.</strong> Every app with a route, container or service, also joins
-        the shared ingress overlay network, which isolation does not filter. Apps can still reach each other there.
+      <div v-if="info?.shared_overlay && applied > 0 && applied < info.nodes.length" class="isolation-gap">
+        <strong>Isolate every node of this Swarm.</strong> Its nodes share one ingress network, so apps on a node without
+        isolation can still reach apps on the isolated ones.
       </div>
       <p v-if="failed && !info" class="text-muted">Isolation status is unavailable.</p>
       <span v-else-if="!info" class="spinner"></span>

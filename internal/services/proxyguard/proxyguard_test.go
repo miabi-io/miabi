@@ -159,7 +159,7 @@ func TestPolicyRefusesForgingCapabilitiesOnlyWhereIsolated(t *testing.T) {
 		{"node without isolation", models.Application{ServerID: 2, ClusterID: 1, AddCapabilities: []string{"NET_RAW"}}, false},
 		{"replicas can land on the isolated node", models.Application{ServerID: 2, ClusterID: 1, Replicas: 2, AddCapabilities: []string{"NET_RAW"}}, true},
 		{"replicas in another cluster", models.Application{ServerID: 3, ClusterID: 2, Replicas: 2, AddCapabilities: []string{"NET_RAW"}}, false},
-		{"swarm service", models.Application{ServerID: 1, RuntimeKind: models.RuntimeService, AddCapabilities: []string{"NET_RAW"}}, false},
+		{"swarm service lands anywhere in its cluster", models.Application{ServerID: 2, ClusterID: 1, RuntimeKind: models.RuntimeService, AddCapabilities: []string{"NET_RAW"}}, true},
 		{"system workspace", models.Application{ServerID: 1, WorkspaceID: 9, AddCapabilities: []string{"NET_ADMIN"}}, false},
 	}
 	for _, tt := range tests {
@@ -197,7 +197,7 @@ func TestEnableIsBlockedByWorkloadsThatWouldBreak(t *testing.T) {
 }
 
 func TestEnableAndDisable(t *testing.T) {
-	store := &fakeStore{servers: []models.Server{{ID: 1, IsLocal: true}}}
+	store := &fakeStore{servers: []models.Server{{ID: 1, IsLocal: true, ClusterID: 1}}}
 	dc := &fakeDocker{}
 	s := newTestService(store, dc)
 	if err := s.SetEnabled(context.Background(), 1, true); err != nil {
@@ -217,7 +217,7 @@ func TestEnableAndDisable(t *testing.T) {
 }
 
 func TestFailedEnableIsRolledBack(t *testing.T) {
-	store := &fakeStore{servers: []models.Server{{ID: 1, IsLocal: true}}}
+	store := &fakeStore{servers: []models.Server{{ID: 1, IsLocal: true, ClusterID: 1}}}
 	if err := newTestService(store, &fakeDocker{runErr: errors.New("boom")}).SetEnabled(context.Background(), 1, true); err == nil {
 		t.Fatal("want an error")
 	}
@@ -258,8 +258,10 @@ func TestGuardScriptIsValidShell(t *testing.T) {
 	if !strings.Contains(guardScript, `{{with index .Options "com.docker.network.bridge.name"}}`) {
 		t.Error("the bridge name option is printed without a guard")
 	}
-	if out, err := exec.Command(sh, "-n", "-c", guardScript).CombinedOutput(); err != nil {
-		t.Fatalf("%v: %s", err, out)
+	for _, script := range []string{guardScript, statusCommand, cleanupScript} {
+		if out, err := exec.Command(sh, "-n", "-c", script).CombinedOutput(); err != nil {
+			t.Fatalf("%v: %s", err, out)
+		}
 	}
 }
 
@@ -269,6 +271,10 @@ func TestParseStatus(t *testing.T) {
 	parseStatus("state=applied\r\nreason=\r\nchecked=1000090\r\n\t\tcounter packets 42 bytes 2520 drop\r\n", now, st)
 	if st.State != StateApplied || st.Reason != "" || st.Dropped != 42 || st.CheckedAt == nil {
 		t.Fatalf("%+v", st)
+	}
+	parseStatus("state=applied\nchecked=1000090\ncounter packets 40 bytes 1 drop\ncounter packets 2 bytes 1 drop\n", now, st)
+	if st.Dropped != 42 {
+		t.Fatalf("dropped = %d, want the host's and the overlay's together", st.Dropped)
 	}
 	parseStatus("state=applied\nchecked=1\n", now, st)
 	if st.State != StateUnknown {
@@ -352,5 +358,28 @@ func TestSwarmMembersWithoutAGatewayAreNotGaps(t *testing.T) {
 	}
 	if !hasGateway(&models.Cluster{ID: 2, ManagerServerID: 1}, &models.Server{ID: 2}) {
 		t.Fatal("every node outside a swarm has its own gateway")
+	}
+}
+
+func TestOverlayRulesetTrustsOtherNodesButNotLocalTenants(t *testing.T) {
+	r := OverlayRuleset()
+	for _, want := range []string{`iifname "vxlan0" accept`, "iifname @gateways accept", "iifname @trusted accept"} {
+		if !strings.Contains(r, want) {
+			t.Errorf("missing %q:\n%s", want, r)
+		}
+	}
+	if drop := strings.Index(r, "counter drop"); drop < 0 || strings.Contains(r[drop:], "accept") {
+		t.Errorf("the drop is not last:\n%s", r)
+	}
+}
+
+func TestHelperKnowsWhetherItsNodeHasAGateway(t *testing.T) {
+	s := newTestService(&fakeStore{}, &fakeDocker{})
+	with, without := s.spec(&models.Server{ID: 1}, true), s.spec(&models.Server{ID: 1}, false)
+	if !strings.Contains(strings.Join(with.Env, " "), "MB_GATEWAY=1") || !strings.Contains(strings.Join(without.Env, " "), "MB_GATEWAY=0") {
+		t.Fatal("wrong gateway expectation")
+	}
+	if with.Labels[docker.LabelSpecHash] == without.Labels[docker.LabelSpecHash] {
+		t.Fatal("moving the gateway would not redeploy the helper")
 	}
 }

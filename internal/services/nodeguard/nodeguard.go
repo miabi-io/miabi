@@ -130,27 +130,31 @@ func Ensure(ctx context.Context, dc docker.Client, want docker.RunSpec) (bool, e
 	return true, nil
 }
 
-// Remove takes a helper off a node and deletes its table; stopping the helper alone deliberately leaves the rules in place.
-func Remove(ctx context.Context, dc docker.Client, name, image, table string) (bool, error) {
+// Remove takes a helper off a node and runs its cleanup; stopping the helper alone deliberately leaves the rules in place.
+func Remove(ctx context.Context, dc docker.Client, name, image, cleanup string, capAdd ...string) (bool, error) {
 	if _, err := dc.InspectContainer(ctx, name); err != nil {
 		return false, nil
 	}
 	if err := dc.RemoveContainer(ctx, name, true); err != nil {
 		return false, err
 	}
-	return true, DeleteTable(ctx, dc, name, image, table)
+	return true, CleanUp(ctx, dc, name, image, cleanup, capAdd...)
 }
 
-// DeleteTable deletes a guard's table; a table that is already gone is not an error.
-func DeleteTable(ctx context.Context, dc docker.Client, name, image, table string) error {
-	off := hostSpec(fmt.Sprintf("%s-off-%d", name, time.Now().UnixNano()), image,
-		"chroot /host nft delete table "+table+" 2>/dev/null; true", nil)
+// DropTable is the cleanup of a guard with one table on the host; a table that is already gone is not an error.
+func DropTable(table string) string {
+	return "chroot /host nft delete table " + table + " 2>/dev/null; true"
+}
+
+// CleanUp runs a guard's cleanup script on the node.
+func CleanUp(ctx context.Context, dc docker.Client, name, image, script string, capAdd ...string) error {
+	off := hostSpec(fmt.Sprintf("%s-off-%d", name, time.Now().UnixNano()), image, script, capAdd)
 	exit, out, err := dc.RunOneShot(ctx, off)
 	if err != nil {
 		return err
 	}
 	if exit != 0 {
-		return fmt.Errorf("remove table %s: exited %d: %s", table, exit, out)
+		return fmt.Errorf("clean up after %s: exited %d: %s", name, exit, out)
 	}
 	return nil
 }
