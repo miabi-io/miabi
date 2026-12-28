@@ -70,7 +70,7 @@ function latency(r: AnalyticsReport): number[] {
         :title="$t('dashboard.analytics.topCountries')"
         :items="report.web.top_countries"
         kind="country"
-        :limit="7"
+        :limit="8"
         :empty-hint="$t('analytics.countryNeedsGeoip')"
       >
         <template #action>
@@ -82,7 +82,7 @@ function latency(r: AnalyticsReport): number[] {
 </template>
 
 <style scoped>
-.two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; }
+.two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; margin-top: 16px; }
 .perf-inline { display: flex; align-items: center; gap: 16px; margin-top: 14px; font-size: 13px; color: var(--text-secondary); }
 .io-in { color: var(--success-600); font-size: 15px; vertical-align: -2px; }
 .io-out { color: #2563eb; font-size: 15px; vertical-align: -2px; }

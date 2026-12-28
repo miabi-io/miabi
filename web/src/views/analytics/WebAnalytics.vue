@@ -67,6 +67,7 @@ function botPct(r: AnalyticsReport): number {
 
 <style scoped>
 .web-title { margin: 0 0 14px; font-size: 18px; color: var(--text-primary); }
+.break-grid { margin-top: 16px; }
 .ua-grid { margin-top: 14px; }
 .ua-grid :deep(.brow-label) { font-family: 'JetBrains Mono', monospace; font-size: 11px; }
 </style>

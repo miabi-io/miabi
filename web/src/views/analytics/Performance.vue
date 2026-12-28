@@ -72,7 +72,7 @@ import { fmtNum, fmtMs, fmtPct, routeLabel } from './format'
 </template>
 
 <style scoped>
-.two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; }
+.two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; margin-bottom: 16px; }
 .overhead { display: flex; gap: 20px; margin-top: 14px; font-size: 13px; color: var(--text-secondary); }
 .overhead b { color: var(--text-primary); }
 </style>
