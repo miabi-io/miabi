@@ -72,6 +72,8 @@ const (
 	RoleNodeGatewayRedis = "node-gateway-redis"
 	// RoleMetadataGuard is the per-node helper that keeps containers off the cloud metadata service.
 	RoleMetadataGuard = "metadata-guard"
+	// RoleProxyGuard is the per-node helper that isolates tenants on the shared proxy network.
+	RoleProxyGuard = "proxy-guard"
 	// The label, not the name, guards it, so renaming the network can't make it attachable from app APIs.
 	RolePlatformInternal = "platform-internal"
 	// Reuses the control-plane value because networks were labelled that way first and Docker can't relabel.

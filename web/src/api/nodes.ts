@@ -262,6 +262,26 @@ export interface GPUDeviceView extends GPUDevice {
   holders: GPUHolder[]
 }
 
+export interface ProxyIsolationBlocker {
+  kind: 'app' | 'database'
+  id: number
+  name: string
+  workspace_id: number
+  workspace: string
+  reason: string
+}
+
+export interface ProxyIsolation {
+  enabled: boolean
+  /** The node follows its cluster and cannot be turned off alone. */
+  cluster_enabled: boolean
+  state: 'off' | 'applied' | 'waiting' | 'open' | 'failed' | 'unsupported' | 'unknown'
+  reason?: string
+  dropped: number
+  checked_at?: string
+  blockers: ProxyIsolationBlocker[]
+}
+
 export interface NodeGPUList {
   enabled: boolean          // platform GPU support on (MIABI_GPU_ENABLED)
   toolkit_present: boolean  // nvidia runtime registered, or a probe already found cards
@@ -299,6 +319,10 @@ export const nodesApi = {
     api.post<ApiResponse<{ message: string }>>(`/admin/nodes/${id}/drain`),
   setSchedulable: (id: number, schedulable: boolean) =>
     api.put<ApiResponse<Server>>(`/admin/nodes/${id}/schedulable`, { schedulable }),
+  proxyIsolation: (id: number) =>
+    api.get<ApiResponse<ProxyIsolation>>(`/admin/nodes/${id}/proxy-isolation`),
+  setProxyIsolation: (id: number, enabled: boolean) =>
+    api.put<ApiResponse<ProxyIsolation>>(`/admin/nodes/${id}/proxy-isolation`, { enabled }),
   remove: (id: number) =>
     api.delete<ApiResponse<{ message: string }>>(`/admin/nodes/${id}`),
   // Single dashboard request: engine info + volume/network counts.

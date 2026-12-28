@@ -87,13 +87,16 @@ type Engine struct {
 	bus     Publisher
 	counter Counter
 	// Optional scan sources; each enables a category of the periodic scanner.
-	certs        CertLister
-	volumes      VolumeUsageLister
-	quota        QuotaLister
-	runners      RunnerLister
-	sysWorkspace func() uint
-	sysAdmins    SystemAdminLister
-	now          func() time.Time
+	certs     CertLister
+	volumes   VolumeUsageLister
+	quota     QuotaLister
+	runners   RunnerLister
+	isolation IsolationLister
+	// First sight of each gap; only the scan loop touches it.
+	isolationSince map[uint]time.Time
+	sysWorkspace   func() uint
+	sysAdmins      SystemAdminLister
+	now            func() time.Time
 }
 
 func (e *Engine) SetSystemAdmins(admins SystemAdminLister) { e.sysAdmins = admins }

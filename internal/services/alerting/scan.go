@@ -33,9 +33,12 @@ import (
 const (
 	scanInterval = 30 * time.Minute
 	// At the 30-minute cadence "offline for 2 minutes" could mean up to 32.
-	fastScanInterval   = time.Minute
-	certExpiryWarn     = 14 * 24 * time.Hour
-	certExpiryCritical = 3 * 24 * time.Hour
+	fastScanInterval = time.Minute
+	// A node's own sweep runs every 10 minutes and must get a chance to fix things first.
+	isolationScanInterval = 5 * time.Minute
+	isolationGrace        = 15 * time.Minute
+	certExpiryWarn        = 14 * 24 * time.Hour
+	certExpiryCritical    = 3 * 24 * time.Hour
 )
 
 // CertLister is the scanner's view of certificates (the certificate repo).
@@ -58,6 +61,10 @@ func (e *Engine) ScanLoop(ctx context.Context) {
 	// Not on start: runners are briefly out of contact while redialing a just-booted control plane.
 	fast := time.NewTicker(fastScanInterval)
 	defer fast.Stop()
+	isolation := time.NewTicker(isolationScanInterval)
+	defer isolation.Stop()
+	// A gap timed before this process last lost leadership may have closed since.
+	e.isolationSince = nil
 	for {
 		select {
 		case <-ctx.Done():
@@ -66,6 +73,8 @@ func (e *Engine) ScanLoop(ctx context.Context) {
 			e.scan(ctx)
 		case <-fast.C:
 			e.fastScan(ctx)
+		case <-isolation.C:
+			e.scanIsolation(ctx)
 		}
 	}
 }
@@ -234,6 +243,61 @@ func (e *Engine) systemWorkspace() uint {
 		return 0
 	}
 	return e.sysWorkspace()
+}
+
+// IsolationGap is a node whose tenant isolation is switched on but not in effect.
+type IsolationGap struct {
+	NodeID uint
+	Name   string
+	Reason string
+	// Unreachable neither raises nor clears an alert: the offline alert covers it.
+	Unreachable bool
+}
+
+type IsolationLister interface {
+	IsolationGaps(ctx context.Context) ([]IsolationGap, error)
+}
+
+// SetIsolationLister enables the tenant-isolation scan.
+func (e *Engine) SetIsolationLister(l IsolationLister) { e.isolation = l }
+
+func (e *Engine) scanIsolation(ctx context.Context) {
+	ws := e.systemWorkspace()
+	if e.isolation == nil || ws == 0 {
+		return
+	}
+	gaps, err := e.isolation.IsolationGaps(ctx)
+	if err != nil {
+		logger.Warn("alerting: isolation scan failed", "error", err)
+		return
+	}
+	now := e.now().UTC()
+	since, held := map[uint]time.Time{}, map[string]bool{}
+	for _, g := range gaps {
+		ref := fmt.Sprintf("node:%d", g.NodeID)
+		key := signalDedup("node_isolation", ref)
+		held[key] = true
+		if g.Unreachable {
+			continue
+		}
+		since[g.NodeID] = now
+		if t, ok := e.isolationSince[g.NodeID]; ok {
+			since[g.NodeID] = t
+		}
+		if now.Sub(since[g.NodeID]) < isolationGrace {
+			continue
+		}
+		e.doFire(ctx, ws, intent{
+			kind: fire, ruleKey: "node_isolation", dedupKey: key,
+			category: models.CategoryNode, severity: models.AlertWarning,
+			subjectType: "node", subjectRef: ref, subjectLink: fmt.Sprintf("/admin/nodes/%d", g.NodeID),
+			minRole: models.WorkspaceRoleViewer, platform: true,
+			title: "Tenant isolation not applied — " + g.Name,
+			body:  "Isolation is on for this node but not in effect: " + g.Reason + ". Apps from different workspaces can reach each other there.",
+		})
+	}
+	e.isolationSince = since
+	e.resolveStale(ctx, models.CategoryNode, "node_isolation:", held)
 }
 
 // QuotaBreach is one workspace resource at/over the near-limit threshold.

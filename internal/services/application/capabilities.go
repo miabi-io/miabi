@@ -72,6 +72,23 @@ func (s *Service) validDevices(workspaceID uint, in []string) ([]string, error) 
 	return devices, nil
 }
 
+// RoutedGuard refuses capabilities a routed app may not hold on an isolated node.
+type RoutedGuard interface {
+	CheckRouted(app *models.Application) error
+}
+
+func (s *Service) SetRoutedGuard(g RoutedGuard) { s.routed = g }
+
+func (s *Service) checkRouted(app *models.Application) error {
+	if s.routed == nil || len(app.AddCapabilities) == 0 {
+		return nil
+	}
+	if n, err := s.routes.CountByApp(app.ID); err != nil || n == 0 {
+		return err
+	}
+	return s.routed.CheckRouted(app)
+}
+
 // SetGrantsEnabled sets the platform master switch (MIABI_CONTAINER_GRANTS_ENABLED).
 func (s *Service) SetGrantsEnabled(on bool) { s.grantsEnabled = on }
 

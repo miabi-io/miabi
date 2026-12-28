@@ -188,6 +188,7 @@ type Service struct {
 	releases      *repositories.ReleaseRepository
 	volumes       volumeLookup
 	routes        *repositories.RouteRepository
+	routed        RoutedGuard
 	networks      *repositories.NetworkRepository
 	stacks        *repositories.StackRepository
 	ports         *repositories.AppPortRepository
@@ -1577,6 +1578,9 @@ func (s *Service) Update(app *models.Application) error {
 	app.RunAsUser = runAsUser
 	// Re-validated so revoking a workspace's privilege strips grants on next write.
 	if app.AddCapabilities, err = s.validCapabilities(app.WorkspaceID, app.AddCapabilities); err != nil {
+		return err
+	}
+	if err := s.checkRouted(app); err != nil {
 		return err
 	}
 	if app.Devices, err = s.validDevices(app.WorkspaceID, app.Devices); err != nil {

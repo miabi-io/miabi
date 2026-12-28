@@ -22,18 +22,14 @@ package metadataguard
 
 import (
 	"context"
-	"crypto/sha256"
 	"encoding/base64"
-	"encoding/hex"
 	"fmt"
 	"strings"
-	"sync"
-	"time"
 
 	"github.com/jkaninda/logger"
 	"github.com/miabi-io/miabi/internal/docker"
 	"github.com/miabi-io/miabi/internal/models"
-	"github.com/miabi-io/miabi/internal/services/platformimage"
+	"github.com/miabi-io/miabi/internal/services/nodeguard"
 )
 
 const (
@@ -41,10 +37,6 @@ const (
 	ContainerName = "mb-metadata-guard"
 	// Table is the nftables table the helper owns. Deleting it is the rollback.
 	Table = "miabi_metadata_guard"
-
-	defaultImage = "busybox:1.36"
-	opTimeout    = 2 * time.Minute
-	concurrency  = 8
 )
 
 // Metadata endpoints of common clouds: link-local IMDS, Azure wireserver and Alibaba Cloud.
@@ -94,162 +86,84 @@ while sleep 60; do
 done
 `
 
-// NodeDocker resolves the Docker client for a node id.
-type NodeDocker interface {
-	For(serverID uint) (docker.Client, error)
-}
-
-// ImageResolver resolves a deployment-config catalog key to an image ref.
-type ImageResolver interface {
-	Ref(key string) string
-}
-
-// Servers lists the nodes to guard.
-type Servers interface {
-	List() ([]models.Server, error)
+type clusters interface {
+	FindByID(id uint) (*models.Cluster, error)
+	UpdateColumns(id uint, cols map[string]any) error
 }
 
 // Service installs, keeps and removes the guard on nodes.
 type Service struct {
-	clients NodeDocker
-	servers Servers
-	images  ImageResolver
-	enabled bool
+	clients  nodeguard.NodeDocker
+	servers  nodeguard.Servers
+	clusters clusters
+	images   nodeguard.ImageResolver
+	forced   *bool
 }
 
-// NewService returns a guard service; enabled=false removes the guard from every node it is found on.
-func NewService(clients NodeDocker, servers Servers, enabled bool) *Service {
-	return &Service{clients: clients, servers: servers, enabled: enabled}
+// NewService returns a guard service; a non-nil forced decides for every cluster, otherwise each has its own switch.
+func NewService(clients nodeguard.NodeDocker, servers nodeguard.Servers, clusters clusters, forced *bool) *Service {
+	return &Service{clients: clients, servers: servers, clusters: clusters, forced: forced}
 }
 
 // SetImageResolver wires the deployment-config resolver for the helper image.
-func (s *Service) SetImageResolver(r ImageResolver) { s.images = r }
-
-func (s *Service) image() string {
-	if s.images != nil {
-		if r := s.images.Ref(platformimage.KeyHelper); r != "" {
-			return r
-		}
-	}
-	return defaultImage
-}
+func (s *Service) SetImageResolver(r nodeguard.ImageResolver) { s.images = r }
 
 func (s *Service) spec() docker.RunSpec {
-	spec := docker.RunSpec{
-		Name:          ContainerName,
-		Image:         s.image(),
-		Entrypoint:    []string{"/bin/sh", "-c"},
-		Cmd:           []string{guardScript},
-		Env:           []string{"MB_NFT_RULES=" + base64.StdEncoding.EncodeToString([]byte(Ruleset()))},
-		NetworkMode:   "host",
-		CapDrop:       []string{"ALL"},
-		CapAdd:        []string{"NET_ADMIN", "SYS_CHROOT"},
-		Binds:         []docker.BindMount{{Source: "/", Target: "/host", ReadOnly: true}},
-		RestartPolicy: "always",
-		MemoryBytes:   32 << 20,
-		Labels: map[string]string{
-			docker.LabelRole: docker.RoleMetadataGuard,
-		},
-	}
-	spec.Labels[docker.LabelSpecHash] = specHash(spec)
-	return spec
+	return nodeguard.Helper{
+		Name:        ContainerName,
+		Role:        docker.RoleMetadataGuard,
+		MemoryBytes: 32 << 20,
+		Image:       nodeguard.Image(s.images),
+		Script:      guardScript,
+		Env:         []string{"MB_NFT_RULES=" + base64.StdEncoding.EncodeToString([]byte(Ruleset()))},
+	}.Spec()
 }
 
-func specHash(spec docker.RunSpec) string {
-	h := sha256.New()
-	_, _ = fmt.Fprintf(h, "%s\x00%q\x00%q\x00%q\x00%q\x00%v", spec.Image, spec.Entrypoint, spec.Cmd, spec.Env, spec.CapAdd, spec.Binds)
-	return hex.EncodeToString(h.Sum(nil))[:24]
+func (s *Service) wanted(clusterID uint) (bool, error) {
+	if s.forced != nil {
+		return *s.forced, nil
+	}
+	c, err := s.clusters.FindByID(clusterID)
+	if err != nil {
+		return false, err
+	}
+	return c.MetadataGuardEnabled, nil
 }
 
 // Ensure makes the node's guard match this build; a running guard with the same spec is left alone, so it is cheap to call.
-func (s *Service) Ensure(ctx context.Context, dc docker.Client, node string) error {
-	if !s.enabled {
-		return s.Remove(ctx, dc, node)
-	}
-	want := s.spec()
-	if cur, err := dc.InspectContainer(ctx, ContainerName); err == nil &&
-		cur.Labels[docker.LabelSpecHash] == want.Labels[docker.LabelSpecHash] && cur.State == "running" {
-		return nil
-	}
-	if present, err := dc.ImageExists(ctx, want.Image); err != nil || !present {
-		if err := dc.PullImage(ctx, want.Image, nil); err != nil {
-			return fmt.Errorf("pull %s: %w", want.Image, err)
-		}
-	}
-	_ = dc.RemoveContainer(ctx, ContainerName, true)
-	if _, err := dc.RunContainer(ctx, want); err != nil {
-		return fmt.Errorf("run metadata guard: %w", err)
-	}
-	logger.Info("metadata guard deployed", "node", node)
-	return nil
-}
-
-// Remove takes the guard off a node and deletes its table; stopping the helper alone deliberately leaves the rules in place.
-func (s *Service) Remove(ctx context.Context, dc docker.Client, node string) error {
-	if _, err := dc.InspectContainer(ctx, ContainerName); err != nil {
-		return nil
-	}
-	if err := dc.RemoveContainer(ctx, ContainerName, true); err != nil {
-		return err
-	}
-	exit, out, err := dc.RunOneShot(ctx, docker.RunSpec{
-		Name:        fmt.Sprintf("mb-metadata-guard-off-%d", time.Now().UnixNano()),
-		Image:       s.image(),
-		Entrypoint:  []string{"/bin/sh", "-c"},
-		Cmd:         []string{"chroot /host nft delete table inet " + Table + " 2>/dev/null; true"},
-		NetworkMode: "host",
-		CapDrop:     []string{"ALL"},
-		CapAdd:      []string{"NET_ADMIN", "SYS_CHROOT"},
-		Binds:       []docker.BindMount{{Source: "/", Target: "/host", ReadOnly: true}},
-	})
+func (s *Service) Ensure(ctx context.Context, srv *models.Server, dc docker.Client) error {
+	enabled, err := s.wanted(srv.ClusterID)
 	if err != nil {
 		return err
 	}
-	if exit != 0 {
-		return fmt.Errorf("remove metadata guard table: exited %d: %s", exit, out)
+	if !enabled {
+		removed, err := nodeguard.Remove(ctx, dc, ContainerName, nodeguard.Image(s.images), "inet "+Table)
+		if removed && err == nil {
+			logger.Info("metadata guard removed", "node", srv.Name)
+		}
+		return err
 	}
-	logger.Info("metadata guard removed", "node", node)
-	return nil
+	deployed, err := nodeguard.Ensure(ctx, dc, s.spec())
+	if deployed {
+		logger.Info("metadata guard deployed", "node", srv.Name)
+	}
+	return err
 }
 
 // OnConnect checks the guard as soon as an agent reconnects after a reboot, rather than at the next sweep.
 func (s *Service) OnConnect(ctx context.Context, srv *models.Server, _ string, dc docker.Client) {
-	ctx, cancel := context.WithTimeout(ctx, opTimeout)
+	ctx, cancel := context.WithTimeout(ctx, nodeguard.OpTimeout)
 	defer cancel()
-	if err := s.Ensure(ctx, dc, srv.Name); err != nil {
-		logger.Warn("metadata guard: could not deploy", "node", srv.Name, "error", err)
+	s.ensureLogged(ctx, srv, dc)
+}
+
+func (s *Service) ensureLogged(ctx context.Context, srv *models.Server, dc docker.Client) {
+	if err := s.Ensure(ctx, srv, dc); err != nil {
+		logger.Warn("metadata guard: could not reconcile", "node", srv.Name, "error", err)
 	}
 }
 
 // Sweep ensures the guard on every reachable node, the manager included.
 func (s *Service) Sweep(ctx context.Context) error {
-	list, err := s.servers.List()
-	if err != nil {
-		return err
-	}
-	var wg sync.WaitGroup
-	sem := make(chan struct{}, concurrency)
-	for i := range list {
-		srv := list[i]
-		if !srv.IsLocal && srv.Status == models.ServerStatusOffline {
-			continue
-		}
-		dc, err := s.clients.For(srv.ID)
-		if err != nil {
-			continue
-		}
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			sem <- struct{}{}
-			defer func() { <-sem }()
-			octx, cancel := context.WithTimeout(ctx, opTimeout)
-			defer cancel()
-			if err := s.Ensure(octx, dc, srv.Name); err != nil {
-				logger.Warn("metadata guard: could not deploy", "node", srv.Name, "error", err)
-			}
-		}()
-	}
-	wg.Wait()
-	return nil
+	return nodeguard.EachNode(ctx, s.servers, s.clients, s.ensureLogged)
 }

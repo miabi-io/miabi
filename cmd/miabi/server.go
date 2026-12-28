@@ -65,6 +65,7 @@ import (
 	"github.com/miabi-io/miabi/internal/services/platformbackup"
 	"github.com/miabi-io/miabi/internal/services/platformimage"
 	"github.com/miabi-io/miabi/internal/services/portforward"
+	"github.com/miabi-io/miabi/internal/services/proxyguard"
 	"github.com/miabi-io/miabi/internal/services/quota"
 	"github.com/miabi-io/miabi/internal/services/registryserver"
 	"github.com/miabi-io/miabi/internal/services/replicaset"
@@ -303,6 +304,12 @@ func runServer(cli *okapicli.CLI) {
 			// Runners are scanned, not hooked: tunnels re-form too often, so offline/online are debounced by 2m.
 			alertEngine.SetSystemWorkspace(palerter.systemWorkspace)
 			alertEngine.SetRunnerLister(repositories.NewRunnerRepository(res.db))
+			// The routes build their own guard, but only after the scan loop has started.
+			alertEngine.SetIsolationLister(isolationScanner{proxyguard.NewService(proxyguard.Deps{
+				Clients: nodeClients, Servers: serverRepo, Clusters: repositories.NewClusterRepository(res.db),
+				Apps: repositories.NewApplicationRepository(res.db), Routes: repositories.NewRouteRepository(res.db),
+				Databases: repositories.NewDatabaseRepository(res.db), Workspaces: repositories.NewWorkspaceRepository(res.db),
+			})})
 			// Quota-scan and backup-outcome alerts are wired below, once their services exist.
 			webhookRepo := repositories.NewWebhookRepository(res.db)
 			webhookDeliveryRepo := repositories.NewWebhookDeliveryRepository(res.db)
@@ -418,6 +425,8 @@ func runServer(cli *okapicli.CLI) {
 			grantGuard := newGrantGuard(cfg.ContainerGrantsEnabled, repositories.NewWorkspaceRepository(res.db), securityQuota)
 			deployHandler.SetSecurity(securityResolver, cfg.SecurityInitImage)
 			deployHandler.SetGrantGuard(grantGuard)
+			routedGuard := proxyguard.NewPolicy(repositories.NewServerRepository(res.db), repositories.NewWorkspaceRepository(res.db))
+			deployHandler.SetRoutedGuard(routedGuard)
 			deployHandler.SetHostMountGuard(newHostMountGuard(repositories.NewWorkspaceRepository(res.db)))
 			deployHandler.SetBuilderPolicy(securityQuota)
 			poolPlacement := placement.NewService(repositories.NewClusterRepository(res.db), repositories.NewServerRepository(res.db), nil)
@@ -452,6 +461,7 @@ func runServer(cli *okapicli.CLI) {
 			jobHandler.SetGPU(gpuScheduler)
 			jobHandler.SetSecurity(securityResolver, cfg.SecurityInitImage)
 			jobHandler.SetGrantGuard(grantGuard)
+			jobHandler.SetRoutedGuard(routedGuard)
 			subnetAllocator := newSubnetAllocator(cfg, res.db)
 			deployHandler.SetAllocator(subnetAllocator)
 			clusterService.SetAllocator(subnetAllocator)

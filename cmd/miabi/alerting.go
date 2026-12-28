@@ -20,12 +20,14 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"sync"
 	"sync/atomic"
 
 	"github.com/miabi-io/miabi/internal/models"
 	"github.com/miabi-io/miabi/internal/services/alerting"
+	"github.com/miabi-io/miabi/internal/services/proxyguard"
 	"github.com/miabi-io/miabi/internal/services/quota"
 	"github.com/miabi-io/miabi/internal/services/registryserver"
 	"github.com/miabi-io/miabi/internal/storage/repositories"
@@ -198,6 +200,20 @@ func (n *platformAlerter) systemWorkspace() uint {
 		n.sysWsID = w.ID
 	}
 	return n.sysWsID
+}
+
+type isolationScanner struct{ guard *proxyguard.Service }
+
+func (s isolationScanner) IsolationGaps(ctx context.Context) ([]alerting.IsolationGap, error) {
+	gaps, err := s.guard.Gaps(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]alerting.IsolationGap, len(gaps))
+	for i, g := range gaps {
+		out[i] = alerting.IsolationGap(g)
+	}
+	return out, nil
 }
 
 // NodeStatus emits node_offline / node_online (auto-resolving) platform signals.

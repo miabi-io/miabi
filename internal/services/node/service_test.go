@@ -86,6 +86,7 @@ type nameRow struct {
 	Cordoned                bool
 	Draining                bool
 	Schedulable             bool
+	ProxyIsolationEnabled   bool
 	GatewayTokenEnc         string
 	GatewayConfigYAML       string
 	GatewayImage            string

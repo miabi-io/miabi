@@ -26,6 +26,7 @@ import (
 	"testing"
 
 	"github.com/miabi-io/miabi/internal/docker"
+	"github.com/miabi-io/miabi/internal/models"
 )
 
 func TestRulesetBlocksMetadataButNotDNS(t *testing.T) {
@@ -52,8 +53,10 @@ func TestRulesetBlocksMetadataButNotDNS(t *testing.T) {
 	}
 }
 
+func ptr(b bool) *bool { return &b }
+
 func TestSpecIsHostNetworkedAndMinimal(t *testing.T) {
-	spec := NewService(nil, nil, true).spec()
+	spec := NewService(nil, nil, nil, ptr(true)).spec()
 	if spec.NetworkMode != "host" || spec.RestartPolicy != "always" {
 		t.Fatalf("network=%q restart=%q", spec.NetworkMode, spec.RestartPolicy)
 	}
@@ -101,10 +104,10 @@ func (f *fakeDocker) RunOneShot(_ context.Context, spec docker.RunSpec) (int, st
 }
 
 func TestEnsureLeavesAMatchingGuardAlone(t *testing.T) {
-	s := NewService(nil, nil, true)
+	s := NewService(nil, nil, nil, ptr(true))
 	dc := &fakeDocker{}
 	for i := 0; i < 3; i++ {
-		if err := s.Ensure(context.Background(), dc, "edge"); err != nil {
+		if err := s.Ensure(context.Background(), &models.Server{Name: "edge"}, dc); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -113,7 +116,7 @@ func TestEnsureLeavesAMatchingGuardAlone(t *testing.T) {
 	}
 
 	dc.current.Labels = map[string]string{docker.LabelSpecHash: "older"}
-	if err := s.Ensure(context.Background(), dc, "edge"); err != nil {
+	if err := s.Ensure(context.Background(), &models.Server{Name: "edge"}, dc); err != nil {
 		t.Fatal(err)
 	}
 	if dc.runs != 2 {
@@ -122,9 +125,9 @@ func TestEnsureLeavesAMatchingGuardAlone(t *testing.T) {
 }
 
 func TestDisabledRemovesGuardAndTable(t *testing.T) {
-	s := NewService(nil, nil, false)
+	s := NewService(nil, nil, nil, ptr(false))
 	dc := &fakeDocker{}
-	if err := s.Ensure(context.Background(), dc, "edge"); err != nil {
+	if err := s.Ensure(context.Background(), &models.Server{Name: "edge"}, dc); err != nil {
 		t.Fatal(err)
 	}
 	if dc.removes != 0 || len(dc.oneShot) != 0 {
@@ -132,10 +135,87 @@ func TestDisabledRemovesGuardAndTable(t *testing.T) {
 	}
 
 	dc.current = &docker.Container{State: "running"}
-	if err := s.Ensure(context.Background(), dc, "edge"); err != nil {
+	if err := s.Ensure(context.Background(), &models.Server{Name: "edge"}, dc); err != nil {
 		t.Fatal(err)
 	}
 	if dc.removes != 1 || len(dc.oneShot) != 1 || !strings.Contains(dc.oneShot[0], "nft delete table inet "+Table) {
 		t.Fatalf("removes=%d oneShot=%v", dc.removes, dc.oneShot)
+	}
+}
+
+func (f *fakeDocker) For(uint) (docker.Client, error) { return f, nil }
+
+type fakeClusters struct {
+	c   models.Cluster
+	err error
+}
+
+func (f *fakeClusters) FindByID(uint) (*models.Cluster, error) { return &f.c, f.err }
+func (f *fakeClusters) UpdateColumns(_ uint, cols map[string]any) error {
+	f.c.MetadataGuardEnabled = cols["metadata_guard_enabled"].(bool)
+	return nil
+}
+
+type fakeServers []models.Server
+
+func (f fakeServers) List() ([]models.Server, error) { return f, nil }
+
+func TestClusterSwitch(t *testing.T) {
+	ctx := context.Background()
+	dc := &fakeDocker{}
+	clusters := &fakeClusters{c: models.Cluster{ID: 1}}
+	s := NewService(dc, fakeServers{{ID: 1, ClusterID: 1}, {ID: 2, ClusterID: 2}}, clusters, nil)
+
+	if err := s.SetClusterEnabled(ctx, 1, true); err != nil {
+		t.Fatal(err)
+	}
+	if dc.runs != 1 || !clusters.c.MetadataGuardEnabled {
+		t.Fatalf("runs = %d, want only the cluster's own node", dc.runs)
+	}
+
+	// A database hiccup must not read as "switched off" and strip the guard.
+	clusters.err = errors.New("db down")
+	if err := s.Ensure(ctx, &models.Server{ClusterID: 1}, dc); err == nil || dc.current == nil {
+		t.Fatalf("err = %v, guard = %v", err, dc.current)
+	}
+	clusters.err = nil
+
+	removes := dc.removes
+	if err := s.SetClusterEnabled(ctx, 1, false); err != nil {
+		t.Fatal(err)
+	}
+	if dc.removes != removes+1 || len(dc.oneShot) == 0 {
+		t.Fatalf("removes=%d oneShot=%v", dc.removes, dc.oneShot)
+	}
+}
+
+func TestEnvironmentOverridesTheClusterSwitch(t *testing.T) {
+	clusters := &fakeClusters{c: models.Cluster{ID: 1, MetadataGuardEnabled: true}}
+	s := NewService(&fakeDocker{}, fakeServers{{ID: 1, ClusterID: 1}}, clusters, ptr(false))
+	st, err := s.ClusterStatus(context.Background(), 1)
+	if err != nil || st.Enabled || !st.EnvManaged {
+		t.Fatalf("%+v, %v", st, err)
+	}
+	var managed EnvManagedError
+	if err := s.SetClusterEnabled(context.Background(), 1, false); !errors.As(err, &managed) {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestParseStatus(t *testing.T) {
+	for _, tt := range []struct {
+		out     string
+		state   State
+		dropped int64
+	}{
+		{"iifname \"docker0\" counter packets 3 bytes 180 drop\r\niifname \"br-*\" counter packets 4 bytes 240 drop\r\nstate=applied\r\n", StateApplied, 7},
+		{"state=unsupported\r\n", StateUnsupported, 0},
+		{"", StateFailed, 0},
+	} {
+		st := &NodeStatus{}
+		parseStatus(tt.out, st)
+		if st.State != tt.state || st.Dropped != tt.dropped {
+			t.Errorf("%q: %+v", tt.out, st)
+		}
 	}
 }

@@ -130,7 +130,10 @@ type Server struct {
 	// Schedulable is whether app replicas may be placed on the node; unlike a cordon it leaves everything else alone.
 	Schedulable bool `json:"schedulable" gorm:"not null;default:true"`
 	// Draining moves the node's app replicas elsewhere; it implies Cordoned.
-	Draining    bool              `json:"draining" gorm:"not null;default:false"`
+	Draining bool `json:"draining" gorm:"not null;default:false"`
+	// ProxyIsolationEnabled blocks direct app-to-app traffic on this node's shared proxy network.
+	ProxyIsolationEnabled bool `json:"proxy_isolation_enabled" gorm:"not null;default:false"`
+
 	Labels      map[string]string `json:"labels,omitempty" gorm:"serializer:json"`
 	SwarmNodeID string            `json:"swarm_node_id,omitempty" gorm:"index"`
 	AutoJoined  bool              `json:"auto_joined" gorm:"not null;default:false"`

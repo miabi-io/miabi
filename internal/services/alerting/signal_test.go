@@ -338,3 +338,45 @@ func TestCertScanFireAndResolve(t *testing.T) {
 		t.Fatalf("cert alert should auto-resolve after renewal, %d active", len(act))
 	}
 }
+
+type isolationLister struct{ gaps []IsolationGap }
+
+func (f *isolationLister) IsolationGaps(context.Context) ([]IsolationGap, error) { return f.gaps, nil }
+
+func TestIsolationGapAlertsAfterGraceAndClears(t *testing.T) {
+	eng, alerts, inbox, _ := newEngineDB(t)
+	const sysWs = 999
+	now := time.Date(2026, 12, 28, 8, 0, 0, 0, time.UTC)
+	eng.now = func() time.Time { return now }
+	eng.SetSystemAdmins(fakeAdmins{ids: []uint{100}})
+	eng.SetSystemWorkspace(func() uint { return sysWs })
+	l := &isolationLister{gaps: []IsolationGap{{NodeID: 2, Name: "edge-2", Reason: "nft is not installed on the host"}}}
+	eng.SetIsolationLister(l)
+	active := func() int { a, _ := alerts.ListByWorkspace(sysWs, true, 0); return len(a) }
+
+	eng.scanIsolation(context.Background())
+	now = now.Add(isolationGrace - time.Minute)
+	eng.scanIsolation(context.Background())
+	if active() != 0 {
+		t.Fatal("alerted within the grace period")
+	}
+	now = now.Add(2 * time.Minute)
+	eng.scanIsolation(context.Background())
+	if active() != 1 {
+		t.Fatalf("active = %d after the grace period", active())
+	}
+	if c, _ := inbox.UnreadCount(100); c != 1 {
+		t.Fatalf("admin unread = %d", c)
+	}
+
+	l.gaps[0].Unreachable = true
+	eng.scanIsolation(context.Background())
+	if active() != 1 {
+		t.Fatal("a node going offline must not read as recovered")
+	}
+	l.gaps = nil
+	eng.scanIsolation(context.Background())
+	if active() != 0 {
+		t.Fatal("alert should clear once isolation applies")
+	}
+}

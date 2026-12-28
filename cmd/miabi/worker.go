@@ -53,6 +53,7 @@ import (
 	"github.com/miabi-io/miabi/internal/services/placement"
 	"github.com/miabi-io/miabi/internal/services/platformbackup"
 	"github.com/miabi-io/miabi/internal/services/platformimage"
+	"github.com/miabi-io/miabi/internal/services/proxyguard"
 	"github.com/miabi-io/miabi/internal/services/quota"
 	"github.com/miabi-io/miabi/internal/services/registryserver"
 	"github.com/miabi-io/miabi/internal/services/route"
@@ -226,6 +227,8 @@ func runWorker() error {
 	grantGuard := newGrantGuard(cfg.ContainerGrantsEnabled, repositories.NewWorkspaceRepository(db), securityQuota)
 	deployHandler.SetSecurity(securityResolver, cfg.SecurityInitImage)
 	deployHandler.SetGrantGuard(grantGuard)
+	routedGuard := proxyguard.NewPolicy(repositories.NewServerRepository(db), repositories.NewWorkspaceRepository(db))
+	deployHandler.SetRoutedGuard(routedGuard)
 	deployHandler.SetHostMountGuard(newHostMountGuard(repositories.NewWorkspaceRepository(db)))
 	configService := configsvc.NewService(repositories.NewConfigRepository(db))
 	deployHandler.SetConfigs(configService)
@@ -249,6 +252,7 @@ func runWorker() error {
 	jobHandler.SetGPU(gpuScheduler)
 	jobHandler.SetSecurity(securityResolver, cfg.SecurityInitImage)
 	jobHandler.SetGrantGuard(grantGuard)
+	jobHandler.SetRoutedGuard(routedGuard)
 
 	subnetAllocator := newSubnetAllocator(cfg, db)
 	deployHandler.SetAllocator(subnetAllocator)

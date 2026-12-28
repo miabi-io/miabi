@@ -58,6 +58,7 @@ const (
 	RolePlatformInternal   = stackdocker.RolePlatformInternal
 	RoleProxyNetwork       = stackdocker.RoleProxyNetwork
 	RoleMetadataGuard      = stackdocker.RoleMetadataGuard
+	RoleProxyGuard         = stackdocker.RoleProxyGuard
 	RoleRegistry           = stackdocker.RoleRegistry
 	RoleRegistryGC         = stackdocker.RoleRegistryGC
 	ManagedByCompose       = stackdocker.ManagedByCompose

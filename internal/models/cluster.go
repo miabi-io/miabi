@@ -112,7 +112,11 @@ type Cluster struct {
 	// ServiceEndpointMode is how service apps are reached by name; dnsrr serves hosts that cannot run IPVS.
 	ServiceEndpointMode ServiceEndpointMode `json:"service_endpoint_mode" gorm:"not null;default:vip"`
 	LegacyIngress       bool                `json:"legacy_ingress" gorm:"not null;default:false"`
-	NodeCount           int64               `json:"node_count" gorm:"-"`
+	// ProxyIsolationEnabled keeps tenant isolation on for every node of the cluster, including ones that join later.
+	ProxyIsolationEnabled bool `json:"proxy_isolation_enabled" gorm:"not null;default:false"`
+	// MetadataGuardEnabled is ignored while MIABI_METADATA_GUARD is set.
+	MetadataGuardEnabled bool  `json:"metadata_guard_enabled" gorm:"not null;default:false"`
+	NodeCount            int64 `json:"node_count" gorm:"-"`
 	// Derived from OrganizationID, not stored, so it cannot disagree with what placement enforces.
 	Dedicated        bool   `json:"dedicated" gorm:"-"`
 	OrganizationName string `json:"organization_name,omitempty" gorm:"-"`

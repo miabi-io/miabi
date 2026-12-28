@@ -1698,7 +1698,10 @@ func (h *ApplicationHandler) mapErr(c *okapi.Context, err error) error {
 	if a := quotaAbort(c, err); a != nil {
 		return a
 	}
+	var routed *models.RoutedCapabilityError
 	switch {
+	case errors.As(err, &routed):
+		return c.AbortWithError(http.StatusConflict, err)
 	case errors.Is(err, application.ErrImageNotPermitted), errors.Is(err, application.ErrGPURestricted):
 		return c.AbortForbidden(err.Error())
 	case errors.Is(err, application.ErrImageRequired), errors.Is(err, application.ErrGitRepoRequired),

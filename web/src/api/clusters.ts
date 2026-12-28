@@ -1,5 +1,6 @@
 import api from './client'
 import type { ApiResponse, Cluster, ExternalCertificateOption } from './types'
+import type { ProxyIsolation } from './nodes'
 
 export interface ClusterUpdate {
   display_name?: string
@@ -63,12 +64,41 @@ export interface ClusterGatewayInstance {
   current_checksum?: string
 }
 
+export interface ClusterProxyIsolation {
+  /** Also covers nodes that join later. */
+  enabled: boolean
+  /** Routed apps also share the swarm ingress overlay, which is not filtered. */
+  shared_overlay: boolean
+  nodes: (ProxyIsolation & { id: number; name: string })[]
+}
+
+export interface ClusterMetadataGuard {
+  enabled: boolean
+  /** MIABI_METADATA_GUARD decides for every cluster. */
+  env_managed: boolean
+  nodes: {
+    id: number
+    name: string
+    state: 'off' | 'applied' | 'failed' | 'unsupported' | 'unknown'
+    reason?: string
+    dropped: number
+  }[]
+}
+
 export const clustersApi = {
   list: () => api.get<ApiResponse<Cluster[]>>('/admin/clusters'),
   get: (id: number | string) => api.get<ApiResponse<Cluster>>(`/admin/clusters/${id}`),
   update: (id: number, body: ClusterUpdate) => api.patch<ApiResponse<Cluster>>(`/admin/clusters/${id}`, body),
   gateways: (id: number) =>
     api.get<ApiResponse<{ gateways: ClusterGatewayInstance[] }>>(`/admin/clusters/${id}/gateways`),
+  proxyIsolation: (id: number) =>
+    api.get<ApiResponse<ClusterProxyIsolation>>(`/admin/clusters/${id}/proxy-isolation`),
+  setProxyIsolation: (id: number, enabled: boolean) =>
+    api.put<ApiResponse<ClusterProxyIsolation>>(`/admin/clusters/${id}/proxy-isolation`, { enabled }),
+  metadataGuard: (id: number) =>
+    api.get<ApiResponse<ClusterMetadataGuard>>(`/admin/clusters/${id}/metadata-guard`),
+  setMetadataGuard: (id: number, enabled: boolean) =>
+    api.put<ApiResponse<ClusterMetadataGuard>>(`/admin/clusters/${id}/metadata-guard`, { enabled }),
   externalCertificates: (id: number) =>
     api.get<ApiResponse<ExternalCertificateOption[]>>(`/admin/clusters/${id}/external-certificates`),
   // What a change of owning organization would affect here. Read before asking for one.

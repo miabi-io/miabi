@@ -112,6 +112,7 @@ import (
 	"github.com/miabi-io/miabi/internal/services/platformimage"
 	"github.com/miabi-io/miabi/internal/services/portbinding"
 	"github.com/miabi-io/miabi/internal/services/portforward"
+	"github.com/miabi-io/miabi/internal/services/proxyguard"
 	"github.com/miabi-io/miabi/internal/services/quota"
 	"github.com/miabi-io/miabi/internal/services/recovery"
 	"github.com/miabi-io/miabi/internal/services/registration"
@@ -601,6 +602,10 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 	// Only route-exposed apps stay on the proxy network, reconciled live without a redeploy.
 	proxyReconciler := worker.NewProxyNetworkReconciler(appRepo, releaseRepo, nodeClients)
 	proxyReconciler.SetReplicas(replicaRepo)
+	isolationPolicy := proxyguard.NewPolicy(serverRepo, workspaceRepo)
+	proxyReconciler.SetRoutedGuard(isolationPolicy)
+	routeService.SetRoutedGuard(isolationPolicy)
+	appService.SetRoutedGuard(isolationPolicy)
 	routeService.SetProxyAttacher(proxyReconciler)
 	routeService.SetAddressListener(appService.MarkAddressConsumers)
 	routeService.SetReleaseHealth(appService)
@@ -968,10 +973,15 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 	nodeStatsService.SetImageResolver(imageResolver)
 	nodeStatsService.SetServers(serverRepo)
 	nodeStatsService.SetHostProc(cfg.HostProcPath)
-	metadataGuard := metadataguard.NewService(nodeClients, serverRepo, cfg.MetadataGuard)
+	metadataGuard := metadataguard.NewService(nodeClients, serverRepo, clusterRepo, cfg.MetadataGuard)
 	metadataGuard.SetImageResolver(imageResolver)
+	proxyGuard := proxyguard.NewService(proxyguard.Deps{
+		Clients: nodeClients, Servers: serverRepo, Clusters: clusterRepo, Apps: appRepo, Routes: routeRepo, Databases: dbRepo, Workspaces: workspaceRepo,
+	})
+	proxyGuard.SetImageResolver(imageResolver)
 	nodeManager.SetOnConnect(func(ctx context.Context, srv *models.Server, token string, dc docker.Client) {
 		metadataGuard.OnConnect(ctx, srv, token, dc)
+		proxyGuard.OnConnect(ctx, srv, dc)
 		networkService.PruneStaleBridges(ctx, dc, srv.Name)
 	})
 	if cronManager != nil {
@@ -980,10 +990,16 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 		}); err != nil {
 			logger.Warn("failed to register metadata guard task", "error", err)
 		}
+		if err := cronManager.RegisterTask("proxy_guard", 0, "Keep tenant isolation in place on the nodes that have it on", "@every 10m", func() error {
+			return proxyGuard.Sweep(context.Background())
+		}); err != nil {
+			logger.Warn("failed to register proxy guard task", "error", err)
+		}
 		go func() {
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 			defer cancel()
 			_ = metadataGuard.Sweep(ctx)
+			_ = proxyGuard.Sweep(ctx)
 		}()
 	}
 	nodeStatsService.SetAgentStats(cfg.NodeStatsAgent)
@@ -1981,6 +1997,9 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 	r.h.node.SetAgentReleases(agentUpdateService)
 	// GPU inventory + admin device policy on the node detail page.
 	r.h.node.SetGPU(gpuService)
+	r.h.node.SetProxyGuard(proxyGuard)
+	r.h.cluster.SetProxyGuard(proxyGuard)
+	r.h.cluster.SetMetadataGuard(metadataGuard)
 
 	// A misconfigured IdP must never lock the whole instance out.
 	ssoEnforced := func(user *models.User) bool {

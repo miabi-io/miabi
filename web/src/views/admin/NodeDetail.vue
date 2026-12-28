@@ -20,6 +20,7 @@ function engineTooOld(v?: string): boolean {
 import { ACCESS_MODES, CONNECTIVITY_TYPES, MIN_AGENT_VERSION, nodeOptionDescription } from '@/constants/node'
 import type { Server, NodeStats, NodeHostMetrics, GatewayStatus, GatewayCandidate, GatewayUpdateProgress, StatsSample, Container, ContainerStat, DockerVolume, DockerNetwork, NodePortUsage, ClusterMember, SwarmTask, StorageClass } from '@/api/types'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
+import NodeIsolationCard from '@/components/NodeIsolationCard.vue'
 import FieldInfo from '@/components/FieldInfo.vue'
 import { copyText } from '@/utils/clipboard'
 import AppModal from '@/components/AppModal.vue'
@@ -1125,6 +1126,8 @@ const gwBadge = computed(() => {
           </div>
         </div>
       </template>
+
+      <NodeIsolationCard :node-id="node.id" class="mb-4" />
 
       <div v-if="nodeStorageClasses.length" class="card mb-4">
         <div class="card-header">

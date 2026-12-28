@@ -142,6 +142,9 @@ func (s *Service) SetExternalAccess(ctx context.Context, workspaceID, appID uint
 		if base == "" {
 			return nil, ErrExternalAccessDisabled
 		}
+		if err := s.checkRouted(app); err != nil {
+			return nil, err
+		}
 		// Assign the stable subdomain label once, so the URL survives renames.
 		if strings.TrimSpace(app.ExternalLabel) == "" {
 			app.ExternalLabel = s.defaultExternalLabel(app)

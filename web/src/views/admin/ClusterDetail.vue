@@ -10,6 +10,8 @@ import { clusterApi } from '@/api/cluster'
 import { nodesApi } from '@/api/nodes'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import AppModal from '@/components/AppModal.vue'
+import ClusterIsolationPanel from '@/components/ClusterIsolationPanel.vue'
+import ClusterMetadataPanel from '@/components/ClusterMetadataPanel.vue'
 import OrganizationPicker from '@/components/OrganizationPicker.vue'
 import { copyText } from '@/utils/clipboard'
 import { fmtSize } from '@/utils/format'
@@ -44,8 +46,8 @@ const ingressNode = computed(() => {
 })
 const onlineMembers = computed(() => members.value.filter((n) => n.is_local || n.agent_connected).length)
 
-type Tab = 'overview' | 'networking' | 'swarm' | 'nodes'
-const tabs: Tab[] = ['overview', 'networking', 'swarm', 'nodes']
+type Tab = 'overview' | 'networking' | 'swarm' | 'security' | 'nodes'
+const tabs: Tab[] = ['overview', 'networking', 'swarm', 'security', 'nodes']
 const tab = ref<Tab>(tabs.includes(route.query.tab as Tab) ? (route.query.tab as Tab) : 'overview')
 watch(tab, (v) => { void router.replace({ query: { ...route.query, tab: v === 'overview' ? undefined : v } }) })
 
@@ -758,6 +760,7 @@ function swarmClass(n: Server): string {
         <button class="tab" :class="{ active: tab === 'swarm' }" role="tab" @click="tab = 'swarm'">
           Docker Swarm <span v-if="swarmEnabled && (networksPending > 0 || !agentsDeployed)" class="tab-dot" title="Needs attention"></span>
         </button>
+        <button class="tab" :class="{ active: tab === 'security' }" role="tab" @click="tab = 'security'">Security</button>
         <button class="tab" :class="{ active: tab === 'nodes' }" role="tab" @click="tab = 'nodes'">
           Nodes <span class="tab-count">{{ members.length }}</span>
         </button>
@@ -999,6 +1002,11 @@ function swarmClass(n: Server): string {
             </template>
           </div>
         </div>
+      </template>
+
+      <template v-else-if="tab === 'security'">
+        <ClusterIsolationPanel class="mb-4" :cluster-id="cluster.id" />
+        <ClusterMetadataPanel :cluster-id="cluster.id" />
       </template>
 
       <!-- Docker Swarm -->

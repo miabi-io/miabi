@@ -27,6 +27,8 @@ import (
 	"github.com/miabi-io/miabi/internal/handlers"
 	"github.com/miabi-io/miabi/internal/models"
 	"github.com/miabi-io/miabi/internal/services/cluster"
+	"github.com/miabi-io/miabi/internal/services/metadataguard"
+	"github.com/miabi-io/miabi/internal/services/proxyguard"
 )
 
 func (r *Router) clustersRoutes() []okapi.RouteDefinition {
@@ -81,6 +83,44 @@ func (r *Router) clustersRoutes() []okapi.RouteDefinition {
 			Handler:     r.h.cluster.GetCluster,
 			Summary:     "Get a cluster",
 			Response:    &dto.Response[models.Cluster]{},
+		},
+		{
+			Method:      http.MethodGet,
+			Path:        "/{clusterID}/proxy-isolation",
+			Group:       g,
+			Middlewares: admin,
+			Handler:     r.h.cluster.ProxyIsolation,
+			Summary:     "Tenant isolation across a cluster's nodes",
+			Response:    &dto.Response[proxyguard.ClusterStatus]{},
+		},
+		{
+			Method:      http.MethodPut,
+			Path:        "/{clusterID}/proxy-isolation",
+			Group:       g,
+			Middlewares: admin,
+			Handler:     okapi.H(r.h.cluster.SetProxyIsolation),
+			Summary:     "Turn tenant isolation on or off for every node of a cluster, current and future",
+			Request:     &handlers.SetProxyIsolationRequest{},
+			Response:    &dto.Response[proxyguard.ClusterStatus]{},
+		},
+		{
+			Method:      http.MethodGet,
+			Path:        "/{clusterID}/metadata-guard",
+			Group:       g,
+			Middlewares: admin,
+			Handler:     r.h.cluster.MetadataGuard,
+			Summary:     "Cloud metadata protection across a cluster's nodes",
+			Response:    &dto.Response[metadataguard.ClusterStatus]{},
+		},
+		{
+			Method:      http.MethodPut,
+			Path:        "/{clusterID}/metadata-guard",
+			Group:       g,
+			Middlewares: admin,
+			Handler:     okapi.H(r.h.cluster.SetMetadataGuardEnabled),
+			Summary:     "Turn cloud metadata protection on or off for every node of a cluster, current and future",
+			Request:     &handlers.SetMetadataGuardRequest{},
+			Response:    &dto.Response[metadataguard.ClusterStatus]{},
 		},
 		{
 			Method:      http.MethodGet,

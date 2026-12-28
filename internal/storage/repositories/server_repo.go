@@ -53,6 +53,10 @@ func (r *ServerRepository) SetScheduling(id uint, cols map[string]any) error {
 	return r.db.Model(&models.Server{}).Where("id = ?", id).Updates(cols).Error
 }
 
+func (r *ServerRepository) SetProxyIsolation(id uint, enabled bool) error {
+	return r.db.Model(&models.Server{}).Where("id = ?", id).Update("proxy_isolation_enabled", enabled).Error
+}
+
 func (r *ServerRepository) ClaimGatewayRedisPassword(id uint, enc string, replace bool) (bool, error) {
 	q := r.db.Model(&models.Server{}).Where("id = ?", id)
 	if !replace {
