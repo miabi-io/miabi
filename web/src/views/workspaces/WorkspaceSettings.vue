@@ -578,8 +578,9 @@ function loadTab(tab: Tab) {
   if (tab !== 'usage') stopLiveStream()
   // Both tabs state where the workspace runs, and a deep link opens either one first.
   if (tab === 'settings' || tab === 'usage') loadLocations()
-  if (tab === 'settings') loadWorkspace()
-  else if (tab === 'members') loadMembers()
+  // The page title reads the workspace on every tab.
+  if (tab === 'settings' || !form.value.name) loadWorkspace()
+  if (tab === 'members') loadMembers()
   else if (tab === 'usage') { loadUsage(); startLiveStream() }
   else if (tab === 'backup') loadBackup()
   else if (tab === 'migration') loadMigrationStatus()
