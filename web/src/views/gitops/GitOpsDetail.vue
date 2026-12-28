@@ -194,7 +194,7 @@ function buildGraph() {
   const hasProject = tnodes.length > 0 && !!source.value
 
   const g = new dagre.graphlib.Graph()
-  g.setGraph({ rankdir: 'LR', nodesep: 24, ranksep: 80, marginx: 16, marginy: 16 })
+  g.setGraph({ rankdir: 'LR', nodesep: 24, ranksep: 60, marginx: 16, marginy: 16 })
   g.setDefaultEdgeLabel(() => ({}))
   const W = 200
   const H = 56
@@ -203,7 +203,8 @@ function buildGraph() {
   if (hasProject) g.setNode(PROJECT_ID, { width: PW, height: PH })
   for (const n of tnodes) g.setNode(n.key, { width: W, height: H })
   for (const e of tedges) {
-    if (g.hasNode(e.from) && g.hasNode(e.to)) g.setEdge(e.from, e.to)
+    // Reserving the label's width (10px monospace, ~6px a character) keeps it clear of the boxes in every language.
+    if (g.hasNode(e.from) && g.hasNode(e.to)) g.setEdge(e.from, e.to, { width: edgeLabel(e.type).length * 6, height: 10, labelpos: 'c' })
   }
   // Isolated resources and entry points both hang off the project as roots.
   const hasIncoming = new Set(tedges.map((e) => e.to))
@@ -235,7 +236,9 @@ function buildGraph() {
     })
   }
 
-  const flowEdges: Edge[] = tedges.map((e, i) => ({
+  // Later edges paint over earlier labels, so the straightest go last: longer ones run through their label.
+  const drop = (e: { from: string; to: string }) => Math.abs((g.node(e.from)?.y ?? 0) - (g.node(e.to)?.y ?? 0))
+  const flowEdges: Edge[] = [...tedges].sort((a, b) => drop(b) - drop(a)).map((e, i) => ({
     id: `e${i}`,
     source: e.from,
     target: e.to,
@@ -1127,5 +1130,9 @@ const policyFlags = computed(() => {
 .slide-enter-from, .slide-leave-to { transform: translateX(100%); }
 
 :deep(.vue-flow__edge-text) { font-family: 'JetBrains Mono', monospace; }
-:deep(.vue-flow__controls) { box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12); border-radius: 6px; overflow: hidden; }
+:deep(.vue-flow__controls) { box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12); border: 1px solid var(--border-primary); border-radius: 6px; overflow: hidden; }
+:deep(.vue-flow__controls-button) { background: var(--bg-primary); border-bottom-color: var(--border-primary); color: var(--text-secondary); }
+:deep(.vue-flow__controls-button:last-child) { border-bottom: none; }
+:deep(.vue-flow__controls-button:hover) { background: var(--bg-hover); color: var(--text-primary); }
+:deep(.vue-flow__controls-button svg) { fill: currentColor; }
 </style>
