@@ -180,8 +180,8 @@ type Config struct {
 	HostProcPath string
 	// NodeStatsAgent off measures every remote node with a helper container instead.
 	NodeStatsAgent bool
-	// MetadataGuard blocks containers from the cloud metadata service via nftables; off removes the table.
-	MetadataGuard bool
+	// MetadataGuard overrides every cluster's metadata guard switch; nil leaves it to the clusters.
+	MetadataGuard *bool
 	// NodePinning lets workspace members choose a node inside a location; a plan may override it.
 	NodePinning bool
 
@@ -542,7 +542,7 @@ func New() *Config {
 		GomaProviderDir:                     goutils.Env("MIABI_GOMA_PROVIDER_DIR", "/etc/goma/providers"),
 		HostProcPath:                        goutils.Env("MIABI_HOST_PROC", "/host/proc"),
 		NodeStatsAgent:                      goutils.EnvBool("MIABI_NODE_STATS_AGENT", true),
-		MetadataGuard:                       goutils.EnvBool("MIABI_METADATA_GUARD", false),
+		MetadataGuard:                       optionalBool("MIABI_METADATA_GUARD"),
 		NodePinning:                         goutils.EnvBool("MIABI_NODE_PINNING", true),
 		DeletionGraceDays:                   goutils.EnvInt("MIABI_DELETION_GRACE_DAYS", 7),
 		DNSReconcileMinutes:                 goutils.EnvInt("MIABI_DNS_RECONCILE_MINUTES", 30),
@@ -1028,6 +1028,15 @@ func normalizeMaintenanceMode(v string) string {
 		return "read_only"
 	}
 	return v
+}
+
+// optionalBool is nil when the variable is unset, blank or not a boolean.
+func optionalBool(key string) *bool {
+	v, err := strconv.ParseBool(strings.TrimSpace(os.Getenv(key)))
+	if err != nil {
+		return nil
+	}
+	return &v
 }
 
 // marketplaceURLBlank keeps MIABI_MARKETPLACE_URL set but empty working as the offline kill switch it always was.

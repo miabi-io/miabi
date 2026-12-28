@@ -30,26 +30,28 @@ import (
 
 // clusterTable mirrors models.Cluster without the Postgres-only uid default sqlite cannot parse.
 type clusterTable struct {
-	ID              uint `gorm:"primaryKey"`
-	UID             string
-	Name            string `gorm:"uniqueIndex"`
-	DisplayName     string
-	LocationCode    string
-	Mode            string
-	IsDefault       bool
-	ManagerServerID uint
-	AgentTokenHash  string
-	GatewayTokenEnc string
-	IngressServerID uint
-	IngressIP       string
-	IngressIPv6     string `gorm:"column:ingress_ipv6"`
-	IngressHostname string
-	Visibility      string
-	OrganizationID  *uint
-	Cordoned        bool
-	LegacyIngress   bool
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
+	ID                    uint `gorm:"primaryKey"`
+	UID                   string
+	Name                  string `gorm:"uniqueIndex"`
+	DisplayName           string
+	LocationCode          string
+	Mode                  string
+	IsDefault             bool
+	ManagerServerID       uint
+	AgentTokenHash        string
+	GatewayTokenEnc       string
+	IngressServerID       uint
+	IngressIP             string
+	IngressIPv6           string `gorm:"column:ingress_ipv6"`
+	IngressHostname       string
+	Visibility            string
+	OrganizationID        *uint
+	Cordoned              bool
+	LegacyIngress         bool
+	ProxyIsolationEnabled bool
+	MetadataGuardEnabled  bool
+	CreatedAt             time.Time
+	UpdatedAt             time.Time
 
 	ExternalBaseDomain    string
 	ExternalCertProvider  string

@@ -86,17 +86,23 @@ while sleep 60; do
 done
 `
 
-// Service installs, keeps and removes the guard on nodes.
-type Service struct {
-	clients nodeguard.NodeDocker
-	servers nodeguard.Servers
-	images  nodeguard.ImageResolver
-	enabled bool
+type clusters interface {
+	FindByID(id uint) (*models.Cluster, error)
+	UpdateColumns(id uint, cols map[string]any) error
 }
 
-// NewService returns a guard service; enabled=false removes the guard from every node it is found on.
-func NewService(clients nodeguard.NodeDocker, servers nodeguard.Servers, enabled bool) *Service {
-	return &Service{clients: clients, servers: servers, enabled: enabled}
+// Service installs, keeps and removes the guard on nodes.
+type Service struct {
+	clients  nodeguard.NodeDocker
+	servers  nodeguard.Servers
+	clusters clusters
+	images   nodeguard.ImageResolver
+	forced   *bool
+}
+
+// NewService returns a guard service; a non-nil forced decides for every cluster, otherwise each has its own switch.
+func NewService(clients nodeguard.NodeDocker, servers nodeguard.Servers, clusters clusters, forced *bool) *Service {
+	return &Service{clients: clients, servers: servers, clusters: clusters, forced: forced}
 }
 
 // SetImageResolver wires the deployment-config resolver for the helper image.
@@ -113,18 +119,33 @@ func (s *Service) spec() docker.RunSpec {
 	}.Spec()
 }
 
+func (s *Service) wanted(clusterID uint) (bool, error) {
+	if s.forced != nil {
+		return *s.forced, nil
+	}
+	c, err := s.clusters.FindByID(clusterID)
+	if err != nil {
+		return false, err
+	}
+	return c.MetadataGuardEnabled, nil
+}
+
 // Ensure makes the node's guard match this build; a running guard with the same spec is left alone, so it is cheap to call.
-func (s *Service) Ensure(ctx context.Context, dc docker.Client, node string) error {
-	if !s.enabled {
+func (s *Service) Ensure(ctx context.Context, srv *models.Server, dc docker.Client) error {
+	enabled, err := s.wanted(srv.ClusterID)
+	if err != nil {
+		return err
+	}
+	if !enabled {
 		removed, err := nodeguard.Remove(ctx, dc, ContainerName, nodeguard.Image(s.images), "inet "+Table)
 		if removed && err == nil {
-			logger.Info("metadata guard removed", "node", node)
+			logger.Info("metadata guard removed", "node", srv.Name)
 		}
 		return err
 	}
 	deployed, err := nodeguard.Ensure(ctx, dc, s.spec())
 	if deployed {
-		logger.Info("metadata guard deployed", "node", node)
+		logger.Info("metadata guard deployed", "node", srv.Name)
 	}
 	return err
 }
@@ -137,8 +158,8 @@ func (s *Service) OnConnect(ctx context.Context, srv *models.Server, _ string, d
 }
 
 func (s *Service) ensureLogged(ctx context.Context, srv *models.Server, dc docker.Client) {
-	if err := s.Ensure(ctx, dc, srv.Name); err != nil {
-		logger.Warn("metadata guard: could not deploy", "node", srv.Name, "error", err)
+	if err := s.Ensure(ctx, srv, dc); err != nil {
+		logger.Warn("metadata guard: could not reconcile", "node", srv.Name, "error", err)
 	}
 }
 

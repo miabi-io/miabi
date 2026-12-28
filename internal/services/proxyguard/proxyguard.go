@@ -24,7 +24,6 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"io"
 	"strconv"
 	"strings"
 	"time"
@@ -53,17 +52,16 @@ const (
 	StateUnknown State = "unknown"
 )
 
-const (
-	statusTimeout = 10 * time.Second
-	// The helper checks at least once a minute; older than this and it is stuck.
-	staleAfter = 3 * time.Minute
-)
+// The helper checks at least once a minute; older than this and it is stuck.
+const staleAfter = 3 * time.Minute
 
 // Status is a node's isolation as an admin sees it.
 type Status struct {
-	Enabled bool   `json:"enabled"`
-	State   State  `json:"state"`
-	Reason  string `json:"reason,omitempty"`
+	Enabled bool `json:"enabled"`
+	// ClusterEnabled means the node follows its cluster and cannot be turned off alone.
+	ClusterEnabled bool   `json:"cluster_enabled"`
+	State          State  `json:"state"`
+	Reason         string `json:"reason,omitempty"`
 	// Dropped counts packets dropped since the rules were last loaded.
 	Dropped   int64      `json:"dropped"`
 	CheckedAt *time.Time `json:"checked_at,omitempty"`
@@ -87,11 +85,15 @@ var ErrNodeNotFound = errors.New("node not found")
 type BlockedError struct{ Blockers []Blocker }
 
 func (e *BlockedError) Error() string {
-	names := make([]string, len(e.Blockers))
-	for i, b := range e.Blockers {
+	return "tenant isolation cannot be turned on until these workloads are changed: " + blockerNames(e.Blockers)
+}
+
+func blockerNames(blockers []Blocker) string {
+	names := make([]string, len(blockers))
+	for i, b := range blockers {
 		names[i] = b.Workspace + "/" + b.Name
 	}
-	return "tenant isolation cannot be turned on until these workloads are changed: " + strings.Join(names, ", ")
+	return strings.Join(names, ", ")
 }
 
 func (e *BlockedError) Code() string { return "PROXY_ISOLATION_BLOCKED" }
@@ -118,6 +120,7 @@ type databases interface {
 type Deps struct {
 	Clients    nodeguard.NodeDocker
 	Servers    servers
+	Clusters   clusters
 	Apps       grantedApps
 	Routes     routeCounter
 	Databases  databases
@@ -174,6 +177,9 @@ func (s *Service) Ensure(ctx context.Context, srv *models.Server, dc docker.Clie
 }
 
 func (s *Service) ensureLogged(ctx context.Context, srv *models.Server, dc docker.Client) {
+	if err := s.followCluster(srv); err != nil {
+		logger.Warn("proxy guard: could not follow the cluster", "node", srv.Name, "error", err)
+	}
 	if err := s.Ensure(ctx, srv, dc); err != nil {
 		logger.Warn("proxy guard: could not reconcile", "node", srv.Name, "enabled", srv.ProxyIsolationEnabled, "error", err)
 	}
@@ -196,6 +202,9 @@ func (s *Service) SetEnabled(ctx context.Context, id uint, enabled bool) error {
 	srv, err := s.d.Servers.FindByID(id)
 	if err != nil {
 		return ErrNodeNotFound
+	}
+	if !enabled && s.clusterIsolated(srv.ClusterID) {
+		return ClusterManagedError{}
 	}
 	if enabled {
 		blockers, err := s.blockers(srv)
@@ -241,7 +250,8 @@ func (s *Service) Status(ctx context.Context, id uint) (*Status, error) {
 	if err != nil {
 		return nil, err
 	}
-	st := &Status{Enabled: srv.ProxyIsolationEnabled, State: StateOff, Blockers: blockers}
+	st := &Status{Enabled: srv.ProxyIsolationEnabled, ClusterEnabled: s.clusterIsolated(srv.ClusterID),
+		State: StateOff, Blockers: blockers}
 	if !srv.ProxyIsolationEnabled {
 		return st, nil
 	}
@@ -251,7 +261,7 @@ func (s *Service) Status(ctx context.Context, id uint) (*Status, error) {
 		st.Reason = "the node is not reachable"
 		return st, nil
 	}
-	out, err := readStatus(ctx, dc)
+	out, err := nodeguard.Query(ctx, dc, ContainerName, statusCommand)
 	if err != nil {
 		st.Reason = "the helper container is not answering"
 		return st, nil
@@ -261,24 +271,6 @@ func (s *Service) Status(ctx context.Context, id uint) (*Status, error) {
 }
 
 const statusCommand = "cat /tmp/status 2>/dev/null; chroot /host nft list chain " + family + " " + Table + " forward 2>/dev/null"
-
-func readStatus(ctx context.Context, dc docker.Client) (string, error) {
-	ctx, cancel := context.WithTimeout(ctx, statusTimeout)
-	defer cancel()
-	// A TTY gives one plain stream; without it Docker multiplexes stdout and stderr.
-	stream, err := dc.Exec(ctx, ContainerName, docker.ExecOptions{Cmd: []string{"/bin/sh", "-c", statusCommand}, Tty: true})
-	if err != nil {
-		return "", err
-	}
-	stop := context.AfterFunc(ctx, func() { _ = stream.Close() })
-	defer func() {
-		if stop() {
-			_ = stream.Close()
-		}
-	}()
-	out, err := io.ReadAll(io.LimitReader(stream, 64<<10))
-	return string(out), err
-}
 
 func parseStatus(out string, now time.Time, st *Status) {
 	st.State = StateUnknown

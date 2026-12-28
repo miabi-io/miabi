@@ -34,8 +34,10 @@ import (
 	"github.com/miabi-io/miabi/internal/services/audit"
 	"github.com/miabi-io/miabi/internal/services/cluster"
 	"github.com/miabi-io/miabi/internal/services/gatewayinstance"
+	"github.com/miabi-io/miabi/internal/services/metadataguard"
 	"github.com/miabi-io/miabi/internal/services/node"
 	"github.com/miabi-io/miabi/internal/services/organization"
+	"github.com/miabi-io/miabi/internal/services/proxyguard"
 	"github.com/miabi-io/miabi/internal/storage/repositories"
 )
 
@@ -50,9 +52,77 @@ type ClusterHandler struct {
 	orgs              *organization.Service
 	systemCerts       SystemCertificates
 	gateways          *gatewayinstance.Service
+	proxyGuard        *proxyguard.Service
+	metadataGuard     *metadataguard.Service
 }
 
 func (h *ClusterHandler) SetGatewayInstances(g *gatewayinstance.Service) { h.gateways = g }
+
+func (h *ClusterHandler) SetProxyGuard(g *proxyguard.Service) { h.proxyGuard = g }
+
+func (h *ClusterHandler) ProxyIsolation(c *okapi.Context) error {
+	id, err := h.clusterID(c)
+	if err != nil {
+		return c.AbortBadRequest("invalid cluster id")
+	}
+	st, err := h.proxyGuard.ClusterStatus(c.Request().Context(), id)
+	if err != nil {
+		return h.mapErr(c, err, "failed to read tenant isolation")
+	}
+	return ok(c, st)
+}
+
+func (h *ClusterHandler) SetProxyIsolation(c *okapi.Context, req *SetProxyIsolationRequest) error {
+	id, err := h.clusterID(c)
+	if err != nil {
+		return c.AbortBadRequest("invalid cluster id")
+	}
+	if err := h.proxyGuard.SetClusterEnabled(c.Request().Context(), id, req.Body.Enabled); err != nil {
+		return h.mapErr(c, err, "failed to change tenant isolation")
+	}
+	action := "cluster.isolation_disable"
+	if req.Body.Enabled {
+		action = "cluster.isolation_enable"
+	}
+	h.record(c, action, id)
+	return h.ProxyIsolation(c)
+}
+
+func (h *ClusterHandler) SetMetadataGuard(g *metadataguard.Service) { h.metadataGuard = g }
+
+func (h *ClusterHandler) MetadataGuard(c *okapi.Context) error {
+	id, err := h.clusterID(c)
+	if err != nil {
+		return c.AbortBadRequest("invalid cluster id")
+	}
+	st, err := h.metadataGuard.ClusterStatus(c.Request().Context(), id)
+	if err != nil {
+		return h.mapErr(c, err, "failed to read the metadata guard")
+	}
+	return ok(c, st)
+}
+
+type SetMetadataGuardRequest struct {
+	Body struct {
+		Enabled bool `json:"enabled"`
+	} `json:"body"`
+}
+
+func (h *ClusterHandler) SetMetadataGuardEnabled(c *okapi.Context, req *SetMetadataGuardRequest) error {
+	id, err := h.clusterID(c)
+	if err != nil {
+		return c.AbortBadRequest("invalid cluster id")
+	}
+	if err := h.metadataGuard.SetClusterEnabled(c.Request().Context(), id, req.Body.Enabled); err != nil {
+		return h.mapErr(c, err, "failed to change the metadata guard")
+	}
+	action := "cluster.metadata_guard_disable"
+	if req.Body.Enabled {
+		action = "cluster.metadata_guard_enable"
+	}
+	h.record(c, action, id)
+	return h.MetadataGuard(c)
+}
 
 type ClusterGatewaysResponse struct {
 	Gateways []gatewayinstance.View `json:"gateways"`
@@ -437,9 +507,10 @@ func (h *ClusterHandler) mapErr(c *okapi.Context, err error, fallback string) er
 		errors.Is(err, cluster.ErrAgentImageRequired):
 		return c.AbortBadRequest(err.Error())
 	case errors.Is(err, cluster.ErrManagerAddrUnknown), errors.Is(err, cluster.ErrNodeHasWorkloads),
-		errors.Is(err, cluster.ErrClusterHasWorkloads), errors.Is(err, cluster.ErrNodeInOtherSwarm):
+		errors.Is(err, cluster.ErrClusterHasWorkloads), errors.Is(err, cluster.ErrNodeInOtherSwarm),
+		errors.As(err, new(metadataguard.EnvManagedError)):
 		return c.AbortWithError(http.StatusConflict, err)
-	case errors.Is(err, cluster.ErrClusterNotFound):
+	case errors.Is(err, cluster.ErrClusterNotFound), errors.Is(err, proxyguard.ErrClusterNotFound), errors.Is(err, metadataguard.ErrClusterNotFound):
 		return c.AbortNotFound("cluster not found")
 	case errors.Is(err, node.ErrNodeNotFound):
 		return c.AbortNotFound("node not found")

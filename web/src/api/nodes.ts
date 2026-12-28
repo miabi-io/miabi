@@ -273,6 +273,8 @@ export interface ProxyIsolationBlocker {
 
 export interface ProxyIsolation {
   enabled: boolean
+  /** The node follows its cluster and cannot be turned off alone. */
+  cluster_enabled: boolean
   state: 'off' | 'applied' | 'waiting' | 'open' | 'failed' | 'unsupported' | 'unknown'
   reason?: string
   dropped: number

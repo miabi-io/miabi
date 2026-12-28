@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
+import { isolationBadge } from '@/utils/isolation'
 import { nodesApi, type ProxyIsolation } from '@/api/nodes'
 import { useNotificationStore } from '@/stores/notification'
 
@@ -12,14 +13,7 @@ const busy = ref(false)
 const confirming = ref(false)
 let timer: ReturnType<typeof setTimeout> | undefined
 
-const badge = computed(() => {
-  switch (info.value?.state) {
-    case 'applied': return { cls: 'badge-success', label: 'On' }
-    case 'off': return { cls: '', label: 'Off' }
-    case undefined: return { cls: '', label: '…' }
-    default: return { cls: 'badge-warning', label: 'On, not applied' }
-  }
-})
+const badge = computed(() => isolationBadge(info.value))
 const blocked = computed(() => !!info.value && !info.value.enabled && info.value.blockers.length > 0)
 
 async function load() {
@@ -54,7 +48,8 @@ onBeforeUnmount(() => clearTimeout(timer))
   <div v-if="info" class="card">
     <div class="card-header">
       <h2>Tenant isolation <span class="badge" :class="badge.cls">{{ badge.label }}</span></h2>
-      <button v-if="info.enabled" class="btn btn-sm btn-secondary" :disabled="busy" @click="apply(false)">Turn off</button>
+      <span v-if="info.cluster_enabled" class="text-muted">Managed by the cluster</span>
+      <button v-else-if="info.enabled" class="btn btn-sm btn-secondary" :disabled="busy" @click="apply(false)">Turn off</button>
       <button v-else class="btn btn-sm btn-primary" :disabled="busy || blocked" @click="confirming = true">Turn on</button>
     </div>
     <div class="card-body">

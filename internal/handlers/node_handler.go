@@ -843,8 +843,9 @@ func (h *NodeHandler) record(c *okapi.Context, action string, id uint) {
 
 func (h *NodeHandler) mapErr(c *okapi.Context, err error) error {
 	var blocked *proxyguard.BlockedError
+	var managed proxyguard.ClusterManagedError
 	switch {
-	case errors.As(err, &blocked):
+	case errors.As(err, &blocked), errors.As(err, &managed):
 		return c.AbortWithError(http.StatusConflict, err)
 	case errors.Is(err, node.ErrNodeNotFound), errors.Is(err, proxyguard.ErrNodeNotFound):
 		return c.AbortNotFound("node not found")

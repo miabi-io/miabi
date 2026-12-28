@@ -973,10 +973,10 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 	nodeStatsService.SetImageResolver(imageResolver)
 	nodeStatsService.SetServers(serverRepo)
 	nodeStatsService.SetHostProc(cfg.HostProcPath)
-	metadataGuard := metadataguard.NewService(nodeClients, serverRepo, cfg.MetadataGuard)
+	metadataGuard := metadataguard.NewService(nodeClients, serverRepo, clusterRepo, cfg.MetadataGuard)
 	metadataGuard.SetImageResolver(imageResolver)
 	proxyGuard := proxyguard.NewService(proxyguard.Deps{
-		Clients: nodeClients, Servers: serverRepo, Apps: appRepo, Routes: routeRepo, Databases: dbRepo, Workspaces: workspaceRepo,
+		Clients: nodeClients, Servers: serverRepo, Clusters: clusterRepo, Apps: appRepo, Routes: routeRepo, Databases: dbRepo, Workspaces: workspaceRepo,
 	})
 	proxyGuard.SetImageResolver(imageResolver)
 	nodeManager.SetOnConnect(func(ctx context.Context, srv *models.Server, token string, dc docker.Client) {
@@ -1998,6 +1998,8 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 	// GPU inventory + admin device policy on the node detail page.
 	r.h.node.SetGPU(gpuService)
 	r.h.node.SetProxyGuard(proxyGuard)
+	r.h.cluster.SetProxyGuard(proxyGuard)
+	r.h.cluster.SetMetadataGuard(metadataGuard)
 
 	// A misconfigured IdP must never lock the whole instance out.
 	ssoEnforced := func(user *models.User) bool {

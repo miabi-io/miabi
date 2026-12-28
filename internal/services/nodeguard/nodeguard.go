@@ -25,6 +25,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"io"
 	"sync"
 	"time"
 
@@ -37,8 +38,11 @@ const (
 	// OpTimeout bounds the work on one node.
 	OpTimeout = 2 * time.Minute
 
-	defaultImage = "busybox:1.36"
-	concurrency  = 8
+	defaultImage  = "busybox:1.36"
+	concurrency   = 8
+	statusTimeout = 10 * time.Second
+	// clusterWait keeps a slow node from holding a request; the work carries on after it.
+	clusterWait = 20 * time.Second
 )
 
 // NodeDocker resolves the Docker client for a node id.
@@ -180,4 +184,44 @@ func EachNode(ctx context.Context, servers Servers, clients NodeDocker, fn func(
 	}
 	wg.Wait()
 	return nil
+}
+
+// OnNodes runs fn on the given nodes at once; it stops waiting for slow ones but lets them finish.
+func OnNodes(ctx context.Context, nodes []models.Server, fn func(ctx context.Context, srv *models.Server)) {
+	var wg sync.WaitGroup
+	for i := range nodes {
+		srv := nodes[i]
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			nctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), OpTimeout)
+			defer cancel()
+			fn(nctx, &srv)
+		}()
+	}
+	done := make(chan struct{})
+	go func() { wg.Wait(); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(clusterWait):
+	}
+}
+
+// Query runs a shell command in a node's helper and returns its output.
+func Query(ctx context.Context, dc docker.Client, name, command string) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, statusTimeout)
+	defer cancel()
+	// A TTY gives one plain stream; without it Docker multiplexes stdout and stderr.
+	stream, err := dc.Exec(ctx, name, docker.ExecOptions{Cmd: []string{"/bin/sh", "-c", command}, Tty: true})
+	if err != nil {
+		return "", err
+	}
+	stop := context.AfterFunc(ctx, func() { _ = stream.Close() })
+	defer func() {
+		if stop() {
+			_ = stream.Close()
+		}
+	}()
+	out, err := io.ReadAll(io.LimitReader(stream, 64<<10))
+	return string(out), err
 }

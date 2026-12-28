@@ -24,6 +24,7 @@ import (
 	"errors"
 	"os/exec"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -32,6 +33,7 @@ import (
 )
 
 type fakeStore struct {
+	mu        sync.Mutex
 	servers   []models.Server
 	system    map[uint]bool
 	apps      []models.Application
@@ -39,8 +41,14 @@ type fakeStore struct {
 	instances []models.DatabaseInstance
 }
 
-func (f *fakeStore) List() ([]models.Server, error) { return f.servers, nil }
+func (f *fakeStore) List() ([]models.Server, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]models.Server(nil), f.servers...), nil
+}
 func (f *fakeStore) FindByID(id uint) (*models.Server, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	for i := range f.servers {
 		if f.servers[i].ID == id {
 			s := f.servers[i]
@@ -50,6 +58,8 @@ func (f *fakeStore) FindByID(id uint) (*models.Server, error) {
 	return nil, errors.New("not found")
 }
 func (f *fakeStore) SetProxyIsolation(id uint, on bool) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	for i := range f.servers {
 		if f.servers[i].ID == id {
 			f.servers[i].ProxyIsolationEnabled = on
@@ -67,8 +77,23 @@ func (f fakeWorkspaces) FindByID(id uint) (*models.Workspace, error) {
 	return &models.Workspace{ID: id, Name: "ws", System: f.system[id]}, nil
 }
 
+type fakeClusters struct{ c models.Cluster }
+
+func (f *fakeClusters) FindByID(id uint) (*models.Cluster, error) {
+	if id != f.c.ID {
+		return nil, errors.New("not found")
+	}
+	c := f.c
+	return &c, nil
+}
+func (f *fakeClusters) UpdateColumns(_ uint, cols map[string]any) error {
+	f.c.ProxyIsolationEnabled = cols["proxy_isolation_enabled"].(bool)
+	return nil
+}
+
 type fakeDocker struct {
 	docker.Client
+	mu      sync.Mutex
 	running *docker.Container
 	runErr  error
 	oneShot []string
@@ -76,6 +101,8 @@ type fakeDocker struct {
 
 func (f *fakeDocker) For(uint) (docker.Client, error) { return f, nil }
 func (f *fakeDocker) InspectContainer(context.Context, string) (docker.Container, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	if f.running == nil {
 		return docker.Container{}, errors.New("no such container")
 	}
@@ -83,10 +110,14 @@ func (f *fakeDocker) InspectContainer(context.Context, string) (docker.Container
 }
 func (f *fakeDocker) ImageExists(context.Context, string) (bool, error) { return true, nil }
 func (f *fakeDocker) RemoveContainer(context.Context, string, bool) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.running = nil
 	return nil
 }
 func (f *fakeDocker) RunContainer(_ context.Context, spec docker.RunSpec) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	if f.runErr != nil {
 		return "", f.runErr
 	}
@@ -94,12 +125,18 @@ func (f *fakeDocker) RunContainer(_ context.Context, spec docker.RunSpec) (strin
 	return "id", nil
 }
 func (f *fakeDocker) RunOneShot(_ context.Context, spec docker.RunSpec) (int, string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.oneShot = append(f.oneShot, strings.Join(spec.Cmd, " "))
 	return 0, "", nil
 }
 
+func (f *fakeDocker) Exec(context.Context, string, docker.ExecOptions) (docker.ExecStream, error) {
+	return nil, errors.New("not answering")
+}
+
 func newTestService(store *fakeStore, dc *fakeDocker) *Service {
-	return NewService(Deps{Clients: dc, Servers: store, Apps: store, Routes: store, Databases: store,
+	return NewService(Deps{Clients: dc, Servers: store, Clusters: &fakeClusters{models.Cluster{ID: 1}}, Apps: store, Routes: store, Databases: store,
 		Workspaces: fakeWorkspaces{store.system}})
 }
 
@@ -238,4 +275,82 @@ func TestParseStatus(t *testing.T) {
 		t.Fatalf("a stuck helper reads as %s", st.State)
 	}
 	parseStatus("", now, &Status{})
+}
+
+func TestClusterPolicyCoversBlockedAndLaterNodes(t *testing.T) {
+	ctx := context.Background()
+	store := &fakeStore{
+		servers: []models.Server{{ID: 1, IsLocal: true, ClusterID: 1}, {ID: 2, ClusterID: 1}, {ID: 3, ClusterID: 2}},
+		apps:    []models.Application{{ID: 5, Name: "vpn", ServerID: 2, ClusterID: 1, AddCapabilities: []string{"NET_ADMIN"}}},
+		routed:  map[uint]int64{5: 1},
+	}
+	dc := &fakeDocker{}
+	s := newTestService(store, dc)
+	on := func() [3]bool {
+		return [3]bool{store.servers[0].ProxyIsolationEnabled, store.servers[1].ProxyIsolationEnabled, store.servers[2].ProxyIsolationEnabled}
+	}
+
+	if err := s.SetClusterEnabled(ctx, 1, true); err != nil {
+		t.Fatal(err)
+	}
+	if got := on(); got != [3]bool{true, false, false} {
+		t.Fatalf("after enabling: %v; the blocked node and the other cluster must stay off", got)
+	}
+	var managed ClusterManagedError
+	if err := s.SetEnabled(ctx, 1, false); !errors.As(err, &managed) {
+		t.Fatalf("one node was turned off under a cluster policy: %v", err)
+	}
+
+	store.apps = nil
+	store.servers = append(store.servers, models.Server{ID: 4, ClusterID: 1})
+	for _, i := range []int{1, 2, 3} {
+		srv := store.servers[i]
+		s.OnConnect(ctx, &srv, dc)
+	}
+	if got := on(); got != [3]bool{true, true, false} || !store.servers[3].ProxyIsolationEnabled {
+		t.Fatalf("after reconnect: %v, new node %v", got, store.servers[3].ProxyIsolationEnabled)
+	}
+
+	if err := s.SetClusterEnabled(ctx, 1, false); err != nil {
+		t.Fatal(err)
+	}
+	if got := on(); got != [3]bool{} || store.servers[3].ProxyIsolationEnabled {
+		t.Fatalf("after disabling: %v", got)
+	}
+	if err := s.SetClusterEnabled(ctx, 9, true); !errors.Is(err, ErrClusterNotFound) {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestGapsAreOnlyNodesThatShouldBeIsolated(t *testing.T) {
+	store := &fakeStore{
+		servers: []models.Server{
+			{ID: 1, Name: "blocked", ClusterID: 1},
+			{ID: 2, Name: "silent", ClusterID: 1, ProxyIsolationEnabled: true},
+			{ID: 3, Name: "offline", ClusterID: 1, ProxyIsolationEnabled: true, Status: models.ServerStatusOffline},
+		},
+		apps:   []models.Application{{ID: 5, Name: "vpn", ServerID: 1, ClusterID: 1, AddCapabilities: []string{"NET_ADMIN"}}},
+		routed: map[uint]int64{5: 1},
+	}
+	s := newTestService(store, &fakeDocker{})
+	gaps, err := s.Gaps(context.Background())
+	if err != nil || len(gaps) != 2 || gaps[0].NodeID != 2 || !gaps[1].Unreachable {
+		t.Fatalf("without a cluster policy: %+v, %v", gaps, err)
+	}
+	s.d.Clusters = &fakeClusters{models.Cluster{ID: 1, ProxyIsolationEnabled: true}}
+	gaps, err = s.Gaps(context.Background())
+	if err != nil || len(gaps) != 3 || !strings.Contains(gaps[0].Reason, "ws/vpn") {
+		t.Fatalf("with a cluster policy: %+v, %v", gaps, err)
+	}
+}
+
+func TestSwarmMembersWithoutAGatewayAreNotGaps(t *testing.T) {
+	swarm := &models.Cluster{ID: 1, Mode: models.ClusterModeSwarm, ManagerServerID: 1}
+	extra := &models.Server{ID: 3, ClusterID: 1, AdditionalGateway: true, Connectivity: models.ConnectivityEdgeGateway}
+	if !hasGateway(swarm, &models.Server{ID: 1}) || hasGateway(swarm, &models.Server{ID: 2, ClusterID: 1}) || !hasGateway(swarm, extra) {
+		t.Fatal("wrong gateway nodes in a swarm")
+	}
+	if !hasGateway(&models.Cluster{ID: 2, ManagerServerID: 1}, &models.Server{ID: 2}) {
+		t.Fatal("every node outside a swarm has its own gateway")
+	}
 }

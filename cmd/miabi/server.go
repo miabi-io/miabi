@@ -304,6 +304,12 @@ func runServer(cli *okapicli.CLI) {
 			// Runners are scanned, not hooked: tunnels re-form too often, so offline/online are debounced by 2m.
 			alertEngine.SetSystemWorkspace(palerter.systemWorkspace)
 			alertEngine.SetRunnerLister(repositories.NewRunnerRepository(res.db))
+			// The routes build their own guard, but only after the scan loop has started.
+			alertEngine.SetIsolationLister(isolationScanner{proxyguard.NewService(proxyguard.Deps{
+				Clients: nodeClients, Servers: serverRepo, Clusters: repositories.NewClusterRepository(res.db),
+				Apps: repositories.NewApplicationRepository(res.db), Routes: repositories.NewRouteRepository(res.db),
+				Databases: repositories.NewDatabaseRepository(res.db), Workspaces: repositories.NewWorkspaceRepository(res.db),
+			})})
 			// Quota-scan and backup-outcome alerts are wired below, once their services exist.
 			webhookRepo := repositories.NewWebhookRepository(res.db)
 			webhookDeliveryRepo := repositories.NewWebhookDeliveryRepository(res.db)
