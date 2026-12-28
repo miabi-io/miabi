@@ -65,6 +65,7 @@ import (
 	"github.com/miabi-io/miabi/internal/services/platformbackup"
 	"github.com/miabi-io/miabi/internal/services/platformimage"
 	"github.com/miabi-io/miabi/internal/services/portforward"
+	"github.com/miabi-io/miabi/internal/services/proxyguard"
 	"github.com/miabi-io/miabi/internal/services/quota"
 	"github.com/miabi-io/miabi/internal/services/registryserver"
 	"github.com/miabi-io/miabi/internal/services/replicaset"
@@ -418,6 +419,8 @@ func runServer(cli *okapicli.CLI) {
 			grantGuard := newGrantGuard(cfg.ContainerGrantsEnabled, repositories.NewWorkspaceRepository(res.db), securityQuota)
 			deployHandler.SetSecurity(securityResolver, cfg.SecurityInitImage)
 			deployHandler.SetGrantGuard(grantGuard)
+			routedGuard := proxyguard.NewPolicy(repositories.NewServerRepository(res.db), repositories.NewWorkspaceRepository(res.db))
+			deployHandler.SetRoutedGuard(routedGuard)
 			deployHandler.SetHostMountGuard(newHostMountGuard(repositories.NewWorkspaceRepository(res.db)))
 			deployHandler.SetBuilderPolicy(securityQuota)
 			poolPlacement := placement.NewService(repositories.NewClusterRepository(res.db), repositories.NewServerRepository(res.db), nil)
@@ -452,6 +455,7 @@ func runServer(cli *okapicli.CLI) {
 			jobHandler.SetGPU(gpuScheduler)
 			jobHandler.SetSecurity(securityResolver, cfg.SecurityInitImage)
 			jobHandler.SetGrantGuard(grantGuard)
+			jobHandler.SetRoutedGuard(routedGuard)
 			subnetAllocator := newSubnetAllocator(cfg, res.db)
 			deployHandler.SetAllocator(subnetAllocator)
 			clusterService.SetAllocator(subnetAllocator)

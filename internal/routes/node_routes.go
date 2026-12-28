@@ -30,6 +30,7 @@ import (
 	"github.com/miabi-io/miabi/internal/services/analytics"
 	"github.com/miabi-io/miabi/internal/services/dockerimport"
 	"github.com/miabi-io/miabi/internal/services/housekeeping"
+	"github.com/miabi-io/miabi/internal/services/proxyguard"
 )
 
 func (r *Router) nodeRoutes() []okapi.RouteDefinition {
@@ -186,6 +187,25 @@ func (r *Router) nodeRoutes() []okapi.RouteDefinition {
 			Summary:     "Allow or stop app replicas on a node",
 			Request:     &handlers.SetNodeSchedulableRequest{},
 			Response:    &dto.Response[models.Server]{},
+		},
+		{
+			Method:      http.MethodGet,
+			Path:        "/{nodeID}/proxy-isolation",
+			Group:       g,
+			Middlewares: admin,
+			Handler:     r.h.node.ProxyIsolation,
+			Summary:     "Tenant isolation status on a node's shared proxy network",
+			Response:    &dto.Response[proxyguard.Status]{},
+		},
+		{
+			Method:      http.MethodPut,
+			Path:        "/{nodeID}/proxy-isolation",
+			Group:       g,
+			Middlewares: admin,
+			Handler:     okapi.H(r.h.node.SetProxyIsolation),
+			Summary:     "Turn tenant isolation on or off on a node (off by default)",
+			Request:     &handlers.SetProxyIsolationRequest{},
+			Response:    &dto.Response[proxyguard.Status]{},
 		},
 		{
 			Method:      http.MethodPost,

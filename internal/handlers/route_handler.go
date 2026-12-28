@@ -461,7 +461,10 @@ func (h *RouteHandler) record(c *okapi.Context, wsID uint, action string, id uin
 }
 
 func (h *RouteHandler) mapErr(c *okapi.Context, err error) error {
+	var routed *models.RoutedCapabilityError
 	switch {
+	case errors.As(err, &routed):
+		return c.AbortWithError(409, err)
 	case errors.Is(err, route.ErrNameTaken), errors.Is(err, route.ErrHostTaken):
 		return c.AbortWithError(409, err)
 	case errors.Is(err, route.ErrNameRequired), errors.Is(err, route.ErrInvalidName), errors.Is(err, route.ErrCertRequired), errors.Is(err, route.ErrCertNotFound), errors.Is(err, route.ErrInvalidYAML), errors.Is(err, route.ErrDomainNotRegistered), errors.Is(err, route.ErrDomainBanned), errors.Is(err, route.ErrAdvancedTLSCert):

@@ -134,6 +134,7 @@ type runtimeBuilder struct {
 	configs ConfigProjector
 	// A workspace can lose its privileged flag and never be written to again; nil = no re-check.
 	grants     GrantGuard
+	routed     RoutedGuard
 	hostMounts HostMountGuard
 }
 
@@ -141,6 +142,14 @@ type runtimeBuilder struct {
 type GrantGuard interface {
 	GrantAllowed(workspaceID uint, tier models.CapabilityTier) error
 }
+
+// RoutedGuard refuses an app that may not be on its node's shared proxy network with the capabilities it holds.
+type RoutedGuard interface {
+	CheckRouted(app *models.Application) error
+}
+
+// SetRoutedGuard wires the deploy-time check of routed apps on isolated nodes; nil = no check.
+func (b *runtimeBuilder) SetRoutedGuard(g RoutedGuard) { b.routed = g }
 
 // HostMountGuard reports whether a workspace may still bind host paths; elevated covers the node-control presets.
 type HostMountGuard func(workspaceID uint, elevated bool) error
@@ -340,6 +349,11 @@ func (b *runtimeBuilder) withGrants(sec Security, app *models.Application) (Secu
 			tier = dt
 		}
 		if err := b.grants.GrantAllowed(app.WorkspaceID, tier); err != nil {
+			return sec, err
+		}
+	}
+	if b.routed != nil && b.appHasRoutes(app.ID) {
+		if err := b.routed.CheckRouted(app); err != nil {
 			return sec, err
 		}
 	}

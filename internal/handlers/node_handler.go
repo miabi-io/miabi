@@ -44,6 +44,7 @@ import (
 	"github.com/miabi-io/miabi/internal/services/housekeeping"
 	"github.com/miabi-io/miabi/internal/services/node"
 	"github.com/miabi-io/miabi/internal/services/nodestats"
+	"github.com/miabi-io/miabi/internal/services/proxyguard"
 	"github.com/miabi-io/miabi/internal/services/updatecheck"
 )
 
@@ -84,6 +85,7 @@ type NodeHandler struct {
 	audit       *audit.Logger
 	bus         *eventbus.Bus
 	members     WorkspaceMembership
+	proxyGuard  *proxyguard.Service
 	gpu         *gpu.Service // GPU inventory + admin device policy (nil = disabled)
 	secEnforce  bool
 	hostProc    string          // procfs dir for local-node host metrics (default /host/proc)
@@ -519,6 +521,45 @@ func (h *NodeHandler) SetSchedulable(c *okapi.Context, req *SetNodeSchedulableRe
 	return ok(c, srv)
 }
 
+func (h *NodeHandler) SetProxyGuard(g *proxyguard.Service) { h.proxyGuard = g }
+
+type SetProxyIsolationRequest struct {
+	Body SetProxyIsolationRequestBody `json:"body"`
+}
+
+type SetProxyIsolationRequestBody struct {
+	// Enabled blocks apps on this node from reaching each other over the shared proxy network.
+	Enabled bool `json:"enabled"`
+}
+
+func (h *NodeHandler) ProxyIsolation(c *okapi.Context) error {
+	id, err := h.id(c)
+	if err != nil {
+		return c.AbortBadRequest("invalid node id")
+	}
+	st, err := h.proxyGuard.Status(c.Request().Context(), id)
+	if err != nil {
+		return h.mapErr(c, err)
+	}
+	return ok(c, st)
+}
+
+func (h *NodeHandler) SetProxyIsolation(c *okapi.Context, req *SetProxyIsolationRequest) error {
+	id, err := h.id(c)
+	if err != nil {
+		return c.AbortBadRequest("invalid node id")
+	}
+	if err := h.proxyGuard.SetEnabled(c.Request().Context(), id, req.Body.Enabled); err != nil {
+		return h.mapErr(c, err)
+	}
+	action := "node.isolation_disable"
+	if req.Body.Enabled {
+		action = "node.isolation_enable"
+	}
+	h.record(c, action, id)
+	return h.ProxyIsolation(c)
+}
+
 func (h *NodeHandler) setCordon(c *okapi.Context, v bool) error {
 	id, err := h.id(c)
 	if err != nil {
@@ -801,8 +842,11 @@ func (h *NodeHandler) record(c *okapi.Context, action string, id uint) {
 }
 
 func (h *NodeHandler) mapErr(c *okapi.Context, err error) error {
+	var blocked *proxyguard.BlockedError
 	switch {
-	case errors.Is(err, node.ErrNodeNotFound):
+	case errors.As(err, &blocked):
+		return c.AbortWithError(http.StatusConflict, err)
+	case errors.Is(err, node.ErrNodeNotFound), errors.Is(err, proxyguard.ErrNodeNotFound):
 		return c.AbortNotFound("node not found")
 	case errors.Is(err, node.ErrLocalNode):
 		return c.AbortBadRequest("the local node cannot be modified this way")

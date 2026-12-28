@@ -41,6 +41,26 @@ var (
 	ErrCapabilityConflict   = errors.New("a capability cannot be both added and dropped")
 )
 
+// RoutedCapabilityError refuses an app that could forge traffic on an isolated proxy network.
+type RoutedCapabilityError struct{ Capability string }
+
+func (e *RoutedCapabilityError) Error() string {
+	return fmt.Sprintf("an app with a route cannot hold %s on a node with tenant isolation; drop the capability, or put the app behind another routed app", e.Capability)
+}
+
+func (e *RoutedCapabilityError) Code() string { return "ROUTED_APP_CAPABILITY" }
+
+// NetworkForgingCapability returns the first capability in a set that lets a container send frames as another one.
+func NetworkForgingCapability(names []string) string {
+	for _, raw := range names {
+		switch n := NormalizeCapability(raw); n {
+		case "NET_RAW", "NET_ADMIN", CapabilityAll:
+			return n
+		}
+	}
+	return ""
+}
+
 // CapabilityAll names every capability in a drop.
 const CapabilityAll = "ALL"
 

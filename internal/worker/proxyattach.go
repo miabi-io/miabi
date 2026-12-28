@@ -40,6 +40,7 @@ type ProxyNetworkReconciler struct {
 	cluster  ClusterCap
 	alloc    *netalloc.Service
 	replicas *repositories.AppReplicaRepository
+	routed   RoutedGuard
 }
 
 func NewProxyNetworkReconciler(apps *repositories.ApplicationRepository, releases *repositories.ReleaseRepository, clients NodeDocker) *ProxyNetworkReconciler {
@@ -49,6 +50,8 @@ func NewProxyNetworkReconciler(apps *repositories.ApplicationRepository, release
 func (r *ProxyNetworkReconciler) SetCluster(c ClusterCap) { r.cluster = c }
 
 func (r *ProxyNetworkReconciler) SetAllocator(a *netalloc.Service) { r.alloc = a }
+
+func (r *ProxyNetworkReconciler) SetRoutedGuard(g RoutedGuard) { r.routed = g }
 
 func (r *ProxyNetworkReconciler) SetReplicas(repo *repositories.AppReplicaRepository) {
 	r.replicas = repo
@@ -63,6 +66,12 @@ func (r *ProxyNetworkReconciler) ReconcileProxyAttachment(ctx context.Context, a
 	// Service apps have no node-local container; the gateway must join the overlay to reach the VIP.
 	if app.RuntimeKind == models.RuntimeService {
 		return r.reconcileServiceIngress(ctx, app, attached)
+	}
+	if attached && r.routed != nil {
+		if err := r.routed.CheckRouted(app); err != nil {
+			logger.Warn("app kept off the proxy network", "app", app.ID, "error", err)
+			return err
+		}
 	}
 	r.attachReplicas(ctx, app, attached)
 	eng, err := r.clients.For(app.ServerID)

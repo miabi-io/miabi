@@ -80,6 +80,7 @@ type Service struct {
 	proxy       proxy.Manager
 	certs       CertResolver
 	attacher    ProxyAttacher
+	routed      RoutedGuard
 	domains     DomainLister
 	wsPolicy    WorkspacePolicy
 	// suspended reports a workspace a platform admin suspended; its routes then serve a notice.
@@ -360,6 +361,20 @@ func (s *Service) SetCertResolver(r CertResolver) { s.certs = r }
 // SetProxyAttacher wires the proxy-network reconciler used when routes change.
 func (s *Service) SetProxyAttacher(a ProxyAttacher) { s.attacher = a }
 
+// RoutedGuard refuses a route to an app that could forge traffic on its node's proxy network.
+type RoutedGuard interface {
+	CheckRouted(app *models.Application) error
+}
+
+func (s *Service) SetRoutedGuard(g RoutedGuard) { s.routed = g }
+
+func (s *Service) checkRouted(app *models.Application) error {
+	if s.routed == nil {
+		return nil
+	}
+	return s.routed.CheckRouted(app)
+}
+
 func (s *Service) RoutesUsingCertificate(workspaceID, certID uint) ([]models.Route, error) {
 	return s.routes.ListByCertificate(workspaceID, certID)
 }
@@ -411,6 +426,9 @@ func (s *Service) Create(ctx context.Context, workspaceID uint, in Input) (*mode
 	app, err := s.apps.FindInWorkspace(workspaceID, in.ApplicationID)
 	if err != nil {
 		return nil, ErrAppRequired
+	}
+	if err := s.checkRouted(app); err != nil {
+		return nil, err
 	}
 	defer s.trackAddress(app.ID)()
 	in.Hosts = normalizeHosts(in.Hosts)
@@ -490,6 +508,9 @@ func (s *Service) Update(ctx context.Context, workspaceID, id uint, in Input) (*
 		app, aerr := s.apps.FindInWorkspace(workspaceID, in.ApplicationID)
 		if aerr != nil {
 			return nil, ErrAppRequired
+		}
+		if err := s.checkRouted(app); err != nil {
+			return nil, err
 		}
 		rt.ApplicationID = app.ID
 	}

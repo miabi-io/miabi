@@ -186,7 +186,9 @@ func (h *JobHandler) execute(ctx context.Context, j *models.Job, managed managed
 	}
 
 	ownImage := strings.TrimSpace(j.Image) != "" && !strings.EqualFold(strings.TrimSpace(j.Image), strings.TrimSpace(app.Image))
-	sec, secErr := h.workloadSecurityFor(app, j.RunAsUser, app.OfficialTemplate && !ownImage)
+	onNode := *app
+	onNode.ServerID, onNode.Replicas = j.ServerID, 1
+	sec, secErr := h.workloadSecurityFor(&onNode, j.RunAsUser, app.OfficialTemplate && !ownImage)
 	if secErr != nil {
 		h.finish(j, models.JobFailed, nil, secErr.Error())
 		return
