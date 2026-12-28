@@ -175,7 +175,7 @@ func (s *Service) SetClusterEnabled(ctx context.Context, id uint, enabled bool) 
 			return
 		}
 		// Also covers a helper someone removed by hand, which leaves its table behind.
-		if err := nodeguard.DeleteTable(ctx, dc, ContainerName, nodeguard.Image(s.images), "inet "+Table); err != nil {
+		if err := nodeguard.CleanUp(ctx, dc, ContainerName, nodeguard.Image(s.images), nodeguard.DropTable("inet "+Table)); err != nil {
 			logger.Warn("metadata guard: could not delete the table", "node", srv.Name, "error", err)
 		}
 	})

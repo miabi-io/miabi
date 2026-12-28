@@ -67,7 +67,7 @@ export interface ClusterGatewayInstance {
 export interface ClusterProxyIsolation {
   /** Also covers nodes that join later. */
   enabled: boolean
-  /** Routed apps also share the swarm ingress overlay, which is not filtered. */
+  /** On Swarm, a node without isolation can still reach apps on the isolated ones. */
   shared_overlay: boolean
   nodes: (ProxyIsolation & { id: number; name: string })[]
 }

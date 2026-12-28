@@ -51,7 +51,7 @@ type clusters interface {
 type ClusterStatus struct {
 	// Enabled also covers nodes that join later.
 	Enabled bool `json:"enabled"`
-	// SharedOverlay means routed apps also share the swarm ingress overlay, which is not filtered.
+	// SharedOverlay means a node without isolation can reach apps on the other nodes, whose filters trust the ingress overlay.
 	SharedOverlay bool         `json:"shared_overlay"`
 	Nodes         []NodeStatus `json:"nodes"`
 }
@@ -203,9 +203,6 @@ func (s *Service) gap(ctx context.Context, srv *models.Server) (*Gap, error) {
 	}
 	switch {
 	case st.State == StateApplied:
-		return nil, nil
-	case st.State == StateWaiting && !hasGateway(c, srv):
-		// Such a node waits forever by design, so an alert could never clear.
 		return nil, nil
 	case st.State != StateOff:
 		g.Reason = st.Reason

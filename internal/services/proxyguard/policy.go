@@ -46,8 +46,7 @@ func NewPolicy(servers serverLister, workspaces workspaceFinder) *Policy {
 // CheckRouted refuses NET_RAW and NET_ADMIN on isolated nodes: either one can redirect the gateway's traffic.
 func (p *Policy) CheckRouted(app *models.Application) error {
 	capability := models.NetworkForgingCapability(app.AddCapabilities)
-	// A service app is reached over the ingress overlay, which the filter does not cover.
-	if capability == "" || app.RuntimeKind == models.RuntimeService {
+	if capability == "" {
 		return nil
 	}
 	servers, err := p.servers.List()
@@ -74,10 +73,10 @@ func (p *Policy) refuse(app *models.Application, capability string) error {
 	return &models.RoutedCapabilityError{Capability: capability}
 }
 
-// The scheduler can place a replicated app on any node of its cluster.
+// The scheduler can place a service or replicated app on any node of its cluster.
 func mayRunOn(app *models.Application, srv *models.Server) bool {
 	if app.ServerID == srv.ID || (app.ServerID == 0 && srv.IsLocal) {
 		return true
 	}
-	return app.Replicated() && app.ClusterID == srv.ClusterID
+	return (app.Replicated() || app.RuntimeKind == models.RuntimeService) && app.ClusterID == srv.ClusterID
 }

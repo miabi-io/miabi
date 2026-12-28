@@ -137,7 +137,7 @@ func (s *Service) Ensure(ctx context.Context, srv *models.Server, dc docker.Clie
 		return err
 	}
 	if !enabled {
-		removed, err := nodeguard.Remove(ctx, dc, ContainerName, nodeguard.Image(s.images), "inet "+Table)
+		removed, err := nodeguard.Remove(ctx, dc, ContainerName, nodeguard.Image(s.images), nodeguard.DropTable("inet "+Table))
 		if removed && err == nil {
 			logger.Info("metadata guard removed", "node", srv.Name)
 		}

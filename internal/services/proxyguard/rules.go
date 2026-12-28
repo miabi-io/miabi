@@ -75,6 +75,29 @@ table %[1]s {
 `, t, bridgeVar)
 }
 
+// OverlayRuleset filters where traffic leaves a tenant's port: on arrival a VIP connection only shows the other node's load balancer.
+func OverlayRuleset() string {
+	t := family + " " + Table
+	return fmt.Sprintf(`table %[1]s {}
+delete table %[1]s
+table %[1]s {
+  set gateways { type ifname; }
+  set trusted { type ifname; }
+  chain forward {
+    type filter hook forward priority filter; policy accept;
+    ether type arp accept
+    icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert, nd-router-solicit, nd-router-advert } accept
+    ct state established,related accept
+    iifname "vxlan0" accept
+    iifname @gateways accept
+    iifname @trusted accept
+    meta pkttype { broadcast, multicast } drop
+    counter drop
+  }
+}
+`, t)
+}
+
 func quoted(values []string) string {
 	out := make([]string, len(values))
 	for i, v := range values {
@@ -98,18 +121,36 @@ func inspectFormat(gatewayNames []string) string {
 		docker.LabelRole, tenant.String(), quoted(gatewayRoles), quoted(names), quoted(trustedRoles))
 }
 
+// Docker names an overlay's namespace <n>-<network id>, in overlay/ since 29 and cut to ten characters before that.
+const overlayNamespaces = "/host/run/docker/netns/overlay/[0-9]*-* /host/run/docker/netns/[0-9]*-*"
+
+// cleanupScript deletes the table from the host and from every overlay, since the ingress one may be gone from Docker's view.
+const cleanupScript = `chroot /host nft delete table ` + family + " " + Table + ` 2>/dev/null
+for n in ` + overlayNamespaces + `; do
+  [ -e "$n" ] && nsenter --net="$n" chroot /host nft delete table ` + family + " " + Table + ` 2>/dev/null
+done
+true`
+
+// statusCommand prints the helper's report and both drop counters.
+const statusCommand = `cat /tmp/status 2>/dev/null
+chroot /host nft list chain ` + family + " " + Table + ` forward 2>/dev/null
+n=$(sed -n 's/^overlay=//p' /tmp/status 2>/dev/null)
+[ -z "$n" ] || nsenter --net="$n" chroot /host nft list chain ` + family + " " + Table + ` forward 2>/dev/null`
+
 // guardScript follows Docker events so a restarted gateway is let through at once, with a poll as backstop.
 const guardScript = `set -u
 trap 'exit 0' TERM INT
 T="` + family + " " + Table + `"
 S=/tmp/status
 BR= GW= TR= LAST= MISSES=0 SHOWN=
+NS= OGW= OTR= OLAST= OMISSES=0 OID=
 h() { chroot /host "$@"; }
+o() { nsenter --net="$NS" "$@"; }
 
 status() {
-  printf 'state=%s\nreason=%s\nbridge=%s\ngateways=%s\nchecked=%s\n' "$1" "$2" "$BR" "$GW" "$(date +%s)" > $S.new
+  printf 'state=%s\nreason=%s\nbridge=%s\ngateways=%s\noverlay=%s\nchecked=%s\n' "$1" "$2" "$BR" "$GW" "$NS" "$(date +%s)" > $S.new
   mv $S.new $S
-  if [ "$1$2$GW" != "$SHOWN" ]; then echo "proxy guard: $1 ${2:+($2) }gateways=[$GW]"; SHOWN="$1$2$GW"; fi
+  if [ "$1$2$GW$NS$OGW" != "$SHOWN" ]; then echo "proxy guard: $1 ${2:+($2) }gateways=[$GW] overlay=[${NS##*/}] overlay gateways=[$OGW]"; SHOWN="$1$2$GW$NS$OGW"; fi
 }
 
 ports_of() {
@@ -121,12 +162,23 @@ ports_of() {
   done
 }
 
+# Interface numbers repeat across namespaces, so both ends have to name each other.
+overlay_ports_of() {
+  nsenter --net="$1" ip -o link 2>/dev/null | sed -n 's/^\([0-9]*\): [^@]*@if\([0-9]*\):.*/\1 \2/p' | while read -r own peer; do
+    o ip -o link 2>/dev/null | sed -n "s/^$peer: \([^@]*\)@if$own:.*/\1/p"
+  done
+}
+
+containers_on() {
+  ids=$(h docker ps -q --no-trunc --filter "network=$1") || return 1
+  # A container that exits between the two calls makes inspect fail after printing the others.
+  [ -z "$ids" ] || h docker inspect --type container --format "$MB_INSPECT" $ids 2>/dev/null
+  return 0
+}
+
 resolve() {
   GW= TR= UNRESOLVED=
-  ids=$(h docker ps -q --no-trunc --filter "network=$MB_NETWORK") || return 1
-  [ -n "$ids" ] || return 0
-  # A container that exits between the two calls makes inspect fail after printing the others.
-  found=$(h docker inspect --type container --format "$MB_INSPECT" $ids 2>/dev/null)
+  found=$(containers_on "$MB_NETWORK") || return 1
   while read -r kind pid; do
     [ -n "$kind" ] && [ "${pid:-0}" -gt 0 ] || continue
     p=$(ports_of "$pid")
@@ -141,11 +193,35 @@ X
   GW=$(echo $GW) TR=$(echo $TR)
 }
 
+resolve_overlay() {
+  OGW= OTR= OUNRESOLVED=
+  found=$(containers_on "$MB_OVERLAY") || return 1
+  while read -r kind pid; do
+    [ -n "$kind" ] && [ "${pid:-0}" -gt 0 ] || continue
+    p=$(overlay_ports_of "/host/proc/$pid/ns/net")
+    if [ "$kind" = gateway ]; then
+      if [ -n "$p" ]; then OGW="$OGW $p"; else OUNRESOLVED=1; fi
+    else
+      OTR="$OTR $p"
+    fi
+  done <<X
+$found
+X
+  # The node's load balancer opens the connections to service apps on the gateway's behalf.
+  lb="/host/run/docker/netns/lb_$(echo "$OID" | cut -c1-9)"
+  if [ -e "$lb" ]; then
+    p=$(overlay_ports_of "$lb")
+    if [ -n "$p" ]; then OTR="$OTR $p"; else OUNRESOLVED=1; fi
+  fi
+  OGW=$(echo $OGW) OTR=$(echo $OTR)
+}
+
 elements() {
   for i in $2; do echo "add element $T $1 { \"$i\" }"; done
 }
 
 table_ok() { h nft list table $T >/dev/null 2>&1; }
+overlay_table_ok() { o chroot /host nft list table $T >/dev/null 2>&1; }
 
 load() {
   if [ "$LAST" = "$BR|$GW|$TR" ] && table_ok; then return 0; fi
@@ -159,17 +235,25 @@ load() {
   LAST="$BR|$GW|$TR"
 }
 
-sync() {
-  h nft --version >/dev/null 2>&1 || { status unsupported "nft is not installed on the host"; return; }
-  h docker --version >/dev/null 2>&1 || { status unsupported "the docker command is not installed on the host"; return; }
+load_overlay() {
+  if [ "$OLAST" = "$NS|$OGW|$OTR" ] && overlay_table_ok; then return 0; fi
+  { echo "$MB_OVERLAY_RULES" | base64 -d; elements gateways "$OGW"; elements trusted "$OTR"; } > /tmp/overlay.nft
+  ERR=$(o chroot /host nft -f /dev/stdin < /tmp/overlay.nft 2>&1) || return 1
+  OLAST="$NS|$OGW|$OTR"
+}
+
+sync_bridge() {
+  ST= RS=
+  h nft --version >/dev/null 2>&1 || { ST=unsupported RS="nft is not installed on the host"; return; }
+  h docker --version >/dev/null 2>&1 || { ST=unsupported RS="the docker command is not installed on the host"; return; }
   net=$(h docker network inspect "$MB_NETWORK" --format '{{.Id}} {{with index .Options "com.docker.network.bridge.name"}}{{.}}{{end}}' 2>/dev/null) || {
-    if [ -n "$LAST" ] && table_ok; then status applied "Docker is not answering; the last rules stay in place"; else status waiting "the proxy network was not found"; fi
+    if [ -n "$LAST" ] && table_ok; then ST=applied RS="Docker is not answering; the last rules stay in place"; else ST=waiting RS="the proxy network was not found"; fi
     return
   }
   BR=${net#* }
   [ -n "$BR" ] || BR="br-$(echo "$net" | cut -c1-12)"
   if ! resolve; then
-    if [ -n "$LAST" ] && table_ok; then status applied "Docker is not answering; the last rules stay in place"; else status failed "the docker command failed on the host"; fi
+    if [ -n "$LAST" ] && table_ok; then ST=applied RS="Docker is not answering; the last rules stay in place"; else ST=failed RS="the docker command failed on the host"; fi
     return
   fi
   if [ -n "$UNRESOLVED" ] && [ -z "$GW" ]; then
@@ -177,23 +261,67 @@ sync() {
     if [ $MISSES -ge 10 ]; then
       h nft delete table $T 2>/dev/null
       LAST=
-      status open "the gateway's port could not be found, so nothing is filtered"
+      ST=open RS="the gateway's port could not be found, so nothing is filtered"
     fi
     return
   fi
   MISSES=0
   # Loading the filter before a gateway was ever seen would cut every app off if it goes unrecognized.
-  if [ -z "$GW" ] && [ -z "$LAST" ]; then status waiting "no running gateway was found on the proxy network"; return; fi
+  if [ -z "$GW" ] && [ -z "$LAST" ] && [ "$MB_GATEWAY" = 1 ]; then ST=waiting RS="no running gateway was found on the proxy network"; return; fi
   if load; then
-    if [ -n "$GW" ]; then status applied ""; else status applied "the gateway is not running"; fi
+    ST=applied
+    if [ -z "$GW" ] && [ "$MB_GATEWAY" = 1 ]; then RS="the gateway is not running"; fi
   else
-    status failed "$(echo "$ERR" | head -n 1)"
+    ST=failed RS="$(echo "$ERR" | head -n 1)"
   fi
 }
 
+find_overlay() {
+  [ -n "$OID" ] || return 0
+  for n in /host/run/docker/netns/overlay/[0-9]*-"$OID" /host/run/docker/netns/[0-9]*-"$(echo "$OID" | cut -c1-10)"; do
+    [ -e "$n" ] && { echo "$n"; return 0; }
+  done
+}
+
+# The overlay only exists on a node while a container there uses it.
+sync_overlay() {
+  OST= ORS=
+  id=$(h docker network inspect "$MB_OVERLAY" --format '{{.Id}}' 2>/dev/null) && OID=$id
+  NS=$(find_overlay)
+  if [ -z "$NS" ]; then OGW= OTR= OLAST= OMISSES=0; return; fi
+  if ! resolve_overlay; then
+    [ -n "$OLAST" ] && overlay_table_ok || { OST=failed ORS="the docker command failed on the host"; }
+    return
+  fi
+  if [ -n "$OUNRESOLVED" ]; then
+    OMISSES=$((OMISSES + 1))
+    if [ $OMISSES -ge 10 ]; then
+      o chroot /host nft delete table $T 2>/dev/null
+      OLAST=
+      OST=open ORS="the gateway's or load balancer's port on the ingress overlay could not be found, so it is not filtered"
+    fi
+    return
+  fi
+  OMISSES=0
+  if [ -z "$OGW" ] && [ -z "$OLAST" ] && [ "$MB_GATEWAY" = 1 ]; then OST=waiting ORS="no running gateway was found on the ingress overlay"; return; fi
+  load_overlay || { OST=failed ORS="ingress overlay: $(echo "$ERR" | head -n 1)"; }
+}
+
+sync() {
+  sync_bridge
+  if [ "$ST" = unsupported ]; then status "$ST" "$RS"; return; fi
+  sync_overlay
+  [ -n "$ST" ] || return
+  if [ "$ST" = applied ] && [ -n "$OST" ]; then ST=$OST RS=$ORS; fi
+  status "$ST" "$RS"
+}
+
 current() {
-  [ -n "$GW" ] && [ -n "$LAST" ] && table_ok || return 1
+  [ -n "$LAST" ] && table_ok || return 1
+  [ -n "$GW" ] || [ "$MB_GATEWAY" = 0 ] || return 1
   for i in $GW; do [ -e "/host/sys/class/net/$i" ] || return 1; done
+  [ "$(find_overlay)" = "$NS" ] || return 1
+  [ -z "$NS" ] || { [ -n "$OLAST" ] && overlay_table_ok; }
 }
 
 mkfifo /tmp/events
@@ -210,6 +338,7 @@ while :; do
   n=$(( (n + 1) % 12 ))
   wait=5
   if [ $MISSES -gt 0 ] && [ $MISSES -lt 10 ]; then wait=1; fi
+  if [ $OMISSES -gt 0 ] && [ $OMISSES -lt 10 ]; then wait=1; fi
   if read -r -t $wait _ <&3; then n=0; fi
 done
 `

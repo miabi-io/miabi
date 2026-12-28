@@ -55,7 +55,7 @@ onBeforeUnmount(() => clearTimeout(timer))
     <div class="card-body">
       <p class="text-muted">
         Stops apps on this node from reaching each other directly over the shared proxy network. The gateway still
-        reaches every app. Apps running as Swarm services are not covered.
+        reaches every app.
       </p>
       <p v-if="info.enabled && info.reason" class="isolation-reason">
         <span class="mdi mdi-alert-circle-outline"></span> {{ info.reason }}
