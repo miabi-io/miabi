@@ -237,9 +237,11 @@ function platform(r: Runner): string {
           <tbody>
             <tr v-for="r in runners" :key="r.id">
               <td>
-                <router-link v-if="detailRouteName" :to="{ name: detailRouteName, params: { id: r.id } }" class="cell-title link">{{ r.display_name || r.name }}</router-link>
-                <span v-else class="cell-title">{{ r.display_name || r.name }}</span>
-                <span class="cell-sub">{{ r.name }}</span>
+                <span class="cell-text">
+                  <router-link v-if="detailRouteName" :to="{ name: detailRouteName, params: { id: r.id } }" class="cell-title link">{{ r.display_name || r.name }}</router-link>
+                  <span v-else class="cell-title">{{ r.display_name || r.name }}</span>
+                  <span class="cell-sub">{{ r.name }}</span>
+                </span>
               </td>
               <td><span class="badge" :class="statusBadge(r).cls">{{ statusBadge(r).text }}</span></td>
               <td>

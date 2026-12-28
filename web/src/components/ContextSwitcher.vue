@@ -111,7 +111,7 @@ function leaveAdmin() {
             <template v-else>{{ (w.display_name || w.name).charAt(0).toUpperCase() }}</template>
           </div>
           <span class="ws-switcher-option-name">
-            {{ w.display_name || w.name }}
+            <span class="ws-switcher-option-title" :title="w.display_name || w.name">{{ w.display_name || w.name }}</span>
             <span class="ws-switcher-option-handle">{{ w.name }}</span>
           </span>
           <span v-if="w.role" class="ws-role-badge">{{ w.role }}</span>
@@ -231,14 +231,15 @@ function leaveAdmin() {
   position: absolute;
   top: calc(100% + 2px);
   left: 8px;
-  right: 8px;
+  width: max-content;
   background: var(--bg-primary);
   border: 1px solid var(--border-primary);
   border-radius: var(--radius);
   box-shadow: var(--shadow-lg);
   padding: 4px;
   z-index: 200;
-  min-width: 210px;
+  min-width: max(210px, calc(100% - 16px));
+  max-width: min(320px, calc(100vw - 24px));
 }
 
 .ws-switcher-option {
@@ -269,9 +270,12 @@ function leaveAdmin() {
   flex-direction: column;
   flex: 1;
   min-width: 0;
+  white-space: nowrap;
+}
+
+.ws-switcher-option-title {
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .ws-switcher-option-handle {
