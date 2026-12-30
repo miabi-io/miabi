@@ -156,6 +156,7 @@ func (s *Service) spec(srv *models.Server, gateway bool) docker.RunSpec {
 			"MB_NETWORK=" + node.AppNetwork,
 			"MB_OVERLAY=" + node.IngressOverlay,
 			"MB_GATEWAY=" + expectGateway,
+			"MB_IMAGE=" + nodeguard.Image(s.images),
 			"MB_INSPECT=" + inspectFormat(gateways),
 			"MB_NFT_RULES=" + base64.StdEncoding.EncodeToString([]byte(Ruleset())),
 			"MB_OVERLAY_RULES=" + base64.StdEncoding.EncodeToString([]byte(OverlayRuleset())),
