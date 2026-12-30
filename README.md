@@ -58,7 +58,6 @@ Everything stays on your infrastructure: the control plane, the data, and the ru
   cluster + gateway       cluster + gateway         single node + gateway
 ```
 
-
 > **The name.** *Miabi* is Tshiluba (Kasai, DR Congo 🇨🇩) for the **muabi trees**, traditionally associated with blessing and growth. It joins the same family as its siblings [Goma Gateway](https://github.com/jkaninda/goma-gateway) and [Posta](https://github.com/goposta/posta).
 
 ## Contents
@@ -99,7 +98,7 @@ See **[all use cases](https://docs.miabi.io/docs/use-cases/overview/)**.
 
 Your cloud starts with one server.
 
-**Requirements:** A Linux host with a reachable Docker socket, a domain pointing to it, and ports 80 and 443 available. Miabi itself runs on 1 vCPU and 1 GB of RAM; a small VPS with 2 vCPUs and 2 GB of RAM is recommended to leave room for your first applications and databases. PostgreSQL and Redis are set up automatically as part of the stack.
+**Requirements:** A Linux host (Docker is installed if missing), a domain pointing to it, and ports 80 and 443 available. Miabi itself runs on 1 vCPU and 1 GB of RAM; a small VPS with 2 vCPUs and 2 GB of RAM is recommended to leave room for your first applications and databases. PostgreSQL and Redis are set up automatically as part of the stack.
 
 ```bash
 curl -fsSL https://get.miabi.io | sudo bash -s -- \
@@ -116,7 +115,7 @@ sudo miabi system uninstall
 ```
 
 <details>
-<summary><strong>Other install paths</strong> — CLI, no root, Docker Compose</summary>
+<summary><strong>Other install paths</strong> — CLI, no sudo, Docker Compose</summary>
 
 <br/>
 
@@ -126,7 +125,7 @@ Install the [CLI](https://github.com/miabi-io/cli/releases) and run the same con
 sudo miabi system setup --domain miabi.example.com --admin-email you@example.com
 ```
 
-Or use no binary at all. The Miabi image is an installer too, which is the path to take when you **don't have root**:
+Or use no binary at all. The Miabi image is an installer too, which is the path to take when you can use Docker but **not `sudo`**. Access to the Docker socket is still root-equivalent on that host:
 
 ```bash
 docker run --rm -it \
@@ -165,11 +164,11 @@ Four things set it apart:
 
 **Multi-tenancy from day one.** Every app, database, domain, volume, registry image, secret, backup, and deployment belongs to a **workspace**, on its own isolated network, with its own quotas and encryption key. That is what lets you offer your cloud to other people: teams, customers, students, or whole organizations with their own sign-in.
 
-**No provider lock-in, in either direction.** Mix providers freely, and move when prices or requirements change. Whole workspaces are portable between locations and between Miabi installs, with their data.
+**No provider lock-in, in either direction.** Mix providers freely, and move when prices or requirements change. Whole workspaces move between Miabi installs with their data, and apps move between locations with their volumes and databases (Enterprise).
 
 **Production delivery without the assembly.** Rolling and canary deployments with weighted traffic splitting, GitOps, CI/CD pipelines, and traffic analytics with zero instrumentation, because every request already flows through [Goma Gateway](https://github.com/jkaninda/goma-gateway).
 
-Everything in the console is also in the REST API, the CLI, and the Terraform provider.
+The console runs on the same documented REST API you can call yourself, with a CLI and a Terraform / OpenTofu provider for everyday resources.
 
 ---
 
@@ -191,7 +190,7 @@ What you would expect from a cloud provider, and where it lives in Miabi.
 | Service tiers and limits | **Plans and quotas**, with node pools for dedicated hardware |
 | CI/CD | Pipelines, build runners, GitOps, Git push deploy |
 | Monitoring and logs | Metrics, traffic and web analytics, logs, alerts, audit log |
-| Marketplace | 50+ versioned templates |
+| Marketplace | 80+ versioned templates |
 | Infrastructure as code | `miabi.io/v1` manifests, Terraform / OpenTofu provider, CLI, VS Code extension, REST API |
 
 ---
@@ -228,7 +227,7 @@ Pick a topology; any of them pairs with any audience in [Who it's for](#who-its-
 
 - Deploy from a **Git repo**, a **Docker image**, or a **marketplace template**; buildpacks build repos without a Dockerfile
 - **Releases** with one-click **rollback**, **zero-downtime** rolling updates, and **canary** releases with weighted traffic splitting
-- **Replicas** — run several copies of an app on plain Docker, load-balanced by the gateway and spread over the location's nodes; no Swarm needed
+- **Replicas** — run several copies of an app on plain Docker, load-balanced by the gateway and spread over the location's nodes, and replaced on another node when one fails; no Swarm needed
 - **Environments** — promotion between stages, with approval gates
 - **Jobs** — one-off commands in an app's runtime, plus declarative `Job` and `CronJob` manifests
 - **Stacks** — groups of apps, importable from a `docker-compose.yml`
@@ -284,7 +283,7 @@ Pick a topology; any of them pairs with any audience in [Who it's for](#who-its-
 
 ### Marketplace
 
-More than 50 official, versioned templates: databases (PostgreSQL, MySQL, MongoDB, Redis, Valkey), Git (Gitea, Forgejo, GitLab), monitoring (Grafana, Uptime Kuma, Umami, Matomo), identity (Keycloak, authentik, Vaultwarden), AI (Open WebUI, Qdrant), and apps such as WordPress, Ghost, Nextcloud and n8n. Browse them at **[marketplace.miabi.io](https://marketplace.miabi.io/)**.
+More than 80 official, versioned templates: databases (PostgreSQL, MySQL, MongoDB, Redis, Valkey), Git (Gitea, Forgejo, GitLab), monitoring (Grafana, Uptime Kuma, Umami, Matomo), identity (Keycloak, authentik, Vaultwarden), AI (Open WebUI, Qdrant), and apps such as WordPress, Ghost, Nextcloud and n8n. Browse them at **[marketplace.miabi.io](https://marketplace.miabi.io/)**.
 
 ---
 
@@ -333,7 +332,7 @@ More than 50 official, versioned templates: databases (PostgreSQL, MySQL, MongoD
 
 ## How Miabi compares
 
-Coolify, Dokploy, and CapRover are self-hosted, open-source tools for deploying apps to a server. Miabi does that too, and all four deploy from Git or a Docker image with automatic HTTPS. Where Miabi differs is in what it takes to run a cloud rather than a server: several regions, several tenants, and everything driven by an API. The table covers only the differences.
+Coolify, Dokploy, and CapRover are self-hosted, open-source tools for deploying apps to a server. Miabi does that too, and all four deploy from Git or a Docker image with automatic HTTPS. Where Miabi differs is in what it takes to run a cloud rather than a server: several regions, several isolated tenants, and delivery from Git and manifests without extra tools. The table covers only the differences.
 
 | Feature | Miabi | Coolify | Dokploy | CapRover |
 | --- | :---: | :---: | :---: | :---: |
@@ -342,32 +341,31 @@ Coolify, Dokploy, and CapRover are self-hosted, open-source tools for deploying 
 | Multi-node deployments | ✅ | Partial | Partial | Partial |
 | App replicas without Docker Swarm (load-balanced, across nodes) | ✅ | Partial | Swarm only | Swarm only |
 | Live migration between locations (app, volumes & databases, near-zero downtime) | ✅ (Enterprise) | ❌ | ❌ | ❌ |
-| Workspace migration to another install, with data | ✅ | ❌ | ❌ | ❌ |
+| Workspace migration to another install, with data | ✅ | ❌ | Config only | ❌ |
 | Docker import (adopt existing containers) | ✅ | ❌ | ❌ | ❌ |
 | **Tenancy & access** | | | | |
-| Multi-tenancy & shared hosting (isolated workspaces) | ✅ | ❌ | ❌ | ❌ |
-| Organizations, teams & RBAC | ✅ | Limited | ❌ | ❌ |
-| SAML / LDAP | ✅ (Enterprise) | ❌ | ❌ | ❌ |
-| Audit logs | ✅ | ❌ | ❌ | ❌ |
+| Multi-tenancy & shared hosting (isolated workspaces) | ✅ | Partial | Partial | ❌ |
+| Organizations, teams & RBAC | ✅ | ✅ | ✅ | ❌ |
+| SAML / LDAP | ✅ (Enterprise) | ❌ | SAML (Enterprise) | ❌ |
+| Audit logs | ✅ | ✅ | ✅ (Enterprise) | ❌ |
 | **Delivery** | | | | |
 | Canary deployments | ✅ | ❌ | ❌ | ❌ |
-| Zero-downtime deployments | ✅ | Limited | Limited | Limited |
+| Zero-downtime deployments | ✅ | Limited | ✅ | ✅ |
 | Built-in CI/CD pipelines | ✅ | ❌ | ❌ | ❌ |
 | GitOps (no extra controller) | ✅ | ❌ | ❌ | ❌ |
 | Declarative manifests (`miabi apply`) | ✅ | ❌ | ❌ | ❌ |
-| Built-in container registry | ✅ | ❌ | ❌ | ❌ |
+| Built-in container registry | ✅ | ❌ | ❌ | Partial |
 | **Secrets & data** | | | | |
 | Secret vault (references, rotation redeploys apps) | ✅ | Partial | Partial | ❌ |
 | Sealed secrets (encrypted, safe to commit to Git) | ✅ | ❌ | ❌ | ❌ |
-| Scheduled backups | ✅ | Partial | Partial | ❌ |
+| Scheduled backups | ✅ | ✅ | ✅ | Config only |
 | Portable workspace backups (whole workspace, passphrase-sealed, restore anywhere) | ✅ | ❌ | ❌ | ❌ |
 | **API & tooling** | | | | |
-| OpenAPI-documented REST API | ✅ | ❌ | Partial | Limited |
-| Official CLI | ✅ | ❌ | ❌ | ❌ |
-| Terraform provider | ✅ | ❌ | ❌ | ❌ |
-| Built-in analytics (privacy-first) | ✅ | ❌ | ❌ | ❌ |
+| OpenAPI-documented REST API | ✅ | ✅ | ✅ | ❌ |
+| Terraform provider | ✅ | Community | ✅ | ❌ |
+| Built-in traffic analytics | ✅ | ✅ (opt-in) | Partial | Partial |
 
-> Compiled from each project's public documentation. These projects move fast — if something here is out of date, please [open a PR](https://github.com/miabi-io/miabi/pulls) and we'll correct it.
+> Compiled from each project's public documentation, last checked in December 2026. These projects move fast — if something here is out of date, please [open a PR](https://github.com/miabi-io/miabi/pulls) and we'll correct it.
 
 ---
 
@@ -416,7 +414,9 @@ Building from source needs **Go 1.27+**, Node (for the console), a PostgreSQL an
 git clone https://github.com/miabi-io/miabi.git
 cd miabi
 
-make run        # API server on :9000, worker embedded
+make compose-up # console and API with PostgreSQL and Redis, in containers (no Docker socket, so no deploys)
+
+make run        # API server on :9000, worker embedded (bring your own PostgreSQL and Redis)
 make worker     # standalone background worker (optional)
 make build-ui   # build the Vue console into the embedded assets
 make test       # unit + integration tests
@@ -431,8 +431,7 @@ The OpenAPI spec is generated from code annotations in [`internal/routes/`](./in
 - **Docs** — <https://docs.miabi.io>
 - **Use cases** — [one server to several regions, teams to hosting providers](https://docs.miabi.io/docs/use-cases/overview/)
 - **Videos** — demos and walkthroughs on [YouTube](https://www.youtube.com/@miabi-io)
-- **Questions & ideas** — [GitHub Discussions](https://github.com/miabi-io/miabi/discussions)
-- **Bugs & features** — [open an issue](https://github.com/miabi-io/miabi/issues), or send a pull request after reading [CONTRIBUTING.md](./CONTRIBUTING.md)
+- **Questions, bugs & ideas** — [open an issue](https://github.com/miabi-io/miabi/issues), or send a pull request after reading [CONTRIBUTING.md](./CONTRIBUTING.md)
 - **Security** — report vulnerabilities privately through [GitHub](https://github.com/miabi-io/miabi/security/advisories/new) or to <security@miabi.io>. Please don't file public issues for security problems
 
 If Miabi is useful to you, starring the repo helps other people find it.
