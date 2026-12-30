@@ -152,3 +152,19 @@ func newClient(timeout time.Duration, blocked func(net.IP) bool) *http.Client {
 		},
 	}
 }
+
+// Resolve returns the first address of host the policy allows, for a caller that must dial it itself.
+func Resolve(ctx context.Context, host string, allowPrivate bool) (net.IP, error) {
+	ips, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+	if err != nil {
+		return nil, fmt.Errorf("resolve %s: %w", host, err)
+	}
+	blocked := &ErrBlocked{Host: host}
+	for _, a := range ips {
+		if !ipBlockedWith(a.IP, allowPrivate) {
+			return a.IP, nil
+		}
+		blocked.IP = a.IP.String()
+	}
+	return nil, blocked
+}

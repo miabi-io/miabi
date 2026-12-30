@@ -53,6 +53,7 @@ import (
 	"github.com/miabi-io/miabi/internal/services/edgegateway"
 	"github.com/miabi-io/miabi/internal/services/eventbus"
 	"github.com/miabi-io/miabi/internal/services/events"
+	"github.com/miabi-io/miabi/internal/services/gitrepo"
 	"github.com/miabi-io/miabi/internal/services/gpu"
 	"github.com/miabi-io/miabi/internal/services/image"
 	"github.com/miabi-io/miabi/internal/services/job"
@@ -130,6 +131,7 @@ func runServer(cli *okapicli.CLI) {
 
 			netguard.Configure(cfg.WebhookAllowPrivateTargets)
 			blob.ConfigureGuard(cfg.BackupAllowPrivateTargets)
+			gitrepo.ConfigureTransports(cfg.GitAllowPrivateTargets)
 
 			if err := migration.Run(res.db); err != nil {
 				logger.Fatal("failed to run migrations", "error", err)

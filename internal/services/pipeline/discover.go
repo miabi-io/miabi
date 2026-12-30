@@ -157,7 +157,7 @@ func cloneWorktree(ctx context.Context, url, ref string, auth transport.AuthMeth
 	cleanup()
 
 	if ref == "" || ctx.Err() != nil {
-		return "", "", "", nil, fmt.Errorf("git clone: %w", cloneErr)
+		return "", "", "", nil, fmt.Errorf("git clone: %w", gitrepo.RemoteError(cloneErr))
 	}
 
 	dir, err = os.MkdirTemp("", probeDirPrefix)
