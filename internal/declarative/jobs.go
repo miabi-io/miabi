@@ -292,7 +292,7 @@ func diffJob(actual, desired Resource) []FieldDiff {
 	if from == "" {
 		from = a.Fingerprint()
 	}
-	if to := d.Fingerprint(); from != to {
+	if to := d.Fingerprint(); !d.SpecUnknown && from != to {
 		out = append(out, FieldDiff{Field: JobSpecField, From: from, To: to})
 	}
 	return out

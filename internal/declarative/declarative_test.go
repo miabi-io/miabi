@@ -877,14 +877,14 @@ func TestRenderEnvDefersDatabaseCredentials(t *testing.T) {
 	}
 }
 
-// The plan pass leaves an unresolvable value as its template, which holds no credential to protect.
-func TestRenderEnvLenientCredentialKeysSkipUnrendered(t *testing.T) {
+// Dropping the mark on a failed render would tell a caller which branch a condition on a secret took.
+func TestRenderEnvLenientKeepsCredentialMarkOnFailure(t *testing.T) {
 	r := d.NewRenderer(d.RenderContext{Secrets: map[string]string{"key": "k"}})
 	r.RenderEnvLenient("web", map[string]string{
 		"OK":      "{{ .secrets.key | upper }}",
 		"PENDING": "{{ .secrets.key | upper }}{{ .databases.later.host }}",
 	})
-	if got := strings.Join(r.CredentialKeys(), " "); got != "OK" {
-		t.Errorf("credential keys = %q, want OK only", got)
+	if got := strings.Join(r.CredentialKeys(), " "); got != "OK PENDING" {
+		t.Errorf("credential keys = %q, want OK PENDING", got)
 	}
 }

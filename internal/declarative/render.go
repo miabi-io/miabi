@@ -92,6 +92,8 @@ type Renderer struct {
 	// credential holds keys whose value resolved a credential rather than deferring it; see CredentialKeys.
 	cur        string
 	credential map[string]bool
+	// resolved is set once any render read a credential, whether or not it succeeded.
+	resolved bool
 	// Deploy-time application fields are only valid where the worker substitutes them: env values.
 	inEnv bool
 }
@@ -113,11 +115,8 @@ func NewRenderer(ctx RenderContext) *Renderer {
 	return &Renderer{ctx: ctx}
 }
 
+// Secrets and databases are left out: only ref may read them, since it records that a credential was used.
 func (r *Renderer) data() map[string]any {
-	dbs := map[string]map[string]string{}
-	for name, c := range r.ctx.Databases {
-		dbs[name] = c.fields()
-	}
 	apps := map[string]map[string]string{}
 	for name, a := range r.ctx.Apps {
 		apps[name] = map[string]string{
@@ -129,10 +128,8 @@ func (r *Renderer) data() map[string]any {
 	}
 	return map[string]any{
 		"inputs":       r.ctx.Inputs,
-		"databases":    dbs,
 		"applications": apps,
 		"apps":         apps,
-		"secrets":      r.ctx.Secrets,
 	}
 }
 
@@ -334,6 +331,7 @@ func (r *Renderer) databaseSecretRef(name, field string) (string, error) {
 }
 
 func (r *Renderer) markCredential() {
+	r.resolved = true
 	if r.cur != "" && r.credential != nil {
 		r.credential[r.cur] = true
 	}
@@ -349,6 +347,9 @@ func (r *Renderer) CredentialKeys() []string {
 	return out
 }
 
+// UsedCredential reports whether any render so far read a secret or a database credential.
+func (r *Renderer) UsedCredential() bool { return r.resolved }
+
 func (r *Renderer) funcs() template.FuncMap {
 	fm := make(template.FuncMap, len(funcMap)+3)
 	for k, v := range funcMap {
@@ -358,6 +359,15 @@ func (r *Renderer) funcs() template.FuncMap {
 	fm["secretRef"] = r.secretRef
 	fm["databaseSecretRef"] = r.databaseSecretRef
 	return fm
+}
+
+func renderErr(name string, err error) error {
+	for _, coll := range []string{"secrets", "databases"} {
+		if strings.Contains(err.Error(), `map has no entry for key "`+coll+`"`) {
+			return fmt.Errorf("render %s: .%s can only be read by name, as {{ .%s.NAME }}", name, coll, coll)
+		}
+	}
+	return fmt.Errorf("render %s: %w", name, err)
 }
 
 func (r *Renderer) RenderString(name, s string) (string, error) {
@@ -370,7 +380,7 @@ func (r *Renderer) RenderString(name, s string) (string, error) {
 	}
 	var b strings.Builder
 	if err := t.Execute(&b, r.data()); err != nil {
-		return "", fmt.Errorf("render %s: %w", name, err)
+		return "", renderErr(name, err)
 	}
 	return b.String(), nil
 }
@@ -394,7 +404,7 @@ func (r *Renderer) RenderFiles(scope string, files map[string]string, delimiters
 		}
 		var b strings.Builder
 		if err := t.Execute(&b, r.data()); err != nil {
-			return nil, fmt.Errorf("render %s: %w", name, err)
+			return nil, renderErr(name, err)
 		}
 		out[k] = b.String()
 	}
@@ -436,8 +446,7 @@ func (r *Renderer) RenderEnvLenient(scope string, env map[string]string) map[str
 		if rv, err := r.RenderString(scope+".env."+k, deferSecrets(v)); err == nil {
 			out[k] = rv
 		} else {
-			// Left as its template, so it holds no credential yet.
-			delete(r.credential, k)
+			// The credential mark stays: clearing it would reveal which branch a condition on a secret took.
 			out[k] = v
 		}
 	}
