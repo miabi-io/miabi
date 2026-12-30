@@ -169,8 +169,31 @@ SELECT ?, id, workspace_id, template_name, source, version, '', ?, ?, '' FROM te
 				return err
 			}
 		}
+		if err := retireServiceAccounts(tx, id); err != nil {
+			return err
+		}
 		return tx.Unscoped().Delete(&models.Workspace{}, id).Error
 	})
+}
+
+// The rows stay, disabled, so audit entries keep naming who acted.
+func retireServiceAccounts(tx *gorm.DB, workspaceID uint) error {
+	var ids []uint
+	if err := tx.Model(&models.User{}).
+		Where("kind = ? AND service_workspace_id = ?", models.UserKindService, workspaceID).
+		Pluck("id", &ids).Error; err != nil {
+		return err
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	if err := tx.Model(&models.APIKey{}).Where("user_id IN ? AND revoked = ?", ids, false).Update("revoked", true).Error; err != nil {
+		return err
+	}
+	if err := tx.Where("user_id IN ?", ids).Delete(&models.WorkspaceMember{}).Error; err != nil {
+		return err
+	}
+	return tx.Model(&models.User{}).Where("id IN ?", ids).Update("active", false).Error
 }
 
 func (r *WorkspaceRepository) FindByID(id uint) (*models.Workspace, error) {
