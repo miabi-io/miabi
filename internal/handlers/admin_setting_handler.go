@@ -20,13 +20,18 @@
 package handlers
 
 import (
+	"errors"
 	"fmt"
+	"net/url"
 	"strconv"
 	"strings"
+	"time"
+	"unicode/utf8"
 
 	"github.com/jkaninda/okapi"
 	"github.com/miabi-io/miabi/internal/middlewares"
 	"github.com/miabi-io/miabi/internal/models"
+	"github.com/miabi-io/miabi/internal/services/analytics"
 	"github.com/miabi-io/miabi/internal/services/audit"
 	"github.com/miabi-io/miabi/internal/services/registration"
 	"github.com/miabi-io/miabi/internal/services/settings"
@@ -69,6 +74,8 @@ type AdminSettingHandler struct {
 	audit         *audit.Logger
 	reg           *registration.Service
 	passwordReset bool
+	analytics     *repositories.AnalyticsRepository
+	geoip         *analytics.GeoIPSource
 }
 
 func NewAdminSettingHandler(repo *repositories.SettingRepository, provider *settings.Provider, auditLog *audit.Logger) *AdminSettingHandler {
@@ -78,6 +85,35 @@ func NewAdminSettingHandler(repo *repositories.SettingRepository, provider *sett
 // SetAuthAccess wires the env-fixed auth controls that AuthAccess reports.
 func (h *AdminSettingHandler) SetAuthAccess(reg *registration.Service, passwordReset bool) {
 	h.reg, h.passwordReset = reg, passwordReset
+}
+
+func (h *AdminSettingHandler) SetGeoIP(repo *repositories.AnalyticsRepository, src *analytics.GeoIPSource) {
+	h.analytics, h.geoip = repo, src
+}
+
+const geoIPDataWindow = 30 * 24 * time.Hour
+
+type GeoIPStatus struct {
+	// CountryData reports whether any workspace recorded countries in the last 30 days.
+	CountryData bool                     `json:"country_data"`
+	Database    *analytics.GeoIPDatabase `json:"database,omitempty"`
+	Credit      string                   `json:"credit" enum:"required,not_required,unknown"`
+	Suggested   *analytics.GeoIPCredit   `json:"suggested,omitempty"`
+}
+
+func (h *AdminSettingHandler) GeoIP(c *okapi.Context) error {
+	st := GeoIPStatus{Credit: analytics.GeoIPCreditUnknown}
+	if h.analytics != nil {
+		found, err := h.analytics.HasCountries(time.Now().UTC().Add(-geoIPDataWindow))
+		if err != nil {
+			return c.AbortInternalServerError("failed to read analytics", err)
+		}
+		st.CountryData = found
+	}
+	if st.Database = h.geoip.Database(c.Request().Context()); st.Database != nil {
+		st.Credit, st.Suggested = analytics.GeoIPCreditFor(st.Database.Type)
+	}
+	return ok(c, st)
 }
 
 type AuthAccessStatus struct {
@@ -136,6 +172,30 @@ func savedKeys(rows []models.Setting) []string {
 	return out
 }
 
+const (
+	maxGeoIPOriginLength = 200
+	maxGeoIPURLLength    = 2048
+)
+
+// Every workspace member sees the link, so a javascript: or relative URL must never be stored.
+func validateGeoIPSetting(key, value string) error {
+	switch key {
+	case settings.KeyGeoIPOrigin:
+		if utf8.RuneCountInString(value) > maxGeoIPOriginLength {
+			return fmt.Errorf("geoip_origin must be at most %d characters", maxGeoIPOriginLength)
+		}
+	case settings.KeyGeoIPURL:
+		if value == "" {
+			return nil
+		}
+		u, err := url.Parse(value)
+		if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.User != nil || len(value) > maxGeoIPURLLength {
+			return errors.New("geoip_url must be an http(s) URL without credentials")
+		}
+	}
+	return nil
+}
+
 func (h *AdminSettingHandler) Update(c *okapi.Context, req *UpdateSettingsRequest) error {
 	if len(req.Body.Settings) == 0 {
 		return c.AbortBadRequest("no settings supplied")
@@ -169,6 +229,9 @@ func (h *AdminSettingHandler) Update(c *okapi.Context, req *UpdateSettingsReques
 		}
 		if key == settings.KeyWorkspaceCreation && !models.ValidWorkspaceCreation(strings.TrimSpace(s.Value)) {
 			return c.AbortBadRequest(`workspace_creation must be "anyone", "except_invited" or "admins_only"`)
+		}
+		if err := validateGeoIPSetting(key, strings.TrimSpace(s.Value)); err != nil {
+			return c.AbortBadRequest(err.Error())
 		}
 		toSave = append(toSave, models.Setting{Key: key, Value: strings.TrimSpace(s.Value), Type: t})
 	}

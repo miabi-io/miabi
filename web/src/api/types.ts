@@ -3927,6 +3927,14 @@ export interface SearchResponse {
 }
 
 // Controls fixed at boot from the environment.
+export interface GeoIPStatus {
+  country_data: boolean
+  /** Absent when the gateway is too old to report it or has no database. */
+  database?: { type: string; built_at: number }
+  credit: 'required' | 'not_required' | 'unknown'
+  suggested?: { origin: string; url?: string }
+}
+
 export interface AuthAccessStatus {
   registration_enabled: boolean
   password_reset_enabled: boolean

@@ -180,7 +180,7 @@ function deltaDir(d: number | null): string {
       </div>
 
       <aside v-if="hasCountries" class="tc-aside">
-        <Breakdown :title="$t('dashboard.analytics.topCountries')" :items="topCountries" kind="country" flat>
+        <Breakdown :title="$t('dashboard.analytics.topCountries')" :items="topCountries" kind="country" flat :credit="report.geoip">
           <template #action>
             <a class="tc-more" href="#" @click.prevent="router.push('/analytics/http')">{{ $t('dashboard.analytics.map') }}</a>
           </template>

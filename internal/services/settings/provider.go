@@ -63,6 +63,10 @@ const (
 
 	// KeyMarketplaceURL empty means the official marketplace.
 	KeyMarketplaceURL = "marketplace_url"
+
+	// The free GeoIP databases require a credit wherever their data is shown; empty shows none.
+	KeyGeoIPOrigin = "geoip_origin"
+	KeyGeoIPURL    = "geoip_url"
 )
 
 // Joins are unlimited because a user can't join unasked, and member quotas already bound that.
@@ -88,6 +92,8 @@ var defaults = []models.Setting{
 	{Key: KeyRepoPipelinesEnabled, Value: "true", Type: models.SettingTypeBool},
 	{Key: KeyControlManagerMode, Value: "enforce", Type: models.SettingTypeString},
 	{Key: KeyMarketplaceURL, Value: "", Type: models.SettingTypeString},
+	{Key: KeyGeoIPOrigin, Value: "", Type: models.SettingTypeString},
+	{Key: KeyGeoIPURL, Value: "", Type: models.SettingTypeString},
 }
 
 // Provider caches settings in memory and exposes typed getters.

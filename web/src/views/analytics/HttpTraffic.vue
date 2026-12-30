@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import AnalyticsShell from './AnalyticsShell.vue'
 import Breakdown from './Breakdown.vue'
+import GeoCredit from './GeoCredit.vue'
 import StatusPie from './StatusPie.vue'
 import StatTile from './StatTile.vue'
 import RequestsChart from './RequestsChart.vue'
@@ -8,6 +9,9 @@ import WorldMap from '@/components/WorldMap.vue'
 import { ref } from 'vue'
 import type { AnalyticsReport, Category } from '@/api/analytics'
 import { fmtNum, fmtBytes, fmtPct, delta } from './format'
+import { useAuthStore } from '@/stores/auth'
+
+const auth = useAuthStore()
 
 const GEOIP_DOCS = 'https://docs.miabi.io/docs/operations/analytics#geoip-database'
 
@@ -45,6 +49,12 @@ function share(n: number, r: AnalyticsReport): string {
         </div>
         <div class="card-body">
           <WorldMap :countries="report.web.top_countries" :highlight="hovered ?? selected" @select="toggle" />
+          <GeoCredit :credit="report.geoip" />
+          <p v-if="report.geoip_credit_missing && auth.isAdmin" class="geo-missing">
+            <span class="mdi mdi-alert-outline"></span>
+            {{ $t('analytics.geoipCreditMissing') }}
+            <router-link to="/admin/settings">{{ $t('analytics.geoipCreditSet') }}</router-link>
+          </p>
         </div>
       </div>
       <!-- Miabi ships no GeoIP database (licensing), so the missing map is a setup hint, not a page-sized gap. -->
@@ -126,6 +136,7 @@ function share(n: number, r: AnalyticsReport): string {
 </template>
 
 <style scoped>
+.geo-missing { margin: 10px 0 0; font-size: 12px; color: var(--warning-600); }
 .http-page { display: flex; flex-direction: column; gap: 16px; }
 .http-page > .a-grid { margin-bottom: 0; }
 .break-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }

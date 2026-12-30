@@ -52,7 +52,7 @@ function botPct(r: AnalyticsReport): number {
       <Breakdown :title="$t('analytics.topPages')" :items="report.web.top_paths" :limit="15" other-key="analytics.otherPaths" />
       <Breakdown :title="$t('analytics.referrers')" :items="report.web.top_referrers" />
       <Breakdown :title="$t('analytics.countries')" :items="report.web.top_countries" kind="country" :limit="15" other-key="analytics.otherCountries"
-        :empty-hint="$t('analytics.countryNeedsGeoip')" />
+        :empty-hint="$t('analytics.countryNeedsGeoip')" :credit="report.geoip" />
       <Breakdown :title="$t('analytics.browsers')" :items="report.web.top_browsers" />
       <Breakdown :title="$t('analytics.operatingSystems')" :items="report.web.top_os" />
       <Breakdown :title="$t('analytics.devices')" :items="report.web.top_devices" />

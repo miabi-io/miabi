@@ -32,6 +32,7 @@ import (
 	"github.com/miabi-io/miabi/internal/enterprise"
 	"github.com/miabi-io/miabi/internal/middlewares"
 	"github.com/miabi-io/miabi/internal/services/analytics"
+	"github.com/miabi-io/miabi/internal/services/settings"
 	"github.com/miabi-io/miabi/internal/storage/repositories"
 )
 
@@ -42,11 +43,28 @@ type AnalyticsHandler struct {
 	// nil when Redis isn't configured; the endpoint then reports zero rather than failing.
 	live *analytics.LiveTracker
 	// apps resolves an ?app= given as a uid or name; nil accepts numeric ids only.
-	apps middlewares.AppRefResolver
+	apps     middlewares.AppRefResolver
+	settings *settings.Provider
+	geoip    *analytics.GeoIPSource
 }
 
-func NewAnalyticsHandler(repo *repositories.AnalyticsRepository, ee enterprise.EE, live *analytics.LiveTracker, apps middlewares.AppRefResolver) *AnalyticsHandler {
-	return &AnalyticsHandler{repo: repo, ee: ee, live: live, apps: apps}
+func NewAnalyticsHandler(repo *repositories.AnalyticsRepository, ee enterprise.EE, live *analytics.LiveTracker, apps middlewares.AppRefResolver, provider *settings.Provider, geoip *analytics.GeoIPSource) *AnalyticsHandler {
+	return &AnalyticsHandler{repo: repo, ee: ee, live: live, apps: apps, settings: provider, geoip: geoip}
+}
+
+func (h *AnalyticsHandler) geoIPCredit() *analytics.GeoIPCredit {
+	if h.settings == nil {
+		return nil
+	}
+	origin := h.settings.String(settings.KeyGeoIPOrigin, "")
+	link := h.settings.String(settings.KeyGeoIPURL, "")
+	if origin == "" {
+		origin = link
+	}
+	if origin == "" {
+		return nil
+	}
+	return &analytics.GeoIPCredit{Origin: origin, URL: link}
 }
 
 const maxAnalyticsRange = 90 * 24 * time.Hour
@@ -110,6 +128,13 @@ func (h *AnalyticsHandler) Report(c *okapi.Context, req *AnalyticsQueryRequest) 
 	report := analytics.BuildReport(rows, since, until)
 	report.RetentionDays = h.retentionCap()
 	report.Exportable = h.ee.Has(enterprise.FlagAnalyticsExport)
+	report.GeoIP = h.geoIPCredit()
+	if report.GeoIP == nil && len(report.Web.TopCountries) > 0 {
+		if db := h.geoip.Database(c.Request().Context()); db != nil {
+			need, _ := analytics.GeoIPCreditFor(db.Type)
+			report.GeoIPCreditMissing = need == analytics.GeoIPCreditRequired
+		}
+	}
 
 	// Skipped on the widest window to bound the scan; best-effort.
 	if window <= 30*24*time.Hour {
@@ -184,6 +209,7 @@ func (h *AnalyticsHandler) Summary(c *okapi.Context, req *AnalyticsQueryRequest)
 		return c.AbortInternalServerError("failed to read analytics", err)
 	}
 	summary := analytics.BuildSummary(rows, since, until)
+	summary.GeoIP = h.geoIPCredit()
 
 	// Skipped on the widest window to bound the scan; best-effort, and read without the country top-K.
 	if window <= 30*24*time.Hour {

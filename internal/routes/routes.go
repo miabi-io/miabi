@@ -1638,7 +1638,7 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 			}),
 			migration:     handlers.NewLocationMigrationHandler(migrationService, userRepo, ee, auditLogger),
 			monitoring:    handlers.NewMonitoringHandler(monitoringService),
-			analytics:     handlers.NewAnalyticsHandler(repositories.NewAnalyticsRepository(db), ee, analytics.NewLiveTracker(redisClient, time.Duration(cfg.AnalyticsLiveWindowSeconds)*time.Second), appRepo),
+			analytics:     handlers.NewAnalyticsHandler(repositories.NewAnalyticsRepository(db), ee, analytics.NewLiveTracker(redisClient, time.Duration(cfg.AnalyticsLiveWindowSeconds)*time.Second), appRepo, settingsProvider, analytics.NewGeoIPSource(redisClient, cfg.AnalyticsStream)),
 			inbox:         handlers.NewNotificationInboxHandler(inboxRepo, bus, announcementService),
 			alerts:        handlers.NewAlertHandler(repositories.NewAlertRepository(db)),
 			marketplace:   handlers.NewMarketplaceHandler(marketplaceService, auditLogger),
@@ -1733,6 +1733,7 @@ func InitRoutes(app *okapi.Okapi, db *gorm.DB, redisClient *redis.Client, cfg *c
 	r.networking.SetFabric(fabric, auditLogger)
 
 	r.h.auth.SetUserSettings(userSettingsService)
+	r.h.adminSetting.SetGeoIP(repositories.NewAnalyticsRepository(db), analytics.NewGeoIPSource(redisClient, cfg.AnalyticsStream))
 	r.h.adminSetting.SetAuthAccess(registrationService, cfg.PasswordResetEnabled)
 	nodeManager.AddStatusListener(r.h.node.PublishStatus)
 
