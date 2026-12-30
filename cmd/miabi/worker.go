@@ -44,6 +44,7 @@ import (
 	"github.com/miabi-io/miabi/internal/services/dbupgrade"
 	"github.com/miabi-io/miabi/internal/services/eventbus"
 	"github.com/miabi-io/miabi/internal/services/events"
+	"github.com/miabi-io/miabi/internal/services/gitrepo"
 	"github.com/miabi-io/miabi/internal/services/gpu"
 	"github.com/miabi-io/miabi/internal/services/image"
 	"github.com/miabi-io/miabi/internal/services/job"
@@ -73,6 +74,7 @@ func runWorker() error {
 	crypto.Init(cfg.EncryptionKey)
 	netguard.Configure(cfg.WebhookAllowPrivateTargets)
 	blob.ConfigureGuard(cfg.BackupAllowPrivateTargets)
+	gitrepo.ConfigureTransports(cfg.GitAllowPrivateTargets)
 
 	db := cfg.Database.DB
 	crypto.SetKeyring(keyring.NewService(repositories.NewWorkspaceKeyRepository(db)))

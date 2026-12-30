@@ -446,7 +446,7 @@ func (s *Service) lsRemote(ctx context.Context, g *models.GitRepository) error {
 	}
 	rem := gogit.NewRemote(memory.NewStorage(), &gitconfig.RemoteConfig{Name: "origin", URLs: []string{g.URL}})
 	if _, err := rem.ListContext(ctx, &gogit.ListOptions{Auth: auth}); err != nil {
-		return fmt.Errorf("git connection failed: %w", err)
+		return fmt.Errorf("git connection failed: %w", RemoteError(err))
 	}
 	return nil
 }
@@ -464,7 +464,7 @@ func connectionReason(err error) string {
 	case strings.Contains(msg, "no such host"), strings.Contains(msg, "dial tcp"):
 		return "could not reach the host — check the URL and this server's network access"
 	}
-	return msg
+	return strings.TrimPrefix(msg, "git connection failed: ")
 }
 
 // Unlike CredentialURL, the secret stays in the auth method rather than being embedded in the URL.
@@ -505,7 +505,7 @@ func Checkout(ctx context.Context, dir, url, ref string, auth transport.AuthMeth
 	logf("cloning " + url)
 	repo, err := gogit.PlainCloneContext(ctx, dir, false, &gogit.CloneOptions{URL: url, Auth: auth})
 	if err != nil {
-		return "", fmt.Errorf("git clone: %w", err)
+		return "", fmt.Errorf("git clone: %w", RemoteError(err))
 	}
 	if strings.TrimSpace(ref) == "" {
 		head, err := repo.Head()
@@ -691,7 +691,7 @@ func RemoteCommit(ctx context.Context, url, ref string, auth transport.AuthMetho
 	rem := gogit.NewRemote(memory.NewStorage(), &gitconfig.RemoteConfig{Name: "origin", URLs: []string{url}})
 	refs, err := rem.ListContext(ctx, &gogit.ListOptions{Auth: auth, PeelingOption: gogit.AppendPeeled})
 	if err != nil {
-		return "", fmt.Errorf("git ls-remote: %w", err)
+		return "", fmt.Errorf("git ls-remote: %w", RemoteError(err))
 	}
 	if hash, ok := matchRemoteRef(refs, ref); ok {
 		return hash, nil

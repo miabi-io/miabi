@@ -469,7 +469,7 @@ func (s *Service) fetch(ctx context.Context, src *models.GitSource) ([]byte, com
 
 	repo, err := git.PlainCloneContext(ctx, dir, false, &git.CloneOptions{URL: url, Auth: auth})
 	if err != nil {
-		return nil, commitInfo{}, fmt.Errorf("git clone: %w", err)
+		return nil, commitInfo{}, fmt.Errorf("git clone: %w", gitrepo.RemoteError(err))
 	}
 	if err := checkoutRef(repo, src.Ref); err != nil {
 		return nil, commitInfo{}, err
