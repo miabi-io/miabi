@@ -21,6 +21,7 @@ package proxyguard
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"os/exec"
 	"strings"
@@ -262,6 +263,60 @@ func TestGuardScriptIsValidShell(t *testing.T) {
 		if out, err := exec.Command(sh, "-n", "-c", script).CombinedOutput(); err != nil {
 			t.Fatalf("%v: %s", err, out)
 		}
+	}
+}
+
+func TestGuardWithoutAProxyNetwork(t *testing.T) {
+	sh, err := exec.LookPath("sh")
+	if err != nil {
+		t.Skip("no sh")
+	}
+	functions, _, ok := strings.Cut(guardScript, "\n[ \"$MB_GATEWAY\" = 0 ] || h docker rm")
+	if !ok {
+		t.Fatal("the event loop moved")
+	}
+	for _, tt := range []struct {
+		name, gateway, docker, join string
+		want                        State
+		reason                      string
+	}{
+		{"another node runs the gateway", "0", "up", "up", StateApplied, ""},
+		{"the overlay cannot be joined", "0", "up", "down", StateWaiting, "could not join the ingress overlay: no such network"},
+		{"this node should run a gateway", "1", "up", "up", StateWaiting, "proxy network was not found"},
+		{"Docker is down", "0", "down", "down", StateWaiting, "proxy network was not found"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			script := strings.NewReplacer("S=/tmp/status", "S="+dir+"/status", "/tmp/overlay.nft", dir+"/overlay.nft").Replace(functions) + `
+h() {
+  case "$*" in
+    "docker network inspect"*|"docker inspect"*) return 1 ;;
+    "docker network ls"*|"docker ps"*) [ "$DOCKER" = up ] ;;
+    "docker run"*"--network miabi-ingress"*) [ "$JOIN" = up ] || { echo "no such network" >&2; return 1; }; touch "$DIR/joined" ;;
+    *) return 0 ;;
+  esac
+}
+o() { return 0; }
+find_overlay() { [ ! -e "$DIR/joined" ] || echo "$DIR/joined"; }
+sync >/dev/null
+cat "$S"
+[ ! -e "$DIR/joined" ] || echo "loaded=$(grep -c "table bridge" "$DIR/overlay.nft")"`
+			cmd := exec.Command(sh, "-c", script)
+			cmd.Env = []string{"PATH=/usr/bin:/bin", "MB_NETWORK=miabi-proxy", "MB_OVERLAY=miabi-ingress", "MB_IMAGE=busybox", "MB_GATEWAY=" + tt.gateway,
+				"MB_OVERLAY_RULES=" + base64.StdEncoding.EncodeToString([]byte(OverlayRuleset())), "DOCKER=" + tt.docker, "JOIN=" + tt.join, "DIR=" + dir}
+			out, err := cmd.CombinedOutput()
+			if err != nil && tt.want == StateApplied {
+				t.Fatalf("%v: %s", err, out)
+			}
+			st := &Status{}
+			parseStatus(string(out), time.Now(), st)
+			if st.State != tt.want || !strings.Contains(st.Reason, tt.reason) || (tt.reason == "" && st.Reason != "") {
+				t.Fatalf("state = %s (%q), want %s (%q)\n%s", st.State, st.Reason, tt.want, tt.reason, out)
+			}
+			if tt.want == StateApplied && !strings.Contains(string(out), "loaded=3") {
+				t.Fatalf("reported as on without a filter on the overlay:\n%s", out)
+			}
+		})
 	}
 }
 

@@ -30,6 +30,8 @@ import (
 const (
 	// ContainerName is the helper's name on every isolated node.
 	ContainerName = "mb-proxy-guard"
+	// HolderName keeps the ingress overlay on a node without a gateway, so it is filtered before the first app joins.
+	HolderName = "mb-ingress-hold"
 	// Table is the nftables table the helper owns. Deleting it is the rollback.
 	Table = "miabi_isolation"
 
@@ -125,7 +127,8 @@ func inspectFormat(gatewayNames []string) string {
 const overlayNamespaces = "/host/run/docker/netns/overlay/[0-9]*-* /host/run/docker/netns/[0-9]*-*"
 
 // cleanupScript deletes the table from the host and from every overlay, since the ingress one may be gone from Docker's view.
-const cleanupScript = `chroot /host nft delete table ` + family + " " + Table + ` 2>/dev/null
+const cleanupScript = `chroot /host docker rm -f ` + HolderName + ` >/dev/null 2>&1
+chroot /host nft delete table ` + family + " " + Table + ` 2>/dev/null
 for n in ` + overlayNamespaces + `; do
   [ -e "$n" ] && nsenter --net="$n" chroot /host nft delete table ` + family + " " + Table + ` 2>/dev/null
 done
@@ -142,6 +145,7 @@ const guardScript = `set -u
 trap 'exit 0' TERM INT
 T="` + family + " " + Table + `"
 S=/tmp/status
+HOLD="` + HolderName + `"
 BR= GW= TR= LAST= MISSES=0 SHOWN=
 NS= OGW= OTR= OLAST= OMISSES=0 OID=
 h() { chroot /host "$@"; }
@@ -247,7 +251,10 @@ sync_bridge() {
   h nft --version >/dev/null 2>&1 || { ST=unsupported RS="nft is not installed on the host"; return; }
   h docker --version >/dev/null 2>&1 || { ST=unsupported RS="the docker command is not installed on the host"; return; }
   net=$(h docker network inspect "$MB_NETWORK" --format '{{.Id}} {{with index .Options "com.docker.network.bridge.name"}}{{.}}{{end}}' 2>/dev/null) || {
-    if [ -n "$LAST" ] && table_ok; then ST=applied RS="Docker is not answering; the last rules stay in place"; else ST=waiting RS="the proxy network was not found"; fi
+    # Docker answers, so the network is really absent: it only comes with this node's first routed app.
+    if [ "$MB_GATEWAY" = 0 ] && h docker network ls -q >/dev/null 2>&1; then
+      BR= GW= TR= LAST= ST=applied
+    elif [ -n "$LAST" ] && table_ok; then ST=applied RS="Docker is not answering; the last rules stay in place"; else ST=waiting RS="the proxy network was not found"; fi
     return
   }
   BR=${net#* }
@@ -284,11 +291,24 @@ find_overlay() {
 }
 
 # The overlay only exists on a node while a container there uses it.
+hold_overlay() {
+  [ "$(h docker inspect "$HOLD" --format '{{.State.Running}}' 2>/dev/null)" = true ] && return 0
+  h docker rm -f "$HOLD" >/dev/null 2>&1
+  ERR=$(h docker run -d --name "$HOLD" --network "$MB_OVERLAY" --restart always --pull never --label ` + docker.LabelRole + "=" + docker.RoleProxyGuard + ` \
+    --user 65534:65534 --cap-drop ALL --security-opt no-new-privileges --read-only --memory 16m --pids-limit 8 --stop-timeout 1 \
+    --entrypoint /bin/sleep "$MB_IMAGE" 2147483647 2>&1 >/dev/null)
+}
+
 sync_overlay() {
-  OST= ORS=
+  OST= ORS= ERR=
+  [ "$MB_GATEWAY" = 1 ] || hold_overlay
   id=$(h docker network inspect "$MB_OVERLAY" --format '{{.Id}}' 2>/dev/null) && OID=$id
   NS=$(find_overlay)
-  if [ -z "$NS" ]; then OGW= OTR= OLAST= OMISSES=0; return; fi
+  if [ -z "$NS" ]; then
+    OGW= OTR= OLAST= OMISSES=0
+    [ "$MB_GATEWAY" = 1 ] || { OST=waiting ORS="this node could not join the ingress overlay${ERR:+: $(echo "$ERR" | head -n 1)}"; }
+    return
+  fi
   if ! resolve_overlay; then
     [ -n "$OLAST" ] && overlay_table_ok || { OST=failed ORS="the docker command failed on the host"; }
     return
@@ -317,12 +337,14 @@ sync() {
 }
 
 current() {
-  [ -n "$LAST" ] && table_ok || return 1
+  if [ -n "$BR" ] || [ "$MB_GATEWAY" = 1 ]; then [ -n "$LAST" ] && table_ok || return 1; fi
   [ -n "$GW" ] || [ "$MB_GATEWAY" = 0 ] || return 1
   for i in $GW; do [ -e "/host/sys/class/net/$i" ] || return 1; done
   [ "$(find_overlay)" = "$NS" ] || return 1
   [ -z "$NS" ] || { [ -n "$OLAST" ] && overlay_table_ok; }
 }
+
+[ "$MB_GATEWAY" = 0 ] || h docker rm -f "$HOLD" >/dev/null 2>&1
 
 mkfifo /tmp/events
 exec 3<>/tmp/events
