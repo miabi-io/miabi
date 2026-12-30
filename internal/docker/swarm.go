@@ -163,8 +163,11 @@ func (e *engineClient) SwarmJoin(ctx context.Context, req SwarmJoinRequest) erro
 
 // Leaving as the last manager requires force.
 func (e *engineClient) SwarmLeave(ctx context.Context, force bool) error {
-	_, err := e.cli.SwarmLeave(ctx, client.SwarmLeaveOptions{Force: force})
-	return err
+	if _, err := e.cli.SwarmLeave(ctx, client.SwarmLeaveOptions{Force: force}); err != nil {
+		return err
+	}
+	e.restoreContainerDNS(ctx)
+	return nil
 }
 
 func (e *engineClient) SwarmJoinTokens(ctx context.Context) (SwarmJoinTokens, error) {
