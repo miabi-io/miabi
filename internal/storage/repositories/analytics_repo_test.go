@@ -195,3 +195,27 @@ func TestRangeSummarySelectsCountersOnly(t *testing.T) {
 			len(g.TopPaths), len(g.TopMethods), len(g.UpstreamHist))
 	}
 }
+
+func TestAnalyticsHasCountries(t *testing.T) {
+	repo := newAnalyticsDB(t)
+	bucket := time.Date(2026, 7, 18, 9, 0, 0, 0, time.UTC)
+	check := func(since time.Time, want bool) {
+		t.Helper()
+		if got, err := repo.HasCountries(since); err != nil || got != want {
+			t.Errorf("HasCountries(%s) = %v, %v; want %v", since, got, err, want)
+		}
+	}
+	add := func(at time.Time, country string) {
+		t.Helper()
+		e := &analytics.Event{Route: "mb-ws5-api", Status: 200, VID: "a", Country: country}
+		if err := repo.Upsert([]*models.AnalyticsRollup{rollupFrom(at, 5, 7, e)}); err != nil {
+			t.Fatalf("upsert: %v", err)
+		}
+	}
+	check(bucket, false)
+	add(bucket, "")
+	check(bucket, false)
+	add(bucket.Add(time.Minute), "DE")
+	check(bucket, true)
+	check(bucket.Add(time.Hour), false)
+}

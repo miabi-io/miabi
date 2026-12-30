@@ -77,6 +77,12 @@ export interface AnalyticsWeb {
   top_methods: Category[]
 }
 
+/** The GeoIP database credit the platform admin set; absent when none is needed. */
+export interface GeoIPCredit {
+  origin: string
+  url?: string
+}
+
 export interface AnalyticsReport {
   range: { since: string; until: string }
   granularity: 'minute' | 'hour' | 'day'
@@ -90,6 +96,8 @@ export interface AnalyticsReport {
   // retention_days caps the range picker (-1 = unlimited); exportable gates CSV export (Enterprise).
   retention_days: number
   exportable: boolean
+  geoip?: GeoIPCredit
+  geoip_credit_missing?: boolean
 }
 
 export interface AnalyticsSummary {
@@ -101,6 +109,7 @@ export interface AnalyticsSummary {
   /** Empty without a GeoIP database, indistinguishable from no traffic, so the dashboard hides the panel. */
   top_countries: Category[]
   compare?: AnalyticsTotals
+  geoip?: GeoIPCredit
 }
 
 // Distinct visitors seen within the live window (server-defined, ~5 minutes).

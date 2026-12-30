@@ -122,6 +122,14 @@ func (r *AnalyticsRepository) AppIDs(workspaceID uint, since, until time.Time) (
 	return ids, err
 }
 
+func (r *AnalyticsRepository) HasCountries(since time.Time) (bool, error) {
+	var ids []uint
+	err := r.db.Model(&models.AnalyticsRollup{}).
+		Where("bucket >= ? AND top_countries IS NOT NULL AND top_countries NOT IN ('null', '{}')", since).
+		Limit(1).Pluck("id", &ids).Error
+	return len(ids) > 0, err
+}
+
 func (r *AnalyticsRepository) Prune(before time.Time) (int64, error) {
 	res := r.db.Where("bucket < ?", before).Delete(&models.AnalyticsRollup{})
 	return res.RowsAffected, res.Error

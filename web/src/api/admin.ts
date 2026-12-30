@@ -20,7 +20,7 @@ import type {
   DomainStatus,
   PlatformMetrics,
   AdminEvent,
-  AuthAccessStatus,
+  AuthAccessStatus, GeoIPStatus,
   PlatformSetting,
   UpdateInfo,
   JobStatus,
@@ -345,6 +345,7 @@ export const adminApi = {
   // Settings
   listSettings: () => api.get<ApiResponse<PlatformSetting[]>>('/admin/settings'),
   authAccess: () => api.get<ApiResponse<AuthAccessStatus>>('/admin/settings/auth-access'),
+  geoipStatus: () => api.get<ApiResponse<GeoIPStatus>>('/admin/settings/geoip'),
   telemetryStatus: () => api.get<ApiResponse<TelemetryStatus>>('/admin/telemetry'),
   updateSettings: (settings: SettingInput[]) =>
     api.put<ApiResponse<PlatformSetting[]>>('/admin/settings', { settings }),

@@ -72,6 +72,7 @@ function latency(r: AnalyticsReport): number[] {
         kind="country"
         :limit="8"
         :empty-hint="$t('analytics.countryNeedsGeoip')"
+        :credit="report.geoip"
       >
         <template #action>
           <a class="a-muted" href="#" @click.prevent="router.push('/analytics/http')">{{ $t('analytics.viewMap') }}</a>

@@ -38,6 +38,15 @@ type Report struct {
 	Compare       *Totals       `json:"compare,omitempty"`
 	RetentionDays int           `json:"retention_days"`
 	Exportable    bool          `json:"exportable"`
+	// GeoIPCreditMissing: the database in use requires a credit and none is set.
+	GeoIPCreditMissing bool         `json:"geoip_credit_missing,omitempty"`
+	GeoIP              *GeoIPCredit `json:"geoip,omitempty"`
+}
+
+// GeoIPCredit names the source of the country data, as the operator's database licence requires.
+type GeoIPCredit struct {
+	Origin string `json:"origin"`
+	URL    string `json:"url,omitempty"`
 }
 
 type Window struct {
@@ -199,6 +208,7 @@ type Summary struct {
 	Status       StatusBreak   `json:"status"`
 	TopCountries []Category    `json:"top_countries"`
 	Compare      *Totals       `json:"compare,omitempty"`
+	GeoIP        *GeoIPCredit  `json:"geoip,omitempty"`
 }
 
 func BuildSummary(rows []models.AnalyticsRollup, since, until time.Time) Summary {

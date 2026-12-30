@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { adminApi } from '@/api/admin'
 import type { SettingInput } from '@/api/admin'
-import type { AuthAccessStatus, PlatformSetting, TelemetryStatus } from '@/api/types'
+import type { AuthAccessStatus, GeoIPStatus, PlatformSetting, TelemetryStatus } from '@/api/types'
 import { useNotificationStore } from '@/stores/notification'
 
 const notify = useNotificationStore()
@@ -21,6 +21,29 @@ async function loadAuthAccess() {
   } catch {
     authAccess.value = null
   }
+}
+
+const geoip = ref<GeoIPStatus | null>(null)
+
+async function loadGeoIP() {
+  try {
+    geoip.value = (await adminApi.geoipStatus()).data.data ?? null
+  } catch {
+    geoip.value = null
+  }
+}
+
+const geoipCreditMissing = computed(() => {
+  const g = geoip.value
+  if (!g || original.value.geoip_origin || original.value.geoip_url) return false
+  return g.credit === 'required' || (g.credit === 'unknown' && g.country_data)
+})
+
+function useSuggestedCredit() {
+  const s = geoip.value?.suggested
+  if (!s) return
+  values.value.geoip_origin = s.origin
+  values.value.geoip_url = s.url ?? ''
 }
 
 const loading = ref(false)
@@ -49,6 +72,7 @@ interface SectionDef {
   labels: Record<string, string>
   /** Explains the section where its fields need context the labels cannot carry. */
   note?: string
+  noteLink?: { label: string; to?: string; href?: string }
 }
 
 const SECTIONS: SectionDef[] = [
@@ -85,6 +109,7 @@ const SECTIONS: SectionDef[] = [
     },
     // An operator who changes a limit and sees no effect would otherwise assume it is broken.
     note: 'The workspace limits apply install-wide. With an Enterprise licence each organization can carry its own instead, set on the organization —',
+    noteLink: { label: 'Organizations', to: '/admin/organizations' },
   },
   {
     id: 'resources',
@@ -95,12 +120,39 @@ const SECTIONS: SectionDef[] = [
       max_memory_mb: 'Max memory per app, MB (0 = unlimited)',
     },
   },
+  {
+    id: 'geoip',
+    title: 'GeoIP attribution',
+    keys: ['geoip_origin', 'geoip_url'],
+    labels: {
+      geoip_origin: 'Source of the GeoIP database (blank = no credit)',
+      geoip_url: 'Link to the source',
+    },
+    note: 'Shown wherever Analytics displays countries, including the world map. Free databases such as GeoLite2 and DB-IP Lite require it. This does not download a database —',
+    noteLink: { label: 'Where to get one', href: 'https://docs.miabi.io/docs/operations/analytics#geoip-database' },
+  },
 ]
 
 // System-managed keys: shown read-only, never editable, and excluded from saves.
 const READONLY_KEYS = new Set(['install_id'])
 const READONLY_LABELS: Record<string, string> = { install_id: 'Install ID' }
 
+
+const PLACEHOLDERS: Record<string, string> = {
+  geoip_origin: 'IP Geolocation by DB-IP',
+  geoip_url: 'https://db-ip.com',
+}
+
+const URL_KEYS = new Set(['geoip_url'])
+
+function isWebURL(v: string): boolean {
+  try {
+    const u = new URL(v)
+    return /^https?:\/\//i.test(v) && !u.username && !u.password
+  } catch {
+    return false
+  }
+}
 
 const CHOICES: Record<string, string[]> = {
   default_workspace_role: ['viewer', 'developer', 'admin', 'owner'],
@@ -145,6 +197,8 @@ function sectionDirty(sectionKeys: string[]): boolean {
 function savable(key: string): boolean {
   if (READONLY_KEYS.has(key) || pinned.value.has(key)) return false
   if (values.value[key] === original.value[key]) return false
+  const url = values.value[key].trim()
+  if (URL_KEYS.has(key) && url && !isWebURL(url)) return false
   return types.value[key] !== 'int' || /^-?\d+$/.test(values.value[key].trim())
 }
 
@@ -189,6 +243,7 @@ async function load() {
 onMounted(() => {
   load()
   loadAuthAccess()
+  loadGeoIP()
 })
 
 let saveTimer: ReturnType<typeof setTimeout> | undefined
@@ -345,7 +400,10 @@ function setBool(key: string, checked: boolean) {
             </div>
             <p v-if="section.note" class="form-hint" style="margin: -4px 0 14px">
               {{ section.note }}
-              <router-link to="/admin/organizations">Organizations</router-link>
+              <template v-if="section.noteLink">
+                <router-link v-if="section.noteLink.to" :to="section.noteLink.to">{{ section.noteLink.label }}</router-link>
+                <a v-else :href="section.noteLink.href" target="_blank" rel="noopener">{{ section.noteLink.label }}</a>
+              </template>
             </p>
 
             <template v-if="section.id === 'access' && authAccess">
@@ -366,6 +424,31 @@ function setBool(key: string, checked: boolean) {
                   <span class="badge" :class="authAccess[item.key] ? 'badge-success' : 'badge-neutral'">
                     {{ authAccess[item.key] ? 'enabled' : 'disabled' }}
                   </span>
+                </div>
+              </div>
+            </template>
+
+            <template v-if="section.id === 'geoip' && geoip">
+              <div v-if="geoipCreditMissing" class="geoip-warning" role="status">
+                <span class="mdi mdi-alert-outline"></span>
+                <span v-if="geoip.credit === 'required'">
+                  The licence of the database in use requires a credit, and none is set.
+                </span>
+                <span v-else>
+                  Analytics is showing countries without a credit. Check whether your database's licence requires one.
+                </span>
+                <button v-if="geoip.suggested" type="button" class="btn btn-secondary btn-sm" @click="useSuggestedCredit">
+                  Use “{{ geoip.suggested.origin }}”
+                </button>
+              </div>
+              <div v-if="geoip.database" class="setting-row">
+                <div class="setting-label">
+                  <span class="form-label">Database in use</span>
+                  <div class="form-hint text-muted">Reported by the gateway · read-only</div>
+                </div>
+                <div class="setting-control geoip-db">
+                  <span class="mono">{{ geoip.database.type }}</span>
+                  <span v-if="geoip.database.built_at" class="form-hint text-muted">built {{ new Date(geoip.database.built_at * 1000).toLocaleDateString() }}</span>
                 </div>
               </div>
             </template>
@@ -413,7 +496,8 @@ function setBool(key: string, checked: boolean) {
                   v-else
                   :id="`set-${key}`"
                   v-model="values[key]"
-                  type="text"
+                  :type="URL_KEYS.has(key) ? 'url' : 'text'"
+                  :placeholder="PLACEHOLDERS[key]"
                   class="form-input"
                   :disabled="pinned.has(key)"
                 />
@@ -473,6 +557,8 @@ function setBool(key: string, checked: boolean) {
 </template>
 
 <style scoped>
+.geoip-warning { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 4px; font-size: 13px; color: var(--warning-600); }
+.geoip-db { flex-direction: column; align-items: flex-end; gap: 2px; }
 .settings-link { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .card-title { font-size: 15px; font-weight: 600; margin: 0 0 4px; }
 .mono { font-family: 'JetBrains Mono', monospace; font-size: 12px; }

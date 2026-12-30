@@ -600,6 +600,15 @@ func (r *Router) adminRoutes() []okapi.RouteDefinition {
 			Summary:     "Report the env-fixed registration and password-reset controls",
 			Response:    &dto.Response[handlers.AuthAccessStatus]{},
 		},
+		{
+			Method:      http.MethodGet,
+			Path:        "/settings/geoip",
+			Group:       g,
+			Middlewares: admin,
+			Handler:     r.h.adminSetting.GeoIP,
+			Summary:     "Report the GeoIP database in use and the credit its licence asks for",
+			Response:    &dto.Response[handlers.GeoIPStatus]{},
+		},
 
 		// Database sizes (Enterprise; gated database_sizes → 402 in CE, except delete).
 		{
