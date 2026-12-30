@@ -1702,7 +1702,9 @@ func (h *ApplicationHandler) mapErr(c *okapi.Context, err error) error {
 	switch {
 	case errors.As(err, &routed):
 		return c.AbortWithError(http.StatusConflict, err)
-	case errors.Is(err, application.ErrImageNotPermitted), errors.Is(err, application.ErrGPURestricted):
+	case errors.Is(err, application.ErrImageNotPermitted), errors.Is(err, application.ErrGPURestricted),
+		errors.Is(err, models.ErrGrantsDisabled), errors.Is(err, models.ErrCapabilityRestricted),
+		errors.Is(err, models.ErrCapabilityElevated), errors.Is(err, application.ErrHostMountNotPrivileged):
 		return c.AbortForbidden(err.Error())
 	case errors.Is(err, application.ErrImageRequired), errors.Is(err, application.ErrGitRepoRequired),
 		errors.Is(err, application.ErrBuildConfigOnImage), errors.Is(err, application.ErrInvalidBuildMethod),
@@ -1718,7 +1720,9 @@ func (h *ApplicationHandler) mapErr(c *okapi.Context, err error) error {
 		errors.Is(err, application.ErrPortRange), errors.Is(err, application.ErrPrimaryPorts),
 		errors.Is(err, application.ErrPrimaryUndeclared), errors.Is(err, models.ErrRunAsUserInvalid),
 		errors.Is(err, models.ErrRunAsUserRoot), errors.Is(err, models.ErrCapabilityNotLinux),
-		errors.Is(err, models.ErrCapabilityConflict):
+		errors.Is(err, models.ErrCapabilityConflict), errors.Is(err, models.ErrCapabilityUnknown),
+		errors.Is(err, models.ErrTooManyCapabilities), errors.Is(err, models.ErrDeviceUnknown),
+		errors.Is(err, models.ErrDeviceBlockDevice), errors.Is(err, models.ErrTooManyDevices):
 		return c.AbortBadRequest(err.Error())
 	case errors.Is(err, application.ErrAppDeleting), errors.Is(err, application.ErrAppStopping):
 		return c.AbortWithError(http.StatusConflict, err)
