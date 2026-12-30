@@ -509,6 +509,22 @@ func TestStoppedAppStaysStopped(t *testing.T) {
 	}
 }
 
+// The app already says "service" while the switch deploys, but its containers still serve every request.
+func TestReplicasSurviveUntilTheServiceIsReleased(t *testing.T) {
+	w := newWorld(t, 2)
+	w.pass()
+	w.must(w.db.Model(w.app).Update("runtime_kind", models.RuntimeService).Error)
+	if got := w.pass(); len(got) != 2 || containers(w) != 2 {
+		t.Fatalf("%d rows and %d containers before the service is released, want 2", len(got), containers(w))
+	}
+	w.must(w.db.Exec("UPDATE releases SET active = 0").Error)
+	w.must(w.db.Create(&models.Release{ApplicationID: w.app.ID, DeploymentID: 99, Version: 2, Image: "nginx", Active: true,
+		RuntimeKind: models.RuntimeService}).Error)
+	if w.pass(); containers(w) != 0 {
+		t.Fatalf("%d containers left once the service serves", containers(w))
+	}
+}
+
 func TestReplicasOfAReplacedReleaseAreRetired(t *testing.T) {
 	w := newWorld(t, 2)
 	w.pass()

@@ -1047,7 +1047,7 @@ func (s *Service) backends(app *models.Application, port int) []proxy.Backend {
 
 func (s *Service) loadReplicas(app *models.Application) {
 	app.ReplicaAliases, app.CanaryReplicaAliases = nil, nil
-	if s.replicas == nil || app.RuntimeKind == models.RuntimeService {
+	if s.replicas == nil {
 		return
 	}
 	rows, err := s.replicas.ListByApp(app.ID)
@@ -1056,7 +1056,7 @@ func (s *Service) loadReplicas(app *models.Application) {
 	}
 	canary, stable := splitReplicas(rows)
 	app.CanaryReplicaAliases = canary
-	// A single container still serves while its first replicated deploy brings replicas up.
+	// The active release decides, not the app's settings: those already name the next runtime while a switch deploys.
 	if rel, err := s.releases.FindActive(app.ID); err == nil && rel.Replicated {
 		app.ReplicaAliases = stable
 	}

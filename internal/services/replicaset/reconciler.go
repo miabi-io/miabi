@@ -248,9 +248,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, appID uint) {
 
 func (r *Reconciler) groups(app *models.Application) (map[uint]group, error) {
 	out := map[uint]group{}
-	if app.RuntimeKind == models.RuntimeService {
-		return out, nil
-	}
+	// Not read from app.RuntimeKind: replicas keep serving until the service they are switching to is released.
 	rel, err := r.Releases.FindActive(app.ID)
 	switch {
 	case errors.Is(err, gorm.ErrRecordNotFound):
