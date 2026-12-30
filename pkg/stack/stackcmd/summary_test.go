@@ -35,7 +35,7 @@ func manifestFor(web, control string) *stack.Manifest {
 // A password containing "@" makes guessing which bare line is which go wrong.
 func TestPrintResultLabelsTheCredentials(t *testing.T) {
 	ui := &recUI{}
-	printResult(ui, manifestFor("https://example.com", ""), "/etc/miabi/miabi.yaml", true, false)
+	printResult(ui, manifestFor("https://example.com", ""), "/etc/miabi/miabi.yaml", true, false, nil)
 
 	for _, want := range []string{
 		"Email      admin@example.com",
@@ -50,7 +50,7 @@ func TestPrintResultLabelsTheCredentials(t *testing.T) {
 // A password the operator chose is never echoed: automated installs keep this output in their logs.
 func TestPrintResultHidesSuppliedPassword(t *testing.T) {
 	ui := &recUI{}
-	printResult(ui, manifestFor("https://example.com", ""), "/etc/miabi/miabi.yaml", true, true)
+	printResult(ui, manifestFor("https://example.com", ""), "/etc/miabi/miabi.yaml", true, true, nil)
 	if ui.said("p@ssw0rd-with-an-at-sign") {
 		t.Errorf("a supplied password was printed\n%s", strings.Join(ui.lines, "\n"))
 	}
@@ -62,7 +62,7 @@ func TestPrintResultHidesSuppliedPassword(t *testing.T) {
 // An existing install is not shown a password it was not issued.
 func TestPrintResultOmitsCredentialsOnUpgrade(t *testing.T) {
 	ui := &recUI{}
-	printResult(ui, manifestFor("https://example.com", ""), "/etc/miabi/miabi.yaml", false, false)
+	printResult(ui, manifestFor("https://example.com", ""), "/etc/miabi/miabi.yaml", false, false, nil)
 	if ui.said("Password") {
 		t.Errorf("an upgrade printed credentials\n%s", strings.Join(ui.lines, "\n"))
 	}
@@ -71,20 +71,20 @@ func TestPrintResultOmitsCredentialsOnUpgrade(t *testing.T) {
 // Repeating the same URL under a second name reads as a distinction the operator then hunts for.
 func TestControlURLShownOnlyWhenItDiffers(t *testing.T) {
 	same := &recUI{}
-	printResult(same, manifestFor("https://example.com", "https://example.com"), "/p", true, false)
+	printResult(same, manifestFor("https://example.com", "https://example.com"), "/p", true, false, nil)
 	if strings.Count(strings.Join(same.lines, "\n"), "https://example.com") > 1 {
 		t.Errorf("the panel URL was printed twice under two names\n%s", strings.Join(same.lines, "\n"))
 	}
 
 	diff := &recUI{}
-	printResult(diff, manifestFor("https://example.com", "https://control.internal:9000"), "/p", true, false)
+	printResult(diff, manifestFor("https://example.com", "https://control.internal:9000"), "/p", true, false, nil)
 	if !diff.said("https://control.internal:9000") {
 		t.Errorf("a distinct control URL was not shown\n%s", strings.Join(diff.lines, "\n"))
 	}
 
 	// Empty means "defaults to the web URL", so it is not a second address either.
 	empty := &recUI{}
-	printResult(empty, manifestFor("https://example.com", ""), "/p", true, false)
+	printResult(empty, manifestFor("https://example.com", ""), "/p", true, false, nil)
 	if empty.said("dial") || empty.said("reach it at") {
 		t.Errorf("an unset control URL was announced\n%s", strings.Join(empty.lines, "\n"))
 	}
@@ -135,7 +135,7 @@ func TestControlHostAdvice(t *testing.T) {
 // A private control address must not be pointed at a public IP or validated by Let's Encrypt.
 func TestControlHostIsNotInTheLetsEncryptLine(t *testing.T) {
 	ui := &recUI{}
-	printResult(ui, manifestFor("https://example.com", "https://control.internal:9000"), "/p", true, false)
+	printResult(ui, manifestFor("https://example.com", "https://control.internal:9000"), "/p", true, false, nil)
 	out := strings.Join(ui.lines, "\n")
 
 	for _, line := range strings.Split(out, "\n") {
