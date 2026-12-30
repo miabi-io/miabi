@@ -219,7 +219,7 @@ Pick a topology; any of them pairs with any audience in [Who it's for](#who-its-
 
 - **Several clusters as locations** — one control plane drives clusters in other regions, providers, or sites, each serving its traffic through its own gateway; workspaces pick a location
 - **Nodes** — the [node agent](https://github.com/miabi-io/agent) dials out to the control plane, so a node works behind NAT and firewalls
-- **Cluster mode** — optional Docker Swarm with encrypted overlay networks; apps run as replicated services and move off a failed node
+- **Cluster mode** — optional Docker Swarm with encrypted overlay networks; apps can run as Swarm services, which move off a failed node
 - **Placement** — pin an app, database, volume or job to a node by name; node pools and Enterprise plan placement keep a plan's workspaces on its own hardware
 - **Live migration between locations** (Enterprise) — an app with its volumes and databases, with near-zero downtime
 - **Docker import** of existing containers, volumes and networks, and **housekeeping** that reconciles drift and reclaims disk
@@ -228,6 +228,7 @@ Pick a topology; any of them pairs with any audience in [Who it's for](#who-its-
 
 - Deploy from a **Git repo**, a **Docker image**, or a **marketplace template**; buildpacks build repos without a Dockerfile
 - **Releases** with one-click **rollback**, **zero-downtime** rolling updates, and **canary** releases with weighted traffic splitting
+- **Replicas** — run several copies of an app on plain Docker, load-balanced by the gateway and spread over the location's nodes; no Swarm needed
 - **Environments** — promotion between stages, with approval gates
 - **Jobs** — one-off commands in an app's runtime, plus declarative `Job` and `CronJob` manifests
 - **Stacks** — groups of apps, importable from a `docker-compose.yml`
@@ -339,6 +340,7 @@ Coolify, Dokploy, and CapRover are self-hosted, open-source tools for deploying 
 | **Infrastructure** | | | | |
 | Multiple clusters & regions | ✅ | ❌ | ❌ | ❌ |
 | Multi-node deployments | ✅ | Partial | Partial | Partial |
+| App replicas without Docker Swarm (load-balanced, across nodes) | ✅ | Partial | Swarm only | Swarm only |
 | Live migration between locations (app, volumes & databases, near-zero downtime) | ✅ (Enterprise) | ❌ | ❌ | ❌ |
 | Workspace migration to another install, with data | ✅ | ❌ | ❌ | ❌ |
 | Docker import (adopt existing containers) | ✅ | ❌ | ❌ | ❌ |
