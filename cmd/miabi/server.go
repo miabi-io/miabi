@@ -405,6 +405,7 @@ func runServer(cli *okapicli.CLI) {
 			releaseJobs.SetVolumes(repositories.NewVolumeRepository(res.db), job.NodeNames(repositories.NewServerRepository(res.db)))
 			deployHandler.SetReleaseHook(releaseJobs.ReleaseActivated)
 			deployHandler.SetPreRelease(jobHandler, releaseJobs)
+			deployHandler.SetDatabases(dbRepo)
 			jobHandler.SetFailureHook(releaseJobs.RunFailed)
 			// Restricted profile is Enterprise-only; without it every workspace is clamped to the image's user.
 			edition := enterprise.New(res.db, enterprise.LicenseSource{File: cfg.LicenseFile, Token: cfg.License}, cfg.DeploymentURL(), installIDOf(res.db))

@@ -217,6 +217,7 @@ func runWorker() error {
 	releaseJobs.SetVolumes(repositories.NewVolumeRepository(db), job.NodeNames(repositories.NewServerRepository(db)))
 	deployHandler.SetReleaseHook(releaseJobs.ReleaseActivated)
 	deployHandler.SetPreRelease(jobHandler, releaseJobs)
+	deployHandler.SetDatabases(repositories.NewDatabaseRepository(db))
 	jobHandler.SetFailureHook(releaseJobs.RunFailed)
 	// Restricted profile is Enterprise-only; the same edition governs analytics retention below.
 	edition := enterprise.New(db, enterprise.LicenseSource{File: cfg.LicenseFile, Token: cfg.License}, cfg.DeploymentURL(), installIDOf(db))
