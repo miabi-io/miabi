@@ -83,6 +83,9 @@ func newWorkspaceCascadeDB(t *testing.T) *WorkspaceRepository {
 	exec("CREATE TABLE template_installs (id INTEGER PRIMARY KEY, workspace_id INTEGER, template_name TEXT, source TEXT, version TEXT)")
 	exec(`CREATE TABLE template_install_events (id INTEGER PRIMARY KEY, occurred_at DATETIME, install_id INTEGER, workspace_id INTEGER,
 		template_name TEXT, source TEXT, version TEXT, from_version TEXT, action TEXT, reason TEXT, error TEXT)`)
+	if err := db.AutoMigrate(&models.User{}, &models.APIKey{}); err != nil {
+		t.Fatal(err)
+	}
 	return NewWorkspaceRepository(db)
 }
 
@@ -142,6 +145,54 @@ func TestWorkspaceDeleteCascade(t *testing.T) {
 		if n := countRows(t, repo.db, tbl); n != 1 {
 			// Workspace 1 gone, workspace 2 intact -> exactly one row remains.
 			t.Errorf("%s: got %d rows after delete, want 1 (bystander only)", tbl, n)
+		}
+	}
+}
+
+func TestWorkspaceDeleteRetiresServiceAccounts(t *testing.T) {
+	repo := newWorkspaceCascadeDB(t)
+	if err := repo.db.Exec("ALTER TABLE workspace_members ADD COLUMN user_id INTEGER").Error; err != nil {
+		t.Fatal(err)
+	}
+	seedWorkspace(t, repo.db, 1)
+	seedWorkspace(t, repo.db, 2)
+
+	ws1, ws2 := uint(1), uint(2)
+	users := []models.User{
+		{ID: 1, Username: "sa-one", Kind: models.UserKindService, ServiceWorkspaceID: &ws1},
+		{ID: 2, Username: "sa-two", Kind: models.UserKindService, ServiceWorkspaceID: &ws2},
+		{ID: 3, Username: "billing", Kind: models.UserKindService},
+		{ID: 4, Username: "person", Kind: models.UserKindHuman},
+	}
+	for i := range users {
+		u := &users[i]
+		u.Email, u.PasswordHash, u.Active = u.Username+"@example.com", "!", true
+		if err := repo.db.Create(u).Error; err != nil {
+			t.Fatal(err)
+		}
+		if err := repo.db.Create(&models.APIKey{ID: u.ID, UserID: u.ID, Name: "k", KeyHash: u.Username, KeyPrefix: u.Username}).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if err := repo.Delete(1); err != nil {
+		t.Fatalf("Delete(1): %v", err)
+	}
+	for _, want := range users {
+		retired := want.ID == 1
+		var u models.User
+		if err := repo.db.First(&u, want.ID).Error; err != nil {
+			t.Fatalf("%s: the row should be kept: %v", want.Username, err)
+		}
+		if u.Active == retired {
+			t.Errorf("%s: active = %v, want %v", want.Username, u.Active, !retired)
+		}
+		var k models.APIKey
+		if err := repo.db.First(&k, want.ID).Error; err != nil {
+			t.Fatal(err)
+		}
+		if k.Revoked != retired {
+			t.Errorf("%s: key revoked = %v, want %v", want.Username, k.Revoked, retired)
 		}
 	}
 }

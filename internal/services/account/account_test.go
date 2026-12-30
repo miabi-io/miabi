@@ -108,6 +108,8 @@ type userRow struct {
 	Email               string
 	Active              bool
 	ScheduledDeletionAt *time.Time
+	Kind                string
+	ServiceWorkspaceID  *uint
 }
 
 func (userRow) TableName() string { return "users" }
