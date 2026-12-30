@@ -19,6 +19,7 @@ export interface ImportableContainer {
   env_count: number
   secret_env_keys?: string[]
   volumes?: string[]
+  skipped_mounts?: string[]
   networks?: string[]
   restart_policy: string
   memory_bytes: number

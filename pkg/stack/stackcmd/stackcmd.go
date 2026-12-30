@@ -197,7 +197,11 @@ func Setup(ctx context.Context, svc *stack.Service, path string, o SetupOptions,
 		return nil, err
 	}
 
-	printResult(ui, m, path, newInstall, o.AdminPassword != "")
+	notReady, err := svc.NotReady(ctx, m)
+	if err != nil {
+		ui.Warn("Could not check that the control plane is ready: %v", err)
+	}
+	printResult(ui, m, path, newInstall, o.AdminPassword != "", notReady)
 	return &SetupResult{Manifest: m, Path: path, NewInstall: newInstall}, nil
 }
 
@@ -290,9 +294,13 @@ func printEnvPlan(ui UI, server, gateway map[string]string) {
 	}
 }
 
-func printResult(ui UI, m *stack.Manifest, path string, newInstall, suppliedPassword bool) {
+func printResult(ui UI, m *stack.Manifest, path string, newInstall, suppliedPassword bool, notReady []string) {
 	ui.Printf("\n")
-	ui.Success("Miabi is up at %s", m.WebURL)
+	if len(notReady) == 0 {
+		ui.Success("Miabi is up at %s", m.WebURL)
+	} else {
+		ui.Warn("Miabi is installed at %s, but it is not ready:\n    %s", m.WebURL, strings.Join(notReady, "\n    "))
+	}
 
 	if cu := strings.TrimSpace(m.ControlURL); cu != "" && cu != m.WebURL {
 		ui.Printf("\n  Nodes and runners reach it at %s\n", cu)
@@ -694,7 +702,7 @@ func isDrifted(ctx context.Context, svc *stack.Service, name, want string) bool 
 	}
 	for _, c := range found {
 		if c.Name == name {
-			return c.Image != want
+			return !stack.SameImage(c.Image, want)
 		}
 	}
 	return true // not running at all: rolling it out is exactly right
@@ -782,7 +790,7 @@ func Status(ctx context.Context, svc *stack.Service, path string) (*StatusReport
 
 	if m != nil {
 		for _, c := range found {
-			if want, ok := m.ImageFor(c.Name); ok && want != c.Image {
+			if want, ok := m.ImageFor(c.Name); ok && !stack.SameImage(want, c.Image) {
 				r.Drift = append(r.Drift, fmt.Sprintf("  %s is running %s but the manifest says %s", c.Name, c.Image, want))
 			}
 		}

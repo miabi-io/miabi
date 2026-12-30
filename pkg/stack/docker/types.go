@@ -66,6 +66,7 @@ type ContainerConfig struct {
 	ID            string            `json:"id"`
 	Name          string            `json:"name"`
 	Image         string            `json:"image"` // c.Config.Image (repo[:tag])
+	ImageID       string            `json:"image_id,omitempty"`
 	State         string            `json:"state"`
 	Command       []string          `json:"command,omitempty"`
 	Entrypoint    []string          `json:"entrypoint,omitempty"`
@@ -109,6 +110,8 @@ type RunSpec struct {
 	NetworkAliases []string
 	// Exposes the service name on the stack network without leaking it onto the shared gateway network.
 	AliasesByNetwork map[string][]string
+	// PreferredNetworks are searched first for a name that several networks define.
+	PreferredNetworks []string
 	// Ports maps "containerPort/proto" -> "hostPort" (e.g. "80/tcp" -> "8080").
 	Ports map[string]string
 	// Keys match Ports; a missing or empty entry means all interfaces.

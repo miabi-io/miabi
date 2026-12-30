@@ -253,6 +253,9 @@ function fmtPorts(c: ImportableContainer): string {
                       <span v-if="c.networks?.length" title="networks">· {{ c.networks.length }} net</span>
                       <span v-if="c.restart_policy" title="restart policy">· {{ c.restart_policy }}</span>
                     </div>
+                    <div v-if="c.skipped_mounts?.length" class="res-meta secret-hint">
+                      <span class="mdi mdi-alert-outline"></span> not imported, missing after the next deploy: {{ c.skipped_mounts.join(', ') }}
+                    </div>
                     <div v-if="c.secret_env_keys?.length" class="res-meta secret-hint">
                       <span class="mdi mdi-key-variant"></span> secret-looking env: {{ c.secret_env_keys.join(', ') }}
                     </div>

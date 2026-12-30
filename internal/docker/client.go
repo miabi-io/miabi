@@ -29,6 +29,7 @@ import (
 	"io"
 	"net/netip"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -256,9 +257,10 @@ func (e *engineClient) InspectContainerConfig(ctx context.Context, id string) (C
 	}
 	c := res.Container
 	cfg := ContainerConfig{
-		ID:    c.ID,
-		Name:  strings.TrimPrefix(c.Name, "/"),
-		State: string(c.State.Status),
+		ID:      c.ID,
+		Name:    strings.TrimPrefix(c.Name, "/"),
+		State:   string(c.State.Status),
+		ImageID: c.Image,
 	}
 	if c.Config != nil {
 		cfg.Image = c.Config.Image
@@ -439,6 +441,9 @@ func (e *engineClient) RunContainer(ctx context.Context, spec RunSpec) (string, 
 				aliases = append(append([]string{}, spec.NetworkAliases...), extra...)
 			}
 			endpoints[n] = &network.EndpointSettings{Aliases: aliases}
+			if slices.Contains(spec.PreferredNetworks, n) {
+				endpoints[n].GwPriority = 1
+			}
 		}
 		netCfg = &network.NetworkingConfig{EndpointsConfig: endpoints}
 	}
@@ -618,6 +623,9 @@ func (e *engineClient) createOneShot(ctx context.Context, spec RunSpec, tweaks .
 				aliases = append(append([]string{}, spec.NetworkAliases...), extra...)
 			}
 			endpoints[n] = &network.EndpointSettings{Aliases: aliases}
+			if slices.Contains(spec.PreferredNetworks, n) {
+				endpoints[n].GwPriority = 1
+			}
 		}
 		netCfg = &network.NetworkingConfig{EndpointsConfig: endpoints}
 	}
@@ -950,7 +958,11 @@ func (e *engineClient) InspectImage(ctx context.Context, ref string) (ImageInspe
 			digest, fromRepo = d, true
 		}
 	}
-	return ImageInspect{ID: insp.ID, Digest: digest, RepoDigest: fromRepo, Size: insp.Size}, nil
+	out := ImageInspect{ID: insp.ID, Digest: digest, RepoDigest: fromRepo, Size: insp.Size}
+	if insp.Config != nil {
+		out.Env = insp.Config.Env
+	}
+	return out, nil
 }
 
 func (e *engineClient) ImageExists(ctx context.Context, ref string) (bool, error) {

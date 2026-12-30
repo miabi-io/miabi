@@ -89,3 +89,20 @@ func TestNoNetworksYieldsNoAliases(t *testing.T) {
 		t.Errorf("aliases = %v, want none", got)
 	}
 }
+
+// A renamed import must still answer its Compose name for its own project, never for the rest of the workspace.
+func TestImportedAppKeepsItsComposeNameOnItsOwnNetwork(t *testing.T) {
+	app := appWithNetworks("db-1", "mb-ws3-a1b2c3", "shop_default")
+	app.Networks[1].Imported = true
+	app.Metadata = models.SetBuiltin(nil, models.MetaComposeService, "db")
+	got := nameAliasesByNetwork(app, false)
+	if want := []string{"db-1", "db"}; !slices.Equal(got["shop_default"], want) {
+		t.Errorf("project aliases = %v, want %v", got["shop_default"], want)
+	}
+	if want := []string{"db-1"}; !slices.Equal(got["mb-ws3-a1b2c3"], want) {
+		t.Errorf("workspace aliases = %v, want %v", got["mb-ws3-a1b2c3"], want)
+	}
+	if got := preferredNetworks(app); !slices.Equal(got, []string{"shop_default"}) {
+		t.Errorf("preferred = %v, want the project's own network", got)
+	}
+}
