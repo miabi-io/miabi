@@ -24,6 +24,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -117,7 +118,8 @@ type ImportableContainer struct {
 	Ports           []docker.PortMapping `json:"ports,omitempty"`
 	EnvCount        int                  `json:"env_count"`
 	SecretEnvKeys   []string             `json:"secret_env_keys,omitempty"`
-	Volumes         []string             `json:"volumes,omitempty"`  // referenced Docker volume names
+	Volumes         []string             `json:"volumes,omitempty"` // referenced Docker volume names
+	SkippedMounts   []string             `json:"skipped_mounts,omitempty"`
 	Networks        []string             `json:"networks,omitempty"` // attached network names (non-system)
 	RestartPolicy   string               `json:"restart_policy"`
 	MemoryBytes     int64                `json:"memory_bytes"`
@@ -180,6 +182,7 @@ func (s *Service) Discover(ctx context.Context, serverID uint) (*Importable, err
 		if ierr != nil {
 			continue // skip containers that vanished mid-scan
 		}
+		cfg.Env = ownEnv(ctx, dc, cfg)
 		ic := s.toImportableContainer(cfg)
 		for _, vn := range ic.Volumes {
 			volUsedBy[vn] = append(volUsedBy[vn], ic.Name)
@@ -220,8 +223,8 @@ func (s *Service) toImportableContainer(cfg docker.ContainerConfig) ImportableCo
 		ID: cfg.ID, Name: cfg.Name, Image: image, Tag: tag, State: cfg.State,
 		Ports: cfg.Ports, EnvCount: len(cfg.Env), RestartPolicy: cfg.RestartPolicy,
 		MemoryBytes: cfg.MemoryBytes, NanoCPUs: cfg.NanoCPUs, Command: cfg.Command, Entrypoint: cfg.Entrypoint,
-		ComposeProject:  cfg.Labels["com.docker.compose.project"],
-		ComposeService:  cfg.Labels["com.docker.compose.service"],
+		ComposeProject:  cfg.Labels[composeProjectLabel],
+		ComposeService:  cfg.Labels[composeServiceLabel],
 		AlreadyImported: s.containerImported(cfg.ID),
 	}
 	for _, e := range cfg.Env {
@@ -234,6 +237,7 @@ func (s *Service) toImportableContainer(cfg docker.ContainerConfig) ImportableCo
 			ic.Volumes = append(ic.Volumes, m.Name)
 		}
 	}
+	ic.SkippedMounts = skippedMounts(cfg.Mounts)
 	for _, nn := range cfg.Networks {
 		if !systemNetworks[nn] && !isMiabiName(nn) {
 			ic.Networks = append(ic.Networks, nn)
@@ -428,7 +432,7 @@ func (s *Service) importContainer(ctx context.Context, actorID, wsID, serverID u
 		return r
 	}
 
-	name := firstNonEmpty(strings.TrimSpace(it.AppName), cfg.Labels["com.docker.compose.service"], sanitizeName(cfg.Name))
+	name := firstNonEmpty(strings.TrimSpace(it.AppName), cfg.Labels[composeServiceLabel], sanitizeName(cfg.Name))
 
 	var specs []application.PortSpec
 	seenPort := map[string]bool{}
@@ -477,6 +481,7 @@ func (s *Service) importContainer(ctx context.Context, actorID, wsID, serverID u
 		StackID:    stackID,
 		// Create strips platform and Compose keys, so only genuine user labels survive.
 		ContainerLabels: cfg.Labels,
+		Metadata:        composeMetadata(cfg.Labels),
 	})
 	if err != nil {
 		r.Status, r.Message = statusFailed, "create app: "+err.Error()
@@ -489,7 +494,7 @@ func (s *Service) importContainer(ctx context.Context, actorID, wsID, serverID u
 	}
 
 	// Secret-looking keys are surfaced at discovery.
-	for _, e := range cfg.Env {
+	for _, e := range ownEnv(ctx, dc, cfg) {
 		k, v, ok := strings.Cut(e, "=")
 		if !ok || k == "" {
 			continue
@@ -564,7 +569,9 @@ func (s *Service) importContainer(ctx context.Context, actorID, wsID, serverID u
 			warning = fmt.Sprintf(" — warning: %d host port(s) adopted although the platform policy would deny them (%s)", adoptedPorts, v.Reason)
 		}
 	}
-	defer func() { r.Message += warning }()
+	if skipped := skippedMounts(cfg.Mounts); len(skipped) > 0 {
+		warning += fmt.Sprintf(" — warning: %d mount(s) not imported, missing from the next deploy on: %s", len(skipped), strings.Join(skipped, ", "))
+	}
 
 	if it.Mode == ModeReconcile {
 		if _, derr := s.apps.Deploy(app, nil, "", models.DeployRolling); derr != nil {
@@ -573,7 +580,39 @@ func (s *Service) importContainer(ctx context.Context, actorID, wsID, serverID u
 			r.Message = "adopted; reconcile deploy enqueued"
 		}
 	}
+	r.Message += warning
 	return r
+}
+
+// ownEnv leaves out the image's own variables: stored on the app, they would override a newer image's.
+func ownEnv(ctx context.Context, dc docker.Client, cfg docker.ContainerConfig) []string {
+	img, err := dc.InspectImage(ctx, firstNonEmpty(cfg.ImageID, cfg.Image))
+	if err != nil {
+		return cfg.Env
+	}
+	return slices.DeleteFunc(slices.Clone(cfg.Env), func(e string) bool { return slices.Contains(img.Env, e) })
+}
+
+func skippedMounts(mounts []docker.ContainerMount) []string {
+	var out []string
+	for _, m := range mounts {
+		switch {
+		case m.Type == "volume" && m.Name != "":
+		case m.Source != "":
+			out = append(out, m.Source+":"+m.Destination)
+		default:
+			out = append(out, m.Destination+" ("+m.Type+")")
+		}
+	}
+	return out
+}
+
+func composeMetadata(labels map[string]string) models.Metadata {
+	service := labels[composeServiceLabel]
+	if service == "" {
+		return nil
+	}
+	return models.SetBuiltin(nil, models.MetaComposeService, service)
 }
 
 var errAlreadyImported = errors.New("already imported")
@@ -656,7 +695,10 @@ func notImportable(labels map[string]string, name string) bool {
 	return isManaged(labels) || docker.IsPlatformStack(labels) || isMiabiName(name)
 }
 
-const composeProjectLabel = "com.docker.compose.project"
+const (
+	composeProjectLabel = "com.docker.compose.project"
+	composeServiceLabel = "com.docker.compose.service"
+)
 
 // Can't match by name since the project is the install directory, but siblings of Miabi's own container share it.
 func (s *Service) platformComposeProject(ctx context.Context, serverID uint, dc docker.Client) string {

@@ -2253,6 +2253,24 @@ func nameAliasesByNetwork(app *models.Application, canary bool) map[string][]str
 			continue
 		}
 		out[n.DockerName] = appendUniqueAlias(out[n.DockerName], app.Name)
+		// Only where it was reachable before the import: elsewhere it could shadow another project's service.
+		if service := app.Metadata[models.MetaComposeService]; service != "" && n.Imported {
+			out[n.DockerName] = appendUniqueAlias(out[n.DockerName], service)
+		}
+	}
+	return out
+}
+
+// Docker resolves a name on its networks in order, so an imported project must search its own before the workspace's.
+func preferredNetworks(app *models.Application) []string {
+	if app.Metadata[models.MetaComposeService] == "" {
+		return nil
+	}
+	var out []string
+	for _, n := range app.Networks {
+		if n.Imported && n.DockerName != "" {
+			out = append(out, n.DockerName)
+		}
 	}
 	return out
 }

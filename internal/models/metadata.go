@@ -58,6 +58,8 @@ const (
 	MetaOwnerName = "miabi.io/owner-name" // owner display name (for rendering + linking)
 	// MetaCreatedFor names the app whose source URL created a repository.
 	MetaCreatedFor = "miabi.io/created-for"
+	// MetaComposeService is the Compose service name an imported app still answers to on its imported networks.
+	MetaComposeService = "miabi.io/compose-service"
 )
 
 // ManagedBy values record how a resource came to exist.

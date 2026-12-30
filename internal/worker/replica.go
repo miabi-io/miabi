@@ -196,13 +196,14 @@ func (h *DeployHandler) runReplica(ctx context.Context, dep *models.Deployment, 
 		PortBindIPs:    p.portIPs,
 		NetworkAliases: []string{p.alias},
 		// A Job never registers these: it must not impersonate the service.
-		AliasesByNetwork: p.nameAliases(),
-		MemoryBytes:      p.rc.MemoryBytes,
-		NanoCPUs:         p.rc.NanoCPUs,
-		GPUs:             gpuReqs,
-		RestartPolicy:    string(app.RestartPolicy),
-		Healthcheck:      buildHealthcheck(app),
-		Labels:           containerLabels(app, dep.ID),
+		AliasesByNetwork:  p.nameAliases(),
+		PreferredNetworks: preferredNetworks(app),
+		MemoryBytes:       p.rc.MemoryBytes,
+		NanoCPUs:          p.rc.NanoCPUs,
+		GPUs:              gpuReqs,
+		RestartPolicy:     string(app.RestartPolicy),
+		Healthcheck:       buildHealthcheck(app),
+		Labels:            containerLabels(app, dep.ID),
 	}
 	if p.uid != "" {
 		spec.Labels[docker.LabelReplica] = p.uid

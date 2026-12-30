@@ -20,6 +20,9 @@
 package dockerimport
 
 import (
+	"context"
+	"errors"
+	"slices"
 	"testing"
 
 	"github.com/miabi-io/miabi/internal/docker"
@@ -163,5 +166,37 @@ func TestUnlabeledStackIsShieldedByItsComposeProject(t *testing.T) {
 	// An empty project must disable the shield, not match everything on the node.
 	if inPlatformProject(user, "") {
 		t.Error("an empty project matched — discovery would shield everything")
+	}
+}
+
+type imageFake struct {
+	docker.Client
+	env []string
+	err error
+}
+
+func (f imageFake) InspectImage(context.Context, string) (docker.ImageInspect, error) {
+	return docker.ImageInspect{Env: f.env}, f.err
+}
+
+func TestOwnEnvLeavesOutTheImageVariables(t *testing.T) {
+	cfg := docker.ContainerConfig{Env: []string{"PATH=/bin", "PG_VERSION=17", "PGDATA=/mine", "POSTGRES_PASSWORD=x"}}
+	img := imageFake{env: []string{"PATH=/bin", "PG_VERSION=17", "PGDATA=/var/lib/postgresql/data"}}
+	if got, want := ownEnv(context.Background(), img, cfg), []string{"PGDATA=/mine", "POSTGRES_PASSWORD=x"}; !slices.Equal(got, want) {
+		t.Errorf("env = %v, want %v", got, want)
+	}
+	if got := ownEnv(context.Background(), imageFake{err: errors.New("gone")}, cfg); len(got) != 4 {
+		t.Errorf("env = %v, want everything kept when the image is unknown", got)
+	}
+}
+
+func TestSkippedMountsNamesEverythingButVolumes(t *testing.T) {
+	got := skippedMounts([]docker.ContainerMount{
+		{Type: "volume", Name: "data", Source: "/var/lib/docker/volumes/data/_data", Destination: "/data"},
+		{Type: "bind", Source: "/tmp/bm", Destination: "/mnt/bm"},
+		{Type: "tmpfs", Destination: "/run"},
+	})
+	if want := []string{"/tmp/bm:/mnt/bm", "/run (tmpfs)"}; !slices.Equal(got, want) {
+		t.Errorf("skipped = %v, want %v", got, want)
 	}
 }
