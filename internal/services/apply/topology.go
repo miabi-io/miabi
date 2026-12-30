@@ -84,7 +84,7 @@ func (s *Service) Topology(ctx context.Context, workspaceID uint, manifests []by
 	// Prune is restricted to this project so a sibling project's apps aren't shown as orphans.
 	return s.topology(ctx, workspaceID, desired, declarative.PlanOptions{
 		Prune: true, PruneManagedBy: ManagedByGitOps, PruneGitOpsSource: opts.OwnerSource, IncludeNoop: true,
-	})
+	}, false)
 }
 
 // ManifestTopology graphs a bundle from an editor: nothing outside it is an orphan, and a parse error is the caller's.
@@ -93,13 +93,14 @@ func (s *Service) ManifestTopology(ctx context.Context, workspaceID uint, manife
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrInvalidManifest, err)
 	}
-	return s.topology(ctx, workspaceID, desired, declarative.PlanOptions{IncludeNoop: true})
+	// A preview, because the caller writes the manifest and may only be a Viewer.
+	return s.topology(ctx, workspaceID, desired, declarative.PlanOptions{IncludeNoop: true}, true)
 }
 
-func (s *Service) topology(ctx context.Context, workspaceID uint, desired *declarative.ResourceSet, popts declarative.PlanOptions) (*Topology, error) {
+func (s *Service) topology(ctx context.Context, workspaceID uint, desired *declarative.ResourceSet, popts declarative.PlanOptions, preview bool) (*Topology, error) {
 	// Edges come first: render() rewrites env in place and would erase the template links.
 	edges := declarative.Edges(desired)
-	s.render(workspaceID, desired)
+	s.render(workspaceID, desired, preview)
 	actual, err := s.snapshot(ctx, workspaceID)
 	if err != nil {
 		return nil, err

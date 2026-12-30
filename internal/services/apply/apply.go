@@ -870,7 +870,7 @@ func (s *Service) Plan(ctx context.Context, workspaceID uint, manifests []byte, 
 			return nil, nil, fmt.Errorf("%w: %v", ErrInvalidManifest, err)
 		}
 	}
-	s.render(workspaceID, desired)
+	s.render(workspaceID, desired, false)
 	actual, err := s.snapshot(ctx, workspaceID)
 	if err != nil {
 		return nil, nil, err
@@ -1137,13 +1137,11 @@ func (s *Service) Delete(ctx context.Context, workspaceID uint, manifests []byte
 }
 
 // Lenient: a reference to a not-yet-provisioned database in the same bundle stays a template.
-func (s *Service) render(workspaceID uint, desired *declarative.ResourceSet) {
-	ctx := declarative.RenderContext{
-		Databases: s.databaseViews(workspaceID),
-		Secrets:   s.secretViews(workspaceID),
-		// Overlaid with the bundle so a sibling reference resolves on the first run.
-		Apps: s.appViews(workspaceID, desired),
-	}
+// A preview renders with placeholder credentials, so nothing in its result can depend on a real one.
+func (s *Service) render(workspaceID uint, desired *declarative.ResourceSet, preview bool) {
+	ctx := s.credentialContext(workspaceID, preview)
+	// Overlaid with the bundle so a sibling reference resolves on the first run.
+	ctx.Apps = s.appViews(workspaceID, desired)
 	r := declarative.NewRenderer(ctx)
 	for i := range desired.All() {
 		res := desired.All()[i]
@@ -1159,17 +1157,27 @@ func (s *Service) render(workspaceID uint, desired *declarative.ResourceSet) {
 		case res.Job != nil && len(res.Job.Env) > 0:
 			res.Job.Env = r.RenderEnvLenient(res.Metadata.Name, res.Job.Env)
 			res.Job.SecretEnv = withKeys(res.Job.SecretEnv, r.CredentialKeys())
+			res.Job.SpecUnknown = preview && len(r.CredentialKeys()) > 0
 			desired.Add(res)
 		case res.CronJob != nil && len(res.CronJob.Env) > 0:
 			res.CronJob.Env = r.RenderEnvLenient(res.Metadata.Name, res.CronJob.Env)
 			res.CronJob.SecretEnv = withKeys(res.CronJob.SecretEnv, r.CredentialKeys())
 			desired.Add(res)
 		case res.Registry != nil:
-			s.renderRegistryPasswordLenient(r, res.Metadata.Name, res.Registry)
+			regRenderer := declarative.NewRenderer(ctx)
+			s.renderRegistryPasswordLenient(regRenderer, res.Metadata.Name, res.Registry)
+			if preview && regRenderer.UsedCredential() {
+				res.Registry.PasswordFP = ""
+			}
 			desired.Add(res)
 		case res.Config != nil:
 			// Lenient so a later database in the bundle doesn't break planning; applyConfig re-renders strictly.
-			if data, err := s.renderConfigData(workspaceID, res.Metadata.Name, res.Config); err == nil {
+			cr := s.aliasRenderer(workspaceID, preview)
+			data, err := cr.RenderFiles("config."+res.Metadata.Name, res.Config.Data, res.Config.Delimiters)
+			switch {
+			case preview && cr.UsedCredential():
+				res.Config.DigestUnknown = true
+			case err == nil:
 				res.Config.DigestFP = configsvc.Digest(data)
 			}
 			desired.Add(res)
@@ -1178,7 +1186,8 @@ func (s *Service) render(workspaceID uint, desired *declarative.ResourceSet) {
 			desired.Add(res)
 		case res.Middleware != nil:
 			// Fingerprinted from the rendered rule so a rotated secret converges instead of comparing equal.
-			if rule, err := s.renderMiddlewareRule(workspaceID, res.Middleware); err == nil {
+			mr := s.aliasRenderer(workspaceID, preview)
+			if rule, err := renderMiddlewareRuleWith(mr, res.Middleware); err == nil && (!preview || !mr.UsedCredential()) {
 				res.Middleware.RuleFP = middlewareRuleFP(rule)
 			}
 			desired.Add(res)
@@ -1187,13 +1196,56 @@ func (s *Service) render(workspaceID uint, desired *declarative.ResourceSet) {
 	s.stampConfigFP(workspaceID, desired)
 }
 
+const previewCredential = "(secret)"
+
+func (s *Service) credentialContext(workspaceID uint, preview bool) declarative.RenderContext {
+	if !preview {
+		return declarative.RenderContext{Databases: s.databaseViews(workspaceID), Secrets: s.secretViews(workspaceID)}
+	}
+	return declarative.RenderContext{
+		Databases: maskDatabaseViews(s.databaseViews(workspaceID)),
+		Secrets:   s.secretPlaceholders(workspaceID),
+	}
+}
+
+// Empty fields stay empty, so a missing read-only user is still reported.
+func maskDatabaseViews(views map[string]declarative.ConnView) map[string]declarative.ConnView {
+	for name, v := range views {
+		for _, f := range []*string{&v.Password, &v.URI, &v.ReadOnlyPassword, &v.ReadOnlyURI} {
+			if *f != "" {
+				*f = previewCredential
+			}
+		}
+		views[name] = v
+	}
+	return views
+}
+
+func (s *Service) secretPlaceholders(workspaceID uint) map[string]string {
+	out := map[string]string{}
+	secrets, err := s.secrets.List(workspaceID)
+	if err != nil {
+		return out
+	}
+	for i := range secrets {
+		out[secrets[i].Name] = previewCredential
+	}
+	return out
+}
+
+func (s *Service) aliasRenderer(workspaceID uint, preview bool) *declarative.Renderer {
+	ctx := s.credentialContext(workspaceID, preview)
+	ctx.Apps = s.appAliasViews(workspaceID)
+	return declarative.NewRenderer(ctx)
+}
+
 // Inputs exist only in marketplace templates, never in an apply.
 func (s *Service) knownNames(workspaceID uint, desired *declarative.ResourceSet) declarative.KnownNames {
 	known := declarative.KnownNames{"databases": {}, "secrets": {}, "applications": {}, "inputs": {}}
 	for name := range s.databaseViews(workspaceID) {
 		known["databases"][name] = true
 	}
-	for name := range s.secretViews(workspaceID) {
+	for name := range s.secretPlaceholders(workspaceID) {
 		known["secrets"][name] = true
 	}
 	for name := range s.appViews(workspaceID, desired) {
@@ -2670,14 +2722,13 @@ func (s *Service) applyMiddleware(ctx context.Context, workspaceID uint, ch decl
 
 // Only strings are rendered; numbers, booleans and structure pass through.
 func (s *Service) renderMiddlewareRule(workspaceID uint, spec *declarative.MiddlewareSpec) (map[string]any, error) {
+	return renderMiddlewareRuleWith(s.aliasRenderer(workspaceID, false), spec)
+}
+
+func renderMiddlewareRuleWith(r *declarative.Renderer, spec *declarative.MiddlewareSpec) (map[string]any, error) {
 	if len(spec.Rule) == 0 {
 		return nil, nil
 	}
-	r := declarative.NewRenderer(declarative.RenderContext{
-		Databases: s.databaseViews(workspaceID),
-		Secrets:   s.secretViews(workspaceID),
-		Apps:      s.appAliasViews(workspaceID),
-	})
 	out, err := renderRuleValues(r, "middleware", spec.Rule)
 	if err != nil {
 		return nil, err
@@ -2721,12 +2772,7 @@ func renderRuleValue(r *declarative.Renderer, scope string, v any) (any, error) 
 
 // Honours the config's own delimiters so files using {{ }} are not mangled.
 func (s *Service) renderConfigData(workspaceID uint, name string, spec *declarative.ConfigSpec) (map[string]string, error) {
-	r := declarative.NewRenderer(declarative.RenderContext{
-		Databases: s.databaseViews(workspaceID),
-		Secrets:   s.secretViews(workspaceID),
-		Apps:      s.appAliasViews(workspaceID),
-	})
-	return r.RenderFiles("config."+name, spec.Data, spec.Delimiters)
+	return s.aliasRenderer(workspaceID, false).RenderFiles("config."+name, spec.Data, spec.Delimiters)
 }
 
 // Re-rendered strictly; Secret ranks below Registry, so a secret in the same bundle already exists.

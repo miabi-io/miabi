@@ -515,7 +515,7 @@ func diffConfig(actual, desired Resource) []FieldDiff {
 		a = &ConfigSpec{}
 	}
 	var out []FieldDiff
-	if a.DigestFP != d.DigestFP {
+	if !d.DigestUnknown && a.DigestFP != d.DigestFP {
 		out = append(out, FieldDiff{Field: "data", From: a.DigestFP, To: d.DigestFP})
 	}
 	if a.Mode != d.Mode {

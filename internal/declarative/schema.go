@@ -606,6 +606,8 @@ type JobSpec struct {
 	InheritEnv *bool `yaml:"inheritEnv,omitempty" json:"inheritEnv,omitempty"`
 	// SpecFP is derived state filled on the live side, never serialized.
 	SpecFP string `yaml:"-" json:"-"`
+	// SpecUnknown marks a preview that could not fingerprint the template without reading a credential.
+	SpecUnknown bool `yaml:"-" json:"-"`
 }
 
 // DomainSpec ownership verification is a runtime action, never declared.
@@ -729,6 +731,8 @@ type ConfigSpec struct {
 	Delimiters []string `yaml:"delimiters,omitempty" json:"delimiters,omitempty"`
 	// DigestFP is derived state filled on both sides of the diff, never serialized.
 	DigestFP string `yaml:"-" json:"-"`
+	// DigestUnknown marks a preview that could not fingerprint the content without reading a credential.
+	DigestUnknown bool `yaml:"-" json:"-"`
 }
 
 type ProjectSpec struct {
