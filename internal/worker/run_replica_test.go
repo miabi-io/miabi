@@ -46,6 +46,8 @@ type specFake struct {
 	arch   string
 }
 
+func (f *specFake) Engine(context.Context) (string, error) { return docker.EngineDocker, nil }
+
 func (f *specFake) Info(context.Context) (docker.Info, error) { return docker.Info{Arch: f.arch}, nil }
 
 func (f *specFake) ImageExists(context.Context, string) (bool, error) { return false, nil }

@@ -362,11 +362,46 @@ func (b *runtimeBuilder) withGrants(sec Security, app *models.Application) (Secu
 	return sec, nil
 }
 
-// Docker seeds an empty volume with the image's content and ownership, so the chown runs with the app image.
 func (b *runtimeBuilder) prepareVolumeOwnership(ctx context.Context, eng docker.Client, sec Security, image string, mounts map[string]string) error {
 	if !sec.HasUser() || len(mounts) == 0 {
 		return nil
 	}
+	if err := b.chownVolumes(ctx, eng, sec, image, mounts); err != nil {
+		return err
+	}
+	engine, err := eng.Engine(ctx)
+	if err != nil {
+		return fmt.Errorf("read the container engine: %w", err)
+	}
+	if engine != docker.EnginePodman || b.securityInitImage == "" {
+		return nil
+	}
+	return b.settleVolumeOwners(ctx, eng, sec.User, mounts)
+}
+
+// Podman re-owns an empty volume from the image on every mount until one mount finds the target owned by root, as /root is.
+func (b *runtimeBuilder) settleVolumeOwners(ctx context.Context, eng docker.Client, user string, mounts map[string]string) error {
+	if present, err := eng.ImageExists(ctx, b.securityInitImage); err != nil || !present {
+		if err := eng.PullImage(ctx, b.securityInitImage, nil); err != nil {
+			return fmt.Errorf("pull security-init image %q: %w", b.securityInitImage, err)
+		}
+	}
+	for volume := range mounts {
+		exit, out, err := eng.RunOneShot(ctx, docker.RunSpec{
+			Image: b.securityInitImage, Entrypoint: []string{"chown", user, "/root"}, Mounts: map[string]string{volume: "/root"},
+		})
+		if err != nil {
+			return fmt.Errorf("settle the owner of volume %s: %w", volume, err)
+		}
+		if exit != 0 {
+			return fmt.Errorf("settle the owner of volume %s: exited %d: %s", volume, exit, strings.TrimSpace(out))
+		}
+	}
+	return nil
+}
+
+// Docker seeds an empty volume with the image's content and ownership, so the chown runs with the app image.
+func (b *runtimeBuilder) chownVolumes(ctx context.Context, eng docker.Client, sec Security, image string, mounts map[string]string) error {
 	paths := make([]string, 0, len(mounts))
 	for _, p := range mounts {
 		paths = append(paths, p)

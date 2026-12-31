@@ -138,7 +138,7 @@ func NewService(d Deps) *Service { return &Service{d: d} }
 // SetImageResolver wires the deployment-config resolver for the helper image.
 func (s *Service) SetImageResolver(r nodeguard.ImageResolver) { s.images = r }
 
-func (s *Service) spec(srv *models.Server, gateway bool) docker.RunSpec {
+func (s *Service) spec(srv *models.Server, gateway bool, engine string) docker.RunSpec {
 	gateways := []string{edgegateway.CentralContainerName}
 	if srv.GatewayContainer != "" && srv.GatewayContainer != edgegateway.CentralContainerName {
 		gateways = append(gateways, srv.GatewayContainer)
@@ -153,6 +153,7 @@ func (s *Service) spec(srv *models.Server, gateway bool) docker.RunSpec {
 		Image:  nodeguard.Image(s.images),
 		Script: guardScript,
 		Env: []string{
+			"MB_ENGINE=" + engine,
 			"MB_NETWORK=" + node.AppNetwork,
 			"MB_OVERLAY=" + node.IngressOverlay,
 			"MB_GATEWAY=" + expectGateway,
@@ -183,7 +184,11 @@ func (s *Service) Ensure(ctx context.Context, srv *models.Server, dc docker.Clie
 	if err != nil {
 		return err
 	}
-	deployed, err := nodeguard.Ensure(ctx, dc, s.spec(srv, hasGateway(c, srv)))
+	engine, err := dc.Engine(ctx)
+	if err != nil {
+		return err
+	}
+	deployed, err := nodeguard.Ensure(ctx, dc, s.spec(srv, hasGateway(c, srv), engine))
 	if deployed {
 		logger.Info("proxy guard deployed", "node", srv.Name)
 	}

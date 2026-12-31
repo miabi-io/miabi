@@ -36,6 +36,7 @@ func TestRulesetBlocksMetadataButNotDNS(t *testing.T) {
 		"169.254.0.0/16", "168.63.129.16", "100.100.100.200", "fd00:ec2::254",
 		"hook forward",
 		`iifname "br-*" ip daddr @metadata4 counter drop`,
+		`iifname "podman*" ip daddr @metadata4 counter drop`,
 		`iifname "docker0" ip6 daddr @metadata6 counter drop`,
 		`iifname "docker_gwbridge" ip daddr @metadata4 meta l4proto { tcp, udp } th dport 53 accept`,
 	} {

@@ -45,6 +45,8 @@ type SwarmInfo struct {
 	RemoteManagers []string `json:"remote_managers,omitempty"`
 	// Error carries the engine's swarm error string when LocalNodeState == error.
 	Error string `json:"error,omitempty"`
+	// Engine is EngineDocker or EnginePodman, which has no Swarm; empty when it could not be read.
+	Engine string `json:"engine,omitempty"`
 }
 
 // SwarmNode is one node as seen from a swarm manager (`docker node ls`).
@@ -122,6 +124,9 @@ func (e *engineClient) Swarm(ctx context.Context) (SwarmInfo, error) {
 		Managers:         s.Managers,
 		Nodes:            s.Nodes,
 		Error:            s.Error,
+	}
+	if name, err := e.Engine(ctx); err == nil {
+		out.Engine = name
 	}
 	for _, rm := range s.RemoteManagers {
 		if rm.Addr != "" {

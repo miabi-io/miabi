@@ -63,3 +63,24 @@ func TestFilesTarSkipsExistingDirectories(t *testing.T) {
 		t.Fatalf("entries = %v, want %v", got, want)
 	}
 }
+
+func TestFilesByMount(t *testing.T) {
+	files := []FileEntry{{Path: "/etc/app.conf"}, {Path: "/data/a"}, {Path: "/data/conf/b"}, {Path: "/database/c"}}
+	paths := func(mounts ...string) map[string][]string {
+		out := map[string][]string{}
+		for dest, group := range filesByMount(files, mounts) {
+			for _, f := range group {
+				out[dest] = append(out[dest], f.Path)
+			}
+		}
+		return out
+	}
+	got := paths("/data/", "/data/conf")
+	if len(got) != 3 || !slices.Equal(got["/"], []string{"/etc/app.conf", "/database/c"}) ||
+		!slices.Equal(got["/data"], []string{"/a"}) || !slices.Equal(got["/data/conf"], []string{"/b"}) {
+		t.Errorf("groups = %v", got)
+	}
+	if got := paths(); len(got) != 1 || len(got["/"]) != len(files) || files[1].Path != "/data/a" {
+		t.Errorf("without mounts = %v, input = %v", got, files)
+	}
+}

@@ -22,6 +22,7 @@ package worker
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/miabi-io/miabi/internal/docker"
@@ -33,10 +34,16 @@ type chownFake struct {
 	oneShotImages []string
 	pulled        []string
 	failImage     string // RunOneShot returns exit 1 for this image (e.g. no chown binary)
+	engine        string
+	specs         []docker.RunSpec
 }
+
+func (f *chownFake) Engine(context.Context) (string, error)            { return f.engine, nil }
+func (f *chownFake) ImageExists(context.Context, string) (bool, error) { return false, nil }
 
 func (f *chownFake) RunOneShot(_ context.Context, spec docker.RunSpec) (int, string, error) {
 	f.oneShotImages = append(f.oneShotImages, spec.Image)
+	f.specs = append(f.specs, spec)
 	if spec.Image == f.failImage {
 		return 1, "chown: not found", nil
 	}
@@ -86,6 +93,30 @@ func TestPrepareVolumeOwnership(t *testing.T) {
 	}
 	if len(f.oneShotImages) != 1 {
 		t.Errorf("a pinned user should own its volumes, ran %v", f.oneShotImages)
+	}
+}
+
+func TestPodmanVolumeOwnersAreSettledOneByOne(t *testing.T) {
+	b := &runtimeBuilder{securityInitImage: "busybox:latest"}
+	f := &chownFake{engine: docker.EnginePodman}
+	mounts := map[string]string{"vol1": "/data", "vol2": "/cache"}
+	if err := b.prepareVolumeOwnership(context.Background(), f, Security{User: "1000:1000"}, "app:1", mounts); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.specs) != 3 || f.specs[0].Image != "app:1" || len(f.pulled) != 1 {
+		t.Fatalf("ran %v, pulled %v; want the app image, then the init image per volume", f.oneShotImages, f.pulled)
+	}
+	settled := map[string]bool{}
+	for _, spec := range f.specs[1:] {
+		if spec.Image != "busybox:latest" || strings.Join(spec.Entrypoint, " ") != "chown 1000:1000 /root" || len(spec.Mounts) != 1 {
+			t.Fatalf("settle spec = %+v", spec)
+		}
+		for volume, target := range spec.Mounts {
+			settled[volume] = target == "/root"
+		}
+	}
+	if !settled["vol1"] || !settled["vol2"] {
+		t.Errorf("settled %v, want both volumes", settled)
 	}
 }
 

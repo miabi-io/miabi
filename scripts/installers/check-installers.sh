@@ -3,15 +3,17 @@
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
-block() { sed -n '/^# >>> shared: docker-install/,/^# <<< shared: docker-install/p' "$1"; }
+block() { sed -n '/^# >>> shared: docker-install/,/^# <<< shared: docker-install/{/^# >>>/!p;}' "$1"; }
 
-for f in deploy/install.sh deploy/install-agent.sh; do
+for f in deploy/install.sh deploy/install-agent.sh deploy/install-runner.sh; do
   bash -n "$f"
   [ -n "$(block "$f")" ] || { echo "$f: no shared docker-install block" >&2; exit 1; }
 done
 
-if ! diff <(block deploy/install.sh) <(block deploy/install-agent.sh); then
-  echo "the shared docker-install block differs between deploy/install.sh and deploy/install-agent.sh" >&2
-  exit 1
-fi
+for f in deploy/install-agent.sh deploy/install-runner.sh; do
+  diff <(block deploy/install.sh) <(block "$f") || {
+    echo "the shared docker-install block differs between deploy/install.sh and $f" >&2
+    exit 1
+  }
+done
 echo "installers ok"

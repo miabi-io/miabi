@@ -45,8 +45,8 @@ var blockedV4 = []string{"169.254.0.0/16", "168.63.129.16", "100.100.100.200"}
 // blockedV6 is AWS's IPv6 IMDS endpoint.
 var blockedV6 = []string{"fd00:ec2::254"}
 
-// Where container traffic enters the host: default bridge, user networks' br-<id>, and swarm's gateway bridge.
-var bridgeInterfaces = []string{"docker0", "br-*", "docker_gwbridge"}
+// Where container traffic enters the host: default bridge, user networks' br-<id>, swarm's gateway bridge, and Podman's podman<n>.
+var bridgeInterfaces = []string{"docker0", "br-*", "docker_gwbridge", "podman*"}
 
 // Ruleset renders the table; DNS stays open because GCP and Azure resolve through these addresses.
 func Ruleset() string {

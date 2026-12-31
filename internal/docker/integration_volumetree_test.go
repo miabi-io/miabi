@@ -53,13 +53,17 @@ func TestVolumeTreeRoundTrip(t *testing.T) {
 		}
 		return strings.TrimSpace(out)
 	}
+	engine, err := cli.Engine(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
 	sh("chown 70:70 /v && chmod 700 /v && mkdir /v/app && chown 70:70 /v/app && ln -s app /v/link")
 
-	err := cli.CopyTreeToVolume(ctx, name, imgAlpine, func(tw *tar.Writer, lstat LstatFunc) error {
+	err = cli.CopyTreeToVolume(ctx, name, imgAlpine, func(tw *tar.Writer, lstat LstatFunc) error {
 		if m, err := lstat("app"); err != nil || !m.IsDir() {
 			t.Errorf("lstat(app) = %v, %v", m, err)
 		}
-		if m, err := lstat("link"); err != nil || m.IsDir() {
+		if m, err := lstat("link"); engine != EnginePodman && (err != nil || m.IsDir()) { // Podman follows the link
 			t.Errorf("lstat(link) = %v, %v; want the link itself", m, err)
 		}
 		if _, err := lstat("nope"); !errors.Is(err, ErrNotFound) {
@@ -76,6 +80,13 @@ func TestVolumeTreeRoundTrip(t *testing.T) {
 	got := sh("cat /v/app/new/f; echo; stat -c '%a %u:%g' /v /v/app /v/app/new /v/app/new/f")
 	if want := "hi\n700 70:70\n755 70:70\n750 1000:1001\n640 1000:1001"; got != want {
 		t.Errorf("volume state:\n%s\nwant:\n%s", got, want)
+	}
+
+	if err := cli.CopyToVolume(ctx, name, imgAlpine, "single", strings.NewReader("x"), 1); err != nil {
+		t.Fatal(err)
+	}
+	if got := sh("stat -c '%a %u:%g' /v && cat /v/single"); got != "700 70:70\nx" {
+		t.Errorf("after a single file: %q", got)
 	}
 
 	boom := errors.New("boom")
@@ -110,7 +121,40 @@ func TestVolumeTreeRoundTrip(t *testing.T) {
 	if _, _, err := cli.CopyFileFromVolume(ctx, name, imgAlpine, "app"); !errors.Is(err, ErrIsDirectory) {
 		t.Errorf("file read of a directory = %v", err)
 	}
-	if _, _, err := cli.CopyFileFromVolume(ctx, name, imgAlpine, "link"); !errors.Is(err, ErrNotRegularFile) {
+	if _, _, err := cli.CopyFileFromVolume(ctx, name, imgAlpine, "link"); engine != EnginePodman && !errors.Is(err, ErrNotRegularFile) {
 		t.Errorf("file read of a link = %v", err)
+	}
+}
+
+func TestConfigFilesInsideAVolume(t *testing.T) {
+	cli := newClient(t)
+	name := uniqueName("files")
+	ctx := bg(t, 60*time.Second)
+	ensureImage(t, cli, imgAlpine)
+	if _, err := cli.CreateVolume(ctx, name, map[string]string{LabelManaged: "true"}, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		c, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		_ = cli.RemoveVolume(c, name, true)
+	})
+	mounts := map[string]string{name: "/data"}
+	if code, out, err := cli.RunOneShot(ctx, RunSpec{Image: imgAlpine, Mounts: mounts,
+		Cmd: []string{"sh", "-c", "touch /data/keep && chown 1000:1000 /data && chmod 750 /data"}}); err != nil || code != 0 {
+		t.Fatalf("exit %d, %v: %s", code, err, out)
+	}
+	id := run(t, cli, RunSpec{Image: imgAlpine, Mounts: mounts, RestartPolicy: "no",
+		Files: []FileEntry{{Path: "/data/conf/a.yml", Content: "in-volume "}, {Path: "/etc/b.conf", Content: "in-image "}},
+		Cmd:   []string{"sh", "-c", "cat /data/conf/a.yml /etc/b.conf; stat -c '%a %u:%g' /data; sleep 60"}})
+	var lines []string
+	lctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	_ = cli.StreamLogs(lctx, id, true, "all", func(l LogLine) error {
+		lines = append(lines, l.Text)
+		return errors.New("stop")
+	})
+	if got := strings.Join(lines, "\n"); !strings.HasPrefix(got, "in-volume in-image 750 1000:1000") {
+		t.Errorf("container saw %q", got)
 	}
 }

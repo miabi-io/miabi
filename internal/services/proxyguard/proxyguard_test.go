@@ -109,6 +109,7 @@ func (f *fakeDocker) InspectContainer(context.Context, string) (docker.Container
 	}
 	return *f.running, nil
 }
+func (f *fakeDocker) Engine(context.Context) (string, error)            { return docker.EngineDocker, nil }
 func (f *fakeDocker) ImageExists(context.Context, string) (bool, error) { return true, nil }
 func (f *fakeDocker) RemoveContainer(context.Context, string, bool) error {
 	f.mu.Lock()
@@ -271,7 +272,7 @@ func TestGuardWithoutAProxyNetwork(t *testing.T) {
 	if err != nil {
 		t.Skip("no sh")
 	}
-	functions, _, ok := strings.Cut(guardScript, "\n[ \"$MB_GATEWAY\" = 0 ] || h docker rm")
+	functions, _, ok := strings.Cut(guardScript, "\n[ \"$MB_GATEWAY\" = 0 ] || c rm")
 	if !ok {
 		t.Fatal("the event loop moved")
 	}
@@ -317,6 +318,47 @@ cat "$S"
 				t.Fatalf("reported as on without a filter on the overlay:\n%s", out)
 			}
 		})
+	}
+}
+
+func TestGuardOnPodmanReadsTheBridgeFromPodman(t *testing.T) {
+	sh, err := exec.LookPath("sh")
+	if err != nil {
+		t.Skip("no sh")
+	}
+	functions, _, ok := strings.Cut(guardScript, "\n[ \"$MB_GATEWAY\" = 0 ] || c rm")
+	if !ok {
+		t.Fatal("the event loop moved")
+	}
+	dir := t.TempDir()
+	script := strings.ReplaceAll(functions, "S=/tmp/status", "S="+dir+"/status") + `
+h() {
+  case "$*" in
+    docker*) echo "ran docker" >&2; return 1 ;;
+    "podman --remote --url unix:///run/podman/podman.sock network inspect miabi-proxy --format {{.Id}} {{.NetworkInterface}}") echo "abc podman3" ;;
+    *) return 0 ;;
+  esac
+}
+resolve() { GW=veth0 TR= UNRESOLVED=; }
+load() { return 0; }
+hold_overlay() { echo "touched the overlay" >&2; }
+sync >/dev/null
+cat "$S"`
+	cmd := exec.Command(sh, "-c", script)
+	cmd.Env = []string{"PATH=/usr/bin:/bin", "MB_ENGINE=" + docker.EnginePodman, "MB_NETWORK=miabi-proxy", "MB_OVERLAY=miabi-ingress", "MB_GATEWAY=1"}
+	out, err := cmd.CombinedOutput()
+	if err != nil || !strings.Contains(string(out), "bridge=podman3\n") || !strings.Contains(string(out), "state=applied\n") ||
+		strings.Contains(string(out), "ran docker") || strings.Contains(string(out), "touched the overlay") {
+		t.Fatalf("%v:\n%s", err, out)
+	}
+}
+
+func TestInspectFormatMatchesTheGatewayNameOfBothEngines(t *testing.T) {
+	f := inspectFormat([]string{"miabi-gateway"})
+	for _, name := range []string{`"/miabi-gateway"`, `"miabi-gateway"`} {
+		if !strings.Contains(f, name) {
+			t.Errorf("%s is not matched: %s", name, f)
+		}
 	}
 }
 
@@ -430,7 +472,7 @@ func TestOverlayRulesetTrustsOtherNodesButNotLocalTenants(t *testing.T) {
 
 func TestHelperKnowsWhetherItsNodeHasAGateway(t *testing.T) {
 	s := newTestService(&fakeStore{}, &fakeDocker{})
-	with, without := s.spec(&models.Server{ID: 1}, true), s.spec(&models.Server{ID: 1}, false)
+	with, without := s.spec(&models.Server{ID: 1}, true, docker.EngineDocker), s.spec(&models.Server{ID: 1}, false, docker.EngineDocker)
 	if !strings.Contains(strings.Join(with.Env, " "), "MB_GATEWAY=1") || !strings.Contains(strings.Join(without.Env, " "), "MB_GATEWAY=0") {
 		t.Fatal("wrong gateway expectation")
 	}

@@ -58,7 +58,7 @@ func postgresSpec(m *Manifest, name, image string) docker.RunSpec {
 		},
 		Mounts:        map[string]string{VolumePGData: "/var/lib/postgresql/data"},
 		Networks:      []string{m.InternalNetwork.Name},
-		RestartPolicy: "unless-stopped",
+		RestartPolicy: "always",
 		Healthcheck: &docker.HealthcheckSpec{
 			Test:     []string{"CMD-SHELL", "pg_isready -U miabi"},
 			Interval: 5 * time.Second,
@@ -79,7 +79,7 @@ func redisSpec(m *Manifest, name, image string) docker.RunSpec {
 		Cmd:           []string{"redis-server", "--requirepass", m.Secrets.RedisPassword},
 		Mounts:        map[string]string{VolumeRedisData: "/data"},
 		Networks:      []string{m.InternalNetwork.Name},
-		RestartPolicy: "unless-stopped",
+		RestartPolicy: "always",
 		Healthcheck: &docker.HealthcheckSpec{
 			// With requirepass set an unauthenticated PING answers NOAUTH and the container would stay unhealthy.
 			Test:     []string{"CMD", "redis-cli", "-a", m.Secrets.RedisPassword, "ping"},
@@ -133,7 +133,7 @@ func controlPlaneSpec(m *Manifest, name, image string) docker.RunSpec {
 			VolumeGatewayProviders: gomaProviders,
 		},
 		Networks:      []string{m.InternalNetwork.Name},
-		RestartPolicy: "unless-stopped",
+		RestartPolicy: "always",
 		// /healthz asserts no dependencies; /readyz pings Postgres, so a blip would restart the panel.
 		Healthcheck: &docker.HealthcheckSpec{
 			Test:        []string{"CMD-SHELL", "wget -qO- http://127.0.0.1:9000/healthz >/dev/null 2>&1 || exit 1"},
@@ -199,7 +199,7 @@ func gatewaySpec(m *Manifest, name, image string) docker.RunSpec {
 			VolumeGatewayProviders: gomaProviders,
 		},
 		Networks:      []string{m.InternalNetwork.Name, m.Network.Name},
-		RestartPolicy: "unless-stopped",
+		RestartPolicy: "always",
 		Healthcheck: &docker.HealthcheckSpec{
 			Test:        []string{"CMD-SHELL", "wget -qO- http://127.0.0.1/healthz >/dev/null 2>&1 || exit 1"},
 			Interval:    10 * time.Second,
@@ -244,7 +244,12 @@ func specHash(spec docker.RunSpec) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "image=%s\n", spec.Image)
 	fmt.Fprintf(&b, "cmd=%q\nentrypoint=%q\n", spec.Cmd, spec.Entrypoint)
-	fmt.Fprintf(&b, "restart=%s\nuser=%s\ngroups=%q\n", spec.RestartPolicy, spec.User, spec.GroupAdd)
+	restart := spec.RestartPolicy
+	if restart == "always" {
+		// Stacks created with the earlier policy must not have their database recreated over it.
+		restart = "unless-stopped"
+	}
+	fmt.Fprintf(&b, "restart=%s\nuser=%s\ngroups=%q\n", restart, spec.User, spec.GroupAdd)
 
 	// Unsorted, Go map order would change the hash and recreate the stack on every converge.
 	writeSorted(&b, "env", spec.Env)

@@ -3073,6 +3073,8 @@ export interface ClusterStatus {
   // A host-file dependency, so the CA must exist on every node including future ones.
   agent_ca_cert_path?: string
   error?: string
+  // Podman has no Swarm; absent until the manager node was read.
+  engine?: 'docker' | 'podman'
 }
 
 export interface ClusterJoinInstructions {

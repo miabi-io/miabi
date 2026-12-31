@@ -33,6 +33,17 @@ import (
 
 const treeMount = "/dpvol"
 
+// Podman gives a volume to root on the first copy into it, unless a container was started on the volume with content in it.
+func (e *engineClient) settleVolume(ctx context.Context, volumeName, image string) error {
+	engine, err := e.Engine(ctx)
+	if err != nil || engine != EnginePodman {
+		return err
+	}
+	// The mount is what counts, so an image without this command does as well.
+	_, _, _ = e.RunOneShot(ctx, RunSpec{Image: image, Entrypoint: []string{"true"}, Mounts: map[string]string{volumeName: treeMount}})
+	return ctx.Err()
+}
+
 func (e *engineClient) createVolumeHelper(ctx context.Context, volumeName, image, mode string) (string, func(), error) {
 	cfg := &container.Config{Image: image, Labels: map[string]string{ManagedLabel: "true"}}
 	hostCfg := &container.HostConfig{Binds: []string{volumeName + ":" + treeMount + mode}}
@@ -46,6 +57,9 @@ func (e *engineClient) createVolumeHelper(ctx context.Context, volumeName, image
 }
 
 func (e *engineClient) CopyTreeToVolume(ctx context.Context, volumeName, image string, write func(*tar.Writer, LstatFunc) error) error {
+	if err := e.settleVolume(ctx, volumeName, image); err != nil {
+		return err
+	}
 	target, removeTarget, err := e.createVolumeHelper(ctx, volumeName, image, "")
 	if err != nil {
 		return err

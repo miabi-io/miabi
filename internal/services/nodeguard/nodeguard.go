@@ -92,6 +92,8 @@ func hostSpec(name, image, script string, capAdd []string) docker.RunSpec {
 		CapDrop:     []string{"ALL"},
 		CapAdd:      append([]string{"NET_ADMIN", "SYS_CHROOT"}, capAdd...),
 		Binds:       []docker.BindMount{{Source: "/", Target: "/host", ReadOnly: true}},
+		// SELinux otherwise keeps the helper off the engine's socket and other containers' network namespaces.
+		DisableSELinuxLabel: true,
 	}
 }
 
@@ -108,7 +110,7 @@ func (h Helper) Spec() docker.RunSpec {
 
 func specHash(spec docker.RunSpec) string {
 	h := sha256.New()
-	_, _ = fmt.Fprintf(h, "%s\x00%q\x00%q\x00%q\x00%q\x00%v", spec.Image, spec.Entrypoint, spec.Cmd, spec.Env, spec.CapAdd, spec.Binds)
+	_, _ = fmt.Fprintf(h, "%s\x00%q\x00%q\x00%q\x00%q\x00%v\x00%t", spec.Image, spec.Entrypoint, spec.Cmd, spec.Env, spec.CapAdd, spec.Binds, spec.DisableSELinuxLabel)
 	return hex.EncodeToString(h.Sum(nil))[:24]
 }
 
