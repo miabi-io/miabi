@@ -45,7 +45,6 @@ const userMenuOpen = ref(false)
 const themeModes = ['light', 'dark', 'system'] as const
 
 const user = computed(() => auth.user)
-const currentYear = new Date().getFullYear()
 
 // Served at the server root, a sibling of the API prefix; hidden until /info confirms it's enabled.
 const docsEnabled = ref(false)
@@ -314,7 +313,7 @@ onBeforeUnmount(() => {
 
       <footer class="main-footer">
         <div class="footer-left">
-          <span>&copy; {{ currentYear }} Miabi Project</span>
+          <span>&copy; 2026 Miabi. All Rights Reserved.</span>
           <span class="footer-sep">·</span>
           <i18n-t keypath="shell.footer.poweredBy" tag="span">
             <template #miabi>

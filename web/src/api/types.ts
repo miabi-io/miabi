@@ -3185,6 +3185,8 @@ export interface ClusterMember {
 }
 
 export interface DockerInfo {
+  // Absent when the engine could not be read.
+  engine?: 'docker' | 'podman'
   version: string
   os: string
   arch: string

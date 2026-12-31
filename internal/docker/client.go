@@ -81,8 +81,10 @@ func (e *engineClient) Info(ctx context.Context) (Info, error) {
 	for name := range info.Runtimes {
 		runtimes = append(runtimes, name)
 	}
+	engine, _ := e.Engine(ctx)
 	return Info{
 		Name:          info.Name,
+		Engine:        engine,
 		Version:       info.ServerVersion,
 		APIVersion:    ping.APIVersion,
 		OS:            info.OperatingSystem,

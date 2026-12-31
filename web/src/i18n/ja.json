@@ -55,8 +55,7 @@
       "community": "Community Edition"
     },
     "restricted": "制限付き",
-    "copyVersion": "バージョンをコピー",
-    "legal": "© {year} Jonas Kaninda · AGPL-3.0 ライセンス"
+    "copyVersion": "バージョンをコピー"
   },
   "action": {
     "apply": "適用",

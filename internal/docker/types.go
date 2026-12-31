@@ -47,7 +47,9 @@ type (
 // Info summarizes the Docker engine.
 type Info struct {
 	// Name is the Docker host's hostname, not the Miabi container's.
-	Name          string `json:"name"`
+	Name string `json:"name"`
+	// Engine is EngineDocker or EnginePodman; empty when it could not be read.
+	Engine        string `json:"engine,omitempty"`
 	Version       string `json:"version"`
 	APIVersion    string `json:"api_version"`
 	OS            string `json:"os"`

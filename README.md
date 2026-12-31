@@ -453,4 +453,4 @@ Enterprise features are built with the `enterprise` tag and require a valid comm
 Miabi's code is open source. Its name is not.
 The Miabi name and logos are not covered by these licenses.
 
-Copyright © 2026 Jonas Kaninda
+© 2026 Miabi. All Rights Reserved.

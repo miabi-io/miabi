@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import DedicatedBadge from '@/components/DedicatedBadge.vue'
+import PodmanBadge from '@/components/PodmanBadge.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useNotificationStore } from '@/stores/notification'
@@ -782,7 +783,10 @@ function swarmClass(n: Server): string {
                 <span v-if="cluster.location_code" class="badge badge-muted mono">{{ cluster.location_code }}</span>
               </dd>
               <dt>Mode</dt>
-              <dd>{{ cluster.mode === 'swarm' ? 'Docker Swarm' : onPodman ? 'Standalone (one Podman node)' : 'Standalone (one plain-Docker node)' }}</dd>
+              <dd>
+                {{ cluster.mode === 'swarm' ? 'Docker Swarm' : onPodman ? 'Standalone (one Podman node)' : 'Standalone (one plain-Docker node)' }}
+                <PodmanBadge v-if="cluster.mode !== 'swarm' && onPodman" />
+              </dd>
               <dt>Belongs to</dt>
               <dd>
                 <DedicatedBadge v-if="cluster.dedicated" :dedicated="true" :organization="dedicatedTo" />
