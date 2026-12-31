@@ -110,9 +110,11 @@ func quoted(values []string) string {
 
 // The match runs inside the template because a forged label value could otherwise inject a line of output.
 func inspectFormat(gatewayNames []string) string {
-	names := make([]string, len(gatewayNames))
-	for i, n := range gatewayNames {
-		names[i] = "/" + strings.TrimPrefix(n, "/")
+	names := make([]string, 0, 2*len(gatewayNames))
+	for _, n := range gatewayNames {
+		n = strings.TrimPrefix(n, "/")
+		// Docker prints a container's name with a leading slash, Podman without.
+		names = append(names, "/"+n, n)
 	}
 	var tenant strings.Builder
 	for _, l := range tenantLabels {
@@ -147,8 +149,13 @@ T="` + family + " " + Table + `"
 S=/tmp/status
 HOLD="` + HolderName + `"
 BR= GW= TR= LAST= MISSES=0 SHOWN=
+ENGINE=${MB_ENGINE:-docker}
 NS= OGW= OTR= OLAST= OMISSES=0 OID=
 h() { chroot /host "$@"; }
+# Podman's local CLI needs a writable store, so it goes through the socket like Docker's.
+c() {
+  if [ "$ENGINE" = podman ]; then h podman --remote --url unix:///run/podman/podman.sock "$@"; else h docker "$@"; fi
+}
 o() { nsenter --net="$NS" "$@"; }
 
 status() {
@@ -174,9 +181,9 @@ overlay_ports_of() {
 }
 
 containers_on() {
-  ids=$(h docker ps -q --no-trunc --filter "network=$1") || return 1
+  ids=$(c ps -q --no-trunc --filter "network=$1") || return 1
   # A container that exits between the two calls makes inspect fail after printing the others.
-  [ -z "$ids" ] || h docker inspect --type container --format "$MB_INSPECT" $ids 2>/dev/null
+  [ -z "$ids" ] || c inspect --type container --format "$MB_INSPECT" $ids 2>/dev/null
   return 0
 }
 
@@ -249,10 +256,12 @@ load_overlay() {
 sync_bridge() {
   ST= RS=
   h nft --version >/dev/null 2>&1 || { ST=unsupported RS="nft is not installed on the host"; return; }
-  h docker --version >/dev/null 2>&1 || { ST=unsupported RS="the docker command is not installed on the host"; return; }
-  net=$(h docker network inspect "$MB_NETWORK" --format '{{.Id}} {{with index .Options "com.docker.network.bridge.name"}}{{.}}{{end}}' 2>/dev/null) || {
+  c --version >/dev/null 2>&1 || { ST=unsupported RS="the $ENGINE command is not installed on the host"; return; }
+  fmt='{{.Id}} {{with index .Options "com.docker.network.bridge.name"}}{{.}}{{end}}'
+  [ "$ENGINE" != podman ] || fmt='{{.Id}} {{.NetworkInterface}}'
+  net=$(c network inspect "$MB_NETWORK" --format "$fmt" 2>/dev/null) || {
     # Docker answers, so the network is really absent: it only comes with this node's first routed app.
-    if [ "$MB_GATEWAY" = 0 ] && h docker network ls -q >/dev/null 2>&1; then
+    if [ "$MB_GATEWAY" = 0 ] && c network ls -q >/dev/null 2>&1; then
       BR= GW= TR= LAST= ST=applied
     elif [ -n "$LAST" ] && table_ok; then ST=applied RS="Docker is not answering; the last rules stay in place"; else ST=waiting RS="the proxy network was not found"; fi
     return
@@ -292,17 +301,18 @@ find_overlay() {
 
 # The overlay only exists on a node while a container there uses it.
 hold_overlay() {
-  [ "$(h docker inspect "$HOLD" --format '{{.State.Running}}' 2>/dev/null)" = true ] && return 0
-  h docker rm -f "$HOLD" >/dev/null 2>&1
-  ERR=$(h docker run -d --name "$HOLD" --network "$MB_OVERLAY" --restart always --pull never --label ` + docker.LabelRole + "=" + docker.RoleProxyGuard + ` \
+  [ "$(c inspect "$HOLD" --format '{{.State.Running}}' 2>/dev/null)" = true ] && return 0
+  c rm -f "$HOLD" >/dev/null 2>&1
+  ERR=$(c run -d --name "$HOLD" --network "$MB_OVERLAY" --restart always --pull never --label ` + docker.LabelRole + "=" + docker.RoleProxyGuard + ` \
     --user 65534:65534 --cap-drop ALL --security-opt no-new-privileges --read-only --memory 16m --pids-limit 8 --stop-timeout 1 \
     --entrypoint /bin/sleep "$MB_IMAGE" 2147483647 2>&1 >/dev/null)
 }
 
 sync_overlay() {
   OST= ORS= ERR=
+  [ "$ENGINE" != podman ] || return 0
   [ "$MB_GATEWAY" = 1 ] || hold_overlay
-  id=$(h docker network inspect "$MB_OVERLAY" --format '{{.Id}}' 2>/dev/null) && OID=$id
+  id=$(c network inspect "$MB_OVERLAY" --format '{{.Id}}' 2>/dev/null) && OID=$id
   NS=$(find_overlay)
   if [ -z "$NS" ]; then
     OGW= OTR= OLAST= OMISSES=0
@@ -344,7 +354,7 @@ current() {
   [ -z "$NS" ] || { [ -n "$OLAST" ] && overlay_table_ok; }
 }
 
-[ "$MB_GATEWAY" = 0 ] || h docker rm -f "$HOLD" >/dev/null 2>&1
+[ "$MB_GATEWAY" = 0 ] || c rm -f "$HOLD" >/dev/null 2>&1
 
 mkfifo /tmp/events
 exec 3<>/tmp/events
@@ -352,7 +362,7 @@ EV=
 n=0
 while :; do
   if [ -z "$EV" ] || ! kill -0 "$EV" 2>/dev/null; then
-    h docker events --filter type=network --filter type=container --filter event=connect --filter event=disconnect --filter event=start --format x >&3 2>/dev/null &
+    c events --filter type=network --filter type=container --filter event=connect --filter event=disconnect --filter event=start --format x >&3 2>/dev/null &
     EV=$!
     n=0
   fi

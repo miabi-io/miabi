@@ -135,7 +135,9 @@ type RunSpec struct {
 	Healthcheck     *HealthcheckSpec
 	User            string
 	NoNewPrivileges bool
-	CapDrop         []string
+	// DisableSELinuxLabel is for platform helpers that work on the host itself, which the container label denies.
+	DisableSELinuxLabel bool
+	CapDrop             []string
 	// Allow-listed before reaching here (models.NormalizeCapabilities / NormalizeDevices).
 	CapAdd  []string
 	Devices []string

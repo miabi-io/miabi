@@ -139,6 +139,45 @@ jobs:
           # The DinD engine is throwaway, so swarm tests may init a single-node swarm on it.
           MIABI_TEST_SWARM: "1"
 
+  integration-podman:
+    name: Integration (Podman 6, experimental)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+      # Podman runs health checks from systemd timers; the image's own config turns off cgroups and bridge networks.
+      - name: Start Podman
+        run: |
+          set -euo pipefail
+          docker run -d --name podman --privileged --cgroupns private \
+            --tmpfs /run --tmpfs /tmp --tmpfs /etc/containers/containers.conf.d \
+            -p 127.0.0.1:2375:2375 quay.io/podman/stable:v6 /sbin/init
+          for _ in $(seq 1 30); do
+            docker exec podman systemctl list-units >/dev/null 2>&1 && break
+            sleep 1
+          done
+          docker exec podman systemd-run -q --unit podman-tcp -p Delegate=yes \
+            podman system service --time 0 tcp://0.0.0.0:2375
+          for _ in $(seq 1 30); do
+            if docker -H tcp://127.0.0.1:2375 version >/dev/null 2>&1; then
+              docker exec podman podman --version
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::Podman never accepted TCP on 2375"
+          docker exec podman journalctl -u podman-tcp --no-pager | tail -50
+          exit 1
+
+      # Podman has no Swarm, so the swarm tests stay skipped.
+      - name: Integration tests against Podman
+        run: go test -tags integration -race -v ./internal/docker/...
+        env:
+          MIABI_TEST_DOCKER_HOST: tcp://127.0.0.1:2375
+
   component-versions:
     name: Component versions
     if: github.event_name == 'pull_request'

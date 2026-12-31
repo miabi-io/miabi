@@ -81,6 +81,19 @@ func TestSpecHashIsStableAcrossRuns(t *testing.T) {
 	}
 }
 
+func TestRestartPolicyChangeDoesNotRecreateTheStack(t *testing.T) {
+	m := testManifest()
+	spec := postgresSpec(m, ContainerPostgres, m.Images.Postgres)
+	if spec.RestartPolicy != "always" {
+		t.Fatalf("restart policy = %q, want always", spec.RestartPolicy)
+	}
+	now := specHash(spec)
+	spec.RestartPolicy = "unless-stopped"
+	if specHash(spec) != now {
+		t.Error("an existing stack would have its database recreated on upgrade")
+	}
+}
+
 // ...but it must still notice a real change, or an update would silently no-op.
 func TestSpecHashChangesWithTheThingsThatMatter(t *testing.T) {
 	m := testManifest()

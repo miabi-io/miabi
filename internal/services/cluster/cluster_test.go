@@ -183,6 +183,21 @@ func TestEnableRequiresAdvertiseAddr(t *testing.T) {
 	}
 }
 
+func TestPodmanNodesAreRefusedASwarm(t *testing.T) {
+	d := &fakeDocker{info: docker.SwarmInfo{LocalNodeState: "inactive", Engine: docker.EnginePodman}}
+	s := NewService(fakeClients{local: d}, &fakeNodes{})
+	if _, err := s.Enable(context.Background(), models.DefaultClusterID, "10.0.0.1"); !errors.Is(err, ErrSwarmUnsupported) {
+		t.Fatalf("enable = %v, want ErrSwarmUnsupported", err)
+	}
+	if d.initCalled {
+		t.Error("swarm init was sent to Podman")
+	}
+	s.Refresh(context.Background())
+	if got := s.Status(models.DefaultClusterID).Engine; got != docker.EnginePodman {
+		t.Errorf("status engine = %q", got)
+	}
+}
+
 func TestEnableInitializesSwarm(t *testing.T) {
 	fd := &fakeDocker{info: docker.SwarmInfo{LocalNodeState: "inactive"}}
 	nodes := &fakeNodes{servers: []models.Server{{ID: 1, IsLocal: true}}}

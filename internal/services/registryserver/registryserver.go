@@ -616,7 +616,7 @@ func (s *Service) startContainer(ctx context.Context, dc docker.Client, st *mode
 		Networks:       nets,
 		NetworkAliases: []string{Alias},
 		Mounts:         mounts,
-		RestartPolicy:  "unless-stopped",
+		RestartPolicy:  "always",
 		Labels:         docker.PlatformLabels(docker.RoleRegistry, docker.ManagedByMiabi, nil),
 	}); err != nil {
 		return fmt.Errorf("run registry container: %w", err)

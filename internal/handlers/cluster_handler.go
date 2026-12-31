@@ -508,6 +508,7 @@ func (h *ClusterHandler) mapErr(c *okapi.Context, err error, fallback string) er
 		return c.AbortBadRequest(err.Error())
 	case errors.Is(err, cluster.ErrManagerAddrUnknown), errors.Is(err, cluster.ErrNodeHasWorkloads),
 		errors.Is(err, cluster.ErrClusterHasWorkloads), errors.Is(err, cluster.ErrNodeInOtherSwarm),
+		errors.Is(err, cluster.ErrSwarmUnsupported),
 		errors.As(err, new(metadataguard.EnvManagedError)):
 		return c.AbortWithError(http.StatusConflict, err)
 	case errors.Is(err, cluster.ErrClusterNotFound), errors.Is(err, proxyguard.ErrClusterNotFound), errors.Is(err, metadataguard.ErrClusterNotFound):

@@ -16,6 +16,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 SKIP_DOCKER_INSTALL="${MIABI_SKIP_DOCKER_INSTALL:-0}"
 
 NON_ROOT="${MIABI_NON_ROOT:-0}"
+USE_PODMAN="${MIABI_PODMAN:-0}"
 MODE="install"
 ASSUME_YES="${ASSUME_YES:-0}"
 PASS_ARGS=()
@@ -52,6 +53,7 @@ Usage: curl -fsSL https://get.miabi.io | sudo bash -s -- [options]
   --allow-env NAME       accept a variable this installer does not know (repeatable)
   --license-file PATH    license token file (or MIABI_LICENSE with the token)
   --bootstrap URL        fetch the env file from the Miabi console (one-time URL)
+  --podman               use Podman 6+ instead of Docker (experimental, one server only)
   --upgrade              upgrade an existing install instead of installing
   --non-root             install into your home, with Docker you can already use
   --yes                  never prompt
@@ -63,6 +65,7 @@ need_value() { [ -n "${2:-}" ] || { echo "miabi: $1 needs a value (see --help)."
 while [ $# -gt 0 ]; do
   case "$1" in
     --non-root) NON_ROOT=1; shift ;;
+    --podman) USE_PODMAN=1; shift ;;
     --upgrade) MODE="upgrade"; shift ;;
     --yes|-y) ASSUME_YES=1; shift ;;
     --domain) need_value "$1" "${2:-}"; MIABI_DOMAIN="$2"; shift 2 ;;
@@ -83,6 +86,8 @@ while [ $# -gt 0 ]; do
 done
 case "$NON_ROOT" in 1|true|yes) NON_ROOT=1 ;; *) NON_ROOT=0 ;; esac
 case "$ASSUME_YES" in 1|true|yes) ASSUME_YES=1 ;; *) ASSUME_YES=0 ;; esac
+case "$USE_PODMAN" in 1|true|yes) USE_PODMAN=1 ;; *) USE_PODMAN=0 ;; esac
+if [ "$USE_PODMAN$NON_ROOT" = "11" ]; then echo "miabi: --podman needs root, so it cannot be combined with --non-root." >&2; exit "$EXIT_INPUT"; fi
 
 # Holds secrets (the bootstrap env, the license), so it is private and removed however the script ends.
 WORK_DIR="$(mktemp -d)"
@@ -279,6 +284,7 @@ if [ -n "${MIABI_ADMIN_PASSWORD:-}" ]; then
 fi
 
 DIE_CODE="$EXIT_DOCKER"
+PODMAN_HINT="Remove podman-docker to use Docker, or pass --podman to run Miabi on Podman (experimental)."
 # >>> shared: docker-install — identical in install.sh and install-agent.sh (scripts/check-installers.sh)
 os_release() { # <field>
   # shellcheck disable=SC1091
@@ -298,9 +304,9 @@ is_el_rebuild() {
 
 DOCKER_LOG="/var/log/miabi-docker-install.log"
 
-# The podman-docker shim satisfies `command -v docker` but is not the Docker Engine API.
+# Not grep -q: it exits early, and pipefail then turns docker's SIGPIPE into "no match".
 docker_is_podman_shim() {
-  command -v docker >/dev/null 2>&1 && docker --version 2>&1 | grep -qi podman
+  command -v docker >/dev/null 2>&1 && docker --version 2>&1 | grep -i podman >/dev/null
 }
 have_real_docker() {
   command -v docker >/dev/null 2>&1 && ! docker_is_podman_shim
@@ -418,13 +424,79 @@ install_docker() {
   die "Docker could not be installed automatically."
 }
 
-if have_real_docker; then
+# A host set up with --podman stays on Podman, so an upgrade does not need the flag again.
+podman_host_in_use() {
+  docker_is_podman_shim && [ -n "$(docker ps -aq --filter label=io.miabi.part-of=miabi 2>/dev/null)" ]
+}
+
+# Lets a container that has the engine socket mounted use it; the mount is still what grants access.
+allow_podman_socket() {
+  case "$(getenforce 2>/dev/null || echo Disabled)" in Disabled) return 0 ;; esac
+  semodule -l 2>/dev/null | grep -x miabi_podman >/dev/null && return 0
+  local dir
+  dir="$(mktemp -d)"
+  cat > "$dir/miabi_podman.cil" <<-'EOF'
+	(allow container_t var_run_t (sock_file (write getattr)))
+	(allow container_t container_runtime_t (unix_stream_socket (connectto)))
+	EOF
+  semodule -i "$dir/miabi_podman.cil" >>"$DOCKER_LOG" 2>&1 ||
+    { rm -rf "$dir"; die "could not load the SELinux module that lets Miabi use Podman's socket; see ${DOCKER_LOG}."; }
+  rm -rf "$dir"
+  ok "SELinux allows Miabi to use Podman's socket"
+}
+
+setup_podman() {
+  warn "Podman support is experimental and for a single server: no Swarm, no extra nodes."
+  [ "$(id -u)" -eq 0 ] || die "--podman needs root: Miabi uses the system Podman, not a rootless one."
+  ! have_real_docker || die "Docker is installed here, and its firewall rules block Podman's containers. Remove Docker, or install without --podman."
+  command -v systemctl >/dev/null 2>&1 || die "--podman needs systemd, which starts Podman's API and the containers after a reboot."
+  : >>"$DOCKER_LOG" 2>/dev/null || DOCKER_LOG="$(mktemp)"
+
+  if ! command -v podman >/dev/null 2>&1 || ! docker_is_podman_shim; then
+    [ "$SKIP_DOCKER_INSTALL" != "1" ] || die "podman and podman-docker are required but were not found."
+    log "Installing Podman"
+    if command -v dnf >/dev/null 2>&1; then dnf -y install podman podman-docker >>"$DOCKER_LOG" 2>&1
+    elif command -v zypper >/dev/null 2>&1; then zypper --non-interactive install podman podman-docker >>"$DOCKER_LOG" 2>&1
+    else die "install Podman 6 or newer with podman-docker, then re-run."
+    fi || die "Podman could not be installed; see ${DOCKER_LOG}."
+  fi
+
+  local version
+  version="$(podman version --format '{{.Client.Version}}' 2>/dev/null)" || version=""
+  case "${version%%.*}" in
+    ''|*[!0-9]*) die "could not read the Podman version." ;;
+    [0-5]) die "Podman ${version} is too old: Miabi needs Podman 6 or newer." ;;
+  esac
+
+  # A container keeps the old socket file mounted until it restarts; skipped at boot, where sshd waits for sockets.
+  mkdir -p /etc/systemd/system/podman.socket.d
+  cat > /etc/systemd/system/podman.socket.d/miabi.conf <<-'EOF'
+	[Socket]
+	ExecStartPost=-/bin/sh -c 'systemctl -q is-active multi-user.target && exec podman restart --running --filter volume=/var/run/docker.sock'
+	EOF
+  systemctl daemon-reload
+
+  touch /etc/containers/nodocker
+  allow_podman_socket
+  systemctl enable --now podman.socket >>"$DOCKER_LOG" 2>&1 || die "could not start podman.socket; see ${DOCKER_LOG}."
+  systemctl enable podman-restart.service >>"$DOCKER_LOG" 2>&1 || die "could not enable podman-restart.service; see ${DOCKER_LOG}."
+  if [ ! -S /var/run/docker.sock ]; then
+    echo 'L+ /run/docker.sock - - - - /run/podman/podman.sock' > /etc/tmpfiles.d/miabi-podman.conf
+    systemd-tmpfiles --create /etc/tmpfiles.d/miabi-podman.conf >>"$DOCKER_LOG" 2>&1 || true
+  fi
+  [ -S /var/run/docker.sock ] || die "/var/run/docker.sock does not lead to Podman's socket."
+  ok "Podman present (${version})"
+}
+
+if [ "${USE_PODMAN:-0}" != "1" ] && podman_host_in_use; then USE_PODMAN=1; fi
+if [ "${USE_PODMAN:-0}" = "1" ]; then
+  setup_podman
+elif have_real_docker; then
   ok "Docker present ($(docker --version 2>/dev/null | awk '{print $3}' | tr -d ','))"
 else
   # Otherwise this surfaces later as a baffling failure against an API that is not Docker's.
   if docker_is_podman_shim; then
-    warn "the 'docker' on this host is the podman-docker shim, not Docker Engine."
-    warn "Miabi needs Docker Engine; remove podman-docker or install Docker alongside it."
+    die "the 'docker' command on this host is Podman's (podman-docker), not Docker Engine, and the two cannot be installed together. ${PODMAN_HINT}"
   fi
 
   if [ "$SKIP_DOCKER_INSTALL" = "1" ]; then
@@ -440,25 +512,25 @@ fi
 
 # A fresh install often leaves the daemon stopped or disabled.
 if ! docker info >/dev/null 2>&1; then
-  if command -v systemctl >/dev/null 2>&1; then
+  if [ "${USE_PODMAN:-0}" != "1" ] && command -v systemctl >/dev/null 2>&1; then
     log "Starting the Docker daemon"
     systemctl enable --now docker >/dev/null 2>&1 || true
   fi
-  docker info >/dev/null 2>&1 || die "the Docker daemon is not running; start it and re-run."
+  docker info >/dev/null 2>&1 || die "the container engine is not running; start it and re-run."
 fi
 
-ok "Docker daemon is running"
+ok "Container engine is running"
 # <<< shared: docker-install
 DIE_CODE=1
 
 # `miabi system setup` refuses a rootless daemon too; checking here fails before anything is downloaded.
-if docker info --format '{{json .SecurityOptions}}' 2>/dev/null | grep -q 'name=rootless'; then
+if docker info --format '{{json .SecurityOptions}}' 2>/dev/null | grep 'name=rootless' >/dev/null; then
   die "this Docker daemon runs rootless, which Miabi does not support. Use a regular Docker daemon; to install without sudo, add your user to the docker group and pass --non-root."
 fi
 
 # Warn (don't block) when the web ports are already taken — Goma binds 80/443.
 port_busy() { # <port>
-  if command -v ss >/dev/null 2>&1; then ss -ltn 2>/dev/null | awk '{print $4}' | grep -qE "[:.]$1\$"
+  if command -v ss >/dev/null 2>&1; then ss -ltn 2>/dev/null | awk '{print $4}' | grep -E "[:.]$1\$" >/dev/null
   elif command -v lsof >/dev/null 2>&1; then lsof -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1
   else return 1; fi
 }
@@ -591,7 +663,7 @@ install_cli() {
 # A CLI released before --env-file must keep working for the plain env-var install it always supported.
 cli_args() { # <setup|upgrade>
   CLI_ARGS=(${PASS_ARGS[@]+"${PASS_ARGS[@]}"})
-  if "${BIN_DIR}/miabi" system "$1" --help 2>&1 | grep -q -- '--env-file'; then
+  if "${BIN_DIR}/miabi" system "$1" --help 2>&1 | grep -- '--env-file' >/dev/null; then
     [ ${#FORWARDED[@]} -eq 0 ] || CLI_ARGS+=(--env-file "$WORK_DIR/forward.env")
     return 0
   fi

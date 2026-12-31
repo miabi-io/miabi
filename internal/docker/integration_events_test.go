@@ -114,3 +114,75 @@ func TestEventsLifecycle(t *testing.T) {
 	}
 	time.Sleep(200 * time.Millisecond) // let the SDK reader unwind before goleak
 }
+
+func TestEventsHealthOOMAndRemoval(t *testing.T) {
+	expectNoGoroutineLeak(t)
+	cli := newClient(t)
+	ensureImage(t, cli, imgAlpine)
+	ctx, cancel := context.WithCancel(context.Background())
+
+	var mu sync.Mutex
+	seen := map[string]map[string]int{}
+	streamErr := make(chan error, 1)
+	go func() {
+		streamErr <- cli.StreamEvents(ctx, func(e EngineEvent) error {
+			mu.Lock()
+			defer mu.Unlock()
+			if seen[e.ContainerID] == nil {
+				seen[e.ContainerID] = map[string]int{}
+			}
+			seen[e.ContainerID][e.Action]++
+			return nil
+		})
+	}()
+	time.Sleep(time.Second)
+
+	probed := func(cmd string) string {
+		return run(t, cli, RunSpec{Image: imgAlpine, Cmd: []string{"sleep", "3600"}, RestartPolicy: "no",
+			Healthcheck: &HealthcheckSpec{Test: []string{"CMD", cmd}, Interval: time.Second, Timeout: time.Second, Retries: 2}})
+	}
+	healthy, unhealthy := probed("true"), probed("false")
+	oom := run(t, cli, RunSpec{Image: imgAlpine, Cmd: []string{"sh", "-c", "tail /dev/zero"}, RestartPolicy: "no", MemoryBytes: 32 << 20})
+
+	count := func(id, action string) int {
+		mu.Lock()
+		defer mu.Unlock()
+		return seen[id][action]
+	}
+	await := func(id, action string) {
+		t.Helper()
+		for deadline := time.Now().Add(20 * time.Second); time.Now().Before(deadline); time.Sleep(100 * time.Millisecond) {
+			if count(id, action) > 0 {
+				return
+			}
+		}
+		t.Errorf("no %q event", action)
+	}
+	await(healthy, "health_status: healthy")
+	await(unhealthy, "health_status: unhealthy")
+	// Docker does not report every OOM kill; Podman's is derived from the exit, so it has to be there.
+	if engine, err := cli.Engine(bg(t, 5*time.Second)); err != nil {
+		t.Error(err)
+	} else if engine == EnginePodman {
+		await(oom, "oom")
+	}
+	await(oom, "die")
+
+	time.Sleep(4 * time.Second) // several more checks, none of which changes the result
+	if n := count(healthy, "health_status: healthy"); n != 1 {
+		t.Errorf("%d healthy events, want one per change", n)
+	}
+	if n := count(unhealthy, "health_status: unhealthy"); n != 1 {
+		t.Errorf("%d unhealthy events, want one per change", n)
+	}
+	if err := cli.RemoveContainer(bg(t, 20*time.Second), healthy, true); err != nil {
+		t.Fatal(err)
+	}
+	await(healthy, "destroy")
+
+	cancel()
+	if err := <-streamErr; !errors.Is(err, context.Canceled) {
+		t.Errorf("StreamEvents returned %v, want context.Canceled", err)
+	}
+	time.Sleep(200 * time.Millisecond) // let the SDK reader unwind before goleak
+}
