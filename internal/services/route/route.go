@@ -899,6 +899,7 @@ func renderMiddlewares(mws []models.Middleware) []proxy.RenderedMiddleware {
 
 // SyncWorkspaceProxy is the single central write path, so routes and their middlewares publish together.
 func (s *Service) SyncWorkspaceProxy(ctx context.Context, workspaceID uint) error {
+	defer s.proxy.LockWorkspace(workspaceID)()
 	mws, err := s.middlewares.ListByWorkspace(workspaceID)
 	if err != nil {
 		return err

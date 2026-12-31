@@ -99,6 +99,8 @@ type RegistryProxy struct {
 
 // The workspace is the unit of sync because Goma resolves middleware references within one file.
 type Manager interface {
+	// LockWorkspace must be held from reading a workspace's routes until SyncWorkspace returns, or an older snapshot can overwrite a newer one.
+	LockWorkspace(workspaceID uint) (unlock func())
 	// Passing no routes and no middlewares removes the workspace's config entirely.
 	SyncWorkspace(ctx context.Context, workspaceID uint, routes []RenderedRoute, mws []RenderedMiddleware) error
 	SyncRegistry(ctx context.Context, cfg RegistryProxy) error
