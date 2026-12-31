@@ -109,20 +109,22 @@ func (p *Plan) Counts() (create, update, del, noop int) {
 
 func applyRank(k Kind) int {
 	switch k {
-	case KindSecret, KindSealedSecret, KindVolume, KindDomain, KindConfig, KindMiddleware, KindDatabaseInstance:
-		// Middlewares come first because a route naming a chain is refused until every middleware in it exists.
+	case KindSecret, KindSealedSecret, KindVolume, KindDomain, KindDatabaseInstance:
 		return 0
 	case KindDatabase, KindStack, KindRegistry, KindGitRepository, KindCertificate:
 		// Above Secret: its password is usually a secret ref, and same-rank ties order by kind name.
 		return 1
-	case KindApplication:
+	case KindConfig, KindMiddleware:
+		// Both are rendered when applied and may read a database's connection details, which exist only once it is created.
 		return 2
-	case KindRoute, KindCronJob, KindJob:
-		// Jobs run in an existing app and may pull through a declared Registry.
+	case KindApplication:
 		return 3
+	case KindRoute, KindCronJob, KindJob:
+		// A route naming a middleware is refused until it exists; jobs run in an existing app.
+		return 4
 	case KindGitSource:
 		// Last, so a parent's own resources are in place before a nested project starts syncing.
-		return 4
+		return 5
 	default:
 		return 9
 	}
