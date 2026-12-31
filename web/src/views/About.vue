@@ -204,7 +204,7 @@ function copyVersion() {
       </div>
     </div>
 
-    <p class="legal">{{ $t('about.legal', { year: currentYear }) }}</p>
+    <p class="legal">&copy; {{ currentYear }} Jonas Kaninda · AGPL-3.0 licensed</p>
   </div>
 </template>
 

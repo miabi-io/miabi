@@ -55,8 +55,7 @@
       "community": "Community Edition"
     },
     "restricted": "受限",
-    "copyVersion": "复制版本号",
-    "legal": "© {year} Jonas Kaninda · 基于 AGPL-3.0 许可"
+    "copyVersion": "复制版本号"
   },
   "action": {
     "apply": "应用",

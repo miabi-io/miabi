@@ -20,12 +20,11 @@
 
 // The attribution matters on white-labelled installs, where nothing else says what the platform is.
 const HOME = 'https://miabi.io'
-const currentYear = new Date().getFullYear()
 </script>
 
 <template>
   <footer class="auth-foot">
-    <span>&copy; {{ currentYear }} Miabi Project</span>
+    <span>&copy; 2026 Miabi. All Rights Reserved.</span>
     <span class="auth-foot-sep">·</span>
     <i18n-t keypath="shell.footer.poweredBy" tag="span">
       <template #miabi>

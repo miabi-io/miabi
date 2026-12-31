@@ -55,8 +55,7 @@
       "community": "Community Edition"
     },
     "restricted": "Limitato",
-    "copyVersion": "Copia versione",
-    "legal": "© {year} Jonas Kaninda · Licenza AGPL-3.0"
+    "copyVersion": "Copia versione"
   },
   "action": {
     "apply": "Applica",
