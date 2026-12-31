@@ -57,6 +57,8 @@ type fleetNode struct {
 	id uint
 }
 
+func (n *fleetNode) Engine(context.Context) (string, error) { return docker.EngineDocker, nil }
+
 func (n *fleetNode) step(format string, a ...any) {
 	n.f.steps = append(n.f.steps, fmt.Sprintf("n%d ", n.id)+fmt.Sprintf(format, a...))
 }

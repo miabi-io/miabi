@@ -60,6 +60,8 @@ type Client interface {
 	// Info returns engine information.
 	Info(ctx context.Context) (Info, error)
 	Capabilities(ctx context.Context) (Capabilities, error)
+	// Engine returns EngineDocker or EnginePodman.
+	Engine(ctx context.Context) (string, error)
 
 	ListContainers(ctx context.Context, all bool) ([]Container, error)
 	// ContainersOnNetwork counts stopped containers too: removing their network would leave them unable to start.

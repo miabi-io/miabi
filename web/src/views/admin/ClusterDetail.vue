@@ -390,6 +390,7 @@ async function convertIngress(action: 'gateway' | 'join') {
 // --- Docker Swarm ---
 const status = ref<ClusterStatus | null>(null)
 const swarmEnabled = computed(() => status.value?.enabled === true)
+const onPodman = computed(() => status.value?.engine === 'podman')
 const busy = ref(false)
 const ingressAttachCmd = computed(() =>
   status.value?.ingress_network
@@ -781,7 +782,7 @@ function swarmClass(n: Server): string {
                 <span v-if="cluster.location_code" class="badge badge-muted mono">{{ cluster.location_code }}</span>
               </dd>
               <dt>Mode</dt>
-              <dd>{{ cluster.mode === 'swarm' ? 'Docker Swarm' : 'Standalone (one plain-Docker node)' }}</dd>
+              <dd>{{ cluster.mode === 'swarm' ? 'Docker Swarm' : onPodman ? 'Standalone (one Podman node)' : 'Standalone (one plain-Docker node)' }}</dd>
               <dt>Belongs to</dt>
               <dd>
                 <DedicatedBadge v-if="cluster.dedicated" :dedicated="true" :organization="dedicatedTo" />
@@ -1020,16 +1021,17 @@ function swarmClass(n: Server): string {
                 <div>
                   <h3>
                     Docker Swarm
-                    <span class="badge" :class="swarmEnabled ? 'badge-success' : 'badge-muted'">{{ swarmEnabled ? 'enabled' : 'disabled' }}</span>
+                    <span class="badge" :class="swarmEnabled ? 'badge-success' : 'badge-muted'">{{ swarmEnabled ? 'enabled' : onPodman ? 'not available' : 'disabled' }}</span>
                   </h3>
                   <p class="card-sub">
                     <template v-if="swarmEnabled">{{ status.managers }} manager(s), {{ status.nodes }} node(s)<span v-if="status.manager_addr"> · advertises <code>{{ status.manager_addr }}</code></span></template>
+                    <template v-else-if="onPodman">This node runs Podman, which has no Swarm mode. Joining nodes, service apps and shared-storage failover need Docker Engine.</template>
                     <template v-else>Run apps across nodes on a private overlay network. Single-node on plain Docker is unaffected.</template>
                   </p>
                 </div>
               </div>
-              <button v-if="!swarmEnabled" class="btn btn-primary btn-sm" :disabled="busy" @click="openEnable">Enable Swarm</button>
-              <button v-else class="btn btn-secondary btn-sm" :disabled="busy" @click="showDisable = true">Disable Swarm</button>
+              <button v-if="!swarmEnabled && !onPodman" class="btn btn-primary btn-sm" :disabled="busy" @click="openEnable">Enable Swarm</button>
+              <button v-else-if="swarmEnabled" class="btn btn-secondary btn-sm" :disabled="busy" @click="showDisable = true">Disable Swarm</button>
             </div>
             <div v-if="status.error" class="card-body"><span class="badge badge-danger">{{ status.error }}</span></div>
           </div>

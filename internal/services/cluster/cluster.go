@@ -52,7 +52,9 @@ var (
 	// ErrClusterHasWorkloads is returned when disabling a remote swarm that still holds workloads.
 	ErrClusterHasWorkloads = errors.New("the cluster still has apps, databases or volumes; move or delete them before disabling Swarm")
 	// ErrNodeInOtherSwarm is returned for a node whose engine already belongs to another swarm.
-	ErrNodeInOtherSwarm           = errors.New("the node is already in another swarm; remove it from that swarm first")
+	ErrNodeInOtherSwarm = errors.New("the node is already in another swarm; remove it from that swarm first")
+	// ErrSwarmUnsupported is returned for a node running Podman.
+	ErrSwarmUnsupported           = errors.New("this node runs Podman, which has no Swarm mode; joining nodes, service apps and shared-storage failover need Docker Engine")
 	ErrClusterHasForeignWorkloads = errors.New("this location still runs workloads belonging to other organizations; move or delete them before dedicating it")
 	// Ownership decides who may see and place in a location, so it must not change as a form side effect.
 	ErrDedicationAckRequired = errors.New("changing which organization a location is dedicated to must be acknowledged")
@@ -416,6 +418,8 @@ type Status struct {
 	// AgentCACertPath is set when that CA is a file that must exist on every node.
 	AgentCACertPath string `json:"agent_ca_cert_path,omitempty"`
 	Error           string `json:"error,omitempty"`
+	// Engine is the manager node's container engine, docker or podman; empty until it was read.
+	Engine string `json:"engine,omitempty"`
 }
 
 // Status returns a cluster's last-refreshed swarm status.
@@ -429,6 +433,7 @@ func (s *Service) Status(clusterID uint) Status {
 		Managers:       st.info.Managers,
 		Nodes:          st.info.Nodes,
 		Error:          st.info.Error,
+		Engine:         st.info.Engine,
 	}
 	if s.isDefault(clusterID) {
 		out.Name = s.Name()
@@ -740,6 +745,9 @@ func (s *Service) enableDefault(ctx context.Context, advertiseAddr string) (Stat
 	if err != nil {
 		return Status{}, err
 	}
+	if info.Engine == docker.EnginePodman {
+		return Status{}, ErrSwarmUnsupported
+	}
 	if info.LocalNodeState == swarmStateActive {
 		s.Refresh(ctx)
 		if !s.CapCluster() {
@@ -783,6 +791,9 @@ func (s *Service) enableRemote(ctx context.Context, c *models.Cluster, advertise
 	info, err := dc.Swarm(ctx)
 	if err != nil {
 		return Status{}, err
+	}
+	if info.Engine == docker.EnginePodman {
+		return Status{}, ErrSwarmUnsupported
 	}
 	nodeID := info.NodeID
 	switch {
@@ -944,6 +955,9 @@ func (s *Service) JoinNode(ctx context.Context, clusterID, serverID uint) error 
 		return err
 	}
 	cur, cerr := dc.Swarm(ctx)
+	if cerr == nil && cur.Engine == docker.EnginePodman {
+		return ErrSwarmUnsupported
+	}
 	if cerr == nil && cur.LocalNodeState == swarmStateActive {
 		if !isMember(ctx, mgr, cur.NodeID) {
 			return ErrNodeInOtherSwarm

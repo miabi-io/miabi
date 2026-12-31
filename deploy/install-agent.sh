@@ -200,6 +200,11 @@ if [ "$(id -u)" -ne 0 ]; then
     die "this user cannot use Docker. Add it to the \`docker\` group (then log in again), or re-run with sudo."
 fi
 
+USE_PODMAN=0
+PODMAN_HINT="A Miabi node needs Docker Engine: remove podman-docker first."
+if command -v docker >/dev/null 2>&1 && docker --version 2>&1 | grep -i podman >/dev/null; then
+  die "this host runs Podman, which Miabi supports on a single server only. ${PODMAN_HINT}"
+fi
 # >>> shared: docker-install — identical in install.sh and install-agent.sh (scripts/check-installers.sh)
 os_release() { # <field>
   # shellcheck disable=SC1091
@@ -219,9 +224,9 @@ is_el_rebuild() {
 
 DOCKER_LOG="/var/log/miabi-docker-install.log"
 
-# The podman-docker shim satisfies `command -v docker` but is not the Docker Engine API.
+# Not grep -q: it exits early, and pipefail then turns docker's SIGPIPE into "no match".
 docker_is_podman_shim() {
-  command -v docker >/dev/null 2>&1 && docker --version 2>&1 | grep -qi podman
+  command -v docker >/dev/null 2>&1 && docker --version 2>&1 | grep -i podman >/dev/null
 }
 have_real_docker() {
   command -v docker >/dev/null 2>&1 && ! docker_is_podman_shim
@@ -339,13 +344,79 @@ install_docker() {
   die "Docker could not be installed automatically."
 }
 
-if have_real_docker; then
+# A host set up with --podman stays on Podman, so an upgrade does not need the flag again.
+podman_host_in_use() {
+  docker_is_podman_shim && [ -n "$(docker ps -aq --filter label=io.miabi.part-of=miabi 2>/dev/null)" ]
+}
+
+# Lets a container that has the engine socket mounted use it; the mount is still what grants access.
+allow_podman_socket() {
+  case "$(getenforce 2>/dev/null || echo Disabled)" in Disabled) return 0 ;; esac
+  semodule -l 2>/dev/null | grep -x miabi_podman >/dev/null && return 0
+  local dir
+  dir="$(mktemp -d)"
+  cat > "$dir/miabi_podman.cil" <<-'EOF'
+	(allow container_t var_run_t (sock_file (write getattr)))
+	(allow container_t container_runtime_t (unix_stream_socket (connectto)))
+	EOF
+  semodule -i "$dir/miabi_podman.cil" >>"$DOCKER_LOG" 2>&1 ||
+    { rm -rf "$dir"; die "could not load the SELinux module that lets Miabi use Podman's socket; see ${DOCKER_LOG}."; }
+  rm -rf "$dir"
+  ok "SELinux allows Miabi to use Podman's socket"
+}
+
+setup_podman() {
+  warn "Podman support is experimental and for a single server: no Swarm, no extra nodes."
+  [ "$(id -u)" -eq 0 ] || die "--podman needs root: Miabi uses the system Podman, not a rootless one."
+  ! have_real_docker || die "Docker is installed here, and its firewall rules block Podman's containers. Remove Docker, or install without --podman."
+  command -v systemctl >/dev/null 2>&1 || die "--podman needs systemd, which starts Podman's API and the containers after a reboot."
+  : >>"$DOCKER_LOG" 2>/dev/null || DOCKER_LOG="$(mktemp)"
+
+  if ! command -v podman >/dev/null 2>&1 || ! docker_is_podman_shim; then
+    [ "$SKIP_DOCKER_INSTALL" != "1" ] || die "podman and podman-docker are required but were not found."
+    log "Installing Podman"
+    if command -v dnf >/dev/null 2>&1; then dnf -y install podman podman-docker >>"$DOCKER_LOG" 2>&1
+    elif command -v zypper >/dev/null 2>&1; then zypper --non-interactive install podman podman-docker >>"$DOCKER_LOG" 2>&1
+    else die "install Podman 6 or newer with podman-docker, then re-run."
+    fi || die "Podman could not be installed; see ${DOCKER_LOG}."
+  fi
+
+  local version
+  version="$(podman version --format '{{.Client.Version}}' 2>/dev/null)" || version=""
+  case "${version%%.*}" in
+    ''|*[!0-9]*) die "could not read the Podman version." ;;
+    [0-5]) die "Podman ${version} is too old: Miabi needs Podman 6 or newer." ;;
+  esac
+
+  # A container keeps the old socket file mounted until it restarts; skipped at boot, where sshd waits for sockets.
+  mkdir -p /etc/systemd/system/podman.socket.d
+  cat > /etc/systemd/system/podman.socket.d/miabi.conf <<-'EOF'
+	[Socket]
+	ExecStartPost=-/bin/sh -c 'systemctl -q is-active multi-user.target && exec podman restart --running --filter volume=/var/run/docker.sock'
+	EOF
+  systemctl daemon-reload
+
+  touch /etc/containers/nodocker
+  allow_podman_socket
+  systemctl enable --now podman.socket >>"$DOCKER_LOG" 2>&1 || die "could not start podman.socket; see ${DOCKER_LOG}."
+  systemctl enable podman-restart.service >>"$DOCKER_LOG" 2>&1 || die "could not enable podman-restart.service; see ${DOCKER_LOG}."
+  if [ ! -S /var/run/docker.sock ]; then
+    echo 'L+ /run/docker.sock - - - - /run/podman/podman.sock' > /etc/tmpfiles.d/miabi-podman.conf
+    systemd-tmpfiles --create /etc/tmpfiles.d/miabi-podman.conf >>"$DOCKER_LOG" 2>&1 || true
+  fi
+  [ -S /var/run/docker.sock ] || die "/var/run/docker.sock does not lead to Podman's socket."
+  ok "Podman present (${version})"
+}
+
+if [ "${USE_PODMAN:-0}" != "1" ] && podman_host_in_use; then USE_PODMAN=1; fi
+if [ "${USE_PODMAN:-0}" = "1" ]; then
+  setup_podman
+elif have_real_docker; then
   ok "Docker present ($(docker --version 2>/dev/null | awk '{print $3}' | tr -d ','))"
 else
   # Otherwise this surfaces later as a baffling failure against an API that is not Docker's.
   if docker_is_podman_shim; then
-    warn "the 'docker' on this host is the podman-docker shim, not Docker Engine."
-    warn "Miabi needs Docker Engine; remove podman-docker or install Docker alongside it."
+    die "the 'docker' command on this host is Podman's (podman-docker), not Docker Engine, and the two cannot be installed together. ${PODMAN_HINT}"
   fi
 
   if [ "$SKIP_DOCKER_INSTALL" = "1" ]; then
@@ -361,14 +432,14 @@ fi
 
 # A fresh install often leaves the daemon stopped or disabled.
 if ! docker info >/dev/null 2>&1; then
-  if command -v systemctl >/dev/null 2>&1; then
+  if [ "${USE_PODMAN:-0}" != "1" ] && command -v systemctl >/dev/null 2>&1; then
     log "Starting the Docker daemon"
     systemctl enable --now docker >/dev/null 2>&1 || true
   fi
-  docker info >/dev/null 2>&1 || die "the Docker daemon is not running; start it and re-run."
+  docker info >/dev/null 2>&1 || die "the container engine is not running; start it and re-run."
 fi
 
-ok "Docker daemon is running"
+ok "Container engine is running"
 # <<< shared: docker-install
 
 # Honour DOCKER_HOST: binding a missing docker.sock makes Docker create a directory there and the agent fails to dial.

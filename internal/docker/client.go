@@ -33,6 +33,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	cerrdefs "github.com/containerd/errdefs"
@@ -50,7 +51,8 @@ import (
 )
 
 type engineClient struct {
-	cli *client.Client
+	cli    *client.Client
+	engine atomic.Value
 }
 
 func New() (Client, error) {
@@ -455,7 +457,7 @@ func (e *engineClient) RunContainer(ctx context.Context, spec RunSpec) (string, 
 		return "", err
 	}
 	// Files land between create and start so the app never sees a half-written config.
-	if err := e.copyFiles(ctx, created.ID, spec.Files); err != nil {
+	if err := e.copyFiles(ctx, created.ID, spec); err != nil {
 		return created.ID, err
 	}
 	if _, err := e.cli.ContainerStart(ctx, created.ID, client.ContainerStartOptions{}); err != nil {
@@ -472,22 +474,66 @@ func imageEntrypoint(ep []string) []string {
 	return ep
 }
 
-func (e *engineClient) copyFiles(ctx context.Context, id string, files []FileEntry) error {
-	if len(files) == 0 {
+func (e *engineClient) copyFiles(ctx context.Context, id string, spec RunSpec) error {
+	if len(spec.Files) == 0 {
 		return nil
 	}
-	exists := func(dir string) bool {
-		_, err := e.cli.ContainerStatPath(ctx, id, client.ContainerStatPathOptions{Path: "/" + dir})
-		return err == nil
-	}
-	buf, err := filesTar(files, exists)
+	engine, err := e.Engine(ctx)
 	if err != nil {
 		return err
 	}
-	if _, err := e.cli.CopyToContainer(ctx, id, client.CopyToContainerOptions{DestinationPath: "/", Content: buf}); err != nil {
-		return fmt.Errorf("copy config files: %w", err)
+	var mounts []string
+	if engine == EnginePodman {
+		// Podman extracts underneath a mount that lies below the destination, where the container cannot see the file.
+		for _, target := range spec.Mounts {
+			mounts = append(mounts, target)
+		}
+		for _, b := range spec.Binds {
+			mounts = append(mounts, b.Target)
+		}
+	}
+	groups := filesByMount(spec.Files, mounts)
+	for volume, target := range spec.Mounts {
+		if _, ok := groups[path.Clean(target)]; !ok {
+			continue
+		}
+		if err := e.settleVolume(ctx, volume, spec.Image); err != nil {
+			return err
+		}
+	}
+	for dest, files := range groups {
+		exists := func(dir string) bool {
+			_, err := e.cli.ContainerStatPath(ctx, id, client.ContainerStatPathOptions{Path: path.Join(dest, dir)})
+			return err == nil
+		}
+		buf, err := filesTar(files, exists)
+		if err != nil {
+			return err
+		}
+		if _, err := e.cli.CopyToContainer(ctx, id, client.CopyToContainerOptions{DestinationPath: dest, Content: buf}); err != nil {
+			return fmt.Errorf("copy config files: %w", err)
+		}
 	}
 	return nil
+}
+
+// filesByMount groups files by the innermost mount that holds them, "/" for none, with paths relative to it.
+func filesByMount(files []FileEntry, mounts []string) map[string][]FileEntry {
+	out := map[string][]FileEntry{}
+	for _, f := range files {
+		dest := "/"
+		for _, m := range mounts {
+			m = path.Clean(m)
+			if len(m) > len(dest) && strings.HasPrefix(f.Path, m+"/") {
+				dest = m
+			}
+		}
+		if dest != "/" {
+			f.Path = strings.TrimPrefix(f.Path, dest)
+		}
+		out[dest] = append(out[dest], f)
+	}
+	return out
 }
 
 // An entry for an existing directory would reset its owner and mode, undoing a volume's chown to the app user.
@@ -586,6 +632,9 @@ func applyContainerSecurity(cfg *container.Config, hostCfg *container.HostConfig
 	hostCfg.Resources.Devices = toDeviceMappings(spec.Devices)
 	if spec.NoNewPrivileges {
 		hostCfg.SecurityOpt = append(hostCfg.SecurityOpt, "no-new-privileges")
+	}
+	if spec.DisableSELinuxLabel {
+		hostCfg.SecurityOpt = append(hostCfg.SecurityOpt, "label=disable")
 	}
 }
 
@@ -711,8 +760,11 @@ func (e *engineClient) RunOneShotStream(ctx context.Context, spec RunSpec, sink 
 }
 
 func (e *engineClient) CopyToVolume(ctx context.Context, volumeName, image, name string, content io.Reader, size int64) error {
+	if err := e.settleVolume(ctx, volumeName, image); err != nil {
+		return err
+	}
 	cfg := &container.Config{Image: image, Labels: map[string]string{ManagedLabel: "true"}}
-	hostCfg := &container.HostConfig{Binds: []string{volumeName + ":/dpvol"}}
+	hostCfg := &container.HostConfig{Binds: []string{volumeName + ":" + treeMount}}
 	created, err := e.cli.ContainerCreate(ctx, client.ContainerCreateOptions{Config: cfg, HostConfig: hostCfg})
 	if err != nil {
 		return err
@@ -737,7 +789,7 @@ func (e *engineClient) CopyToVolume(ctx context.Context, volumeName, image, name
 		_ = tw.Close()
 		_ = pw.Close()
 	}()
-	if _, err := e.cli.CopyToContainer(ctx, created.ID, client.CopyToContainerOptions{DestinationPath: "/dpvol", Content: pr}); err != nil {
+	if _, err := e.cli.CopyToContainer(ctx, created.ID, client.CopyToContainerOptions{DestinationPath: treeMount, Content: pr}); err != nil {
 		return fmt.Errorf("copy to volume: %w", err)
 	}
 	return nil
@@ -836,6 +888,7 @@ func (e *engineClient) collectLogs(id string) string {
 func (e *engineClient) StreamEvents(ctx context.Context, sink func(EngineEvent) error) error {
 	// Filtered in Go: the subscriber cheaply ignores events without an io.miabi.app label.
 	evs := e.cli.Events(ctx, client.EventsListOptions{Filters: selectorFilters("type", "container")})
+	tr := newEventTranslator(func(id string) (string, error) { return e.containerHealth(ctx, id) })
 	for {
 		select {
 		case <-ctx.Done():
@@ -843,12 +896,14 @@ func (e *engineClient) StreamEvents(ctx context.Context, sink func(EngineEvent) 
 		case err := <-evs.Err:
 			return err
 		case m := <-evs.Messages:
-			if err := sink(EngineEvent{
+			for _, ev := range tr.translate(EngineEvent{
 				Action:      string(m.Action),
 				ContainerID: m.Actor.ID,
 				Attributes:  m.Actor.Attributes,
-			}); err != nil {
-				return err
+			}) {
+				if err := sink(ev); err != nil {
+					return err
+				}
 			}
 		}
 	}
