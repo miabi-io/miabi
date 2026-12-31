@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import DedicatedBadge from '@/components/DedicatedBadge.vue'
+import PodmanBadge from '@/components/PodmanBadge.vue'
 import { onMounted, onBeforeUnmount, ref, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useNotificationStore } from '@/stores/notification'
@@ -8,15 +9,7 @@ import { nodesApi, type CreateNodePayload, type NodeWorkloads, type NodeGPUList,
 import { useNodeStatusStream } from './useNodeStatusStream'
 import { clusterApi } from '@/api/cluster'
 import { adminApi } from '@/api/admin'
-
-// Mirrors docker.MinEngineVersion (Go), the CI engine-matrix floor; warn here before enforcement lands.
-const MIN_ENGINE_VERSION = '25.0'
-function engineTooOld(v?: string): boolean {
-  if (!v) return false
-  const maj = parseInt(v.split('.')[0], 10)
-  if (isNaN(maj)) return false
-  return maj < 25
-}
+import { engineBelow, MIN_ENGINE_VERSION, MIN_PODMAN_VERSION } from '@/utils/engineVersion'
 import { ACCESS_MODES, CONNECTIVITY_TYPES, MIN_AGENT_VERSION, nodeOptionDescription } from '@/constants/node'
 import type { Server, NodeStats, NodeHostMetrics, GatewayStatus, GatewayCandidate, GatewayUpdateProgress, StatsSample, Container, ContainerStat, DockerVolume, DockerNetwork, NodePortUsage, ClusterMember, SwarmTask, StorageClass } from '@/api/types'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
@@ -914,6 +907,9 @@ async function showJoinCommand(upgrade = false) {
   } catch (e) { notify.apiError(e) }
 }
 
+const onPodman = computed(() => stats.value?.engine === 'podman')
+const engineName = computed(() => (onPodman.value ? 'Podman' : 'Docker'))
+
 // unsupported is decided locally (survives no GitHub access); outdated needs the release check and is only a hint.
 const agentBadge = computed(() => {
   const st = node.value?.agent_state
@@ -1031,8 +1027,16 @@ const gwBadge = computed(() => {
         </div>
         <div class="hero-meta">
           <div class="hero-stat">
-            <span class="hero-stat-label">Docker</span>
+            <span class="hero-stat-label">
+              {{ engineName }}
+              <PodmanBadge v-if="onPodman" />
+            </span>
             <span class="hero-stat-value">{{ stats?.version || '—' }}</span>
+            <span
+              v-if="onPodman && engineBelow(stats?.version, MIN_PODMAN_VERSION)"
+              class="badge badge-danger engine-warning"
+              :title="`Miabi supports Podman ${MIN_PODMAN_VERSION} and newer. Upgrade Podman on this server.`"
+            >Upgrade — below {{ MIN_PODMAN_VERSION }}</span>
           </div>
           <div class="hero-stat">
             <span class="hero-stat-label">CPU</span>
@@ -1060,7 +1064,7 @@ const gwBadge = computed(() => {
           <div class="stat-card">
             <div class="stat-header">
               <span class="stat-label">Containers</span>
-              <span class="stat-icon stat-icon-primary"><span class="mdi mdi-docker"></span></span>
+              <span class="stat-icon stat-icon-primary"><span class="mdi" :class="onPodman ? 'mdi-cube-outline' : 'mdi-docker'"></span></span>
             </div>
             <div class="stat-value">{{ stats.containers_running }}<span class="stat-total">/{{ stats.containers }}</span></div>
             <div class="usage-bar"><div class="usage-fill" :style="{ width: containerPct + '%' }"></div></div>
@@ -1120,7 +1124,7 @@ const gwBadge = computed(() => {
                   <span class="usage-metric-value">{{ storage ? fmtSize(storage.used) + ' / ' + fmtSize(storage.total) : '—' }}</span>
                 </div>
                 <div class="usage-bar"><div class="usage-fill" :class="{ 'usage-fill-warn': storage && storage.percent >= 85 }" :style="{ width: (storage?.percent ?? 0) + '%' }"></div></div>
-                <div class="stat-sub">{{ storage ? fmtSize(storage.free) + ' free on the Docker data root disk' : 'Not measured yet' }}</div>
+                <div class="stat-sub">{{ storage ? fmtSize(storage.free) + ` free on the ${engineName} data root disk` : 'Not measured yet' }}</div>
               </div>
             </div>
           </div>
@@ -1181,7 +1185,7 @@ const gwBadge = computed(() => {
           </div>
           <div v-if="!gpuInfo.toolkit_present" class="card-body">
             <p class="text-muted">
-              No GPU has been found on this node, and Docker has no <code>nvidia</code> runtime registered.
+              No GPU has been found on this node, and {{ engineName }} has no <code>nvidia</code> runtime registered.
               If the NVIDIA Container Toolkit is installed, <strong>Rescan GPUs</strong> probes the node anyway
               and reports why it fails if it does.
             </p>
@@ -1257,12 +1261,12 @@ const gwBadge = computed(() => {
               >Upgrade</button>
             </span>
           </div>
-          <div v-if="node.engine_version" class="detail">
+          <div v-if="node.engine_version && !onPodman" class="detail">
             <span class="text-muted">Docker engine</span>
             <span>
               {{ node.engine_version }}
               <span
-                v-if="engineTooOld(node.engine_version)"
+                v-if="engineBelow(node.engine_version, MIN_ENGINE_VERSION)"
                 class="badge badge-warning"
                 :title="`Miabi requires Docker Engine ≥ ${MIN_ENGINE_VERSION}. Upgrade Docker on this node before the next release, or it will stop accepting deployments.`"
               >Upgrade — below {{ MIN_ENGINE_VERSION }}</span>
@@ -2032,6 +2036,7 @@ const gwBadge = computed(() => {
 .hero-meta { display: flex; gap: 28px; flex-wrap: wrap; }
 .hero-stat { display: flex; flex-direction: column; }
 .hero-stat-label { font-size: 12px; color: var(--text-muted); }
+.engine-warning { align-self: flex-start; margin-top: 4px; }
 .hero-stat-value { font-size: 18px; font-weight: 700; color: var(--text-primary); font-variant-numeric: tabular-nums; }
 .hero-stat-value small { font-size: 12px; font-weight: 500; color: var(--text-muted); }
 

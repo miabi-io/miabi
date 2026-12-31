@@ -45,6 +45,9 @@ func TestNewRemoteOverTransport(t *testing.T) {
 		case strings.HasSuffix(r.URL.Path, "/info"):
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = w.Write([]byte(`{"ServerVersion":"27.5.1","OperatingSystem":"Test OS","Architecture":"x86_64","NCPU":4,"MemTotal":2048,"Containers":3,"ContainersRunning":2,"Images":5}`))
+		case strings.HasSuffix(r.URL.Path, "/version"):
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"Components":[{"Name":"Podman Engine","Version":"6.0.0"}]}`))
 		default:
 			http.NotFound(w, r)
 		}
@@ -72,5 +75,8 @@ func TestNewRemoteOverTransport(t *testing.T) {
 	}
 	if info.APIVersion == "" {
 		t.Error("expected negotiated API version")
+	}
+	if info.Engine != EnginePodman {
+		t.Errorf("engine = %q, want %q", info.Engine, EnginePodman)
 	}
 }
