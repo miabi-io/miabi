@@ -25,6 +25,7 @@ import (
 )
 
 type Memory struct {
+	syncMu      sync.Mutex
 	mu          sync.RWMutex
 	routes      map[uint]RenderedRoute      // by route id, across workspaces
 	middlewares map[uint]RenderedMiddleware // by middleware id, across workspaces
@@ -36,6 +37,11 @@ func NewMemory() *Memory {
 		routes:      make(map[uint]RenderedRoute),
 		middlewares: make(map[uint]RenderedMiddleware),
 	}
+}
+
+func (m *Memory) LockWorkspace(uint) func() {
+	m.syncMu.Lock()
+	return m.syncMu.Unlock
 }
 
 func (m *Memory) SyncWorkspace(_ context.Context, workspaceID uint, routes []RenderedRoute, mws []RenderedMiddleware) error {

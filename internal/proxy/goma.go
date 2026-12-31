@@ -29,6 +29,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"gopkg.in/yaml.v3"
 )
@@ -37,7 +38,8 @@ import (
 type Goma struct {
 	dir string
 	// Central gateway's passphrase: nodes are served by RenderBundle under their own key.
-	key string
+	key   string
+	locks [syncLockSlots]sync.Mutex
 }
 
 func NewGoma(dir string) *Goma { return &Goma{dir: dir, key: CentralConfigKey()} }
