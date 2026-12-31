@@ -2,7 +2,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Category, GeoIPCredit } from '@/api/analytics'
-import GeoCredit from './GeoCredit.vue'
+import GeoCreditIcon from './GeoCreditIcon.vue'
 import { fmtNum, fmtPct, countryName, countryFlag } from './format'
 
 // `limit` is presentation only (ranking is server-side); `otherKey` pins an "Other" row covering hidden plus `untracked`.
@@ -81,7 +81,7 @@ function label(c: Category): string {
 <template>
   <div :class="flat ? 'bd-flat' : 'card'">
     <div :class="flat ? 'bd-flat-header' : 'a-card-header'">
-      <h3>{{ title }}</h3>
+      <h3>{{ title }}<GeoCreditIcon v-if="credit && shown.length" :credit="credit" /></h3>
       <!-- An optional trailing action (e.g. "View map →"). -->
       <slot name="action" />
     </div>
@@ -117,7 +117,6 @@ function label(c: Category): string {
       <span class="brow-count">{{ fmtNum(other.count) }}</span>
       <span v-if="share" class="bd-share">{{ fmtPct(other.count / total) }}</span>
     </div>
-    <GeoCredit v-if="shown.length" :credit="credit" :class="{ 'bd-credit-card': !flat }" />
   </div>
 </template>
 
@@ -146,7 +145,6 @@ function label(c: Category): string {
 .bd-has-other.card-body { padding-bottom: 8px; }
 .bd-other { border-top: 1px dashed var(--border-primary); color: var(--text-muted); font-style: italic; }
 .bd-other-card { margin: 0 24px; padding: 8px 0 18px; }
-.bd-credit-card { margin: 0 24px; padding-bottom: 16px; }
 .bd-other .brow-fill { background: var(--text-muted); opacity: 0.5; }
 .bd-linked { cursor: pointer; border-radius: 6px; margin: 0 -6px; padding-left: 6px; padding-right: 6px; transition: background 0.15s; }
 .bd-linked:hover { background: var(--bg-secondary); }

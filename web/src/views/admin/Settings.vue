@@ -128,7 +128,7 @@ const SECTIONS: SectionDef[] = [
       geoip_origin: 'Source of the GeoIP database (blank = no credit)',
       geoip_url: 'Link to the source',
     },
-    note: 'Shown wherever Analytics displays countries, including the world map. Free databases such as GeoLite2 and DB-IP Lite require it. This does not download a database —',
+    note: 'Shown under the Analytics world map, and behind an info icon next to the country lists. Free databases such as GeoLite2 and DB-IP Lite require it. This does not download a database —',
     noteLink: { label: 'Where to get one', href: 'https://docs.miabi.io/docs/operations/analytics#geoip-database' },
   },
 ]
