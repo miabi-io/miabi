@@ -238,6 +238,7 @@ function applyStatus(e: NodeStatusEvent) {
   // An agent upgrade IS a reconnect, so this is what clears the badge once one lands.
   node.value.agent_state = e.agent_state
   node.value.agent_latest_version = e.agent_latest_version
+  node.value.agent_update_security = e.agent_update_security
   if (e.online && !was) { load(); return }
   if (!e.online && was) {
     offline.value = true
@@ -919,6 +920,13 @@ const agentBadge = computed(() => {
       label: `Unsupported — below ${MIN_AGENT_VERSION}`,
       cls: 'badge-danger',
       title: `Miabi supports node agents from ${MIN_AGENT_VERSION}. An older one still connects and deploys, but it does not forward its gateway's request events, so this node contributes nothing to Workspace Analytics.${to ? ` Upgrade to ${to}.` : ''}`,
+    }
+  }
+  if (st === 'outdated' && node.value?.agent_update_security) {
+    return {
+      label: `Security update to ${to}`,
+      cls: 'badge-danger',
+      title: 'The newest node agent is a security release. Upgrade soon.',
     }
   }
   if (st === 'outdated') {
@@ -1898,7 +1906,7 @@ const gwBadge = computed(() => {
           <button class="btn-icon btn-icon-muted" aria-label="Close" @click="joinCmd = null"><span class="mdi mdi-close"></span></button>
         </div>
         <div class="modal-body">
-          <p class="text-muted" style="font-size: 13px; margin-bottom: 10px">{{ joinCmd.upgrade ? 'Run this on the node host to replace the running agent with the current image.' : 'Run this on the node host to start the agent and connect it to this manager.' }}</p>
+          <p class="text-muted" style="font-size: 13px; margin-bottom: 10px">{{ joinCmd.upgrade ? 'Run this on the node host to replace the running agent with a newer one.' : 'Run this on the node host to start the agent and connect it to this manager.' }}</p>
           <pre class="code-block cmd">{{ joinCmd.command }}</pre>
           <p class="text-muted" style="font-size: 12px; margin-top: 10px"><span class="mdi mdi-information-outline"></span> {{ joinCmd.hint }}</p>
           <p class="text-muted" style="font-size: 12px; margin-top: 6px">

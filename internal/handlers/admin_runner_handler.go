@@ -96,6 +96,7 @@ func (h *AdminRunnerHandler) Cordon(c *okapi.Context, req *RunnerCordonRequest) 
 		return c.AbortInternalServerError("failed to update runner", err)
 	}
 	h.record(c, "runner.cordon", r.ID)
+	h.base.annotateOne(r)
 	return ok(c, r)
 }
 
@@ -106,7 +107,7 @@ func (h *AdminRunnerHandler) RegenerateToken(c *okapi.Context) error {
 		return h.base.mapErr(c, err)
 	}
 	h.record(c, "runner.token", h.id(c))
-	return ok(c, RunnerTokenResponse{Token: token})
+	return ok(c, RunnerTokenResponse{Token: token, Image: h.svc.Image()})
 }
 
 // Delete removes a shared runner.

@@ -2963,6 +2963,7 @@ export interface Server {
   agent_state?: AgentState
   /** The version to upgrade to; set only when this node is behind it. */
   agent_latest_version?: string
+  agent_update_security?: boolean
   /** The node's CLUSTER belongs to one organization, so the node does too. A node holds none itself. */
   dedicated?: boolean
   organization_name?: string

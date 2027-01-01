@@ -38,8 +38,9 @@ type NodeStatusEvent struct {
 	AgentVersion string     `json:"agent_version,omitempty"`
 	LastSeenAt   *time.Time `json:"last_seen_at,omitempty"`
 	// A reconnect is when an agent's version can change (an upgrade is a restart), so the badge updates live.
-	AgentState         string `json:"agent_state,omitempty"`
-	AgentLatestVersion string `json:"agent_latest_version,omitempty"`
+	AgentState          string `json:"agent_state,omitempty"`
+	AgentLatestVersion  string `json:"agent_latest_version,omitempty"`
+	AgentUpdateSecurity bool   `json:"agent_update_security,omitempty"`
 }
 
 // Called by the node manager only on a transition.
@@ -67,6 +68,7 @@ func (h *NodeHandler) statusOf(nodeID uint, name string, online bool) NodeStatus
 	one := []models.Server{*srv}
 	h.annotateAgentVersions(one)
 	ev.AgentState, ev.AgentLatestVersion = one[0].AgentState, one[0].AgentLatestVersion
+	ev.AgentUpdateSecurity = one[0].AgentUpdateSecurity
 	return ev
 }
 
@@ -111,6 +113,7 @@ func (h *NodeHandler) sendStatusSnapshot(c *okapi.Context) error {
 			ID: s.ID, Name: s.DisplayName, Online: online, Status: string(s.Status),
 			AgentVersion: s.AgentVersion, LastSeenAt: s.LastSeenAt,
 			AgentState: s.AgentState, AgentLatestVersion: s.AgentLatestVersion,
+			AgentUpdateSecurity: s.AgentUpdateSecurity,
 		})
 	}
 	return c.SSESendJSON(eventbus.Event{Type: "snapshot", Data: events})

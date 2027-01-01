@@ -125,6 +125,7 @@ type Server struct {
 	AgentVersion            string                 `json:"agent_version,omitempty"`
 	AgentState              string                 `json:"agent_state,omitempty" gorm:"-"`
 	AgentLatestVersion      string                 `json:"agent_latest_version,omitempty" gorm:"-"`
+	AgentUpdateSecurity     bool                   `json:"agent_update_security,omitempty" gorm:"-"`
 	EngineVersion           string                 `json:"engine_version,omitempty"`
 	Cordoned                bool                   `json:"cordoned" gorm:"not null;default:false"`
 	// Schedulable is whether app replicas may be placed on the node; unlike a cordon it leaves everything else alone.

@@ -59,10 +59,10 @@ func ClassifyAgent(current, latest string) AgentState {
 }
 
 // One indexed row read per request; an in-memory cache would go stale against the cron that writes it.
-func (s *Service) LatestVersion() string {
+func (s *Service) Latest() (version string, security bool) {
 	st, err := s.Status()
 	if err != nil {
-		return ""
+		return "", false
 	}
-	return st.LatestVersion
+	return st.LatestVersion, st.Reason == ReasonSecurity
 }

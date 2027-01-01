@@ -26,9 +26,12 @@ import (
 	"github.com/miabi-io/miabi/internal/services/updatecheck"
 )
 
-type fakeAgentReleases struct{ latest string }
+type fakeAgentReleases struct {
+	latest   string
+	security bool
+}
 
-func (f fakeAgentReleases) LatestVersion() string { return f.latest }
+func (f fakeAgentReleases) Latest() (string, bool) { return f.latest, f.security }
 
 func TestAnnotateAgentVersions(t *testing.T) {
 	h := &NodeHandler{agentRel: fakeAgentReleases{latest: "v0.5.0"}}
@@ -78,5 +81,17 @@ func TestAnnotateAgentVersionsWithoutReleaseData(t *testing.T) {
 	}
 	if updatecheck.AgentState(servers[1].AgentState) != updatecheck.AgentCurrent {
 		t.Errorf("a supported agent was flagged with no release data: %q", servers[1].AgentState)
+	}
+}
+
+func TestAgentSecurityUpdateMarksOnlyNodesBehind(t *testing.T) {
+	h := &NodeHandler{agentRel: fakeAgentReleases{latest: "v0.5.0", security: true}}
+	servers := []models.Server{
+		{Name: "behind", AccessMode: models.AccessAgent, AgentVersion: "0.4.0"},
+		{Name: "current", AccessMode: models.AccessAgent, AgentVersion: "0.5.0"},
+	}
+	h.annotateAgentVersions(servers)
+	if !servers[0].AgentUpdateSecurity || servers[1].AgentUpdateSecurity {
+		t.Errorf("security flags = %v, %v; want true, false", servers[0].AgentUpdateSecurity, servers[1].AgentUpdateSecurity)
 	}
 }

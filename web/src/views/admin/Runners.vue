@@ -7,7 +7,7 @@ const adapter: RunnerAdapter = {
   get: async (id) => (await adminRunnerApi.get(id)).data.data,
   create: async (input) => (await adminRunnerApi.create(input)).data.data,
   cordon: async (id, c) => (await adminRunnerApi.cordon(id, c)).data.data,
-  regenerateToken: async (id) => (await adminRunnerApi.regenerateToken(id)).data.data.token,
+  regenerateToken: async (id) => (await adminRunnerApi.regenerateToken(id)).data.data,
   remove: async (id) => {
     await adminRunnerApi.remove(id)
   },

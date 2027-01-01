@@ -171,7 +171,7 @@ func TestCheckStoresEveryComponentFromOneRequest(t *testing.T) {
 		t.Errorf("miabi row = %+v", st)
 	}
 	for svc, want := range map[*Service]string{ag: "v0.6.2", ru: "v0.2.0", gw: "v1.1.1"} {
-		if got := svc.LatestVersion(); got != want {
+		if got, _ := svc.Latest(); got != want {
 			t.Errorf("%s latest = %q, want %q", svc.Component(), got, want)
 		}
 	}

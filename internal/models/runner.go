@@ -69,7 +69,10 @@ type Runner struct {
 	Arch    string `json:"arch,omitempty"`
 	Version string `json:"version,omitempty"`
 	// LatestVersion is set, transiently, when a newer runner release exists.
-	LatestVersion string `json:"latest_version,omitempty" gorm:"-"`
+	LatestVersion  string `json:"latest_version,omitempty" gorm:"-"`
+	UpdateSecurity bool   `json:"update_security,omitempty" gorm:"-"`
+	// Set only when a single runner is read: it can name a private mirror, which the shared pool's listing must not show.
+	UpgradeCommand string `json:"upgrade_command,omitempty" gorm:"-"`
 	// Jobs needing a feature go only to runners listing it, since an older runner would silently drop the request.
 	Features []string `json:"features,omitempty" gorm:"serializer:json"`
 	RemoteIP string   `json:"remote_ip,omitempty"`

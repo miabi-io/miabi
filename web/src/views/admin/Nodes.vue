@@ -76,6 +76,7 @@ function applyStatus(e: NodeStatusEvent) {
   // An agent upgrade IS a reconnect, so this is the event that clears a stale badge.
   row.agent_state = e.agent_state
   row.agent_latest_version = e.agent_latest_version
+  row.agent_update_security = e.agent_update_security
 }
 
 const { streaming, open: openStatusStream } = useNodeStatusStream(applyStatus, () => load(true))
@@ -210,14 +211,14 @@ const outdatedAgents = computed(() => nodes.value.filter((n) => n.agent_state ==
 const unsupportedAgents = computed(() => nodes.value.filter((n) => n.agent_state === 'unsupported').length)
 
 function agentBadgeClass(n: Server): string {
-  return n.agent_state === 'unsupported' ? 'badge-danger' : 'badge-info'
+  return n.agent_state === 'unsupported' || n.agent_update_security ? 'badge-danger' : 'badge-info'
 }
 function agentBadgeTitle(n: Server): string {
   const to = n.agent_latest_version ? ` Upgrade to ${n.agent_latest_version}.` : ''
   if (n.agent_state === 'unsupported') {
     return `This agent is older than ${MIN_AGENT_VERSION}, which is the oldest this control plane supports. It still connects and deploys, but it does not forward request events, so this node contributes nothing to Workspace Analytics.${to}`
   }
-  return `A newer node agent is available.${to}`
+  return `${n.agent_update_security ? 'The newest node agent is a security release; upgrade soon.' : 'A newer node agent is available.'}${to}`
 }
 
 function swarmLabel(n: Server): string {
@@ -329,7 +330,7 @@ function swarmClass(n: Server): string {
                   class="badge agent-badge"
                   :class="agentBadgeClass(n)"
                   :title="agentBadgeTitle(n)"
-                >{{ n.agent_state === 'unsupported' ? 'Unsupported' : 'Update' }}</span>
+                >{{ n.agent_state === 'unsupported' ? 'Unsupported' : n.agent_update_security ? 'Security update' : 'Update' }}</span>
               </td>
               <td class="cell-sub">{{ fmtDate(n.created_at) }}</td>
             </tr>
