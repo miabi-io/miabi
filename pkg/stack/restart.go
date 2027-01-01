@@ -37,6 +37,7 @@ func (s *Service) Restart(ctx context.Context, m *Manifest, only string) error {
 	if err := m.Normalize(); err != nil {
 		return err
 	}
+	s.resolveGatewayPaths(ctx, m)
 
 	targets := s.components(m)
 	if only != "" {
@@ -113,6 +114,7 @@ func (s *Service) Pending(ctx context.Context, m *Manifest) ([]string, error) {
 	if err := m.Normalize(); err != nil {
 		return nil, err
 	}
+	s.resolveGatewayPaths(ctx, m)
 	var out []string
 	for _, c := range s.components(m) {
 		cur, err := s.dc.InspectContainer(ctx, c.Name)

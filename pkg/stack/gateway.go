@@ -102,9 +102,21 @@ const (
 
 var geoIPFiles = []string{DefaultGeoIPFile, LegacyGeoIPFile}
 
+func geoIPOff() bool {
+	return strings.EqualFold(strings.TrimSpace(os.Getenv("MIABI_GEOIP")), "off")
+}
+
+// Without the paths Converge mounts, the gateway's spec never matches its container; unlike EnsureGatewayConfig this writes nothing.
+func (s *Service) resolveGatewayPaths(ctx context.Context, m *Manifest) {
+	m.gatewayHostConfig = s.hostPathFor(ctx, s.configPath(m))
+	if !geoIPOff() {
+		m.gatewayHostGeoIP = s.hostPathFor(ctx, filepath.Join(filepath.Dir(s.manifestPath), GeoIPDir))
+	}
+}
+
 // Bound even while empty so a later database is picked up; Miabi fetches none since only operators can accept licenses.
 func (s *Service) ensureGeoIP(ctx context.Context, m *Manifest) {
-	if strings.EqualFold(strings.TrimSpace(os.Getenv("MIABI_GEOIP")), "off") {
+	if geoIPOff() {
 		s.log("GeoIP: disabled (MIABI_GEOIP=off) — analytics runs without country")
 		return
 	}
