@@ -477,6 +477,7 @@ func runServer(cli *okapicli.CLI) {
 			deployHandler.SetCluster(clusterService)
 			jobHandler.SetCluster(clusterService)
 			deployRouteSvc.SetCluster(clusterService)
+			wireDeployCertificates(deployRouteSvc, clusterService, res.db)
 			deployHandler.SetBuildProvenance(
 				imageResolver,
 				image.NewService(repositories.NewImageRepository(res.db), repositories.NewReleaseRepository(res.db)),
