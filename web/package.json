@@ -22,14 +22,14 @@
     "@vue-flow/minimap": "^1.5.4",
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/xterm": "^6.0.0",
-    "axios": "^1.22.0",
+    "axios": "^1.23.0",
     "d3-geo": "^3.1.2",
     "dagre": "^0.8.5",
     "pinia": "^4.1.1",
     "topojson-client": "^3.1.0",
     "vue": "^3.5.48",
-    "vue-i18n": "^11.5.3",
-    "vue-router": "^5.7.6",
+    "vue-i18n": "^11.7.2",
+    "vue-router": "^5.7.7",
     "world-atlas": "^2.0.2",
     "yaml": "^2.9.1"
   },
@@ -40,8 +40,8 @@
     "@vitejs/plugin-vue": "^6.1.2",
     "@vue/tsconfig": "^0.9.1",
     "typescript": "~6.0.3",
-    "vite": "^8.4.5",
+    "vite": "^8.4.6",
     "vitest": "^5.1.2",
-    "vue-tsc": "^3.4.4"
+    "vue-tsc": "^3.4.5"
   }
 }
