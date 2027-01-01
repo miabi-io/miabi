@@ -276,6 +276,7 @@ func runWorker() error {
 	deployHandler.SetCluster(clusterService)
 	jobHandler.SetCluster(clusterService)
 	workerRouteSvc.SetCluster(clusterService)
+	wireDeployCertificates(workerRouteSvc, clusterService, db)
 
 	deployHandler.SetBuildProvenance(
 		imageResolver,
