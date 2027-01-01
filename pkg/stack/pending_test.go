@@ -42,6 +42,7 @@ func (e *specEngine) InspectContainer(_ context.Context, name string) (docker.Co
 // convergedEngine reports every component running with the spec hash Converge would have stamped.
 func convergedEngine(s *Service, m *Manifest) *specEngine {
 	e := &specEngine{running: map[string]docker.Container{}}
+	s.resolveGatewayPaths(context.Background(), m)
 	for _, c := range s.components(m) {
 		spec := c.Build(m, c.Name, *c.Image(m))
 		e.running[c.Name] = docker.Container{State: "running", Labels: map[string]string{docker.LabelSpecHash: specHash(spec)}}
