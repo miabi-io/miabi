@@ -5,7 +5,9 @@ import { useRoute, useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { useWorkspaceStore } from '@/stores/workspace'
 import { useNotificationStore } from '@/stores/notification'
+import AppModal from '@/components/AppModal.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
+import { copyText } from '@/utils/clipboard'
 import { runnerApi, adminRunnerApi, type Runner } from '@/api/runners'
 
 const route = useRoute()
@@ -84,6 +86,12 @@ async function toggleCordon() {
   }
 }
 
+const showUpgrade = ref(false)
+async function copy(text: string) {
+  if (await copyText(text)) notify.success(t('notify.common.copied'))
+  else notify.error(t('notify.common.copyFailedSelectAndCopy'))
+}
+
 const confirmingDelete = ref(false)
 const deleting = ref(false)
 async function remove() {
@@ -141,7 +149,14 @@ async function remove() {
             </div>
             <div><dt>{{ $t('dashboard.col.created') }}</dt><dd>{{ fmtDateTime(runner.created_at) }}</dd></div>
             <div><dt>{{ $t('runners.platform') }}</dt><dd>{{ platform }}</dd></div>
-            <div><dt>{{ $t('runners.version') }}</dt><dd>{{ runner.version || '—' }} <span v-if="runner.latest_version" class="badge badge-info">{{ $t('runners.updateAvailable', { version: runner.latest_version }) }}</span></dd></div>
+            <div>
+              <dt>{{ $t('runners.version') }}</dt>
+              <dd>
+                {{ runner.version || '—' }}
+                <span v-if="runner.latest_version" class="badge" :class="runner.update_security ? 'badge-danger' : 'badge-info'"><template v-if="runner.update_security">{{ $t('adminLayout.securityRelease') }} · </template>{{ $t('runners.updateAvailable', { version: runner.latest_version }) }}</span>
+                <button v-if="canEdit && runner.upgrade_command" type="button" class="upgrade-link" @click="showUpgrade = true">{{ $t('runners.upgrade') }}</button>
+              </dd>
+            </div>
             <div><dt>{{ $t('runners.features') }}</dt><dd>{{ runner.features?.length ? runner.features.join(', ') : '—' }}</dd></div>
             <div><dt>{{ $t('runners.concurrency') }}</dt><dd>{{ $t('runners.jobCount', runner.concurrency) }}</dd></div>
             <div><dt>{{ $t('jobs.enabled') }}</dt><dd>{{ runner.enabled ? $t('runners.yes') : $t('appDetail.restart.no') }}</dd></div>
@@ -158,6 +173,24 @@ async function remove() {
         </div>
       </div>
     </template>
+
+    <Teleport to="body">
+      <AppModal v-if="showUpgrade && runner?.upgrade_command" max-width="680px" @close="showUpgrade = false">
+        <div class="modal-header">
+          <h3>{{ $t('runners.upgradeTitle') }}</h3>
+          <button class="btn-icon btn-icon-muted" :aria-label="$t('shell.close')" @click="showUpgrade = false"><span class="mdi mdi-close"></span></button>
+        </div>
+        <div class="modal-body">
+          <p class="text-muted upgrade-text">{{ $t('runners.upgradeHint') }}</p>
+          <pre class="code-block upgrade-command">{{ runner.upgrade_command }}</pre>
+          <p class="text-muted upgrade-text"><span class="mdi mdi-information-outline"></span> {{ $t('runners.upgradeNote') }}</p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" @click="copy(runner.upgrade_command)">{{ $t('runners.copyCommand') }}</button>
+          <button type="button" class="btn btn-primary" @click="showUpgrade = false">{{ $t('runners.done') }}</button>
+        </div>
+      </AppModal>
+    </Teleport>
 
     <ConfirmDialog
       :open="confirmingDelete"
@@ -181,5 +214,9 @@ async function remove() {
 .detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px 32px; margin: 0; }
 .detail-grid dt { color: var(--text-muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 4px; }
 .detail-grid dd { margin: 0; font-size: 14px; }
+.upgrade-link { margin-left: 8px; padding: 0; border: 0; background: none; color: var(--primary-500); font-size: 12px; font-weight: 500; cursor: pointer; }
+.upgrade-link:hover { text-decoration: underline; }
+.upgrade-text { font-size: 13px; margin: 0; }
+.upgrade-command { margin: 12px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .detail-wide { grid-column: 1 / -1; }
 </style>

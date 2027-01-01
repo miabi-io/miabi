@@ -57,31 +57,36 @@ func (h *RunnerHandler) SetRunnerReleases(r AgentReleases) { h.releases = r }
 
 // Computed per request: the runner's build and the release move independently.
 func (h *RunnerHandler) annotate(runners []models.Runner) {
-	latest := h.latestRelease()
+	latest, security := h.latestRelease()
 	for i := range runners {
-		h.annotateWith(&runners[i], latest)
+		h.annotateWith(&runners[i], latest, security)
 	}
 }
 
 func (h *RunnerHandler) annotateOne(r *models.Runner) {
-	if r != nil {
-		h.annotateWith(r, h.latestRelease())
+	if r == nil {
+		return
+	}
+	latest, security := h.latestRelease()
+	h.annotateWith(r, latest, security)
+	if r.LatestVersion != "" && h.svc != nil {
+		r.UpgradeCommand = scriptUpgradeCommand(runnerInstallScript, runnerRepo, h.svc.Image(), r.Version, r.LatestVersion)
 	}
 }
 
-func (h *RunnerHandler) latestRelease() string {
+func (h *RunnerHandler) latestRelease() (version string, security bool) {
 	if h.releases == nil {
-		return ""
+		return "", false
 	}
-	return h.releases.LatestVersion()
+	return h.releases.Latest()
 }
 
-func (h *RunnerHandler) annotateWith(r *models.Runner, latest string) {
+func (h *RunnerHandler) annotateWith(r *models.Runner, latest string, security bool) {
 	if h.conn != nil {
 		r.Connected = h.conn.Connected(r.ID)
 	}
 	if updatecheck.IsNewer(r.Version, latest) {
-		r.LatestVersion = latest
+		r.LatestVersion, r.UpdateSecurity = latest, security
 	}
 }
 
@@ -123,6 +128,7 @@ type RunnerCreateResponse struct {
 
 type RunnerTokenResponse struct {
 	Token string `json:"token"`
+	Image string `json:"image"`
 }
 
 // List returns the workspace's own runners.
@@ -189,6 +195,7 @@ func (h *RunnerHandler) Cordon(c *okapi.Context, req *RunnerCordonRequest) error
 		return c.AbortInternalServerError("failed to update runner", err)
 	}
 	h.record(c, &wsID, "runner.cordon", r.ID)
+	h.annotateOne(r)
 	return ok(c, r)
 }
 
@@ -200,7 +207,7 @@ func (h *RunnerHandler) RegenerateToken(c *okapi.Context) error {
 		return h.mapErr(c, err)
 	}
 	h.record(c, &wsID, "runner.token", h.id(c))
-	return ok(c, RunnerTokenResponse{Token: token})
+	return ok(c, RunnerTokenResponse{Token: token, Image: h.svc.Image()})
 }
 
 // Delete removes a workspace runner.

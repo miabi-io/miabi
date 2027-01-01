@@ -16,6 +16,9 @@ export interface Runner {
   version?: string
   /** Set when a newer runner release exists. */
   latest_version?: string
+  update_security?: boolean
+  /** Set with latest_version, and only when a single runner is read. */
+  upgrade_command?: string
   // features the runner reports supporting, such as "multi-platform"
   features?: string[]
   remote_ip?: string
@@ -43,13 +46,18 @@ export interface RunnerCreated {
   image: string
 }
 
+export interface RunnerToken {
+  token: string
+  image: string
+}
+
 // Binds either the workspace or admin API so RunnersPanel serves both owned runners and the shared pool.
 export interface RunnerAdapter {
   list: () => Promise<Runner[]>
   get: (id: number) => Promise<Runner>
   create: (input: RunnerInput) => Promise<RunnerCreated>
   cordon: (id: number, cordoned: boolean) => Promise<Runner>
-  regenerateToken: (id: number) => Promise<string>
+  regenerateToken: (id: number) => Promise<RunnerToken>
   remove: (id: number) => Promise<void>
   // eventsUrl, when set, is the SSE stream that keeps the list's status live.
   eventsUrl?: () => string
@@ -67,7 +75,7 @@ export const runnerApi = {
   cordon: (ws: number, id: number, cordoned: boolean) =>
     api.post<ApiResponse<Runner>>(`${wsBase(ws)}/${id}/cordon`, { cordoned }),
   regenerateToken: (ws: number, id: number) =>
-    api.post<ApiResponse<{ token: string }>>(`${wsBase(ws)}/${id}/token`, {}),
+    api.post<ApiResponse<RunnerToken>>(`${wsBase(ws)}/${id}/token`, {}),
   remove: (ws: number, id: number) => api.delete<ApiResponse<{ message: string }>>(`${wsBase(ws)}/${id}`),
   statusEventsUrl: (ws: number) => sseUrl(`${wsBase(ws)}/events`),
 }
@@ -80,7 +88,7 @@ export const adminRunnerApi = {
   create: (input: RunnerInput) => api.post<ApiResponse<RunnerCreated>>(adminBase, input),
   update: (id: number, input: RunnerInput) => api.put<ApiResponse<Runner>>(`${adminBase}/${id}`, input),
   cordon: (id: number, cordoned: boolean) => api.post<ApiResponse<Runner>>(`${adminBase}/${id}/cordon`, { cordoned }),
-  regenerateToken: (id: number) => api.post<ApiResponse<{ token: string }>>(`${adminBase}/${id}/token`, {}),
+  regenerateToken: (id: number) => api.post<ApiResponse<RunnerToken>>(`${adminBase}/${id}/token`, {}),
   remove: (id: number) => api.delete<ApiResponse<{ message: string }>>(`${adminBase}/${id}`),
   statusEventsUrl: () => sseUrl(`${adminBase}/events`),
 }

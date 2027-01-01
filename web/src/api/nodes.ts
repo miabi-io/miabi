@@ -97,6 +97,7 @@ export interface NodeStatusEvent {
   last_seen_at?: string
   agent_state?: AgentState
   agent_latest_version?: string
+  agent_update_security?: boolean
 }
 
 // --- housekeeping (reclaim, drift & sync) ---

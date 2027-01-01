@@ -22,6 +22,7 @@ import (
 	"testing"
 
 	"github.com/miabi-io/miabi/internal/models"
+	"github.com/miabi-io/miabi/internal/services/runner"
 )
 
 func TestAnnotateRunnerVersions(t *testing.T) {
@@ -49,4 +50,31 @@ func TestAnnotateRunnerVersions(t *testing.T) {
 		t.Errorf("annotateOne: LatestVersion = %q", one.LatestVersion)
 	}
 	(&RunnerHandler{}).annotate(runners[:1])
+}
+
+func TestRunnerUpgradeCommandOnlyOnSingleRead(t *testing.T) {
+	svc := &runner.Service{}
+	svc.SetImage("miabi/runner:0.4.0")
+	h := &RunnerHandler{svc: svc, releases: fakeAgentReleases{latest: "v0.5.1"}}
+
+	one := models.Runner{Version: "0.4.0"}
+	h.annotateOne(&one)
+	if want := "curl -fsSL https://get.miabi.io/runner | sudo bash -s -- \\\n  --upgrade --version v0.5.1"; one.UpgradeCommand != want {
+		t.Errorf("UpgradeCommand = %q, want %q", one.UpgradeCommand, want)
+	}
+
+	list := []models.Runner{{Version: "0.4.0"}}
+	h.annotate(list)
+	if list[0].UpgradeCommand != "" {
+		t.Errorf("the listing carries an upgrade command: %q", list[0].UpgradeCommand)
+	}
+}
+
+func TestRunnerSecurityUpdateMarksOnlyRunnersBehind(t *testing.T) {
+	h := &RunnerHandler{releases: fakeAgentReleases{latest: "v0.5.1", security: true}}
+	runners := []models.Runner{{Version: "0.5.0"}, {Version: "0.5.1"}}
+	h.annotate(runners)
+	if !runners[0].UpdateSecurity || runners[1].UpdateSecurity {
+		t.Errorf("security flags = %v, %v; want true, false", runners[0].UpdateSecurity, runners[1].UpdateSecurity)
+	}
 }

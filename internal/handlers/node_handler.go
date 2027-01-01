@@ -24,7 +24,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -57,7 +56,7 @@ const agentContainerName = "miabi-agent"
 
 // nil leaves nodes classified against the local supported floor alone, which needs no network.
 type AgentReleases interface {
-	LatestVersion() string
+	Latest() (version string, security bool)
 }
 
 type SwarmEnricher interface {
@@ -107,12 +106,16 @@ func (h *NodeHandler) SetMembership(m WorkspaceMembership) { h.members = m }
 // SetAgentReleases wires the node-agent release check (nil-safe).
 func (h *NodeHandler) SetAgentReleases(r AgentReleases) { h.agentRel = r }
 
+func (h *NodeHandler) latestAgent() (version string, security bool) {
+	if h.agentRel == nil {
+		return "", false
+	}
+	return h.agentRel.Latest()
+}
+
 // Computed, not stored: the node's build and the release list move independently.
 func (h *NodeHandler) annotateAgentVersions(servers []models.Server) {
-	latest := ""
-	if h.agentRel != nil {
-		latest = h.agentRel.LatestVersion()
-	}
+	latest, security := h.latestAgent()
 	for i := range servers {
 		s := &servers[i]
 		if s.AccessMode != models.AccessAgent {
@@ -122,6 +125,7 @@ func (h *NodeHandler) annotateAgentVersions(servers []models.Server) {
 		s.AgentState = string(state)
 		if state == updatecheck.AgentOutdated || state == updatecheck.AgentUnsupported {
 			s.AgentLatestVersion = latest
+			s.AgentUpdateSecurity = security && latest != ""
 		}
 	}
 }
@@ -280,6 +284,7 @@ func (h *NodeHandler) JoinCommand(c *okapi.Context) error {
 	if controlURL == "" {
 		controlURL = "https://<your-control-plane-url>"
 	}
+	latest, _ := h.latestAgent()
 	const tokenPlaceholder = "<JOIN_TOKEN>"
 	return ok(c, NodeJoinCommandResponse{
 		Node:                 srv.Name,
@@ -288,41 +293,17 @@ func (h *NodeHandler) JoinCommand(c *okapi.Context) error {
 		Command:              agentRunCommand(image, controlURL, tokenPlaceholder),
 		ScriptCommand:        agentScriptCommand(image, controlURL, tokenPlaceholder),
 		UpgradeCommand:       agentUpgradeCommand(image, controlURL),
-		ScriptUpgradeCommand: agentScriptUpgradeCommand(image),
+		ScriptUpgradeCommand: scriptUpgradeCommand(agentInstallScript, agentRepo, image, srv.AgentVersion, latest),
 		TokenHint:            "Replace " + tokenPlaceholder + " with the node's join token (shown once at creation; use Regenerate token to mint a new one).",
 		UpgradeHint:          "Reuses the running agent's token and settings, so it needs no new one. Pulls first, and rolls back to the old agent if the new one does not stay up.",
 		AgentMinVersion:      updatecheck.MinAgentVersion,
 	})
 }
 
-const agentInstallScript = "https://get.miabi.io/agent"
-
 func agentScriptCommand(image, controlURL, token string) string {
 	return "curl -fsSL " + agentInstallScript + " | sudo bash -s -- \\\n" +
-		"  --control-url " + controlURL + " --token " + token + agentImageArg(image)
+		"  --control-url " + controlURL + " --token " + token + scriptImageArg(agentRepo, image)
 }
-
-// The script reads the token and settings back from the running agent, so an upgrade needs no secret.
-func agentScriptUpgradeCommand(image string) string {
-	return "curl -fsSL " + agentInstallScript + " | sudo bash -s -- --upgrade" + agentImageArg(image)
-}
-
-// A published image becomes --version so the script resolves it; a mirror or custom ref goes through --image.
-func agentImageArg(image string) string {
-	for _, repo := range []string{"miabi/agent:", "docker.io/miabi/agent:", "docker.io/library/miabi/agent:"} {
-		if tag, ok := strings.CutPrefix(image, repo); ok {
-			if tag == "latest" || tag == "" {
-				return ""
-			}
-			if semverTag.MatchString(tag) {
-				return " --version v" + strings.TrimPrefix(tag, "v")
-			}
-		}
-	}
-	return " --image " + image
-}
-
-var semverTag = regexp.MustCompile(`^v?\d+\.\d+\.\d+$`)
 
 // The labels keep the agent out of the import list and block stop/remove; managed-by=external.
 func agentRunCommand(image, controlURL, token string) string {

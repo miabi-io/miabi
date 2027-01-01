@@ -26,7 +26,7 @@ const ownedAdapter = computed<RunnerAdapter>(() => {
     get: async (rid) => (await runnerApi.get(id, rid)).data.data,
     create: async (input) => (await runnerApi.create(id, input)).data.data,
     cordon: async (rid, c) => (await runnerApi.cordon(id, rid, c)).data.data,
-    regenerateToken: async (rid) => (await runnerApi.regenerateToken(id, rid)).data.data.token,
+    regenerateToken: async (rid) => (await runnerApi.regenerateToken(id, rid)).data.data,
     remove: async (rid) => {
       await runnerApi.remove(id, rid)
     },

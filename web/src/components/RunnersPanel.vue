@@ -39,16 +39,13 @@ const displayName = ref('')
 const labelsText = ref('')
 const concurrency = ref(1)
 
-// Replaced by the server's MIABI_RUNNER_IMAGE from the create response.
+// Replaced by the server's MIABI_RUNNER_IMAGE from the create and token responses.
 const image = ref('miabi/runner:latest')
 // The browser's origin, not the configured control URL, which is often private and not a member's to see.
 const enrollUrl = computed(() => window.location.origin)
-// A published image becomes --version so the script resolves it; a mirror or custom ref goes through --image.
+// A published release gets no flag, so the script installs the newest stable one; a mirror or custom ref must be named.
 function runnerImageArg(ref: string): string {
-  const m = /^(?:docker\.io\/)?miabi\/runner:(.+)$/.exec(ref)
-  if (m && (m[1] === 'latest' || m[1] === '')) return ''
-  if (m && /^v?\d+\.\d+\.\d+$/.test(m[1])) return ` --version v${m[1].replace(/^v/, '')}`
-  return ` --image ${ref}`
+  return /^(?:docker\.io\/)?miabi\/runner(?::(?:latest|v?\d+\.\d+\.\d+))?$/.test(ref) ? '' : ` --image ${ref}`
 }
 const runCommand = computed(
   () =>
@@ -145,7 +142,9 @@ async function confirmRegenerate() {
   if (!r) return
   regenerating.value = true
   try {
-    createdToken.value = await props.adapter.regenerateToken(r.id)
+    const res = await props.adapter.regenerateToken(r.id)
+    createdToken.value = res.token
+    if (res.image) image.value = res.image
     // An enrolled runner keeps its tunnel across a new token, so there is nothing to wait for.
     createdRunnerId.value = null
     name.value = r.name
@@ -250,7 +249,10 @@ function platform(r: Runner): string {
               </td>
               <td class="cell-sub">{{ r.concurrency }}</td>
               <td class="cell-sub">{{ platform(r) }}</td>
-              <td class="cell-sub">{{ r.version || '—' }}</td>
+              <td class="cell-sub">
+                {{ r.version || '—' }}
+                <span v-if="r.latest_version" class="badge" :class="r.update_security ? 'badge-danger' : 'badge-info'"><template v-if="r.update_security">{{ $t('adminLayout.securityRelease') }} · </template>{{ $t('runners.updateAvailable', { version: r.latest_version }) }}</span>
+              </td>
               <td style="text-align: right; white-space: nowrap">
                 <template v-if="canEdit">
                   <button class="btn btn-secondary btn-sm" @click="toggleCordon(r)">{{ r.cordoned ? $t('routes.flow.rollout.resume') : $t('runners.cordon') }}</button>

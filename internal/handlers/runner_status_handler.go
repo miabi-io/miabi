@@ -44,6 +44,8 @@ func (h *RunnerHandler) PublishStatus(id uint, online bool) {
 	if err != nil {
 		return
 	}
+	latest, security := h.latestRelease()
+	h.annotateWith(r, latest, security)
 	r.Connected = online
 	h.bus.Publish(runnerStatusTopic, eventbus.Event{Type: "status", Data: *r})
 }
