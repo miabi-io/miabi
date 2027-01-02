@@ -130,3 +130,27 @@ func TestCreateRoutesRetriesTakenName(t *testing.T) {
 		t.Fatalf("created %+v", f.created)
 	}
 }
+
+func TestCreateRoutesWithPaths(t *testing.T) {
+	m := routeTestManifest(t)
+	api := m.Routes[0]
+	api.Path = "/api"
+	m.Routes = append(m.Routes, api)
+	apps := []*models.Application{{ID: 7, DisplayName: "Status"}}
+	r := manifest.NewRenderer(manifest.Context{Inputs: map[string]string{"url": "status.example.com"}})
+
+	f := &fakeRoutes{domains: map[string]models.Domain{"status.example.com": {Name: "example.com", Verified: true}}}
+	s := &Service{routes: f}
+	if _, warnings := s.createRoutes(context.Background(), 1, m, apps, r, "Status", nil); len(warnings) != 0 {
+		t.Fatalf("warnings = %v", warnings)
+	}
+	if len(f.created) != 2 || f.created[0].Path != "/" || f.created[0].Name != "status-web" ||
+		f.created[1].Path != "/api" || f.created[1].Name != "status-web-api" {
+		t.Fatalf("created %+v", f.created)
+	}
+
+	s = &Service{routes: &fakeRoutes{}}
+	if _, warnings := s.createRoutes(context.Background(), 1, m, apps, r, "Status", nil); len(warnings) != 1 {
+		t.Fatalf("want one warning for the host, got %v", warnings)
+	}
+}
