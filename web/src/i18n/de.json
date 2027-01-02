@@ -2956,7 +2956,10 @@
       "title": "Ressourcen entfernt – {name}",
       "partial": "{removed} entfernt, {failed} fehlgeschlagen – die fehlgeschlagenen Ressourcen müssen eventuell manuell bereinigt werden.",
       "removedCount": "{n} Ressource entfernt. | {n} Ressourcen entfernt.",
-      "removed": "entfernt"
+      "removed": "entfernt",
+      "kept": "behalten",
+      "keptDatabases": "Hostet noch andere Datenbanken: {names}",
+      "keptApps": "Noch mit {n} anderer App verknüpft. | Noch mit {n} anderen Apps verknüpft."
     },
     "importing": "Wird importiert…",
     "err": {

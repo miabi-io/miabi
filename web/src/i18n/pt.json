@@ -2956,7 +2956,10 @@
       "title": "Recursos removidos — {name}",
       "partial": "{removed} removido(s), {failed} com falha — os recursos com falha podem precisar de limpeza manual.",
       "removedCount": "{n} recurso removido. | {n} recursos removidos.",
-      "removed": "removido"
+      "removed": "removido",
+      "kept": "mantido",
+      "keptDatabases": "Ainda hospeda outros bancos de dados: {names}",
+      "keptApps": "Ainda vinculada a {n} outro app. | Ainda vinculada a {n} outros apps."
     },
     "importing": "Importando…",
     "err": {

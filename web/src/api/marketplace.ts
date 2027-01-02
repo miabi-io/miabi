@@ -205,8 +205,17 @@ export interface RemovedResource {
   error?: string
 }
 
+// Left running because something outside the install still uses it.
+export interface KeptResource {
+  kind: string
+  name: string
+  databases?: string[]
+  apps?: number
+}
+
 export interface UninstallResult {
   removed: RemovedResource[] | null
+  kept?: KeptResource[]
   failed: number
 }
 

@@ -26,6 +26,7 @@ import (
 	"strings"
 
 	"github.com/miabi-io/miabi/internal/models"
+	"github.com/miabi-io/miabi/internal/services/database"
 )
 
 var (
@@ -88,7 +89,17 @@ type RemovedResource struct {
 // Best-effort so a partial install can always be cleaned up.
 type UninstallResult struct {
 	Removed []RemovedResource `json:"removed"`
+	Kept    []KeptResource    `json:"kept,omitempty"`
 	Failed  int               `json:"failed"`
+}
+
+// KeptResource was left running on purpose because something outside the install still uses it.
+type KeptResource struct {
+	Kind string `json:"kind"`
+	Name string `json:"name"`
+	// Databases are the other databases it hosts; Apps counts the other applications linked to it.
+	Databases []string `json:"databases,omitempty"`
+	Apps      int      `json:"apps,omitempty"`
 }
 
 func (r *UninstallResult) ok(kind, name string) {
@@ -107,20 +118,8 @@ func (s *Service) Uninstall(ctx context.Context, workspaceID, installID uint) (*
 	}
 	res := &UninstallResult{}
 
-	// First, while instances are up so DROP runs; also reaps databases on shared instances absent from DatabaseIDs.
-	for _, id := range rec.AppIDs {
-		dbs, lerr := s.dbs.ListByApp(workspaceID, id)
-		if lerr != nil {
-			continue
-		}
-		for i := range dbs {
-			if err := s.dbs.DeleteDatabase(ctx, workspaceID, dbs[i].ID); err != nil {
-				res.err("database", dbs[i].Name, err)
-			} else {
-				res.ok("database", dbs[i].Name)
-			}
-		}
-	}
+	// Runs first, while instances are up, so DROP executes.
+	s.releaseDatabases(ctx, rec, res)
 
 	// An app must be stopped before it can be deleted.
 	for _, id := range rec.AppIDs {
@@ -145,12 +144,28 @@ func (s *Service) Uninstall(ctx context.Context, workspaceID, installID uint) (*
 		}
 	}
 
-	// Delete refuses a running instance; its logical databases are gone, so ErrInstanceInUse no longer applies.
 	for _, id := range rec.DatabaseIDs {
 		inst, err := s.dbs.Get(workspaceID, id)
 		if err != nil {
 			continue
 		}
+		own, kept, err := s.instanceTenants(inst, rec)
+		if err != nil {
+			res.err("database server", inst.Name, err)
+			continue
+		}
+		if kept != nil {
+			for i := range own {
+				if err := s.dbs.DeleteDatabase(ctx, workspaceID, own[i].ID); err != nil {
+					res.err("database", own[i].Name, err)
+				} else {
+					res.ok("database", own[i].Name)
+				}
+			}
+			res.Kept = append(res.Kept, *kept)
+			continue
+		}
+		// Delete refuses a running instance.
 		if inst.Status == models.DBStatusRunning {
 			_ = s.dbs.Stop(ctx, inst) // best-effort; mutates inst.Status
 		}
@@ -197,6 +212,63 @@ func (s *Service) Uninstall(ctx context.Context, workspaceID, installID uint) (*
 			Source: rec.Source, Version: rec.Version, Action: models.TemplateUninstalled, Reason: models.UninstallByUser})
 	}
 	return res, nil
+}
+
+// releaseDatabases also reaps the apps' databases on shared instances, which DatabaseIDs does not list.
+func (s *Service) releaseDatabases(ctx context.Context, rec *models.TemplateInstall, res *UninstallResult) {
+	for _, id := range rec.AppIDs {
+		dbs, lerr := s.dbs.ListByApp(rec.WorkspaceID, id)
+		if lerr != nil {
+			continue
+		}
+		for i := range dbs {
+			// An instance link's ID is the instance's, which DeleteDatabase would take for a logical database.
+			if dbs[i].Kind == database.LinkKindInstance {
+				if _, err := s.dbs.UnlinkInstance(rec.WorkspaceID, dbs[i].InstanceID, id); err != nil {
+					res.err("database link", dbs[i].Name, err)
+				}
+				continue
+			}
+			if err := s.dbs.DeleteDatabase(ctx, rec.WorkspaceID, dbs[i].ID); err != nil {
+				res.err("database", dbs[i].Name, err)
+			} else {
+				res.ok("database", dbs[i].Name)
+			}
+		}
+	}
+}
+
+// instanceTenants splits what remains on inst into the install's own databases and, when non-nil, what must keep it alive.
+func (s *Service) instanceTenants(inst *models.DatabaseInstance, rec *models.TemplateInstall) ([]models.Database, *KeptResource, error) {
+	dbs, err := s.dbs.ListDatabases(inst.WorkspaceID, inst.ID)
+	if err != nil {
+		return nil, nil, err
+	}
+	links, err := s.dbs.ListInstanceLinks(inst.ID)
+	if err != nil {
+		return nil, nil, err
+	}
+	var own []models.Database
+	kept := KeptResource{Kind: "database server", Name: inst.Name, Apps: len(links)}
+	for _, d := range dbs {
+		if ownDatabase(inst, &d, rec) {
+			own = append(own, d)
+		} else {
+			kept.Databases = append(kept.Databases, d.Name)
+		}
+	}
+	if len(kept.Databases) == 0 && kept.Apps == 0 {
+		return own, nil, nil
+	}
+	return own, &kept, nil
+}
+
+// The record is written once the install's databases exist, so a later, attached or declared one belongs to someone else.
+func ownDatabase(inst *models.DatabaseInstance, d *models.Database, rec *models.TemplateInstall) bool {
+	if d.ApplicationID != nil || d.Metadata[models.MetaDeclarativeName] != "" {
+		return false
+	}
+	return !models.EngineSupportsLogicalDatabases(inst.Engine) || !d.CreatedAt.After(rec.CreatedAt)
 }
 
 var _ = ErrStructuralChange

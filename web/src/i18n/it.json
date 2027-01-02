@@ -2956,7 +2956,10 @@
       "title": "Risorse rimosse: {name}",
       "partial": "{removed} rimosse, {failed} non riuscite: le risorse non rimosse potrebbero richiedere una pulizia manuale.",
       "removedCount": "{n} risorsa rimossa. | {n} risorse rimosse.",
-      "removed": "rimossa"
+      "removed": "rimossa",
+      "kept": "mantenuta",
+      "keptDatabases": "Ospita ancora altri database: {names}",
+      "keptApps": "Ancora collegata a {n} altra app. | Ancora collegata ad altre {n} app."
     },
     "importing": "Importazione…",
     "err": {

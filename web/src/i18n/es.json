@@ -2956,7 +2956,10 @@
       "title": "Recursos eliminados: {name}",
       "partial": "{removed} eliminados, {failed} con error: puede que los recursos con error necesiten una limpieza manual.",
       "removedCount": "{n} recurso eliminado. | {n} recursos eliminados.",
-      "removed": "eliminado"
+      "removed": "eliminado",
+      "kept": "conservado",
+      "keptDatabases": "Aún aloja otras bases de datos: {names}",
+      "keptApps": "Aún vinculada a {n} aplicación más. | Aún vinculada a {n} aplicaciones más."
     },
     "importing": "Importando…",
     "err": {
