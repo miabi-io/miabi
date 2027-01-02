@@ -83,9 +83,6 @@ func (o offlineClient) RunAttached(context.Context, RunSpec) (Attached, error) {
 func (o offlineClient) PullImage(context.Context, string, *RegistryAuth) error { return o.err }
 func (o offlineClient) TagImage(context.Context, string, string) error         { return o.err }
 func (o offlineClient) PushImage(context.Context, string, *RegistryAuth) error { return o.err }
-func (o offlineClient) BuildImage(context.Context, string, string, string, func(LogLine) error) error {
-	return o.err
-}
 func (o offlineClient) InspectImage(context.Context, string) (ImageInspect, error) {
 	return ImageInspect{}, o.err
 }

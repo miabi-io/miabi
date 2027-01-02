@@ -28,7 +28,7 @@ import (
 	"testing"
 )
 
-func TestImageOperationsReportStreamErrors(t *testing.T) {
+func TestImageTransferReportsStreamErrors(t *testing.T) {
 	const progress = `{"status":"Downloading","progressDetail":{"current":1,"total":2},"id":"abc"}` + "\n"
 	cases := []struct {
 		name, stream, wantErr string
@@ -58,9 +58,8 @@ func TestImageOperationsReportStreamErrors(t *testing.T) {
 			defer func() { _ = cl.Close() }()
 
 			for op, got := range map[string]error{
-				"pull":  cl.PullImage(context.Background(), "example.com/app:1", nil),
-				"push":  cl.PushImage(context.Background(), "example.com/app:1", nil),
-				"build": cl.BuildImage(context.Background(), t.TempDir(), "", "app:1", nil),
+				"pull": cl.PullImage(context.Background(), "example.com/app:1", nil),
+				"push": cl.PushImage(context.Background(), "example.com/app:1", nil),
 			} {
 				if tc.wantErr == "" {
 					if got != nil {
@@ -71,35 +70,5 @@ func TestImageOperationsReportStreamErrors(t *testing.T) {
 				}
 			}
 		})
-	}
-}
-
-func TestBuildImageStreamsOutputBeforeError(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Api-Version", "1.51")
-		if r.Method == http.MethodPost {
-			_, _ = w.Write([]byte(`{"stream":"Step 1/2 : FROM alpine\n"}{"stream":"\n"}{"errorDetail":{"message":"exit code 1"}}`))
-		}
-	}))
-	defer srv.Close()
-	cl, err := NewRemote(func(ctx context.Context) (net.Conn, error) {
-		var d net.Dialer
-		return d.DialContext(ctx, "tcp", srv.Listener.Addr().String())
-	})
-	if err != nil {
-		t.Fatalf("NewRemote: %v", err)
-	}
-	defer func() { _ = cl.Close() }()
-
-	var lines []string
-	err = cl.BuildImage(context.Background(), t.TempDir(), "", "app:1", func(l LogLine) error {
-		lines = append(lines, l.Text)
-		return nil
-	})
-	if err == nil || err.Error() != "build failed: exit code 1" {
-		t.Errorf("error = %v, want %q", err, "build failed: exit code 1")
-	}
-	if len(lines) != 1 || lines[0] != "Step 1/2 : FROM alpine" {
-		t.Errorf("lines = %q", lines)
 	}
 }

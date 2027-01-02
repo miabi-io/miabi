@@ -38,8 +38,6 @@ import (
 	"time"
 
 	cerrdefs "github.com/containerd/errdefs"
-	"github.com/moby/go-archive"
-	"github.com/moby/go-archive/compression"
 	"github.com/moby/moby/api/pkg/authconfig"
 	"github.com/moby/moby/api/pkg/stdcopy"
 	"github.com/moby/moby/api/types/container"
@@ -924,22 +922,19 @@ func (e *engineClient) PullImage(ctx context.Context, ref string, auth *Registry
 		return err
 	}
 	defer func() { _ = rc.Close() }()
-	return readImageProgress(rc, nil)
+	return readImageProgress(rc)
 }
 
-type progressMessage struct {
-	Stream      string `json:"stream"`
-	Error       string `json:"error"`
-	ErrorDetail struct {
-		Message string `json:"message"`
-	} `json:"errorDetail"`
-}
-
-// Docker answers 200 before the work starts, so a failed pull, push or build is only reported inside the stream.
-func readImageProgress(r io.Reader, onMessage func(progressMessage)) error {
+// Docker answers 200 before the transfer starts, so a failed pull or push is only reported inside the stream.
+func readImageProgress(r io.Reader) error {
 	dec := json.NewDecoder(r)
 	for {
-		var msg progressMessage
+		var msg struct {
+			Error       string `json:"error"`
+			ErrorDetail struct {
+				Message string `json:"message"`
+			} `json:"errorDetail"`
+		}
 		if err := dec.Decode(&msg); err != nil {
 			if errors.Is(err, io.EOF) {
 				return nil
@@ -948,9 +943,6 @@ func readImageProgress(r io.Reader, onMessage func(progressMessage)) error {
 		}
 		if text := cmp.Or(msg.ErrorDetail.Message, msg.Error); text != "" {
 			return errors.New(text)
-		}
-		if onMessage != nil {
-			onMessage(msg)
 		}
 	}
 }
@@ -972,39 +964,8 @@ func (e *engineClient) PushImage(ctx context.Context, ref string, auth *Registry
 		return err
 	}
 	defer func() { _ = rc.Close() }()
-	if err := readImageProgress(rc, nil); err != nil {
+	if err := readImageProgress(rc); err != nil {
 		return fmt.Errorf("push %s: %w", ref, err)
-	}
-	return nil
-}
-
-func (e *engineClient) BuildImage(ctx context.Context, contextDir, dockerfile, tag string, sink func(LogLine) error) error {
-	if dockerfile == "" {
-		dockerfile = "Dockerfile"
-	}
-	tarball, err := archive.Tar(contextDir, compression.None)
-	if err != nil {
-		return fmt.Errorf("tar build context: %w", err)
-	}
-	defer func() { _ = tarball.Close() }()
-
-	resp, err := e.cli.ImageBuild(ctx, tarball, client.ImageBuildOptions{
-		Tags:       []string{tag},
-		Dockerfile: dockerfile,
-		Remove:     true,
-	})
-	if err != nil {
-		return err
-	}
-	defer func() { _ = resp.Body.Close() }()
-
-	err = readImageProgress(resp.Body, func(msg progressMessage) {
-		if line := strings.TrimRight(msg.Stream, "\n"); line != "" && sink != nil {
-			_ = sink(LogLine{Stream: "build", Text: line})
-		}
-	})
-	if err != nil {
-		return fmt.Errorf("build failed: %w", err)
 	}
 	return nil
 }

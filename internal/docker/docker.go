@@ -103,7 +103,6 @@ type Client interface {
 	TagImage(ctx context.Context, source, target string) error
 	// PushImage pushes a local image ref to its registry. auth may be nil.
 	PushImage(ctx context.Context, ref string, auth *RegistryAuth) error
-	BuildImage(ctx context.Context, contextDir, dockerfile, tag string, sink func(LogLine) error) error
 	// InspectImage returns a local image's identity (ID + digest) and size.
 	InspectImage(ctx context.Context, ref string) (ImageInspect, error)
 	// ImageExists reports whether ref is present locally (no pull).
