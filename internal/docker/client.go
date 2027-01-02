@@ -22,6 +22,7 @@ package docker
 import (
 	"archive/tar"
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -923,8 +924,35 @@ func (e *engineClient) PullImage(ctx context.Context, ref string, auth *Registry
 		return err
 	}
 	defer func() { _ = rc.Close() }()
-	_, err = io.Copy(io.Discard, rc)
-	return err
+	return readImageProgress(rc, nil)
+}
+
+type progressMessage struct {
+	Stream      string `json:"stream"`
+	Error       string `json:"error"`
+	ErrorDetail struct {
+		Message string `json:"message"`
+	} `json:"errorDetail"`
+}
+
+// Docker answers 200 before the work starts, so a failed pull, push or build is only reported inside the stream.
+func readImageProgress(r io.Reader, onMessage func(progressMessage)) error {
+	dec := json.NewDecoder(r)
+	for {
+		var msg progressMessage
+		if err := dec.Decode(&msg); err != nil {
+			if errors.Is(err, io.EOF) {
+				return nil
+			}
+			return err
+		}
+		if text := cmp.Or(msg.ErrorDetail.Message, msg.Error); text != "" {
+			return errors.New(text)
+		}
+		if onMessage != nil {
+			onMessage(msg)
+		}
+	}
 }
 
 func (e *engineClient) TagImage(ctx context.Context, source, target string) error {
@@ -944,22 +972,10 @@ func (e *engineClient) PushImage(ctx context.Context, ref string, auth *Registry
 		return err
 	}
 	defer func() { _ = rc.Close() }()
-	// Push errors arrive as a JSON error message in the progress stream, not a transport error.
-	dec := json.NewDecoder(rc)
-	for {
-		var msg struct {
-			Error string `json:"error"`
-		}
-		if err := dec.Decode(&msg); err != nil {
-			if err == io.EOF {
-				return nil
-			}
-			return err
-		}
-		if msg.Error != "" {
-			return fmt.Errorf("push %s: %s", ref, msg.Error)
-		}
+	if err := readImageProgress(rc, nil); err != nil {
+		return fmt.Errorf("push %s: %w", ref, err)
 	}
+	return nil
 }
 
 func (e *engineClient) BuildImage(ctx context.Context, contextDir, dockerfile, tag string, sink func(LogLine) error) error {
@@ -982,25 +998,15 @@ func (e *engineClient) BuildImage(ctx context.Context, contextDir, dockerfile, t
 	}
 	defer func() { _ = resp.Body.Close() }()
 
-	dec := json.NewDecoder(resp.Body)
-	for {
-		var msg struct {
-			Stream string `json:"stream"`
-			Error  string `json:"error"`
-		}
-		if err := dec.Decode(&msg); err != nil {
-			if errors.Is(err, io.EOF) {
-				return nil
-			}
-			return err
-		}
-		if msg.Error != "" {
-			return fmt.Errorf("build failed: %s", msg.Error)
-		}
+	err = readImageProgress(resp.Body, func(msg progressMessage) {
 		if line := strings.TrimRight(msg.Stream, "\n"); line != "" && sink != nil {
 			_ = sink(LogLine{Stream: "build", Text: line})
 		}
+	})
+	if err != nil {
+		return fmt.Errorf("build failed: %w", err)
 	}
+	return nil
 }
 
 func (e *engineClient) InspectImage(ctx context.Context, ref string) (ImageInspect, error) {
