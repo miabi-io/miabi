@@ -23,6 +23,7 @@ import (
 	"fmt"
 	"net"
 	"net/url"
+	"regexp"
 	"strings"
 )
 
@@ -34,6 +35,18 @@ type RouteSpec struct {
 	Host string `yaml:"host" json:"host"`
 	// Port is the container port to route to; empty means the application's first port.
 	Port int `yaml:"port,omitempty" json:"port,omitempty"`
+	// Path is the literal prefix the route serves, so several apps can share a host; empty means "/".
+	Path string `yaml:"path,omitempty" json:"path,omitempty"`
+}
+
+var routePathRe = regexp.MustCompile(`^/[A-Za-z0-9._~/-]*$`)
+
+// PathOrRoot returns the path the route serves, "/" when none is declared.
+func (r RouteSpec) PathOrRoot() string {
+	if r.Path == "" {
+		return "/"
+	}
+	return r.Path
 }
 
 func (m *Manifest) validateRoutes() error {
@@ -57,9 +70,12 @@ func (m *Manifest) validateRoutes() error {
 		if !strings.Contains(r.Host, ".inputs.") {
 			return fmt.Errorf("routes[%d]: host must be taken from an input, e.g. \"{{ .inputs.public_url }}\"", i)
 		}
-		key := r.App + "|" + r.Host
+		if r.Path != "" && !routePathRe.MatchString(r.Path) {
+			return fmt.Errorf("routes[%d]: path %q must start with / and hold only letters, digits and . _ ~ - /", i, r.Path)
+		}
+		key := r.App + "|" + r.Host + "|" + r.PathOrRoot()
 		if seen[key] {
-			return fmt.Errorf("routes[%d]: duplicate route for %q", i, r.App)
+			return fmt.Errorf("routes[%d]: duplicate route for %q on path %s", i, r.App, r.PathOrRoot())
 		}
 		seen[key] = true
 	}

@@ -51,6 +51,9 @@ func TestRoutesValidation(t *testing.T) {
 		"unknown app":     `  - app: nope` + "\n" + `    host: "{{ .inputs.public_url }}"`,
 		"no port":         `  - app: worker` + "\n" + `    host: "{{ .inputs.public_url }}"`,
 		"undeclared port": `  - app: web` + "\n" + `    host: "{{ .inputs.public_url }}"` + "\n" + `    port: 9999`,
+		"relative path":   `  - {app: web, host: "{{ .inputs.public_url }}", path: api}`,
+		"templated path":  `  - {app: web, host: "{{ .inputs.public_url }}", path: "/{{ .inputs.public_url }}"}`,
+		"duplicate path":  `  - {app: web, host: "{{ .inputs.public_url }}"}` + "\n" + `  - {app: web, host: "{{ .inputs.public_url }}", path: /}`,
 		"literal host":    `  - app: web` + "\n" + `    host: status.example.com`,
 	}
 	for want, routes := range cases {
@@ -64,6 +67,18 @@ func TestRoutesValidation(t *testing.T) {
 		if err == nil {
 			t.Errorf("%s: accepted", want)
 		}
+	}
+}
+
+func TestRoutesShareHostOnDifferentPaths(t *testing.T) {
+	m, err := Parse([]byte(routesTemplate(`  - {app: web, host: "{{ .inputs.public_url }}", path: /api}
+  - {app: web, host: "{{ .inputs.public_url }}"}
+`)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.Routes[0].PathOrRoot() != "/api" || m.Routes[1].PathOrRoot() != "/" {
+		t.Fatalf("paths = %q, %q", m.Routes[0].PathOrRoot(), m.Routes[1].PathOrRoot())
 	}
 }
 

@@ -23,6 +23,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 
 	"github.com/miabi-io/miabi/internal/models"
 	"github.com/miabi-io/miabi/internal/services/marketplace/manifest"
@@ -43,6 +45,10 @@ func (s *Service) SetRoutes(r RouteCreator) { s.routes = r }
 func (s *Service) createRoutes(ctx context.Context, workspaceID uint, m *manifest.Manifest, apps []*models.Application,
 	r *manifest.Renderer, displayName string, report *reporter) (created []*models.Route, warnings []string) {
 	warn := func(msg string) {
+		// Several paths on one host fail for the same reason.
+		if slices.Contains(warnings, msg) {
+			return
+		}
 		warnings = append(warnings, msg)
 		report.warn(msg)
 	}
@@ -77,9 +83,9 @@ func (s *Service) createRoutes(ctx context.Context, workspaceID uint, m *manifes
 		if port == 0 {
 			port = spec.PrimaryPort()
 		}
-		rt, err := s.createRoute(ctx, workspaceID, app, displayName, rs.App, host, port, m)
+		rt, err := s.createRoute(ctx, workspaceID, app, displayName, rs, host, port, m)
 		if err != nil {
-			warn(routeSkipMessage(host, label, err))
+			warn(routeSkipMessage(host, rs.PathOrRoot(), label, err))
 			continue
 		}
 		created = append(created, rt)
@@ -91,13 +97,14 @@ func (s *Service) createRoutes(ctx context.Context, workspaceID uint, m *manifes
 }
 
 // createRoute names the route after the install and app, retrying with a suffix when the name is taken.
-func (s *Service) createRoute(ctx context.Context, workspaceID uint, app *models.Application, displayName, appName, host string,
+func (s *Service) createRoute(ctx context.Context, workspaceID uint, app *models.Application, displayName string, rs manifest.RouteSpec, host string,
 	port int, m *manifest.Manifest) (*models.Route, error) {
-	base := slug.Make(displayName+"-"+appName, "route")
+	base := slug.Make(displayName+"-"+rs.App+"-"+rs.Path, "route")
 	in := route.Input{
-		DisplayName:   host,
+		DisplayName:   host + rs.Path,
 		ApplicationID: app.ID,
 		Hosts:         []string{host},
+		Path:          rs.PathOrRoot(),
 		TargetPort:    port,
 		Metadata: models.SetBuiltin(models.Metadata{},
 			models.MetaManagedBy, models.ManagedByMarketplace,
@@ -118,15 +125,15 @@ func (s *Service) createRoute(ctx context.Context, workspaceID uint, app *models
 	}
 }
 
-func routeSkipMessage(host, label string, err error) string {
+func routeSkipMessage(host, path, label string, err error) string {
 	switch {
 	case errors.Is(err, route.ErrDomainNotRegistered):
 		return fmt.Sprintf("Route for %s skipped: its domain is not registered in this workspace. Add and verify the domain, then add a route to %s.", host, label)
 	case errors.Is(err, route.ErrDomainBanned):
 		return fmt.Sprintf("Route for %s skipped: its domain is banned by a platform administrator.", host)
 	case errors.Is(err, route.ErrHostTaken):
-		return fmt.Sprintf("Route for %s skipped: another route already uses this hostname.", host)
+		return fmt.Sprintf("Route for %s skipped: another route already uses this hostname and path.", host+strings.TrimSuffix(path, "/"))
 	default:
-		return fmt.Sprintf("Route for %s skipped: %v", host, err)
+		return fmt.Sprintf("Route for %s skipped: %v", host+strings.TrimSuffix(path, "/"), err)
 	}
 }
