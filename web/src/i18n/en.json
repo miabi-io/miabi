@@ -2956,7 +2956,10 @@
       "title": "Resources removed — {name}",
       "partial": "{removed} removed, {failed} failed — the failed resources may need manual cleanup.",
       "removedCount": "{n} resource removed. | {n} resources removed.",
-      "removed": "removed"
+      "removed": "removed",
+      "kept": "kept",
+      "keptDatabases": "Still hosts other databases: {names}",
+      "keptApps": "Still linked to {n} other app. | Still linked to {n} other apps."
     },
     "importing": "Importing…",
     "err": {

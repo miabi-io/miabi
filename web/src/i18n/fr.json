@@ -2956,7 +2956,10 @@
       "title": "Ressources supprimées — {name}",
       "partial": "{removed} supprimée(s), {failed} en échec — les ressources en échec devront peut-être être nettoyées manuellement.",
       "removedCount": "{n} ressource supprimée. | {n} ressources supprimées.",
-      "removed": "supprimée"
+      "removed": "supprimée",
+      "kept": "conservé",
+      "keptDatabases": "Héberge encore d'autres bases de données : {names}",
+      "keptApps": "Encore liée à {n} autre application. | Encore liée à {n} autres applications."
     },
     "importing": "Importation…",
     "err": {

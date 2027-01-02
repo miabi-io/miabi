@@ -2956,7 +2956,10 @@
       "title": "已移除资源——{name}",
       "partial": "已移除 {removed} 个，{failed} 个失败——失败的资源可能需要手动清理。",
       "removedCount": "已移除 {n} 个资源。 | 已移除 {n} 个资源。",
-      "removed": "已移除"
+      "removed": "已移除",
+      "kept": "已保留",
+      "keptDatabases": "仍托管其他数据库：{names}",
+      "keptApps": "仍关联 {n} 个其他应用。"
     },
     "importing": "导入中…",
     "err": {

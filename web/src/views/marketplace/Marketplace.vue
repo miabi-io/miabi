@@ -250,6 +250,7 @@ function deletionSummary(i: TemplateInstallView): string {
 
 const teardown = ref<{ name: string; result: UninstallResult } | null>(null)
 const teardownItems = computed(() => teardown.value?.result.removed ?? [])
+const teardownKept = computed(() => teardown.value?.result.kept ?? [])
 const teardownFailed = computed(() => (teardown.value?.result.failed ?? 0) > 0)
 
 async function confirmUninstall() {
@@ -520,13 +521,20 @@ async function confirmUninstall() {
             <span class="mdi mdi-check-circle-outline"></span>
             {{ $t('marketplace.teardown.removedCount', teardownItems.length) }}
           </p>
-          <p v-if="teardownItems.length === 0" class="text-muted text-sm">{{ $t('marketplace.nothingToRemove') }}</p>
+          <p v-if="teardownItems.length + teardownKept.length === 0" class="text-muted text-sm">{{ $t('marketplace.nothingToRemove') }}</p>
           <ul v-else class="teardown-list">
             <li v-for="(it, i) in teardownItems" :key="i">
               <span class="badge" :class="it.error ? 'badge-danger' : 'badge-neutral'">{{ it.error ? $t('migration.item.failed') : $t('marketplace.teardown.removed') }}</span>
               <span class="teardown-kind">{{ it.kind }}</span>
               <span class="mono teardown-name">{{ it.name }}</span>
               <span v-if="it.error" class="teardown-err">{{ it.error }}</span>
+            </li>
+            <li v-for="k in teardownKept" :key="`kept-${k.name}`">
+              <span class="badge badge-info">{{ $t('marketplace.teardown.kept') }}</span>
+              <span class="teardown-kind">{{ k.kind }}</span>
+              <span class="mono teardown-name">{{ k.name }}</span>
+              <span v-if="k.databases?.length" class="teardown-note">{{ $t('marketplace.teardown.keptDatabases', { names: k.databases.join(', ') }) }}</span>
+              <span v-if="k.apps" class="teardown-note">{{ $t('marketplace.teardown.keptApps', k.apps) }}</span>
             </li>
           </ul>
         </div>
@@ -843,5 +851,6 @@ async function confirmUninstall() {
 .teardown-list li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .teardown-kind { color: var(--text-secondary); font-size: 13px; text-transform: capitalize; }
 .teardown-name { font-size: 13px; }
+.teardown-note { color: var(--text-secondary); font-size: 12px; flex-basis: 100%; padding-left: 4px; }
 .teardown-err { color: var(--danger-500); font-size: 12px; flex-basis: 100%; padding-left: 4px; }
 </style>

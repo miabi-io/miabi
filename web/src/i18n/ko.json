@@ -2956,7 +2956,10 @@
       "title": "리소스 제거됨 — {name}",
       "partial": "{removed}개 제거됨, {failed}개 실패 — 실패한 리소스는 수동으로 정리해야 할 수 있습니다.",
       "removedCount": "리소스 {n}개가 제거되었습니다. | 리소스 {n}개가 제거되었습니다.",
-      "removed": "제거됨"
+      "removed": "제거됨",
+      "kept": "유지됨",
+      "keptDatabases": "다른 데이터베이스를 호스팅하고 있습니다: {names}",
+      "keptApps": "다른 앱 {n}개에 연결되어 있습니다."
     },
     "importing": "가져오는 중…",
     "err": {
